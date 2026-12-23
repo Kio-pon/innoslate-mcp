@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from fake_innoslate import PASSWORD, USER, FakeInnoslate
-from playwright.async_api import async_playwright
+from playwright.async_api import async_playwright, expect
 from test_demo import Session
 
 from innoslate_mcp.api import InnoslateAPI
@@ -255,35 +255,31 @@ async def test_overview_counts_missing_and_navigation(fake, innoslate):
     frame, _ = await open_overview(innoslate)
     assert full_reads(fake.store) == 1
 
-    # 1. Coverage counts: 2 of 6 user needs covered (1101 via SR.1.1, 2101 via SR.1.3)
-    assert await frame.locator("#cov-headline").inner_text() == "2 of 6 needs have a requirement"
-    assert "2 of 6 needs have a requirement" in await frame.locator('[data-stage="needs"]').inner_text()
+    # 3 of 5 user needs have no requirement. UN.1.1 is split up, and its part counts through it. SR.1.2 comes from no need.
+    assert "3 missing" in await frame.locator('[data-stage="requirements"]').inner_text()
+    steps = await frame.locator("#next-list li").all_inner_texts()
+    assert len(steps) == 3 and steps[0].startswith("Link SR.1.2") and "3 user needs still have none." in steps[1]
 
-    # 2. Missing items: 4 uncovered needs, 1 unlinked requirement (SR.1.2), 1 wording failure (SR.1.1)
-    assert await frame.locator("#cnt-uncovered").inner_text() == "4 missing"
-    assert await frame.locator("#cnt-unlinked").inner_text() == "1 missing"
-    assert await frame.locator("#cnt-wording").inner_text() == "1 to fix"
-    assert "SR.1.2" in await frame.locator("#list-unlinked").inner_text()
-    wording_text = await frame.locator("#list-wording").inner_text()
-    assert "SR.1.1" in wording_text and "should" in wording_text and "SR.1.2" not in wording_text and "SR.1.3" not in wording_text
-
-    # The document filter narrows the requirements, but a need covered in another document stays covered
+    # The wording of SR.1.1 has a "should" in it. A new item in Innoslate shows up after a reload.
+    await frame.locator("[data-page=requirements]").click()
+    await frame.get_by_role("button", name="Wording to fix (1)").click()
+    text = await frame.locator("#view .rows").inner_text()
+    assert "SR.1.1" in text and "should" in text and "SR.1.2" not in text and "SR.1.3" not in text
     with fake.store.lock:
-        fake.store.E[1003] = _ent(1003, "Artifact", "SR.2", "Second document", "", [], by="student")
+        fake.store.E[1003] = _ent(1003, "Artifact", "SR.2", "Second document", "", [22], by="student")
         fake.store.changes.insert(0, {"id": 1003, "username": "student", "date": 9_999_999_999_999, "type": "CREATE"})
+    await frame.locator("[data-page=overview]").click()
     await frame.locator("#reload").click()
-    await frame.locator("#f-sr option[value='1003']").wait_for(state="attached")
-    await frame.locator("#f-sr").select_option("1003")
-    assert "No requirements yet" in await frame.locator('[data-stage="requirements"]').inner_text()
-    assert await frame.locator("#cov-headline").inner_text() == "2 of 6 needs have a requirement"
-    await frame.locator("#f-sr").select_option("all")
+    await expect(frame.locator("#reload")).to_be_enabled()
+    await frame.locator("[data-page=documents]").click()
+    await expect(frame.locator("#view")).to_contain_text("SR.2 Second document")
     fake.store.gets.clear()
 
-    # 3. Switching to Write requirements from a next-step item opens the right need without re-reading the project
-    await frame.locator("#next-list button", has_text="Write requirement").first.click()
+    # Going to the writing page does not read the project again
+    await frame.locator("[data-page=needs]").click()
+    await frame.get_by_role("button", name="Write several at once").click()
     write_frame = innoslate.frame_locator("iframe[title='Write requirements']")
     await write_frame.locator("#work").wait_for()
-    assert await write_frame.locator("#reqs select[id^=n-]").first.input_value() == "1102"
     assert full_reads(fake.store) == 0, "switching pages must reuse the cached project"
 
     # Switch back to Project overview via top bar switcher (still only 1 full read)
@@ -292,8 +288,9 @@ async def test_overview_counts_missing_and_navigation(fake, innoslate):
     await ov_frame.locator("#work").wait_for()
     assert full_reads(fake.store) == 0
 
-    # Opening an Innoslate document from next steps navigates Innoslate to that document
-    await ov_frame.locator("#next-list button", has_text="Open SR.1 in Innoslate").first.click()
+    # Opening a document goes to that document in Innoslate
+    await ov_frame.locator("[data-page=documents]").click()
+    await ov_frame.get_by_role("button", name="Open SR.1 ").and_(ov_frame.locator(".plain")).first.click()
     await innoslate.wait_for_url("**/documents/1002")
     assert not fake.store.posts, "overview must be strictly read-only"
     assert not innoslate.errors
@@ -342,12 +339,12 @@ async def test_overview_large_project_long_text_and_narrow_window(fake, innoslat
 
     await innoslate.set_viewport_size({"width": 390, "height": 844})
     frame, inner = await open_overview(innoslate)
-    assert await frame.locator("#cov-headline").inner_text() == "150 of 200 needs have a requirement"
-    assert await frame.locator("#cnt-uncovered").inner_text() == "50 missing"
-    assert await frame.locator("#cnt-unlinked").inner_text() == "10 missing"
-    assert await frame.locator("#cnt-wording").inner_text() == "25 to fix"
-    # Verify pagination caps initial DOM size and narrow viewport has no horizontal overflow
-    assert await frame.locator("#list-coverage .row").count() == 50
+    assert "50 missing" in await frame.locator('[data-stage="requirements"]').inner_text()
+    assert await frame.locator("#next-list li").count() == 3
+    # A long list starts with 50 rows, and nothing is wider than a phone
+    await inner.evaluate("document.querySelector('[data-page=needs]').click()")
+    await frame.get_by_role("button", name="No stakeholder requirement (50)").wait_for()
+    assert await frame.locator("#view article").count() == 50
     overflow = await inner.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     assert overflow <= 1, f"Horizontal overflow on narrow viewport: {overflow}px"
     assert not fake.store.posts and not innoslate.errors

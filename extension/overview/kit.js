@@ -157,13 +157,19 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
   const fields = props.map(x => field(FIELD_WORDS[x.p.name] ?? x.p.name, x.input));
   drawLinks(); drawRest();
   body.append(
-    ...(docPick ? [field('Goes into', docPick)] : []),
-    linkBox,
+    ...(docPick && docs.length > 1 ? [field('Goes into', docPick)] : []),
     ...(K.nameExample ? [nameField, textField] : [textField, nameField]),
+    linkBox,
     ...(type ? [field(K.labelTitle ?? 'Type', type)] : []),
     ...fields,
-    el('details', {}, el('summary', { textContent: 'More' }), field('Number', number), ...more.map(x => field(x.p.name, x.input)), el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox)),
+    el('details', {}, el('summary', { textContent: 'More' }), ...(docPick && docs.length < 2 ? [field('Goes into', docPick)] : []), field('Number', number), ...more.map(x => field(x.p.name, x.input)), el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox)),
   );
+  /* What answers this item, and the ways to add the next one. */
+  if (item && window.Chain.rank(kind) >= 0) {
+    const next = window.Chain.CHAIN.filter(k => window.Chain.linkFor(k, kind)), then = fn => () => { if (dirty) keep(false); else d.close(); if (!d.open) fn(app.ctx.g.byId.get(item.id) ?? item); };
+    const step = kind === 'functions' ? el('button', { type: 'button', textContent: 'Add step inside', onclick: then(e => form(app, { kind, links: [{ rel: S.relation('decomposes').id, to: e.id }], preset: { number: e.number ? `${e.number}.${g.children(e).length + 1}` : '' } })) }) : null;
+    if (next.length || step) body.append(el('div', { className: 'answers' }, el('span', { className: 'flabel', textContent: 'Answered by' }), refs(app, '', g.follows(item)) ?? el('p', { className: 'small quiet', textContent: 'Nothing yet.' }), el('div', {}, ...next.map(k => el('button', { type: 'button', textContent: `Add ${KINDS[k].one}`, onclick: then(e => app.create(k, [e])) })), step)));
+  }
   if (item && !Draft.isNew(item.id)) { const box = app.kit.commentsBox(app, item); body.append(box); if (focus === 'comments') requestAnimationFrame(() => { box.scrollIntoView({ block: 'start' }); box.querySelector('textarea').focus({ preventScroll: true }); }); }
 
   const discard = el('div', { className: 'discard', hidden: true }, el('span', { textContent: 'Throw away what you typed here?' }), el('button', { type: 'button', textContent: 'Throw away', onclick: () => d.close() }), plainBtn('Keep writing', () => { discard.hidden = true; }));
@@ -299,7 +305,7 @@ function pageHead(name, what, ...actions) {
 function refs(app, word, list, none) {
   if (!list.length) return none ? el('p', { className: 'small warn', textContent: none }) : null;
   const shown = list.slice(0, 6);
-  return el('p', { className: 'small refs' }, el('span', { className: 'quiet', textContent: word + ' ' }), ...shown.flatMap((e, i) => [i ? ', ' : null, el('button', { type: 'button', className: 'ref', title: textOf(e) || e.name, textContent: short(e), onclick: () => app.edit(e) })]), list.length > 6 ? ` and ${list.length - 6} more` : null);
+  return el('p', { className: 'small refs' }, word ? el('span', { className: 'quiet', textContent: word + ' ' }) : null, ...shown.flatMap((e, i) => [i ? ', ' : null, el('button', { type: 'button', className: 'ref', title: textOf(e) || e.name, textContent: short(e), onclick: () => app.edit(e) })]), list.length > 6 ? ` and ${list.length - 6} more` : null);
 }
 
 /* A file made in the page. Excel runs a cell that starts with = + - or @ as a formula, so those get a quote in front. */

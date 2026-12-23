@@ -228,7 +228,7 @@ async def test_every_page_fits_and_opens_fast(pages):  # noqa: F811
 
 async def test_an_empty_project_teaches_the_path(pages):  # noqa: F811
     page, f, js = await pages(samples.empty, "overview")
-    await expect(f.locator("#widgets")).to_contain_text("This project is empty. Start with one user need.")
+    await expect(f.locator("#view")).to_contain_text("This project is empty. Start with one user need.")
     await expect(f.locator(".path li")).to_have_count(8)
     # every link the pages offer is one Innoslate's schema has
     assert await js.evaluate("""connector.model().then(({ schema: S }) => Chain.LINKS.filter(([a, b, r]) =>

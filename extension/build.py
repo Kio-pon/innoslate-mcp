@@ -43,7 +43,7 @@ def build(out: Path = HERE / "dist", for_tests: bool = False) -> Path:
     overview_html = (HERE / "overview.html").read_text(encoding="utf-8")
     overview_parts = [
         (HERE / "overview" / name).read_text(encoding="utf-8")
-        for name in ("ui.js", "model.js", "chain.js", "graph.js", "draft.js", "kit.js", "stages.js", "widgets.js", *PAGES, "main.js")
+        for name in ("ui.js", "chain.js", "graph.js", "draft.js", "kit.js", *PAGES, "main.js")
     ]
     (out / "overview.html").write_text(overview_html, encoding="utf-8")
     for f in ("overview.css", "project.css", "decide.css"):

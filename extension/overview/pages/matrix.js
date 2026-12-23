@@ -74,7 +74,7 @@ function matrix(host, app, params) {
     wide.replaceChildren(head, ...out);
     box.setAttribute('aria-activedescendant', `x${ar}-${ac}`);
   }
-  const tell = () => { const e = rows[st.at[0]], t = cols[st.at[1]]; if (!e || !t || !st.used) return void say.replaceChildren('Point at a square to see what it joins.'); const on = between(e, t).length; say.replaceChildren(el('b', { textContent: title(e) }), ` ${on ? reads.toLowerCase() : 'is not linked to'} `, el('b', { textContent: title(t) }), on ? '. Press to remove the link.' : '. Press to link them.'); };
+  const tell = () => { const e = rows[st.at[0]], t = cols[st.at[1]]; if (!e || !t || !st.used) return void say.replaceChildren('Pick a square to see what it joins.'); const on = between(e, t).length; say.replaceChildren(el('b', { textContent: title(e) }), ` ${on ? reads.toLowerCase() : 'is not linked to'} `, el('b', { textContent: title(t) }), on ? '. Press to remove the link.' : '. Press to link them.'); };
   function size() {
     side = box.clientWidth < 620 ? 128 : SIDE;
     const some = rows.length && cols.length; box.hidden = say.hidden = !some; none.hidden = !!some; if (!some) return;
@@ -103,7 +103,7 @@ function matrix(host, app, params) {
   box.onpointermove = ev => { if (ev.pointerType !== 'mouse' || (ev.clientX === mx && ev.clientY === my)) return; const first = mx === null && st.focused; mx = ev.clientX; my = ev.clientY; if (first) return; const p = cellOf(ev); if (p && (p[0] !== st.at[0] || p[1] !== st.at[1])) { st.at = p; st.used = true; mark(); tell(); } };
   /* The cross of the current row and column, without drawing the squares again under the pointer. */
   function mark() { for (const n of wide.querySelectorAll('.at, .here')) n.classList.remove('at', 'here'); const [r, c] = st.at, here = document.getElementById(`x${r}-${c}`); here?.classList.add('here'); here?.parentNode.classList.add('at'); for (const n of wide.querySelectorAll(`[aria-colindex="${c + 2}"]`)) n.classList.add('at'); box.setAttribute('aria-activedescendant', `x${r}-${c}`); }
-  box.onclick = ev => { const p = cellOf(ev); if (p) { st.at = p; press(); } };
+  box.onclick = ev => { const p = cellOf(ev); if (!p) return; const same = st.used && p[0] === st.at[0] && p[1] === st.at[1]; st.at = p; if (ev.pointerType === 'touch' && !same) { st.used = true; mark(); tell(); } else press(); };
   box.onkeydown = ev => {
     if (ev.target !== box) return;
     const [r, c] = st.at, page = Math.max(1, Math.floor((box.clientHeight - HEAD) / H) - 1);

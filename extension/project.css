@@ -10,7 +10,6 @@ button.skip-link:not(:focus-visible) { min-height: 0; }
 #page { min-width: 0; padding-block-end: 40px; }
 .has-bar #page { padding-block-end: 120px; }
 .shell header { max-width: 1240px; margin: 0; }
-.shell #ov { max-width: 1240px; margin: 0; }
 #view { max-width: 1240px; padding: 0 28px 40px; display: grid; gap: 20px; }
 #view[hidden] { display: none; }
 #view:focus { outline: none; }
@@ -161,6 +160,8 @@ button.card:active { transform: none; }
 @media (max-width: 760px) {
   .track { grid-template-columns: repeat(8, minmax(0, 1fr)); row-gap: 8px; } .track-need { grid-column: 1 / -1; } .track.heads { display: none; }
   .canvas { gap: 48px; padding-inline: 16px; } .col { width: 200px; }
+  .map-tools { display: grid; grid-template-columns: 1fr auto auto; } .map-tools .map-pick { max-width: none; } .map-tools #to-stop { grid-column: 1 / -1; }
+  .map { mask-image: linear-gradient(90deg, #000 calc(100% - 36px), #0004); }
 }
 
 /* ---------- traceability matrix ---------- */
@@ -225,4 +226,5 @@ button.card:active { transform: none; }
 .know { margin: 0; display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 3fr); gap: 14px 24px; }
 .know dt { font-weight: 600; } .know dd { margin: 0; max-width: 72ch; }
 @media (max-width: 760px) { .path li, .know { grid-template-columns: minmax(0, 1fr); } .know { gap: 2px; } .know dd { margin-bottom: 12px; } }
+.answers { display: grid; gap: 6px; } .answers > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .sheet-head > div { min-width: 0; } .sheet-head > button { flex: none; }

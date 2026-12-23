@@ -26,14 +26,6 @@ function plainBtn(text, onclick, ariaLabel) {
   });
 }
 
-function docLabel(number, name) { return name ? `${number} ${name}` : number; }
-
-function emptyNote(text, tone = 'quiet', actionLabel, onAction) {
-  return el('div', { className: 'empty-note' },
-    el('p', { className: 'small ' + tone, textContent: text }),
-    actionLabel && onAction ? plainBtn(actionLabel, onAction) : null);
-}
-
 // Renders large lists in batches so 1,000+ requirements open instantly without stalling the tab.
 function renderPaged(container, items, emptyNode, buildRow, { pageSize = 50, onAnnounce } = {}) {
   if (!items.length) { container.replaceChildren(emptyNode); return; }
@@ -63,5 +55,5 @@ function renderPaged(container, items, emptyNode, buildRow, { pageSize = 50, onA
   appendBatch(pageSize, false);
 }
 
-window.OverviewUI = { $, el, plainBtn, fmtNum, count, docLabel, emptyNote, renderPaged };
+window.OverviewUI = { $, el, plainBtn, fmtNum, count, renderPaged };
 })();

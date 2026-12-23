@@ -506,7 +506,6 @@ window.connector = {
   },
   project: async ({ fresh } = {}) => view(await current(fresh)),
   cachedView: () => (known?.home === at?.home ? view(known) : null),
-  viewOf: items => viewOf({ ...known, items }),
   /* Everything in the project: { project, items, comments, schema }. The same object is returned until something changes. */
   async model({ fresh } = {}) { const k = await current(fresh); return { key: k, home: at.home, project: k.project, items: k.items, comments: k.comments ?? [], schema: schemaOf(k.schema) }; },
   plain,

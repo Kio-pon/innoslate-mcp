@@ -16,29 +16,22 @@ const DIAGRAM = { functions: 'action', parts: 'asset' };
 function row(app, kind, e, depth, errors) {
   const { g } = app.ctx, name = ownName(e), text = textOf(e), next = NEXT[kind], isTest = kind === 'tests' || kind === 'validation';
   const missing = next && g.leaves([e]).length && !g.reaches(e, g.NEXT[kind] ?? [next]);
+  const leaf = g.leaves([e]).length, want = missing ? next : leaf && (kind === 'requirements' || kind === 'system') && !g.reaches(e, g.CHECKED) ? 'checks' : leaf && kind === 'needs' && !g.reaches(e, ['validation']) ? 'validation' : null;
   const box = el('article', { className: 'row' + (depth ? ' child' : ''), attrs: { 'data-id': String(e.id) } },
     el('div', { className: 'row-top' },
       el('div', { className: 'row-id' }, el('button', { type: 'button', className: 'open', onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }, el('span', { className: 'num', textContent: e.number || 'No number' }), KINDS[kind].nameExample || name ? ' ' + e.name : ''), isTest ? statusText(g.status(e)) : null, mark(e)),
       el('div', { className: 'row-actions' },
         isTest ? plainBtn('Record result', () => app.record(e), `Record the result of ${title(e)}`) : null,
-        next ? plainBtn(`Add ${KINDS[next].one}`, () => app.create(next, [e]), `Add a ${KINDS[next].one} for ${short(e)}`) : null,
-        kind === 'needs' ? plainBtn('Ask the user', () => app.create('validation', [e]), `Add a validation for ${short(e)}`) : null,
-        kind === 'requirements' || kind === 'system' ? plainBtn('Add check', () => app.create('checks', [e]), `Add a check for ${short(e)}`) : null,
-        kind === 'functions' ? plainBtn('Add step', () => step(app, e), `Add a step inside ${title(e)}`) : null,
+        want ? plainBtn(`Add ${KINDS[want].one}`, () => app.create(want, [e]), `Add a ${KINDS[want].one} for ${short(e)}`) : null,
         DIAGRAM[kind] && !window.Draft.isNew(e.id) && g.children(e).length ? plainBtn('Diagram', () => app.screen(`diagrams/${DIAGRAM[kind]}/${e.id}`), `Open the diagram of ${title(e)} in Innoslate`) : null,
-        rank(kind) < 0 ? null : plainBtn('Story', () => app.go('story', { item: e.id }), `Show the story of ${title(e)}`))),
+        rank(kind) < 0 ? null : plainBtn('Story', () => app.go('story', { item: e.id }), `Show the story of ${title(e)}`),
+        plainBtn('Edit', () => app.edit(e), `Edit ${title(e)}`))),
     text && text !== e.name ? el('p', { className: 'row-text', dir: 'auto', textContent: text }) : null,
     ...(rank(kind) < 0 ? linkGroups(kind).map(x => refs(app, x.word, linked(app, e, x))) : []),
     refs(app, 'From', g.comesFrom(e), before(kind).length && alone(g, e) ? `Not linked to ${andList(before(kind).map(k => KINDS[k].many)).replace(' and ', ' or ')} yet` : ''),
     refs(app, 'Then', g.follows(e), missing ? `No ${kind === 'system' ? 'function or part' : KINDS[next].one} yet` : ''));
   if (errors?.length) box.append(el('ul', { className: 'issues' }, ...errors.map(f => el('li', { className: 'bad', textContent: 'Fix: ' + f.text }))));
   return box;
-}
-
-/* A step inside a function. Innoslate draws the action diagram from these, in order of when they were added. */
-function step(app, parent) {
-  const { S } = app.ctx, n = app.ctx.g.children(parent).length + 1;
-  window.Kit.form(app, { kind: 'functions', links: [{ rel: S.relation('decomposes').id, to: parent.id }], preset: { number: parent.number ? `${parent.number}.${n}` : '' } });
 }
 
 function stage(kind) {

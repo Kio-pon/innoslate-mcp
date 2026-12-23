@@ -1,17 +1,15 @@
 // Opens the project, draws the list of pages and the bar with unsaved changes, and shows one page at a time.
 (() => {
 const { $, el, plainBtn, count } = window.OverviewUI;
-const { computeWording, analyzeProject } = window.OverviewModel;
 const { CHAIN, KINDS, sayStep } = window.Chain;
-const WIDGETS = window.OverviewWidgets, VIEWS = window.Views = window.Views ?? {};
+const VIEWS = window.Views = window.Views ?? {};
 
-let home = '', wordingMap = new Map(), wordingFor = null, view = 'overview', params = {};
-const scope = { unDoc: 'all', srDoc: 'all' };
+let home = '', view = 'overview', params = {};
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const idOf = v => /^new:/.test(v) ? v : Number(v);   // from the value of a select
 const announce = msg => { $('ov-status').textContent = msg; };
 
-/* What every page gets. ctx: { base: items as saved, items: with the unsaved changes, g: graph, S: schema, comments, project, P: documents } */
+/* What every page gets. ctx: { base: items as saved, items: with the unsaved changes, g: graph, S: schema, comments, project } */
 const app = {
   ctx: null, state: {}, kit: window.Kit, announce,
   go(to, p = {}) { view = to; params = p; const q = new URLSearchParams(location.search); for (const k of ['view', 'item', 'filter']) q.delete(k); if (to !== 'overview') q.set('view', to); for (const [k, v] of Object.entries(p)) if (v != null) q.set(k, v); history.pushState({ view, params }, '', `?${q}${location.hash}`); show(true); },
@@ -43,41 +41,12 @@ const app = {
   jumpTo(id) { $(id)?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }); },
   // used by the overview
   openWrite(p = {}) { connector.switchTo('page.html', p); },
-  openDoc: id => connector.leave(`${home}/documents/${id}`),
-  writeForNeed(need) { app.openWrite({ action: 'addreq', undoc: need.docId, srdoc: scope.srDoc !== 'all' ? scope.srDoc : (app.ctx.P.requirements.docs.at(-1)?.id ?? 'new'), need: String(need.id) }); },
+  load: fresh => load(fresh),
 };
 
 function rebuild() {
   const m = app.model, items = Draft.apply(m.items);
-  app.ctx = { base: m.items, items, S: m.schema, comments: m.comments, project: m.project, home, g: window.Graph.build(items, m.schema), P: connector.viewOf(items) };
-}
-
-/* ---------- the overview, made of widgets ---------- */
-function renderScope(P) {
-  const several = P.needs.docs.length > 1 || P.requirements.docs.length > 1;
-  $('scope').hidden = !several;
-  if (!several) { scope.unDoc = scope.srDoc = 'all'; return; }
-  const fill = (sel, docs, val) => {
-    sel.replaceChildren(new Option('All documents', 'all'), ...docs.map(d => new Option(`${d.number}  ${d.name}`, String(d.id))));
-    sel.value = [...sel.options].some(o => o.value === String(val)) ? String(val) : 'all';
-    return sel.value;
-  };
-  scope.unDoc = fill($('f-un'), P.needs.docs, scope.unDoc);
-  scope.srDoc = fill($('f-sr'), P.requirements.docs, scope.srDoc);
-}
-async function overview(entering) {
-  const { P, g } = app.ctx, first = !CHAIN.some(k => g.lists[k].length);
-  if (first) { $('scope').hidden = true; $('widgets').replaceChildren(...VIEWS.guide.first(app)); return; }
-  if (wordingFor !== app.ctx) { const at = app.ctx; wordingMap = await computeWording(P, f => connector.check(f)); if (at !== app.ctx) return; wordingFor = at; }
-  renderScope(P);
-  const ctx = { ...analyzeProject(P, wordingMap, scope), g }, mount = $('widgets');
-  mount.classList.toggle('enter', entering);
-  mount.replaceChildren(...WIDGETS.map((w, i) => {
-    const section = el('section', { attrs: { 'data-widget': w.id } });
-    section.style.setProperty('--i', String(Math.min(i, 3)));
-    w.render(section, ctx, app);
-    return section;
-  }));
+  app.ctx = { base: m.items, items, S: m.schema, comments: m.comments, project: m.project, home, g: window.Graph.build(items, m.schema) };
 }
 
 /* ---------- the list of pages ---------- */
@@ -107,13 +76,11 @@ function bar() {
     Draft.canUndo() ? el('button', { type: 'button', textContent: 'Undo last', onclick: () => { Draft.undo(); app.refresh(); announce('Undone.'); } }) : null, el('button', { type: 'button', className: 'main', id: 'save', textContent: 'Preview and save', onclick: app.save }));
 }
 
-async function show(entering) {
+function show(entering) {
   const page = VIEWS[view] ? view : 'overview', main = $('view'), y = scrollY;
   pages(); bar();
-  $('ov').hidden = $('ov-head').hidden = page !== 'overview'; main.hidden = page === 'overview';
-  if (page === 'overview') await overview(entering);
-  else { const keep = document.activeElement?.closest?.('#view') ? document.activeElement.id : ''; main.replaceChildren(); main.dataset.view = page; VIEWS[page](main, app, params); if (keep) $(keep)?.focus(); }
-  if (entering) { scrollTo(0, 0); (page === 'overview' ? $('title') : main.querySelector('h1'))?.focus({ preventScroll: true }); } else scrollTo(0, y);
+  const keep = document.activeElement?.closest?.('#view') ? document.activeElement.id : ''; main.replaceChildren(); main.dataset.view = page; VIEWS[page](main, app, params); if (keep) $(keep)?.focus();
+  if (entering) { scrollTo(0, 0); main.querySelector('h1')?.focus({ preventScroll: true }); } else scrollTo(0, y);
 }
 
 function connect(msg, cls = '') { $('work').hidden = $('menu').hidden = $('find').hidden = true; $('connect').hidden = false; $('cmsg').textContent = msg; $('cmsg').className = cls; $('retry').hidden = false; }
@@ -125,20 +92,16 @@ async function load(fresh) {
     if (first || fresh) Draft.rebase(app.model.items);
     rebuild();
     $('connect').hidden = true; $('work').hidden = $('menu').hidden = $('find').hidden = false;
-    $('proj').textContent = app.ctx.project;
     if (first) $('find').append(window.Kit.picker({ label: 'Find anything in the project', hint: 'Find an item', items: () => app.ctx.items, onPick: e => app.edit(e) }));
-    await show(first);
+    show(first);
     if (fresh) announce('Project reloaded.');
   } catch (e) { if (!e.reconnect && app.ctx) console.error(e); connect(e.message, 'bad'); }
 }
 
 $('back').onclick = () => connector.leave(null);
 $('menu').onclick = () => menu(!$('pages').classList.contains('open'));
-$('skip').onclick = () => ($('view').hidden ? $('ov') : $('view')).focus();
+$('skip').onclick = () => $('view').focus();
 $('retry').onclick = () => { $('retry').hidden = true; $('cmsg').className = ''; $('cmsg').textContent = 'Reading your project.'; load(false); };
-$('reload').onclick = async ev => { ev.target.disabled = true; await load(true); ev.target.disabled = false; };
-$('f-un').onchange = ev => { scope.unDoc = ev.target.value; overview(false); announce('Updated user needs document filter.'); };
-$('f-sr').onchange = ev => { scope.srDoc = ev.target.value; overview(false); announce('Updated requirements document filter.'); };
 addEventListener('popstate', ev => { view = ev.state?.view ?? 'overview'; params = ev.state?.params ?? {}; if (app.ctx) show(true); });
 addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); $('find').querySelector('input')?.focus(); } });
 load(false);
