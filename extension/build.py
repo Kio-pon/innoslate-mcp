@@ -16,6 +16,9 @@ sys.path.insert(0, str(SRC))
 from innoslate_mcp.lint import RULES, UNIT  # noqa: E402
 
 
+PAGES = sorted(f"pages/{p.name}" for p in (HERE / "overview" / "pages").glob("*.js"))
+
+
 def build(out: Path = HERE / "dist", for_tests: bool = False) -> Path:
     page = (SRC / "innoslate_mcp" / "demo" / "page.html").read_text(encoding="utf-8")
     css = re.search(r"<style[^>]*>(.*?)</style>", page, re.S)
@@ -40,10 +43,11 @@ def build(out: Path = HERE / "dist", for_tests: bool = False) -> Path:
     overview_html = (HERE / "overview.html").read_text(encoding="utf-8")
     overview_parts = [
         (HERE / "overview" / name).read_text(encoding="utf-8")
-        for name in ("ui.js", "model.js", "stages.js", "widgets.js", "main.js")
+        for name in ("ui.js", "model.js", "chain.js", "graph.js", "draft.js", "kit.js", "stages.js", "widgets.js", *PAGES, "main.js")
     ]
     (out / "overview.html").write_text(overview_html, encoding="utf-8")
-    (out / "overview.css").write_text((HERE / "overview.css").read_text(encoding="utf-8"), encoding="utf-8")
+    for f in ("overview.css", "project.css", "decide.css"):
+        shutil.copyfile(HERE / f, out / f)
     (out / "overview.js").write_text("\n".join([rules_js, connector_js, *overview_parts, nav_js]), encoding="utf-8")
 
     for f in ("background.js", "launcher.js", "icon.png"):

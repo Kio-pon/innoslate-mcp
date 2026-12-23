@@ -59,7 +59,8 @@ function schemaOf(raw) {
   const classes = new Map(classesList.map(c => [c.id, c]));
   const classByName = new Map(classesList.map(c => [norm(c.name), c]));
   const relByName = new Map(relsList.map(r => [norm(r.name), r]));
-  const idOf = v => v?.id ?? v;
+  const relsById = new Map(relsList.map(r => [r.id, r]));
+  const idOf = v => v?.id ?? v, parentOf = c => c.parent?.id ?? c.parent ?? c.parentId ?? c.superClassId;
   const relByInv = new Map();
   for (const r of relsList) { const inv = idOf(r.inverseId ?? r.inverse); if (inv != null) relByInv.set(inv, r.id); }
   const famCache = new Map();
@@ -67,7 +68,7 @@ function schemaOf(raw) {
     let f = famCache.get(id);
     if (f) return f;
     f = [];
-    for (let c = classes.get(id); c && !f.includes(c.id); c = classes.get(c.parent?.id ?? c.parent ?? c.parentId ?? c.superClassId)) f.push(c.id);
+    for (let c = classes.get(id); c && !f.includes(c.id); c = classes.get(parentOf(c))) f.push(c.id);
     famCache.set(id, f);
     return f;
   };
@@ -92,6 +93,28 @@ function schemaOf(raw) {
     label: (name, id) => { const n = norm(name); return labelsList.find(l => norm(l.name) === n && fits(l, id))?.id; },
     labels: id => labelsList.filter(l => fits(l, id)).map(l => l.name).sort(),
     property: (name, id) => { const n = norm(name), f = family(id); return propsList.find(p => norm(p.name) === n && f.includes(p.classId))?.id; },
+    propertyById: id => propsList.find(p => String(p.id) === String(id)),
+    propertyName: id => s.propertyById(id)?.name,
+    family,
+    className: id => classes.get(id)?.name ?? '',
+    classes: classesList.filter(c => !c.isHidden && !c.isAbstract),
+    roots: classesList.filter(c => !classes.has(parentOf(c))),
+    labelNames: new Map(labelsList.map(l => [l.id, l.name])),
+    relationName: id => relsById.get(id)?.name ?? '',
+    back: id => idOf(relsById.get(id)?.inverseId ?? relsById.get(id)?.inverse) ?? relByInv.get(id),
+    /* Every property of a class, the ones it inherits included, except those Innoslate fills in itself. */
+    properties: id => propsList.filter(p => family(id).includes(p.classId) && !p.isHidden && !/^QUALITY/.test(p.type)).sort((a, b) => family(id).indexOf(b.classId) - family(id).indexOf(a.classId) || a.order - b.order),
+    relationsFrom(from) {
+      const out = new Set(family(from).flatMap(f => (classes.get(f)?.localTargetRelations ?? []).map(r => r.targetRelationId)));
+      return relsList.filter(r => !out.size || out.has(r.id)).sort((a, b) => a.name.localeCompare(b.name));
+    },
+    /* The links Innoslate's own rules offer from one class to another. Its save accepts any link, so this is the only check. */
+    allowed(from, to) {
+      const out = new Set(), targetsOf = family(to);
+      let known = false;
+      for (const f of family(from)) for (const r of classes.get(f)?.localTargetRelations ?? []) { known = true; if (targetsOf.includes(r.targetClassId)) out.add(r.targetRelationId); }
+      return known ? [...out].filter(id => relsById.has(id)) : null;   // null: this project does not say
+    },
   };
   schemaCache.set(raw, s);
   return s;
@@ -142,76 +165,52 @@ function nextIndex(number, numbers) {
   }
   return max + 1;
 }
+/* What is kept of an item. Everything else is fetched again right before a save. */
+const slim = e => ({ id: e.id, classId: e.classId, number: e.number ?? '', name: e.name ?? '', html: e.description ?? '', labelIds: e.labelIds ?? [], attrs: e.attrs ?? {},
+  rels: (e.rels ?? []).map(r => ({ relationId: r.relationId, targetId: r.targetId })), created: e.created, modified: e.modified, modifiedBy: e.modifiedBy, version: e.version });
+const FIRST = ['Artifact', 'Statement', 'Action', 'Asset'];   // nearly every project has these, so their first page is asked for together with the schema
+const classQuery = name => /\W/.test(name) ? `class:"${name}"` : `class:${name}`;
+
 async function read() {
-  // Wave 1: fetch schema, project info, class counts, and first page (500) of Artifacts/Statements/Requirements all in parallel.
-  // Wave 2 (only if any class exceeds 500 items): fetch all remaining 500-item pages in parallel using counts.
-  const [schema, info, counts, art0, stmt0, req0, log] = await Promise.all([
-    get(`${at.papi}/schema`), get(at.papi),
-    get(`${at.papi}/entities/counts?class=true&label=false`).catch(() => null),
-    searchPage('class:Artifact', 0), searchPage('class:Statement', 0), searchPage('class:Requirement', 0), changes(100),
+  const [schema, info, counts, log, notes, ...first] = await Promise.all([
+    get(`${at.papi}/schema`), get(at.papi), get(`${at.papi}/entities/counts?class=true&label=false`).catch(() => null), changes(100), comments(),
+    ...FIRST.map(n => searchPage(classQuery(n), 0)),
   ]);
-  const s = schemaOf(schema);
-  const hint = cls => { try { const n = Number(counts?.[String(s.classId(cls))]); return Number.isFinite(n) ? n : null; } catch { return null; } };
+  const s = schemaOf(schema), early = new Map(FIRST.map((n, i) => [n, first[i]]));
+  // A search for a class also finds its subclasses in Innoslate 4.15. The subclasses are searched too when an older server leaves them out.
+  const countOf = root => counts ? Object.entries(counts).reduce((n, [id, c]) => n + (s.family(Number(id)).includes(root.id) ? Number(c) : 0), 0) : null;
   // Search may lag behind a save, so anything changed in the last ten minutes is also read directly.
   const recent = (log ?? []).filter(c => c.date > Date.now() - 600000), gone = new Set(recent.filter(c => c.type === 'DELETE').map(c => c.id));
-  const [direct, ...lists] = await Promise.all([
-    getMany(recent.map(c => c.id)),
-    finishSearch('class:Artifact', art0, hint('Artifact')),
-    finishSearch('class:Statement', stmt0, hint('Statement')),
-    finishSearch('class:Requirement', req0, hint('Requirement')),
-  ]);
-  const latest = list => list.filter(e => !direct.has(e.id) && !(gone.has(e.id)));
-  const [artifacts, statements, requirements] = lists.map(latest), artifactClass = s.classId('Artifact');
-  for (const e of direct.values()) (e.classId === artifactClass ? artifacts : statements).push(e);
-  const found = artifacts.filter(a => /^(SR|UN)\.\d+$/.test(a.number ?? '')).sort(byNumber);
+  const whole = async c => { const n = countOf(c); return n === 0 && !early.has(c.name) ? [] : finishSearch(classQuery(c.name), early.get(c.name) ?? await searchPage(classQuery(c.name), 0), n); };
+  const [direct, ...lists] = await Promise.all([getMany(recent.map(c => c.id)), ...s.roots.map(whole)]);
   const pool = new Map();
-  for (const list of [artifacts, statements, requirements]) {
-    for (let i = 0; i < list.length; i++) {
-      const e = list[i];
-      if (e && e.id != null && (e.projectId == null || e.projectId === at.pid)) pool.set(e.id, e);
-    }
-  }
-  const missingArts = found.filter(a => !Array.isArray(a.rels)).map(a => a.id);
-  if (missingArts.length) for (const [id, e] of await getMany(missingArts)) pool.set(id, e);
+  const keep = e => { if (e?.id != null && !gone.has(e.id) && (e.projectId == null || e.projectId === at.pid)) pool.set(e.id, slim(e)); };
+  for (const list of lists) list.forEach(keep);
+  const missed = s.classes.filter(c => !s.roots.includes(c) && Number(counts?.[c.id]) > 0 && ![...pool.values()].some(e => e.classId === c.id));
+  for (const list of await Promise.all(missed.map(c => finishSearch(classQuery(c.name), [], null)))) list.forEach(keep);
+  for (const e of direct.values()) keep(e);
+  return { schema, project: info.name || at.org + ' ' + at.pid, items: [...pool.values()], comments: notes };
+}
+async function comments() {
+  const [r] = await send([{ url: `${at.papi}/comments` }]);
+  try { const list = JSON.parse(r.text); return r.status === 200 && Array.isArray(list) ? list.map(c => ({ id: c.id, entityId: c.entityId, resolved: !!c.resolved, by: c.createdBy, date: c.created, text: plain(c.description) })) : []; } catch { return []; }
+}
 
+/* What the "Write requirements" page needs: the user needs documents and the requirements documents with what is in them. */
+function viewOf({ schema, project, items }) {
+  const s = schemaOf(schema), pool = new Map(items.map(e => [e.id, e])), artifact = s.classId('Artifact');
   const sourceOf = s.relation('source of').id, child = s.relation('decomposed by').id, traced = s.relation('traced from').id;
-  const states = found.map(a => {
-    const doc = pool.get(a.id) ?? a;
-    return { a, seen: new Set([doc.id]), frontier: targets(doc, sourceOf), items: [] };
+  const docs = items.filter(a => a.classId === artifact && /^(SR|UN)\.\d+$/.test(a.number)).map(a => {
+    const seen = new Set([a.id]), inside = [], queue = targets(a, sourceOf);
+    for (let i = 0; i < queue.length; i++) {
+      const e = !seen.has(queue[i]) && pool.get(queue[i]);
+      seen.add(queue[i]);
+      if (e) { inside.push(e); queue.push(...targets(e, child)); }
+    }
+    return { id: a.id, number: a.number, name: a.name, items: inside.sort(byNumber).map(e => ({ id: e.id, number: e.number, name: e.name, text: plain(e.html) || e.name, from: targets(e, traced) })) };
   });
-  for (;;) {
-    const missing = [];
-    for (const st of states) {
-      const next = [];
-      for (const id of st.frontier) {
-        if (st.seen.has(id)) continue;
-        st.seen.add(id);
-        next.push(id);
-        if (!pool.has(id)) missing.push(id);
-      }
-      st.frontier = next;
-    }
-    if (missing.length) for (const [id, e] of await getMany(missing)) pool.set(id, e);
-    let more = false;
-    for (const st of states) {
-      const next = [];
-      for (const id of st.frontier) {
-        const e = pool.get(id);
-        if (!e) continue;
-        st.items.push(e);
-        const kids = targets(e, child);
-        if (kids.length) { for (let i = 0; i < kids.length; i++) next.push(kids[i]); more = true; }
-      }
-      st.frontier = next;
-    }
-    if (!more) break;
-  }
-  const docs = states.map(({ a, items }) => ({
-    id: a.id, number: a.number, name: a.name ?? '',
-    items: items.sort(byNumber).map(e => ({ id: e.id, number: e.number ?? '', name: e.name ?? '', text: plain(e.description) || e.name || '', from: targets(e, traced) })),
-  }));
   const kinds = s.labels(s.classId('Requirement')).filter(l => l.endsWith('Requirement') && !l.startsWith('Verification'));
-  return { schema, view: { project: info.name || at.org + ' ' + at.pid, requirements: group('SR', docs), needs: group('UN', docs), kinds: kinds.length ? kinds : ['Functional Requirement'] } };
+  return { project, requirements: group('SR', docs), needs: group('UN', docs), kinds: kinds.length ? kinds : ['Functional Requirement'] };
 }
 function group(prefix, docs) {
   const pre = prefix + '.';
@@ -252,31 +251,16 @@ async function current(fresh) {
   if (fresh || newest === null || known?.home !== at.home || known.newest !== newest) remember({ home: at.home, newest, ...await read() });
   return known;
 }
-/* After a save, add the new items to what is known, unless somebody else changed something in the meantime. */
-function addSaved({ s, links }, made, written, list) {
+const seenViews = new WeakMap();
+const view = k => { let v = seenViews.get(k); if (!v) seenViews.set(k, v = viewOf(k)); return v; };
+/* After a save, put what was read back into what is known, unless somebody else changed something in the meantime. */
+function absorb(back, list) {
   const before = known.newest, newer = list?.filter(c => c.date > before) ?? [];
-  const complete = list && (newer.length < list.length || !before), ours = new Set(written);
-  if (!complete || !newer.length || newer.some(c => !ours.has(c.id))) return remember(null);
-  const idByKey = new Map(made.map(m => [m.key, m.id]));
-  const id = ref => idByKey.get(ref) ?? ref;
-  const artifact = s.classId('Artifact');
-  const docs = [...known.view.requirements.docs, ...known.view.needs.docs].map(d => ({ ...d, items: d.items.slice() }));
-  const docById = new Map(docs.map(d => [d.id, d]));
-  for (const m of made) if (m.classId === artifact) { const d = { id: m.id, number: m.number, name: m.name, items: [] }; docs.push(d); docById.set(d.id, d); }
-  const linksByFrom = new Map();
-  for (const l of links) { let arr = linksByFrom.get(l[0]); if (!arr) linksByFrom.set(l[0], arr = []); arr.push(l); }
-  for (const m of made) {
-    if (m.classId === artifact) continue;
-    const own = linksByFrom.get(m.key) ?? [];
-    const from = [];
-    let docRef;
-    for (const l of own) {
-      if (l[1] === 'traced from') from.push(id(l[2]));
-      else if (l[1] === 'sourced by') docRef = id(l[2]);
-    }
-    docById.get(docRef).items.push({ id: m.id, number: m.number, name: m.name, text: plain(m.description) || m.name, from });
-  }
-  remember({ ...known, newest: newer[0].date, view: { ...known.view, requirements: group('SR', docs), needs: group('UN', docs) } });
+  const complete = list && (newer.length < list.length || !before);
+  if (!complete || !newer.length || newer.some(c => !back.has(c.id))) return remember(null);
+  const items = known.items.map(e => back.has(e.id) ? slim(back.get(e.id)) : e), had = new Set(known.items.map(e => e.id));
+  for (const [id, e] of back) if (!had.has(id)) items.push(slim(e));
+  remember({ ...known, newest: newer[0].date, items });
 }
 
 /* ---------- wording checks (RULES comes from lint.py when the extension is built) ---------- */
@@ -346,7 +330,7 @@ function findings(t, rationale, seen, number, need) {
 const html = t => `<p>${t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`;
 /* Numbers come from the project as it is now, never from this page. */
 async function plan(form) {
-  const { schema, view } = await current(), s = schemaOf(schema), items = [], links = [];
+  const project = await current(), { needs: unDocs, requirements: srDocs, kinds } = view(project), s = schemaOf(project.schema), items = [], links = [];
   const needs = form.needs.map(n => ({ key: n.key, text: text(n.text) })).filter(n => n.text);
   const rows = form.rows.map(r => ({ text: text(r.text), kind: r.kind, rationale: text(r.rationale), need: r.need })).filter(r => r.text || r.rationale);
   if (!rows.length && !needs.length) throw problem('Write a user need or a requirement first.');
@@ -360,13 +344,13 @@ async function plan(form) {
     return { ref: make(prefix.toLowerCase() + '-doc', artCls, group.new_number, DOCS[prefix], { labelIds: label ? [label] : [] }), number: group.new_number, next: 1 };
   };
   const refs = new Map();
-  for (const d of view.needs.docs) for (const n of d.items) refs.set(String(n.id), n.id);
+  for (const d of unDocs.docs) for (const n of d.items) refs.set(String(n.id), n.id);
   if (needs.length) {
-    const d = document(view.needs, 'UN', form.un_doc);
+    const d = document(unDocs, 'UN', form.un_doc);
     needs.forEach((n, i) => { refs.set(n.key, make('need-' + n.key, stmtCls, `${d.number}.${d.next + i}`, shortName(n.text), { description: html(n.text) })); links.push(['need-' + n.key, 'sourced by', d.ref]); });
   }
-  const d = rows.length && document(view.requirements, 'SR', form.sr_doc), why = s.property('Rationale', reqCls);
-  const kindSet = new Set(view.kinds), kindLabelCache = new Map();
+  const d = rows.length && document(srDocs, 'SR', form.sr_doc), why = s.property('Rationale', reqCls);
+  const kindSet = new Set(kinds), kindLabelCache = new Map();
   rows.forEach((r, i) => {
     const number = `${d.number}.${d.next + i}`;
     if (!r.text) throw problem(number + ' has a rationale but no text.');
@@ -383,14 +367,10 @@ function relSetOf(e) {
   for (const r of e?.rels ?? []) set.add(r.relationId + ':' + r.targetId);
   return set;
 }
-async function store({ s, items, links }) {
-  const existingIds = links.map(l => l[2]).filter(t => typeof t === 'number');
-  const [existing, [r]] = await Promise.all([
-    getMany(existingIds),
-    send([{ method: 'POST', url: `${at.api}/allocate_ids?type=entity&count=${items.length}` }]),
-  ]);
-  const ids = r.status === 200 ? JSON.parse(r.text) : [];
-  if (ids.length < items.length) throw problem(`Innoslate did not give out new item ids (error ${r.status}). Nothing was saved.`, { details: [] });
+const same = (a, b) => (a ?? '') === (b ?? '') || JSON.stringify(a) === JSON.stringify(b);
+async function store({ s, items, links, updates = [], unlinks = [] }) {
+  const existingIds = [...links, ...unlinks].flatMap(l => [l[0], l[2]]).concat(updates.map(u => u.id)).filter(t => typeof t === 'number');
+  const [existing, ids] = await Promise.all([getMany(existingIds), allocate(items.length)]);
   const all = new Map(existing);
   const relSets = new Map();
   for (const e of existing.values()) relSets.set(e, relSetOf(e));
@@ -400,43 +380,120 @@ async function store({ s, items, links }) {
     all.set(key, obj);
     relSets.set(obj, new Set());
   });
-  // Innoslate refuses a link that is not written on both of its ends in the same save.
-  const ends = links.map(([from, name, to]) => {
-    const rel = s.relation(name), a = all.get(from), b = all.get(to);
-    if (!b) throw problem('A linked item was removed while you were writing. Reload the project.', { details: [] });
-    for (const [e, id, other] of [[a, rel.id, b], [b, rel.back, a]]) {
-      const k = id + ':' + other.id, set = relSets.get(e);
-      if (!set.has(k)) { set.add(k); (e.rels ??= []).push({ relationId: id, targetId: other.id, attrs: {} }); }
-    }
-    return { name, rel, a, b };
+  for (const u of updates) {
+    const e = all.get(u.id);
+    if (!e) throw problem(`${u.was} was removed while you were working. Nothing was saved.`, { stale: true, details: [] });
+    if (e.isLocked) throw problem(`${u.was} is locked in Innoslate. Unlock it there first. Nothing was saved.`, { details: [] });
+    if (u.version != null && e.version != null && e.version !== u.version) throw problem(`${e.modifiedBy || 'Somebody'} changed ${u.was} while you were working. Nothing was saved. Look at the new version first.`, { stale: true, details: [] });
+    const { attrs, ...rest } = u.set;
+    Object.assign(e, rest, { attrs: { ...e.attrs, ...attrs } });
+  }
+  // Innoslate refuses a link that is not written, or not removed, on both of its ends in the same save.
+  const ends = (list, change) => list.map(([from, name, to]) => {
+    const rel = typeof name === 'number' ? { id: name, back: s.back(name) } : s.relation(name), a = all.get(from), b = all.get(to);
+    if (!a || !b) throw problem('A linked item was removed while you were writing. Reload the project.', { details: [] });
+    change(a, rel.id, b); change(b, rel.back, a);
+    return { name: typeof name === 'number' ? s.relationName(name) : name, rel, a, b };
   });
+  const added = ends(links, (e, id, other) => {
+    const k = id + ':' + other.id, set = relSets.get(e);
+    if (!set.has(k)) { set.add(k); (e.rels ??= []).push({ relationId: id, targetId: other.id, attrs: {} }); }
+  });
+  const removed = ends(unlinks, (e, id, other) => { e.rels = (e.rels ?? []).filter(r => r.relationId !== id || r.targetId !== other.id); });
   const payload = [...all.values()];
   const [saved] = await send([{ method: 'POST', url: `${at.api}/entities`, body: JSON.stringify(payload) }]);
   if (saved.status !== 200) throw problem(`Innoslate refused the save (error ${saved.status}).`, { details: [plain(saved.text).slice(0, 300)] });
 
   // Read everything back and compare it with what was sent, in parallel with checking project changes.
   const written = payload.map(e => e.id);
-  const [back, changeList] = await Promise.all([
-    getMany(written),
-    changes(Math.min(500, written.length + 5)),
-  ]);
+  const [back, changeList] = await Promise.all([getMany(written), changes(Math.min(500, written.length + 5))]);
   const problems = [], made = items.map(i => ({ ...i, id: all.get(i.key).id }));
   const backRelSets = new Map();
   for (const [id, e] of back) backRelSets.set(id, relSetOf(e));
-  for (const e of made) {
-    const got = back.get(e.id), say = t => problems.push(`${e.number} ${e.name}: ${t}`);
-    if (!got) { say('not found after the save'); continue; }
-    if (got.number !== e.number || got.name !== e.name || got.classId !== e.classId) say('number, name or type is different');
-    if (plain(got.description) !== plain(e.description)) say('text is different');
-    if (String([...(got.labelIds ?? [])].sort()) !== String([...e.labelIds].sort())) say('labels are different');
-    for (const [k, v] of Object.entries(e.attrs)) if (got.attrs?.[k] !== v) say('rationale is different');
-  }
-  for (const { name, rel, a, b } of ends) {
-    if (!backRelSets.get(a.id)?.has(rel.id + ':' + b.id) || !backRelSets.get(b.id)?.has(rel.back + ':' + a.id)) {
-      problems.push(`${a.number} ${name} ${b.number}: link is missing`);
+  const compare = (id, title, want) => {
+    const got = back.get(id), say = t => problems.push(`${title}: ${t}`);
+    if (!got) return say('not found after the save');
+    if (['number', 'name', 'classId'].some(k => k in want && !same(got[k], want[k]))) say('number, name or type is different');
+    if ('description' in want && plain(got.description) !== plain(want.description)) say('text is different');
+    if (want.labelIds && String([...(got.labelIds ?? [])].sort()) !== String([...want.labelIds].sort())) say('labels are different');
+    for (const [k, v] of Object.entries(want.attrs ?? {})) if (!same(got.attrs?.[k], v)) say(`${s.propertyName(k) || 'a field'} is different`);
+  };
+  for (const e of made) compare(e.id, `${e.number} ${e.name}`, e);
+  for (const u of updates) compare(u.id, u.was, u.set);
+  const holds = ({ rel, a, b }) => [backRelSets.get(a.id)?.has(rel.id + ':' + b.id), backRelSets.get(b.id)?.has(rel.back + ':' + a.id)];
+  for (const l of added) if (!holds(l).every(Boolean)) problems.push(`${l.a.number} ${l.name} ${l.b.number}: link is missing`);
+  for (const l of removed) if (holds(l).some(Boolean)) problems.push(`${l.a.number} ${l.name} ${l.b.number}: link is still there`);
+  return { made, problems, back, changeList };
+}
+async function allocate(count) {
+  if (!count) return [];
+  const [r] = await send([{ method: 'POST', url: `${at.api}/allocate_ids?type=entity&count=${count}` }]);
+  const ids = r.status === 200 ? JSON.parse(r.text) : [];
+  if (ids.length < count) throw problem(`Innoslate did not give out new item ids (error ${r.status}). Nothing was saved.`, { details: [] });
+  return ids;
+}
+/* Save a plan, then keep what was read back. If anything is unclear, forget what is known so the next look is a fresh one. */
+async function commit(p) {
+  let result;
+  try { result = await store(p); } catch (e) { remember(null); throw e; }
+  if (result.problems.length) remember(null); else try { absorb(result.back, result.changeList); } catch { remember(null); }
+  return result;
+}
+
+/* ---------- any change to any item, for the project pages ----------
+   changes: { create: [{ key, classId, number, name, html, labelIds, attrs }], update: [{ id, version, set: { number, name, html, labelIds, attrs } }],
+              link: [[from, relationId, to]], unlink: [[from, relationId, to]] }   from and to are ids, or keys of items being created */
+async function planChanges({ create = [], update = [], link = [], unlink = [] }) {
+  const project = await current(), s = schemaOf(project.schema), byId = new Map(project.items.map(e => [e.id, e])), wrong = [];
+  const labelOk = (id, classId) => s.labels(classId).includes(s.labelNames.get(id));
+  const checkAttrs = (attrs, title) => {
+    for (const [k, v] of Object.entries(attrs ?? {})) {
+      const p = s.propertyById(k);
+      if (!p) wrong.push(`${title} has a field this project does not know.`);
+      else if (v == null || v === '') continue;
+      else if (p.type === 'ENUMERATION' && !p.typeParameters?.choices?.includes(v)) wrong.push(`${title}: "${v}" is not a choice for ${p.name}.`);
+      else if (['PERCENT', 'NUMBER', 'DATETIME'].includes(p.type) && !Number.isFinite(v)) wrong.push(`${title}: ${p.name} must be a number.`);
+      else if (p.type === 'PERCENT' && (v < 0 || v > 100)) wrong.push(`${title}: ${p.name} must be between 0 and 100.`);
     }
+  };
+  const described = ({ html, ...rest }) => html === undefined ? rest : { ...rest, description: html };
+  const items = create.map(c => {
+    const title = `${c.number} ${c.name}`.trim();
+    if (!s.className(c.classId)) wrong.push(`${title} has a type this project does not know.`);
+    if (!c.name?.trim()) wrong.push(`${c.number || 'A new item'} needs a name.`);
+    if (c.labelIds?.some(l => !labelOk(l, c.classId))) wrong.push(`${title} has a label that does not fit its type.`);
+    checkAttrs(c.attrs, title);
+    return { key: c.key, classId: c.classId, number: text(c.number), name: text(c.name), description: c.html ?? '', labelIds: c.labelIds ?? [], attrs: c.attrs ?? {} };
+  });
+  const keys = new Map(items.map(i => [i.key, i]));
+  const updates = [];
+  for (const u of update) {
+    const e = byId.get(u.id);
+    if (!e) throw problem('An item you changed is no longer in the project. Undo that change and look again.', { stale: true });
+    const was = `${e.number} ${e.name}`.trim();
+    if (e.version !== u.version) throw problem(`${e.modifiedBy || 'Somebody'} changed ${was} since you started. Undo your change to it and look at the new version.`, { stale: true });
+    if ('name' in u.set && !u.set.name.trim()) wrong.push(`${was} needs a name.`);
+    checkAttrs(u.set.attrs, was);
+    updates.push({ id: u.id, version: u.version, was, set: described(u.set) });
   }
-  return { made, problems, written, changeList };
+  const end = ref => keys.get(ref) ?? byId.get(ref), has = (a, rel, b) => typeof a === 'number' && typeof b === 'number' && byId.get(a).rels.some(r => r.relationId === rel && r.targetId === b);
+  const links = link.filter(([a, rel, b]) => {
+    const from = end(a), to = end(b);
+    if (!from || !to) throw problem('An item you linked is no longer in the project. Undo that link and look again.', { stale: true });
+    if (a === b) wrong.push(`${from.number || from.name} cannot be linked to itself.`);
+    else if (s.allowed(from.classId, to.classId)?.includes(rel) === false) wrong.push(`Innoslate has no "${s.relationName(rel)}" link from ${from.number || from.name} to ${to.number || to.name}.`);
+    return !has(a, rel, b);
+  });
+  const unlinks = unlink.filter(([a, rel, b]) => byId.has(a) && byId.has(b) && has(a, rel, b));
+  if (wrong.length) throw problem(wrong[0], { details: wrong });
+  if (!items.length && !updates.length && !links.length && !unlinks.length) throw problem('There is nothing new to save.');
+  return { s, items, updates, links, unlinks, token: JSON.stringify([at.pid, items, updates, links, unlinks]) };
+}
+
+async function writeComment(method, c) {
+  const [r] = await send([{ method, url: `${at.api}/comments`, body: JSON.stringify([c]) }]);
+  if (r.status !== 200) throw problem(`Innoslate did not take the comment (error ${r.status}).`);
+  remember({ ...(await current()), comments: await comments() });
 }
 
 window.connector = {
@@ -447,8 +504,40 @@ window.connector = {
     at = { org: m[2], pid: Number(m[3]), api: `${m[1]}/api/v4/o/${m[2]}`, papi: `${m[1]}/api/v4/o/${m[2]}/p/${m[3]}`, home: m[0] };
     return at.home;
   },
-  project: async ({ fresh } = {}) => (await current(fresh)).view,
-  cachedView: () => (known?.home === at?.home ? known.view : null),
+  project: async ({ fresh } = {}) => view(await current(fresh)),
+  cachedView: () => (known?.home === at?.home ? view(known) : null),
+  viewOf: items => viewOf({ ...known, items }),
+  /* Everything in the project: { project, items, comments, schema }. The same object is returned until something changes. */
+  async model({ fresh } = {}) { const k = await current(fresh); return { key: k, home: at.home, project: k.project, items: k.items, comments: k.comments ?? [], schema: schemaOf(k.schema) }; },
+  plain,
+  shortName,
+  toHtml: t => String(t ?? '').split(/\n+/).map(text).filter(Boolean).map(html).join(''),
+  async previewChanges(c) { return { token: (await planChanges(c)).token }; },
+  async saveChanges(c, token) {
+    const p = await planChanges(c);
+    if (token !== p.token) throw problem('The project or your changes are different since the preview. Look at the new preview, then save.', { stale: true });
+    const { made, problems } = await commit(p);
+    return { ok: !problems.length, problems, ids: Object.fromEntries(made.map(m => [m.key, m.id])) };
+  },
+  /* Comments are saved on their own, straight away, the way Innoslate does it. */
+  async comment(entityId, words) { await writeComment('POST', { projectId: at.pid, entityId, description: html(text(words)), state: 'created' }); },
+  async resolveComment(id) {
+    const c = (await get(`${at.papi}/comments`)).find(c => c.id === id);
+    if (!c) throw problem('That comment is no longer there.');
+    await writeComment('PUT', { ...c, resolved: true, state: 'resolved' });
+  },
+  async upload(file) {
+    if (file.size > 40e6) throw problem(`${file.name} is over 40 MB. Upload it on the item's own page in Innoslate.`);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let raw = '';
+    for (let i = 0; i < bytes.length; i += 32768) raw += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    const r = await tell({ upload: { url: `${at.papi}/files`, name: file.name, type: file.type, data: btoa(raw) } });
+    if (!r) throw problem('The extension was updated. Reload it in chrome://extensions, reload Innoslate, then upload again.');
+    if (r.status !== 200) throw problem(`Innoslate did not take ${file.name} (error ${r.status}).`);
+    return [].concat(JSON.parse(r.text))[0].key;
+  },
+  fileInfo: async keys => { const rows = keys.length ? await send(keys.map(k => ({ url: `${at.api}/files/${encodeURIComponent(k)}` }))) : []; return new Map(keys.map((k, i) => [k, one(rows[i])]).filter(([, f]) => f)); },
+  fileUrl: key => `${at.api}/files/${encodeURIComponent(key)}/download`,
   async check(form) {
     const seen = new Map(), src = form.rows, out = new Array(src.length);
     for (let i = 0; i < src.length; i++) {
@@ -461,10 +550,7 @@ window.connector = {
   async save(form) {
     const p = await plan(form);
     if (form.confirm !== p.token) throw problem('The project or your list changed since the preview. Look at the new preview, then save.', { stale: true });
-    let result;
-    try { result = await store(p); } catch (e) { remember(null); throw e; }   // unclear what was stored, so look again
-    const { made, problems, written, changeList } = result, kind = made.some(i => i.key.startsWith('req-')) ? 'sr' : 'un', doc = made.find(i => i.key === kind + '-doc')?.id ?? form[kind + '_doc'];
-    if (problems.length) remember(null); else try { addSaved(p, made, written, changeList); } catch { remember(null); }
+    const { made, problems } = await commit(p), kind = made.some(i => i.key.startsWith('req-')) ? 'sr' : 'un', doc = made.find(i => i.key === kind + '-doc')?.id ?? form[kind + '_doc'];
     return { ok: !problems.length, problems, open: `${at.home}/documents/${doc}`, items: made.map(i => ({ key: i.key, id: i.id, number: i.number })) };
   },
   leave: url => { flushSession(); return tell({ leave: url }); },

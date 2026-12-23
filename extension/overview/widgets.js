@@ -13,7 +13,7 @@ function makeIdSpan(item, multiDoc) {
 /* ---------- 1. Stage summary strip ---------- */
 const stagesWidget = {
   id: 'stages',
-  render(host, ctx) {
+  render(host, ctx, app) {
     const grid = el('div', { id: 'stages', className: 'stages' });
     for (const stage of STAGES) {
       const info = stage.assess(ctx);
@@ -22,7 +22,7 @@ const stagesWidget = {
       fill.style.transform = `scaleX(${clamped})`;
       const bar = el('div', { className: 'stage-bar' + (clamped >= 1 ? ' done' : ''), attrs: { 'aria-hidden': 'true' } }, fill);
       const card = el('div', { className: 'stage', attrs: { 'data-stage': stage.id } },
-        el('p', { className: 'stage-name', textContent: stage.title }),
+        el('button', { type: 'button', className: 'stage-name', textContent: stage.title, onclick: () => app.go(stage.id) }),
         el('p', { className: 'stage-stat', textContent: info.stat }),
         el('p', { className: 'small ' + info.statusClass, textContent: info.detail }),
         bar);

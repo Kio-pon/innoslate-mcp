@@ -6,10 +6,12 @@
 <title>Project overview</title>
 <link rel="stylesheet" href="shared.css">
 <link rel="stylesheet" href="overview.css">
+<link rel="stylesheet" href="project.css">
+<link rel="stylesheet" href="decide.css">
 </head>
 <body>
-<a class="skip-link" href="#ov">Skip to overview</a>
-<div id="leave"><button type="button" id="back">Back to Innoslate</button></div>
+<button type="button" class="skip-link" id="skip">Skip to the page</button>
+<div id="leave"><button type="button" id="back">Back to Innoslate</button><button type="button" id="menu" aria-expanded="false" aria-controls="pages" hidden>Pages</button><div id="find" hidden></div></div>
 
 <main id="connect">
   <h1>Project overview</h1>
@@ -17,8 +19,10 @@
   <button type="button" class="main" id="retry" hidden>Try again</button>
 </main>
 
-<div id="work" hidden>
-  <header>
+<div id="work" class="shell" hidden>
+  <nav id="pages" aria-label="Project pages"></nav>
+  <div id="page">
+  <header id="ov-head">
     <div>
       <h1 id="title" tabindex="-1">Project overview</h1>
       <p class="quiet" id="proj"></p>
@@ -33,6 +37,9 @@
     </div>
     <div id="widgets" class="widgets"></div>
   </main>
+  <main id="view" tabindex="-1" hidden></main>
+  </div>
+  <div id="bar" role="region" aria-label="Changes not saved yet" hidden><div></div></div>
   <p id="ov-status" class="sr-only" role="status" aria-live="polite"></p>
 </div>
 

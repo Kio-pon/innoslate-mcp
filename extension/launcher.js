@@ -74,6 +74,15 @@ async function request({ method = 'GET', url, body }) {
     return { status: r.status, text: await r.text() };
   } catch (e) { return { status: 0, text: String(e) }; }
 }
+async function upload({ url, name, type, data }) {
+  if (!url.startsWith(location.origin + '/api/v4/')) return { status: 0, text: 'not an Innoslate address' };
+  const body = new FormData();
+  body.append('upload_file', new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], name, { type }));
+  try {
+    const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body });
+    return { status: r.status, text: await r.text() };
+  } catch (e) { return { status: 0, text: String(e) }; }
+}
 async function requests(list) {
   const out = new Array(list.length); let next = 0;
   const runOne = item => {
@@ -94,6 +103,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     if (frame) frame.title = message.title;
     reply(true);
   } else if (message.requests) { requests(message.requests).then(reply); return true; }
+  else if (message.upload) { upload(message.upload).then(reply); return true; }
   else if ('leave' in message) {   // after a save, land on the saved document so the new items are on screen
     reply(true);
     if (message.leave?.startsWith(location.origin + '/')) location.assign(message.leave); else close();

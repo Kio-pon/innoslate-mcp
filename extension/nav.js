@@ -1,10 +1,11 @@
 // Shared top-bar page switcher + deep-link handoff between Project overview and Write requirements.
-// Runs in both extension pages so src/innoslate_mcp/demo/page.html does not need to grow.
+// Lives here so src/innoslate_mcp/demo/page.html does not need to grow.
 (() => {
   if (!window.connector) return;
   const leave = document.getElementById('leave');
   if (!leave) return;
   const isOverview = location.pathname.endsWith('/overview.html');
+  if (isOverview) return;   // the project pages have their own list of pages
 
   // Inject minimal top-bar navigation styling (plain text tabs, no pills/chips/badges).
   const style = document.createElement('style');
@@ -37,12 +38,11 @@
     };
     return b;
   };
-  nav.append(mk('Project overview', 'overview.html', isOverview), mk('Write requirements', 'page.html', !isOverview));
+  nav.append(mk('Project overview', 'overview.html'), mk('Write requirements', 'page.html', true));
   leave.append(nav);
 
   // If overview.html linked directly to an action on page.html (e.g. add a need, or write a requirement for a specific need),
   // apply it once #work finishes loading without modifying page.html itself.
-  if (isOverview) return;
   const params = new URLSearchParams(location.search);
   const action = params.get('action');
   if (!action) return;

@@ -9,7 +9,7 @@ function needHeading(n) {
   const num = n.number || n.name || 'User need';
   const name = n.name?.trim();
   const text = n.text?.trim();
-  return name && name !== num && name !== text ? `${num} — ${name}` : num;
+  return name && name !== num && name !== text ? `${num} ${name}` : num;
 }
 
 function sampleNumbers(items, max = 3) {
@@ -131,6 +131,24 @@ const STAGES = [
     },
   },
 ];
+
+/* The later stages all work the same way: how many items of the stage before are answered, and what to do about the first one that is not. */
+const { CHAIN, KINDS, sayStep } = window.Chain;
+STAGES.push(...CHAIN.slice(2).map(kind => ({
+  id: kind,
+  title: KINDS[kind].title,
+  assess({ g }) {
+    const s = g.overall().find(s => s.kind === kind), rest = [s.failed.length ? `${count(s.failed.length, 'test')} failed` : '', s.open.length ? `${count(s.open.length, 'result')} still open` : ''].filter(Boolean).join(', ');
+    return { stat: count(g.lists[kind].length, KINDS[kind].one, KINDS[kind].many), statusClass: { done: 'good', failed: 'bad', part: 'warn', none: 'warn' }[s.state] ?? 'quiet', detail: s.state === 'waiting' ? 'The step before this one comes first' : [sayStep(s), rest].filter(Boolean).join('. '), ratio: s.want ? (s.have - (s.have === s.want && s.open.length ? .1 : 0)) / s.want : 0 };
+  },
+  nextSteps({ g }, nav) {
+    const s = g.overall().find(s => s.kind === kind), first = s.missing[0];
+    if (s.failed.length) return [{ title: `Look at ${s.failed[0].number || s.failed[0].name}, which failed`, note: g.attr(s.failed[0], 'Actual Result'), btnLabel: 'Open test', action: () => nav.edit(s.failed[0]) }];
+    if (!first) return [];
+    const what = kind === 'functions' ? 'function' : KINDS[kind].one;
+    return [{ title: `Add a ${what} for ${needHeading(first)}`, note: s.missing.length > 1 ? `${fmtNum(s.missing.length)} are waiting for one.` : '', btnLabel: `Add ${what}`, action: () => nav.create(kind, [first]) }];
+  },
+})));
 
 window.OverviewStages = STAGES;
 })();

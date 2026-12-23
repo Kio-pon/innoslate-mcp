@@ -7,7 +7,12 @@ What it copies from the real service:
   * POST /entities rejects a relation added on one side only ("one-way relationship")
   * isArchived:true is silently not persisted; numbers may repeat
   * ids must come from allocate_ids
-  * file upload via multipart field upload_file -> [{"key": ...}]
+  * file upload via multipart field upload_file -> [{"key": ..., "name": ...}], read back at files/{key}/download
+  * a link the schema forbids, an unknown status or a percent over 100 is accepted; text in a number field answers 400
+  * comments are created with POST and resolved with PUT at o/{org}/comments
+
+FakeInnoslate(schema="full") starts an empty project with the classes, links, labels and properties of a blank
+Innoslate 4.15 project (tests/innoslate_schema.json). The default is a small schema with a seeded project.
   * a document page with Reports -> <report> -> modal Create -> download,
     and More -> Quality Check, which writes QUALITY_SCORE / QUALITY attributes
 
@@ -25,6 +30,7 @@ import threading
 import time
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 ORG, PID = "acme", 42
@@ -74,6 +80,7 @@ PROPERTIES = [
     {"id": 63, "classId": 22, "name": "Verifiable", "type": "QUALITY"},
 ]
 CLASS_ID = {c["name"]: c["id"] for c in CLASSES}
+SMALL = {"classes": CLASSES, "relations": RELATIONS, "labels": LABELS, "properties": PROPERTIES, "targetedRelationIds": []}
 
 
 def _ent(eid, cls, number, name, desc="", labels=(), by="senior.dev", created=1_780_000_000_000):
@@ -132,9 +139,16 @@ def seed() -> dict[int, dict]:
 
 
 class Store:
-    def __init__(self, search_numbers: bool = True):
+    def __init__(self, search_numbers: bool = True, schema: str = "small"):
         self.lock = threading.RLock()
-        self.E = seed()
+        self.full = schema == "full"
+        self.schema = json.loads((Path(__file__).parent / "innoslate_schema.json").read_text(encoding="utf-8")) if self.full else SMALL
+        self.classes = {c["id"]: c for c in self.schema["classes"]}
+        self.class_id = {c["name"]: c["id"] for c in self.schema["classes"]}
+        self.rel = {r["name"]: r["id"] for r in self.schema["relations"]}
+        self.inv = {r["id"]: r["inverseId"] for r in self.schema["relations"]}
+        self.prop_type = {str(p["id"]): p["type"] for p in self.schema["properties"]}
+        self.E = {} if self.full else seed()
         self.next_id = 9000
         self.allocated: set[int] = set()
         self.sessions: set[str] = set()
@@ -145,6 +159,8 @@ class Store:
                           "created": 1_790_100_000_000, "description": "<p>UN.1.3 is not atomic. Split it.</p>"},
                          {"id": 600, "entityId": 1150, "resolved": True, "createdBy": "instructor",
                           "created": 1_780_100_000_000, "description": "<p>Avoid 'should'.</p>"}]
+        if self.full:
+            self.comments = []
         self.login_style = "single"   # or "two-step", or "sso" (login form on another origin)
         self.qc_runs = 0
         self.changes: list[dict] = []   # newest first, one row per saved entity
@@ -159,6 +175,36 @@ class Store:
                 self.allocated.add(self.next_id)
                 out.append({"id": self.next_id, "globalId": f"I_{secrets.token_hex(6).upper()}"})
             return out
+
+    def family(self, class_id: int | None) -> list[int]:
+        out: list[int] = []
+        while class_id in self.classes and class_id not in out:
+            out.append(class_id)
+            c = self.classes[class_id]
+            class_id = c.get("parentId", c.get("parent"))
+        return out
+
+    # ------------------------------------------------------------ writing by hand, for tests
+    def add(self, cls: str, number: str, name: str, text: str = "", labels=(), attrs=None, links=(), by: str = "student") -> int:
+        """Put an item in the project. links: (relation name, id) pairs, written on both ends."""
+        with self.lock:
+            eid = self.allocate(1)[0]["id"]
+            self.allocated.discard(eid)
+            label_id = {x["name"]: x["id"] for x in self.schema["labels"]}
+            prop = {(p.get("classId"), p["name"]): str(p["id"]) for p in self.schema["properties"]}
+            fam = self.family(self.class_id[cls])
+            e = _ent(eid, "Artifact", number, name, text, [label_id[x] for x in labels], by=by)
+            e["classId"] = self.class_id[cls]
+            e["attrs"] = {next(prop[(c, k)] for c in fam if (c, k) in prop): v for k, v in (attrs or {}).items()}
+            self.E[eid] = e
+            for rel, target in links:
+                self.link(eid, rel, target)
+            return eid
+
+    def link(self, a: int, rel: str, b: int) -> None:
+        r = self.rel[rel]
+        self.E[a]["rels"].append({"relationId": r, "targetId": b, "attrs": {}})
+        self.E[b]["rels"].append({"relationId": self.inv[r], "targetId": a, "attrs": {}})
 
     # ------------------------------------------------------------ search
     def search(self, query: str) -> list[dict]:
@@ -175,7 +221,7 @@ class Store:
         for e in self.E.values():
             if e["projectId"] != PID:
                 continue
-            if cls and CLASS_ID.get(cls) != e["classId"]:
+            if cls and self.class_id.get(cls) not in self.family(e["classId"]):   # a search for a class finds its subclasses too
                 continue
             hay = (e["name"] + " " + re.sub(r"<[^>]+>", "", e["description"])).lower()
             if self.search_numbers:
@@ -198,23 +244,26 @@ class Store:
                     return 400, {"message": f"id {eid} was not allocated"}
                 if e.get("projectId") != PID:
                     return 400, {"message": "wrong project"}
-                if e.get("classId") not in {c["id"] for c in CLASSES}:
+                if e.get("classId") not in self.classes:
                     return 400, {"message": "unknown class"}
+                for k, v in (e.get("attrs") or {}).items():
+                    if self.prop_type.get(k) in ("PERCENT", "NUMBER") and v is not None and not isinstance(v, (int, float)):
+                        return 400, {"title": "400 Bad Request", "message": f"Entity: {v} is not a Double! java.lang.String"}
                 old = {(r["relationId"], r["targetId"]) for r in self.E.get(eid, {}).get("rels", [])}
                 new = {(r["relationId"], r["targetId"]) for r in e.get("rels", [])}
                 for rel, t in new - old:
-                    if rel not in INV:
+                    if rel not in self.inv:
                         return 400, {"message": f"unknown relation {rel}"}
                     if t not in self.E and t not in by_id:
                         return 400, {"message": f"target {t} does not exist"}
                     other = by_id.get(t)
-                    if other is None or (INV[rel], eid) not in {(r["relationId"], r["targetId"]) for r in other.get("rels", [])}:
+                    if other is None or (self.inv[rel], eid) not in {(r["relationId"], r["targetId"]) for r in other.get("rels", [])}:
                         return 400, {"message": "Cannot save a one-way relationship. Include the target with the inverse relation."}
                 for rel, t in old - new:
                     other = by_id.get(t)
                     stored = self.E.get(t)
                     if other is None and stored is not None and any(
-                            r["relationId"] == INV.get(rel) and r["targetId"] == eid for r in stored["rels"]):
+                            r["relationId"] == self.inv.get(rel) and r["targetId"] == eid for r in stored["rels"]):
                         return 400, {"message": "Cannot remove a one-way relationship. Include the target."}
             now = max(int(time.time() * 1000), self.changes[0]["date"] + 1 if self.changes else 0)
             self.changes[:0] = [{"id": e["id"], "username": user, "date": now, "type": "UPDATE" if e["id"] in self.E else "CREATE"} for e in payload]
@@ -229,7 +278,23 @@ class Store:
                 self.E[e["id"]] = e
                 self.allocated.discard(e["id"])
             self.posts.append(copy.deepcopy(payload))
-            return 200, [{"id": e["id"]} for e in payload]
+            return 200, [copy.deepcopy(self.E[e["id"]]) for e in payload]
+
+    # ------------------------------------------------------------ comments
+    def comment(self, rows: list[dict], user: str) -> list[dict]:
+        out = []
+        with self.lock:
+            now = int(time.time() * 1000)
+            for r in rows:
+                old = next((c for c in self.comments if c["id"] == r.get("id")), None)
+                if old:
+                    old.update(resolved=r["resolved"], modified=now, modifiedBy=user)
+                else:
+                    old = {"id": 700 + len(self.comments), "entityId": r["entityId"], "projectId": PID, "resolved": False,
+                           "description": r["description"], "created": now, "createdBy": user, "modified": now, "modifiedBy": user}
+                    self.comments.append(old)
+                out.append(copy.deepcopy(old))
+        return out
 
     # ------------------------------------------------------------ quality
     def quality(self, doc_id: int) -> int:
@@ -374,8 +439,7 @@ def make_handler(store: Store):
                 if path == p:
                     return self._send(200, {"id": PID, "name": "Dashboard Mini Project", "description": "<p>Course project.</p>"})
                 if path == f"{p}/schema":
-                    return self._send(200, {"classes": CLASSES, "relations": RELATIONS, "labels": LABELS,
-                                            "properties": PROPERTIES, "targetedRelationIds": []})
+                    return self._send(200, store.schema)
                 if path == f"{p}/entities/counts":
                     c: dict[str, int] = {}
                     for e in store.E.values():
@@ -405,6 +469,13 @@ def make_handler(store: Store):
                     if store.allocate_method != "GET":
                         return self._send(405, {"message": "Use POST"})
                     return self._send(200, store.allocate(int(q.get("count", 1))))
+                m = re.match(rf"^{o}/files/([^/]+)/download$", path)
+                if m:
+                    f = store.files.get(unquote(m.group(1)))
+                    if not f:
+                        return self._send(404, {})
+                    return self._send(200, f.get("data", b""), f.get("mime") or "application/octet-stream",
+                                      {"Content-Disposition": f'attachment; filename="{f["name"]}"'})
                 m = re.match(rf"^{o}/files/([^/]+)$", path)
                 if m:
                     f = store.files.get(unquote(m.group(1)))
@@ -455,8 +526,10 @@ def make_handler(store: Store):
                         key = f"{PID}-{secrets.token_urlsafe(12)}"
                         store.files[key] = {"name": fn.group(1).decode() if fn else "file", "mime": mt.group(1).decode() if mt else "",
                                             "size": len(data.rstrip(b"\r\n")), "data": data.rstrip(b"\r\n")}
-                        return self._send(200, [{"key": key}])
+                        return self._send(200, [{"key": key, "name": store.files[key]["name"], "mimeType": store.files[key]["mime"], "projectId": PID}])
                 return self._send(400, {"message": "no upload_file field"})
+            if u.path == f"{o}/comments":
+                return self._send(200, store.comment(json.loads(self._body()), USER))
             if u.path == f"{o}/allocate_ids":
                 if store.allocate_method != "POST":
                     return self._send(405, {"message": "Use GET"})
@@ -465,12 +538,19 @@ def make_handler(store: Store):
                 return self._send(200, {"checked": store.quality(int(q["doc"]))})
             return self._send(404, {"message": "unknown"})
 
+        def do_PUT(self):
+            if not self._session():
+                return self._send(401, {"message": "Unauthorized"})
+            if urlparse(self.path).path == f"/api/v4/o/{ORG}/comments":
+                return self._send(200, store.comment(json.loads(self._body()), USER))
+            return self._send(404, {"message": "unknown"})
+
     return H
 
 
 class FakeInnoslate:
-    def __init__(self, port: int = 0, search_numbers: bool = True):
-        self.store = Store(search_numbers=search_numbers)
+    def __init__(self, port: int = 0, search_numbers: bool = True, schema: str = "small"):
+        self.store = Store(search_numbers=search_numbers, schema=schema)
         self.httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(self.store))
         self.port = self.httpd.server_address[1]
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
