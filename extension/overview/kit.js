@@ -266,54 +266,101 @@ function into(app, kind, docs, links = []) {
   return (docs.find(d => near.includes(d)) ?? docs.findLast(d => seen.has(d)) ?? docs.at(-1))?.id ?? 'new';
 }
 
+/* ---------- icons ---------- */
+const parser = new DOMParser();
+function icon(name, className = '') {
+  const svg = document.importNode(parser.parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${window.ICONS[name] ?? window.ICONS.other}</svg>`, 'image/svg+xml').documentElement, true);
+  svg.setAttribute('class', `ic ${className}`.trim()); return svg;
+}
+/* One small label beside whatever the pointer rests on or the keyboard reaches. It sits in the top layer, so an open dialog does not cover it. */
+const tip = el('div', { id: 'tip', popover: 'manual', attrs: { role: 'tooltip' } });
+let tipFor = null, tipTimer, tipSeen = 0;
+function showTip(b) {
+  if (!b.isConnected || !b.dataset.tip) return;
+  tipFor = b; tip.textContent = b.dataset.tip; if (!tip.isConnected) document.body.append(tip);
+  if (tip.matches(':popover-open')) tip.hidePopover(); tip.showPopover();
+  const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, below = r.bottom + 6 + h < innerHeight;
+  tip.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`; tip.style.top = `${below ? r.bottom + 6 : r.top - h - 6}px`;
+}
+function hideTip() { clearTimeout(tipTimer); if (tipFor) tipSeen = Date.now(); tipFor = null; if (tip.matches(':popover-open')) tip.hidePopover(); }
+const tipped = ev => ev.target.closest?.('[data-tip]');
+addEventListener('pointerover', ev => { const b = tipped(ev); if (b === tipFor) return; hideTip(); if (b && ev.pointerType !== 'touch') tipTimer = setTimeout(() => showTip(b), Date.now() - tipSeen < 300 ? 0 : 350); });
+addEventListener('focusin', ev => { const b = tipped(ev); if (b?.matches(':focus-visible')) showTip(b); });
+for (const type of ['focusout', 'pointerdown', 'scroll', 'wheel']) addEventListener(type, hideTip, { capture: true, passive: true });
+addEventListener('keydown', ev => { if (ev.key === 'Escape' && tipFor) hideTip(); }, true);
+/* An action that repeats on rows: an icon, with its words in the label beside it. label is the full sentence for a screen reader, props.tip the short one. */
+function iconBtn(name, label, onclick, { tip: words, className = '', ...props } = {}) {
+  const b = el('button', { type: 'button', className: `icon-btn ${className}`.trim(), onclick, ...props, attrs: { 'aria-label': label, 'data-tip': words ?? label, ...props.attrs } });
+  b.append(icon(name)); return b;
+}
+/* A button that keeps its words, with an icon in front. */
+function wordBtn(name, text, onclick, { className = '', ...props } = {}) { return el('button', { type: 'button', className: `with-icon ${className}`.trim(), onclick, ...props }, icon(name), el('span', { textContent: text })); }
+
 /* What the wording rules found wrong in one text. A repeated text is a finding of its own, on Check the project. */
 const faults = row => row.filter(f => f.level === 'error' && !f.text.startsWith('duplicate'));
 
 const numberInside = (g, e) => e.number ? `${e.number}.${1 + Math.max(0, ...g.children(e).map(c => c.number.startsWith(e.number + '.') ? parseInt(c.number.slice(e.number.length + 1)) || 0 : 0))}` : '';
 
-/* Many items from pasted lines: one line each, or two columns from a spreadsheet. */
+/* Pasted text as items: one line each, or columns from a spreadsheet. A column that holds the number of an item says where the new one comes from. */
+function linesOf(kind, raw) {
+  const named = !!KINDS[kind].nameExample, from = window.Chain.FROM[kind] ?? [], byNo = new Map(from.toReversed().flatMap(k => graph.lists[k]).filter(e => e.number).map(e => [e.number.toLowerCase(), e.id])), out = [];
+  for (const one of raw.split('\n')) {
+    const line = one.replace(/^\s*(?:[-*\u2022\u2013]|\d+[.)])\s+/, '').trim(); if (!line) continue;
+    const all = line.split('\t').map(c => c.trim()).filter(Boolean), ids = c => { const l = c.split(/[,;\s]+/).filter(Boolean).map(x => byNo.get(x.toLowerCase())); return l.length && l.every(x => x != null) ? l : null; };
+    const src = all.flatMap(c => ids(c) ?? []), cells = all.filter(c => !ids(c)); if (!cells.length) continue;
+    const cut = named ? /^([^:]{3,80}):\s+(.+)$/.exec(cells[0]) : null;
+    const [name, words] = named ? (cells[1] ? [cells[0], cells.slice(1).join(' ')] : cut ? [cut[1], cut[2]] : [cells[0], '']) : ['', cells.join(' ')];
+    out.push({ name: (name || connector.shortName(words)).slice(0, 200), words, ...(src.length ? { from: src } : {}) });
+  }
+  return out;
+}
+/* The numbers the next few items of a kind get. */
+function numbersFrom(first, n) { const m = /^(.*?)(\d+)$/.exec(first); return Array.from({ length: n }, (_, i) => m ? m[1] + (Number(m[2]) + i) : ''); }
+/* Put new items in the draft as one change: filed in their document, linked to what they come from. rows: { name, words, from: [ids], number } */
+function addRows(app, { kind, rows, doc = null, parent = null }) {
+  const K = KINDS[kind], { g, S } = app.ctx, classId = S.classId(K.cls), labels = (K.newLabels ?? []).map(l => S.label(l, classId)).filter(Boolean);
+  const n = numbersFrom(parent ? numberInside(g, parent) : app.numberIn(kind, doc ?? undefined), rows.length), ids = []; let home = null;
+  Draft.batch(() => {
+    home = K.doc && !parent ? app.ensureDoc(kind, doc ?? 'new') : null;
+    const at = home != null ? relId(S, K.doc.link) : null, inside = parent ? S.relation('decomposes').id : null;
+    rows.forEach((r, i) => {
+      const id = Draft.add({ classId, number: r.number ?? n[i], name: r.name || connector.shortName(r.words), html: r.words ? connector.toHtml(r.words) : '', labelIds: labels, attrs: {} }); ids.push(id);
+      if (home != null) Draft.link(id, at, home, S.back(at), true); if (parent) Draft.link(id, inside, parent.id, S.back(inside));
+      for (const to of r.from ?? []) { const e = g.byId.get(to), t = e && window.Linked.tie(S, kind, g.kind(e)); if (t) Draft.link(id, t.rel, to, t.back); }
+    });
+  });
+  return { ids, doc: home };
+}
+
+/* Many items at once. Each one shows what it comes from before it is added. */
 function several(app, kind, parent = null) {
-  const K = KINDS[kind], { g, S } = app.ctx, classId = S.classId(K.cls), d = dialog('several', `Add several ${K.many}`), named = !!K.nameExample;
+  const K = KINDS[kind], { g } = app.ctx, d = dialog('several', `Add several ${K.many}`), named = !!K.nameExample, FROM = parent ? [] : (window.Chain.FROM[kind] ?? []).filter(k => g.lists[k].length);
   const docs = K.doc ? g.docsFor(kind) : [], docPick = K.doc && !parent ? select([...docs.map(x => [x.id, title(x)]), ...app.newDocs(kind)], into(app, kind, docs), { onchange: () => draw() }) : null;
   const text = area('', { rows: 8, placeholder: named ? `${K.nameExample}: ${K.example}` : K.example }), list = el('ol', { className: 'several-list' }), say = el('p', { className: 'small quiet', attrs: { role: 'status' } }), add = el('button', { type: 'button', className: 'main', textContent: 'Add to draft', disabled: true });
-  const plain = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), have = new Set((parent ? g.children(parent) : g.lists[kind]).flatMap(e => [plain(named ? nameOf(e) : textOf(e)), plain(e.name)]).filter(Boolean));
-  let rows = [];
-  const parse = () => {
-    const seen = new Set(have); let again = 0; rows = [];
-    for (const raw of text.value.split('\n')) {
-      const line = raw.replace(/^\s*(?:[-*\u2022\u2013]|\d+[.)])\s+/, '').trim(); if (!line) continue;
-      const cells = line.split('\t').map(c => c.trim()).filter(Boolean), cut = named ? /^([^:]{3,80}):\s+(.+)$/.exec(cells[0]) : null;
-      const [name, words] = named ? (cells[1] ? [cells[0], cells.slice(1).join(' ')] : cut ? [cut[1], cut[2]] : [cells[0], '']) : ['', cells.join(' ')], key = plain(named ? name : words);
-      if (seen.has(key)) { again++; continue; }
-      seen.add(key); rows.push({ name: (name || connector.shortName(words)).slice(0, 200), words });
-    }
-    return again;
-  };
-  const numbers = () => {
-    const first = parent ? numberInside(g, parent) : app.numberIn(kind, docPick?.value), m = /^(.*?)(\d+)$/.exec(first);
-    return rows.map((_, i) => m ? m[1] + (Number(m[2]) + i) : '');
-  };
+  const plain = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), have = new Set((parent ? g.children(parent) : g.lists[kind]).flatMap(e => [plain(named ? nameOf(e) : textOf(e)), plain(e.name)]).filter(Boolean)), keyOf = r => plain(named ? r.name : r.words);
+  let rows = [], all = []; const chosen = new Map();   // chosen: what the student picked for a line, by its words
+  const parse = () => { const seen = new Set(have); let again = 0; rows = []; for (const r of linesOf(kind, text.value)) { const k = keyOf(r); if (seen.has(k)) { again++; continue; } seen.add(k); rows.push({ ...r, from: chosen.get(k) ?? r.from ?? all }); } return again; };
+  const numbers = () => numbersFrom(parent ? numberInside(g, parent) : app.numberIn(kind, docPick?.value), rows.length);
+  const names = ids => ids.map(id => g.byId.get(id)).filter(Boolean).map(short).join(', ');
+  const ask = (what, now, done) => window.Linked.choose(app, { name: what, kinds: FROM, picked: now, onDone: (more, less) => { done([...now.filter(id => !less.includes(id)), ...more]); draw(); } });
+  const forAll = FROM.length ? el('div', { className: 'line several-from' }) : null;
   function draw() {
     const again = parse(), n = numbers();
-    list.replaceChildren(...rows.slice(0, 200).map((r, i) => el('li', {}, el('b', { textContent: n[i] }), el('span', { dir: 'auto', textContent: named ? r.name : r.words }), named && r.words ? el('span', { className: 'small quiet', dir: 'auto', textContent: r.words }) : null)));
-    say.textContent = [rows.length ? `${count(rows.length, K.one, K.many)} to add.` : '', again ? `${count(again, 'line')} left out because ${again === 1 ? 'it is' : 'they are'} already here.` : ''].filter(Boolean).join(' ');
+    list.replaceChildren(...rows.slice(0, 200).map((r, i) => el('li', {}, el('b', { textContent: n[i] }), el('span', { dir: 'auto', textContent: named ? r.name : r.words }),
+      FROM.length ? el('span', { className: 'line small' + (r.from.length ? '' : ' warn') }, icon('link'), el('span', { textContent: r.from.length ? names(r.from) : 'No source' }), iconBtn('edit', `Change where ${n[i]} comes from`, () => ask(`Where does ${n[i]} come from?`, r.from, ids => chosen.set(keyOf(r), ids)), { tip: 'Change where it comes from' })) : null,
+      named && r.words ? el('span', { className: 'small quiet more', dir: 'auto', textContent: r.words }) : null)));
+    forAll?.replaceChildren(icon('link'), el('span', { textContent: all.length ? `From ${names(all)}` : `No ${KINDS[FROM[0]].one} picked yet` }), wordBtn('edit', all.length ? 'Change' : 'Pick', () => ask('Where do they come from?', all, ids => { all = ids; })));
+    const bare = FROM.length ? rows.filter(r => !r.from.length).length : 0;
+    say.textContent = [rows.length ? `${count(rows.length, K.one, K.many)} to add.` : '', bare ? `${bare === 1 ? '1 has' : `${bare} have`} no source yet.` : '', again ? `${count(again, 'line')} left out because ${again === 1 ? 'it is' : 'they are'} already here.` : ''].filter(Boolean).join(' ');
     add.disabled = !rows.length; add.textContent = rows.length ? `Add ${count(rows.length, K.one, K.many)}` : 'Add to draft';
   }
   let timer; text.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 120); });
-  add.onclick = () => {
-    clearTimeout(timer); draw(); if (!rows.length) return; const n = numbers();
-    const labels = (K.newLabels ?? []).map(l => S.label(l, classId)).filter(Boolean);
-    Draft.batch(() => {
-      const home = docPick ? app.ensureDoc(kind, docPick.value) : null, at = home != null ? relId(S, K.doc.link) : null, inside = parent ? S.relation('decomposes').id : null;
-      rows.forEach((r, i) => { const id = Draft.add({ classId, number: n[i], name: r.name, html: r.words ? connector.toHtml(r.words) : '', labelIds: labels, attrs: {} }); if (home != null) Draft.link(id, at, home, S.back(at), true); if (parent) Draft.link(id, inside, parent.id, S.back(inside)); });
-    });
-    d.close(); app.refresh(); app.announce(`Added ${count(rows.length, K.one, K.many)} to draft.`);
-  };
+  add.onclick = () => { clearTimeout(timer); draw(); if (!rows.length) return; addRows(app, { kind, rows, doc: docPick?.value, parent }); d.close(); app.refresh(); app.announce(`Added ${count(rows.length, K.one, K.many)} to draft.`); };
   d.append(el('h2', { textContent: parent ? `Add several inside ${title(parent)}` : `Add several ${K.many}` }),
-    el('p', { className: 'quiet', textContent: named ? 'Write one on each line: the name, a colon, then what it is. You can also paste two columns from a spreadsheet.' : 'Write one on each line, or paste a column from a spreadsheet.' }),
-    el('div', { className: 'several-body' }, ...(docPick ? [field('Document', docPick)] : []), field(`${K.many[0].toUpperCase()}${K.many.slice(1)}`, text), say, list),
+    el('p', { className: 'quiet', textContent: (named ? 'Write one on each line: the name, a colon, then what it is. You can also paste columns from a spreadsheet.' : 'Write one on each line, or paste columns from a spreadsheet.') + (FROM.length ? ` A column with numbers such as ${g.lists[FROM[0]].find(e => e.number)?.number ?? 'UN.1.1'} says where each one comes from.` : '') }),
+    el('div', { className: 'several-body' }, ...(forAll ? [el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Come from' }), forAll)] : []), ...(docPick ? [field('Document', docPick)] : []), field(`${K.many[0].toUpperCase()}${K.many.slice(1)}`, text), say, list),
     el('div', { className: 'acts' }, add, el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() })));
-  d.showModal(); text.focus();
+  draw(); d.showModal(); text.focus();
 }
 
 /* What Innoslate knows about an item that is not changed here: dates, an attached file, its own wording check, and who touched it last. */
@@ -389,7 +436,7 @@ async function save(app) {
     say.className = 'quiet'; say.textContent = `${count(rows.length, 'change')} ready to save. Nothing goes to Innoslate until you save.`;
     try { ({ token } = await connector.previewChanges(Draft.forSave())); go.disabled = false; }
     catch (e) {
-      if (e.stale && !show.again) { show.again = true; await app.reload(true); Draft.rebase(app.ctx.base); app.refresh(); await show(); say.className = 'warn'; say.textContent = 'Someone edited this project while you were working. Your draft now sits on top of their edits, so give it another look before saving.'; return; }
+      if (e.stale && !show.again) { show.again = true; await app.reload(true); Draft.rebase(app.ctx.base); if (e.renumber?.length) Draft.batch(() => { for (const [id, number] of e.renumber) Draft.edit({ id }, { number }); }); app.refresh(); await show(); say.className = 'warn'; say.textContent = e.renumber ? e.message : 'Someone edited this project while you were working. Your draft now sits on top of their edits, so give it another look before saving.'; return; }
       say.className = 'bad'; say.textContent = e.details?.length ? 'Fix before saving:' : connector.saying(e); bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t })));
     }
   };
@@ -413,8 +460,10 @@ async function save(app) {
 
 const andList = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
 
+const PAGE_ICON = { check: 'check-page' };
+let pageIcon = '';
 function pageHead(name, what, ...actions) {
-  return el('header', {}, el('div', {}, el('h1', { textContent: name, tabIndex: -1 }), el('p', { className: 'quiet lead', textContent: what })), actions.some(Boolean) ? el('div', { className: 'head-acts' }, ...actions.filter(Boolean)) : null);
+  return el('header', {}, el('div', {}, el('h1', { tabIndex: -1 }, pageIcon ? icon(pageIcon) : null, name), el('p', { className: 'quiet lead', textContent: what })), actions.some(Boolean) ? el('div', { className: 'head-acts' }, ...actions.filter(Boolean)) : null);
 }
 
 /* One item in a list: what it is, what it is joined to, what can be done with it. Side by side on a wide page, one under the other on a narrow one. */
@@ -441,5 +490,5 @@ function download(name, body, type = 'text/csv') {
   el('a', { href: url, download: name.replace(/[\\/:*?"<>|]+/g, ' ') }).click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-window.Kit = { use: g => { graph = g; }, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, field, select, area, picker, dialog, form, several, numberInside, faults, record, save, commentsBox, linkGroups, relId, byNumber, TONE };
+window.Kit = { use: g => { graph = g; }, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, field, select, area, picker, dialog, form, several, linesOf, addRows, into, numberInside, faults, icon, iconBtn, wordBtn, record, save, commentsBox, linkGroups, relId, byNumber, TONE };
 })();

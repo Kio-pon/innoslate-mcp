@@ -64,9 +64,10 @@ async def innoslate(fake, tmp_path):
 
 
 async def open_page(page):
-    """The page for writing requirements, reached the way a student reaches it: from the list of pages in the overview."""
+    """The earlier page for writing requirements. It opens only for a student who left something unsaved there."""
     await page.get_by_role("button", name="Project overview").click()
-    await page.frame_locator("iframe[title='Project overview']").get_by_role("button", name="Write requirements").click()
+    await page.frame_locator("iframe[title='Project overview']").locator("#work").wait_for()
+    await next(f for f in page.frames if f.url.startswith("chrome-extension://")).evaluate("connector.switchTo('page.html')")
     frame = page.frame_locator("iframe[title='Write requirements']")
     await frame.locator("#work").wait_for()
     return frame, next(f for f in page.frames if f.url.startswith("chrome-extension://"))
@@ -285,7 +286,7 @@ async def test_a_fault_of_ours_is_told_in_plain_words_and_try_again_reads_everyt
     await frame.get_by_role("heading", name="This page could not open").wait_for()
     await expect(frame.locator("#view")).not_to_contain_text("function")
     await frame.locator("[data-page=needs]").click()
-    await frame.get_by_role("heading", name="User needs", exact=True).wait_for()
+    await frame.get_by_role("heading", name="User needs", exact=True, level=1).wait_for()
 
 
 async def test_an_answer_that_never_comes(fake, innoslate):
@@ -331,7 +332,7 @@ async def test_overview_counts_missing_and_navigation(fake, innoslate):
                 fake.store.E[need_id]["rels"].append({"relationId": INV[81], "targetId": eid, "attrs": {}})
 
     fake.store.gets.clear()
-    frame, _ = await open_overview(innoslate)
+    frame, inner = await open_overview(innoslate)
     assert full_reads(fake.store) == 1
 
     # 3 of 5 user needs have no requirement. UN.1.1 is split up, and its part counts through it. SR.1.2 comes from no need.
@@ -341,8 +342,8 @@ async def test_overview_counts_missing_and_navigation(fake, innoslate):
 
     # The wording of SR.1.1 has a "should" in it. A new item in Innoslate shows up after a reload.
     await frame.locator("[data-page=requirements]").click()
-    await frame.get_by_role("button", name="Wording issues (1)").click()
-    text = await frame.locator("#view .rows").inner_text()
+    await frame.get_by_role("button", name="Wording (1)").click()
+    text = await frame.locator("#view .lk").inner_text()
     assert "SR.1.1" in text and "should" in text and "SR.1.2" not in text and "SR.1.3" not in text
     with fake.store.lock:
         fake.store.E[1003] = _ent(1003, "Artifact", "SR.2", "Second document", "", [22], by="student")
@@ -355,7 +356,7 @@ async def test_overview_counts_missing_and_navigation(fake, innoslate):
     fake.store.gets.clear()
 
     # Going to the writing page does not read the project again
-    await frame.locator("[data-page=write]").click()
+    await inner.evaluate("connector.switchTo('page.html')")
     write_frame = innoslate.frame_locator("iframe[title='Write requirements']")
     await write_frame.locator("#work").wait_for()
     assert full_reads(fake.store) == 0, "switching pages must reuse the cached project"
@@ -381,7 +382,7 @@ async def test_overview_empty_project_and_dark_mode(fake, innoslate):
     frame, inner = await open_overview(innoslate)
     assert await inner.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(22, 21, 19)"
     await frame.get_by_role("heading", name="This project is empty. Start with one user need.").wait_for()
-    await frame.locator("[data-page=write]").click()
+    await inner.evaluate("connector.switchTo('page.html')")
     write_frame = innoslate.frame_locator("iframe[title='Write requirements']")
     await write_frame.locator("#work").wait_for()
     assert not fake.store.posts and not innoslate.errors

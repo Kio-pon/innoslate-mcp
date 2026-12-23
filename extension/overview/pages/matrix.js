@@ -17,17 +17,17 @@ function matrix(host, app, params) {
   const [rk, ck] = PAIRS[st.pair], R = KINDS[rk], C = KINDS[ck], [, , relName, reads] = linkFor(rk, ck), rel = relId(S, relName);
   const allRows = g.lists[rk], allCols = g.lists[ck], saved = new Map(base.map(e => [e.id, new Set(e.rels.map(r => r.targetId))]));
 
-  host.append(pageHead('Traceability matrix', 'Each row maps to a column. A dot marks a link. Click a cell or press Enter to link or unlink it in draft.',
+  host.append(pageHead('Traceability matrix', 'Shows what is linked to what, so you can spot the holes before a reviewer does. A dot is a link. Click a square to add or remove one.',
     el('button', { type: 'button', textContent: 'Download CSV', disabled: !allRows.length || !allCols.length, onclick: () => save() }),
-    el('button', { type: 'button', textContent: 'Open Innoslate matrices', onclick: () => app.screen('matrices/traceability') })));
+    window.Kit.iconBtn('open', 'Open the matrices in Innoslate', () => app.screen('matrices/traceability'), { className: 'box' })));
 
   const pick = select(PAIRS.map((p, i) => [i, `${KINDS[p[0]].title} vs. ${KINDS[p[1]].title.toLowerCase()}`]), st.pair, { id: 'pair', attrs: { 'aria-label': 'Matrix pair' } });
   pick.onchange = () => { Object.assign(st, { pair: Number(pick.value), show: 'all', rowDoc: 'all', colDoc: 'all', query: '', x: 0, y: 0, at: [0, 0] }); app.refresh(); };
-  const panel = el('div', { className: 'panel' }, el('div', { className: 'map-pick' }, pick));
-  host.append(panel);
+  const top = el('div', { className: 'bar' }, el('div', { className: 'map-pick' }, pick)), panel = host;
+  host.append(top);
   if (!allRows.length || !allCols.length) {
     const lack = allCols.length ? rk : ck;
-    return void panel.append(el('div', { className: 'first' }, el('h2', { textContent: `No ${KINDS[lack].many} yet` }), el('p', { textContent: `Add ${C.many} and ${R.many} to use this matrix.` }),
+    return void panel.append(el('div', { className: 'first' }, window.Kit.icon('matrix'), el('h2', { textContent: `No ${KINDS[lack].many} yet` }), el('p', { textContent: `Add ${C.many} and ${R.many} to use this matrix.` }),
       el('button', { type: 'button', className: 'main', textContent: `Go to ${KINDS[lack].title.toLowerCase()}`, onclick: () => app.go(lack) })));
   }
 
@@ -36,12 +36,15 @@ function matrix(host, app, params) {
   const linkedTo = (e, ids) => g.family(e).some(x => x.rels.some(r => ids.has(r.targetId)));
   const looseRows = new Set(g.leaves(allRows).filter(e => !linkedTo(e, colIds))), looseCols = new Set(g.leaves(allCols).filter(e => !linkedTo(e, rowIds)));
   const nRow = g.leaves(allRows).length, nCol = g.leaves(allCols).length;
-  panel.append(el('p', { textContent: `${fmtNum(nCol - looseCols.size)} of ${count(nCol, C.one, C.many)} ${nCol === 1 ? 'has' : 'have'} a ${R.one}. ${fmtNum(nRow - looseRows.size)} of ${count(nRow, R.one, R.many)} ${nRow === 1 ? 'is' : 'are'} linked to a ${C.one}.` }));
+  const holes = (n, all, one, many, words) => el('p', { className: 'line' }, window.Kit.icon(n ? 'alert' : 'done', n ? 'warn' : 'good'), el('span', { textContent: n ? `${count(n, one, many)} of ${fmtNum(all)} ${words[0]}` : words[1] }));
+  const means = el('div', { className: 'mx-means' }, holes(looseRows.size, nRow, 'empty row', 'empty rows', [`(orange number): ${R.many} not linked to any ${C.one}.`, `No empty rows: every ${R.one} is linked to a ${C.one}.`]),
+    holes(looseCols.size, nCol, 'empty column', 'empty columns', [`(orange number): ${C.many} with no ${R.one} yet.`, `No empty columns: every ${C.one} has a ${R.one}.`]));
 
-  const tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Filter' } }, ...[['all', 'All'], ['rows', `${R.title} unlinked (${fmtNum(looseRows.size)})`], ['cols', `${C.title} unlinked (${fmtNum(looseCols.size)})`]].map(([id, label]) => el('button', { type: 'button', textContent: label, attrs: { 'aria-pressed': String(st.show === id) }, onclick: () => { Object.assign(st, { show: id, x: 0, y: 0, at: [0, 0] }); app.refresh(); } })));
+  const tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Filter' } }, ...[['all', 'All'], ['rows', `Empty rows (${fmtNum(looseRows.size)})`], ['cols', `Empty columns (${fmtNum(looseCols.size)})`]].map(([id, label]) => el('button', { type: 'button', textContent: label, attrs: { 'aria-pressed': String(st.show === id) }, onclick: () => { Object.assign(st, { show: id, x: 0, y: 0, at: [0, 0] }); app.refresh(); } })));
   const docPick = (list, key, label) => { const docs = [...new Set(list.map(g.docOf).filter(Boolean))]; if (docs.length < 2) return null; const s = select([['all', label], ...docs.map(d => [d.id, title(d)])], st[key]); s.setAttribute('aria-label', label); s.onchange = () => { st[key] = s.value; st.x = st.y = 0; st.at = [0, 0]; app.refresh(); }; return s; };
   const find = el('input', { type: 'search', id: 'mq', value: st.query, placeholder: `Search ${R.many}`, attrs: { 'aria-label': `Search ${R.many}` } });
-  panel.append(el('div', { className: 'cov-controls' }, tabs, el('div', { className: 'controls-end wide' }, docPick(allRows, 'rowDoc', 'Rows: all documents'), docPick(allCols, 'colDoc', 'Columns: all documents'), allRows.length > 12 ? find : null)));
+  host.append(el('div', { className: 'bar' }, tabs, means));
+  top.append(el('div', { className: 'controls-end wide' }, docPick(allRows, 'rowDoc', 'Rows: all documents'), docPick(allCols, 'colDoc', 'Columns: all documents'), allRows.length > 12 ? find : null));
 
   const inDoc = (e, id) => id === 'all' || String(g.docOf(e)?.id) === id;
   let rows, cols = allCols.filter(e => (st.show !== 'cols' || looseCols.has(e)) && inDoc(e, st.colDoc));
@@ -49,9 +52,9 @@ function matrix(host, app, params) {
 
   /* Only the squares in view exist, so 400 by 200 scrolls as easily as 4 by 3. */
   const say = el('p', { className: 'say small', id: 'msay', attrs: { 'aria-live': 'polite' } });
-  const wide = el('div', { className: 'mx-body' }), box = el('div', { className: 'mx', id: 'mx', tabIndex: 0, attrs: { role: 'grid', 'aria-label': `${R.title} vs. ${C.title.toLowerCase()}`, 'aria-describedby': 'msay' } }, wide);
+  const wide = el('div', { className: 'mx-body' }), box = el('div', { className: 'mx fill', id: 'mx', tabIndex: 0, attrs: { role: 'grid', 'aria-label': `${R.title} vs. ${C.title.toLowerCase()}`, 'aria-describedby': 'msay' } }, wide);
   const none = el('p', { className: 'quiet', textContent: 'Nothing matches those filters.' });
-  panel.append(say, box, none);
+  panel.append(box, say, none);
   const at = (node, x, y) => { node.style.transform = `translate(${x}px, ${y}px)`; return node; };
   let side = 300, W = NARROW;   // the strip with the row names, and the width of a column: both take what the window gives
   function draw() {

@@ -8,36 +8,64 @@ button.skip-link:not(:focus-visible) { min-height: 0; }
 
 .shell { display: grid; grid-template-columns: clamp(304px, 15vw, 340px) minmax(0, 1fr); align-items: start; }
 #page { container: page / inline-size; min-width: 0; padding-block-end: 40px; }
+/* One left edge and one set of distances for every page: --in is the space inside a box, --gap between boxes. */
+:root { --in: 20px; --gap: 20px; --top: 61px; }   /* --top: how tall the bar above is, kept up to date by main.js */
+@media (max-width: 900px) { :root { --in: 16px; --gap: 16px; } }
 .has-bar #page { padding-block-end: 120px; }
 .shell header { max-width: none; margin: 0; }
-#view { padding: 0 clamp(16px, 2vw, 44px) 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+#view { padding: 0 clamp(16px, 2vw, 44px) 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 #view[hidden] { display: none; }
 #view:focus { outline: none; }
 #view > header { padding-inline: 0; padding-block-end: 0; }
 #view > header .head-acts { flex: 0 1 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; max-width: 100%; }
 #view > * { min-width: 0; }
-.lead { max-width: 68ch; margin-top: 4px; }
+.lead { max-width: 72ch; margin-top: 4px; }
+#view > header h1 { display: flex; align-items: center; gap: 12px; } #view > header h1 > .ic { width: 26px; height: 26px; color: var(--thread); }
+/* What narrows a page down: always between its heading and its content, at the page's left edge. */
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; min-width: 0; }
+.panel > h2, .panel-head { display: flex; align-items: center; gap: 10px; } .panel > h2 > .ic, .panel-head > .ic { color: var(--quiet); }
+
+/* A map or matrix scrolls by itself, so on these pages it takes the rest of the window and the page around it stays still. */
+@media (min-width: 981px) and (min-height: 560px) {
+  #page:has(.fill) { padding-block-end: 0; } #view:has(> .fill) { display: flex; flex-direction: column; height: calc(100dvh - var(--top)); padding-bottom: 16px; gap: 14px; } .has-bar #view:has(> .fill) { height: calc(100dvh - var(--top) - var(--foot, 70px)); }
+  #view > .fill { min-height: 240px; max-height: none; } #view > .map.fill { flex: 0 1 auto; } #view > .mx.fill { flex: 0 1 calc(112px + var(--rows, 20) * 40px); height: auto; } #view:has(> .fill) > :not(.fill) { flex: none; }
+}
+.bar > .map-pick { flex: 0 1 380px; } .bar > .controls-end.wide { flex: 1 1 520px; justify-content: flex-end; }
+.mx-means { display: flex; flex-wrap: wrap; gap: 4px 28px; }
+
+/* ---------- icons and their labels ---------- */
+.ic { flex: none; width: 20px; height: 20px; display: block; }
+.icon-btn { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; min-height: 0; padding: 0; border-color: transparent; background: none; color: var(--quiet); }
+.icon-btn .ic { width: 18px; height: 18px; }
+@media (hover: hover) { .icon-btn:hover { background: var(--hover); color: var(--ink); } }
+.icon-btn[aria-pressed=true] { background: var(--press); color: var(--ink); }
+.icon-btn.go { color: var(--thread); } .icon-btn.warn { color: var(--warn); }
+.icon-btn.box { width: 42px; height: 42px; border-color: var(--edge); background: var(--control); color: var(--ink); }
+.with-icon { display: inline-flex; align-items: center; justify-content: center; gap: 8px; } .with-icon .ic { width: 18px; height: 18px; }
+@media (pointer: coarse) { .icon-btn { width: 44px; height: 44px; } }
+#tip { position: fixed; inset: auto; margin: 0; padding: 5px 9px; max-width: min(320px, calc(100vw - 16px)); border: 1px solid var(--edge); border-radius: 6px; background: var(--raised); color: var(--ink); font-size: .875rem; line-height: 1.35; pointer-events: none; box-shadow: 0 6px 18px var(--shade); overflow-wrap: anywhere; }
+.line { display: flex; align-items: center; gap: 6px; min-width: 0; } .line > .ic { width: 16px; height: 16px; }
 
 /* ---------- list of pages ---------- */
-#pages { position: sticky; top: 58px; height: calc(100dvh - 58px); overflow-y: auto; align-content: start; background: var(--side); border-inline-end: 1px solid var(--rule); padding: 18px 12px; display: grid; gap: 16px; scrollbar-width: thin; }
-#pages h2 { font-size: .9375rem; color: var(--quiet); margin: 0 0 4px 12px; }
+/* Its scroll bar is hidden, so the page has the only one. The faded edge says there is more. */
+#pages { position: sticky; top: var(--top); height: calc(100dvh - var(--top)); overflow-y: auto; overscroll-behavior: contain; align-content: start; background: var(--side); border-inline-end: 1px solid var(--rule); padding: 16px 12px 28px; display: grid; gap: 14px; scrollbar-width: none; mask-image: linear-gradient(#000 calc(100% - 36px), #0000); }
+.has-bar #pages { padding-bottom: 96px; }
+#pages h2 { font-size: .875rem; color: var(--quiet); margin: 0 0 2px 12px; }
 #pages ul { list-style: none; margin: 0; padding: 0; }
 #pages li { position: relative; }
-#pages button { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; min-height: 34px; padding: 5px 12px; border: 0; border-radius: 6px; background: none; color: var(--ink); font-weight: 400; text-align: start; }
+#pages button { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 4px 10px; border: 0; border-radius: 6px; background: none; color: var(--ink); font-weight: 400; text-align: start; }
+#pages button > .ic { width: 18px; height: 18px; justify-self: center; color: var(--quiet); }
 @media (hover: hover) { #pages button:hover { background: var(--hover); } }
 #pages button:active { transform: none; }
-#pages button[aria-current] { background: var(--press); font-weight: 600; }
+#pages button[aria-current] { background: var(--press); font-weight: 600; } #pages button[aria-current] > .ic { color: var(--ink); }
 #pages .n { color: var(--quiet); font-weight: 400; font-variant-numeric: tabular-nums; }
-#pages .thread button { padding-inline-start: 36px; }
-.thread li::before { content: ''; position: absolute; z-index: 1; inset-inline-start: 19px; top: 0; bottom: 0; width: 2px; background: var(--rule); pointer-events: none; }
-.thread li:first-child::before { top: 50%; } .thread li:last-child::before { bottom: 50%; }
-.thread li.done::before { background: var(--thread); }
-.thread li::after { content: ''; position: absolute; z-index: 2; inset-inline-start: 14px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; border: 2px solid var(--field); background: var(--side); box-sizing: border-box; pointer-events: none; }
-.thread li.done::after { border-color: var(--thread); background: var(--thread); }
-.thread li.part::after { border-color: var(--thread); background: linear-gradient(90deg, var(--thread) 50%, var(--side) 50%); }
-.thread li.failed::after { border-color: var(--bad); background: var(--bad); }
+/* The thread joins the stages from one icon to the next. */
+.thread li + li::before { content: ''; position: absolute; z-index: 1; inset-inline-start: 19px; top: -7px; height: 14px; width: 2px; background: var(--rule); pointer-events: none; }
+.thread li.done + li::before { background: var(--thread); }
+#pages .thread li:is(.done, .part) button > .ic { color: var(--thread); } #pages .thread li.failed button > .ic { color: var(--bad); }
 
 /* ---------- stage pages ---------- */
+@container page (max-width: 760px) { .bar > .filter-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; mask-image: linear-gradient(90deg, #000 calc(100% - 32px), #0000); padding-inline-end: 32px; } .bar > .filter-tabs button { flex: none; } }
 .controls-end { display: flex; flex-wrap: wrap; gap: 10px; margin-inline-start: auto; flex: 0 1 clamp(460px, 40cqi, 900px); justify-content: flex-end; }
 .controls-end > * { flex: 1 1 180px; min-width: 0; }
 .row.child > .row-main { margin-inline-start: calc(var(--depth) * 24px - 16px); padding-inline-start: 14px; border-inline-start: 2px solid var(--rule); }
@@ -47,7 +75,7 @@ button.ref { border: 0; padding: 2px 0; background: none; color: var(--thread); 
 button.ref:hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
 .row-actions button.plain { font-size: .9375rem; }
 .status { font-size: .9375rem; font-weight: 600; }
-.first { display: grid; gap: 10px; justify-items: start; padding: 20px 0; max-width: 62ch; }
+.first { display: grid; gap: 10px; justify-items: start; padding: 20px 0; max-width: 62ch; } .first > .ic { width: 40px; height: 40px; color: var(--quiet); stroke-width: 1.5; }
 
 /* ---------- link picker ---------- */
 .pick { position: relative; min-width: 0; }
@@ -151,7 +179,7 @@ button.track:active { transform: none; }
 .canvas > svg { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .canvas path { fill: none; stroke: var(--thread); stroke-width: 2; opacity: .55; transition: opacity .15s; }
 .canvas path.broken { stroke: var(--warn); stroke-dasharray: .03 .03; opacity: .9; }
-.canvas.lit path { opacity: .12; } .canvas.lit path.on { opacity: 1; stroke-width: 2.5; }
+.canvas path.far { opacity: .3; } .canvas.lit path { opacity: .12; } .canvas.lit path.on { opacity: 1; stroke-width: 2.5; }
 .col { position: relative; flex: 1 0 228px; width: 0; max-width: 380px; display: grid; gap: 14px; align-content: start; }
 .col-head { position: sticky; top: 0; z-index: 3; background: var(--sheet); padding: 14px 0 0; height: 94px; overflow: hidden; margin-bottom: 26px; }
 .col-head button { padding-inline: 0; border: 0; background: none; color: var(--ink); font-weight: 600; text-decoration: none; font-size: 1.0625rem; text-align: start; }
@@ -163,7 +191,9 @@ button.card:active { transform: none; }
 .card.here { border-color: var(--thread); box-shadow: inset 4px 0 0 var(--thread); }
 .card.gap { border-style: dashed; border-color: var(--warn); gap: 8px; }
 .card.gap button { min-height: 34px; padding: 5px 12px; }
-.canvas.lit .card { opacity: .4; } .canvas.lit .card.on { opacity: 1; border-color: var(--thread); }
+/* The others fade behind a veil. They stay solid, so a line that passes behind them does not shine through. */
+.card::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; background: var(--sheet); opacity: 0; pointer-events: none; transition: opacity .15s; }
+.canvas.lit .card:not(.on)::after { opacity: .6; } .canvas.lit .card.on { border-color: var(--thread); }
 @media (prefers-reduced-motion: no-preference) {
   .drawing path:not(.broken) { stroke-dasharray: 1; animation: thread .4s var(--out) calc(var(--i, 0) * 90ms) both; }
   @keyframes thread { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }

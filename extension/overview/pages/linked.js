@@ -1,0 +1,211 @@
+// One stage beside the one it comes from: every item stands next to what it belongs to, with the lines between them.
+// The same code draws every step, from evidence and user needs to validation. Chain.FROM says what comes from what.
+(() => {
+const { el, count, fmtNum } = window.OverviewUI;
+const { KINDS, FROM, linkFor } = window.Chain;
+const { title, short, textOf, nameOf, ownName, byNumber, icon, iconBtn, wordBtn, mark, statusText, dialog, area, select } = window.Kit;
+const BATCH = 40, SVG = 'http://www.w3.org/2000/svg', LINE = 24;   // LINE: how far down a card its line starts
+const named = kind => !!KINDS[kind].nameExample, uniq = l => [...new Set(l)];
+const say = (kind, e) => [named(kind) || ownName(e) ? nameOf(e) : '', textOf(e)].filter((x, i, l) => x && l.indexOf(x) === i);
+
+/* The link a new item of this kind gets to its source, and its other end. */
+function tie(S, kind, from) {
+  const l = linkFor(kind, from), r = l ? null : linkFor(from, kind);
+  if (!l && !r) return null;
+  const rel = l ? S.relation(l[2]).id : S.back(S.relation(r[2]).id);
+  return { rel, back: S.back(rel) };
+}
+/* Everything of those kinds an item is linked to, whatever the link is called. */
+const sourcesOf = (g, e, kinds) => uniq(e.rels.map(r => g.byId.get(r.targetId)).filter(x => x && x.id !== e.id && kinds.includes(g.kind(x)))).sort(byNumber);
+
+/* ---------- choosing what something comes from ---------- */
+/* Tick items from a list. onDone gets the ones that were added and the ones that were taken away. */
+function choose(app, { name, kinds, picked, not = null, onDone }) {
+  const { g } = app.ctx, was = new Set(picked), now = new Set(picked), d = dialog('choose', name), first = kinds.find(k => g.lists[k].some(e => was.has(e.id))) ?? kinds.find(k => g.lists[k].length) ?? kinds[0];
+  let kind = first;
+  const search = el('input', { type: 'search', placeholder: 'Number or word', attrs: { 'aria-label': 'Search' } }), list = el('ul', { className: 'choose-list' }), sum = el('p', { className: 'small quiet', attrs: { role: 'status' } });
+  const tabs = kinds.length > 1 ? el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Type' } }) : null;
+  const total = () => { sum.textContent = now.size ? `${[...now].map(id => g.byId.get(id)).filter(Boolean).sort(byNumber).slice(0, 8).map(short).join(', ')}${now.size > 8 ? ` and ${now.size - 8} more` : ''}` : 'Nothing picked'; };
+  function draw() {
+    tabs?.replaceChildren(...kinds.map(k => el('button', { type: 'button', textContent: KINDS[k].title, onclick: () => { kind = k; draw(); }, attrs: { 'aria-pressed': String(k === kind) } })));
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean), hits = g.lists[kind].filter(e => e !== not && words.every(w => (title(e) + ' ' + textOf(e)).toLowerCase().includes(w)));
+    hits.sort((a, b) => was.has(b.id) - was.has(a.id));   // the ones it already has stand first
+    list.replaceChildren(...hits.slice(0, 200).map(e => {
+      const box = el('input', { type: 'checkbox', checked: now.has(e.id), onchange: () => { box.checked ? now.add(e.id) : now.delete(e.id); total(); } }), [head, more] = say(kind, e);
+      return el('li', {}, el('label', {}, box, el('span', { dir: 'auto' }, e.number ? el('b', { className: 'num', textContent: e.number + ' ' }) : null, head ?? 'No text yet', more ? el('span', { className: 'small quiet clamp', textContent: more }) : null)));
+    }), ...(hits.length > 200 ? [el('li', { className: 'quiet', textContent: `${fmtNum(hits.length - 200)} more. Search to find them.` })] : []), ...(hits.length ? [] : [el('li', { className: 'quiet', textContent: words.length ? 'Nothing matches.' : `No ${KINDS[kind].many} yet.` })]));
+  }
+  let timer; search.oninput = () => { clearTimeout(timer); timer = setTimeout(draw, 120); };
+  d.append(el('h2', { textContent: name }), ...[tabs, search, list, sum].filter(Boolean), el('div', { className: 'acts' },
+    el('button', { type: 'button', className: 'main', textContent: 'Done', onclick: () => { d.close(); onDone([...now].filter(id => !was.has(id)), [...was].filter(id => !now.has(id))); } }), el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() })));
+  draw(); total(); d.showModal(); search.focus();
+}
+/* Put links between items into the draft, or take them out, as one change. */
+function join(app, pairs, gone = []) {
+  const { g, S } = app.ctx;
+  if (!pairs.length && !gone.length) return;
+  window.Draft.batch(() => {
+    for (const [e, x] of pairs) { const t = tie(S, g.kind(e), g.kind(x)); if (t) window.Draft.link(e.id, t.rel, x.id, t.back); }
+    for (const [e, x] of gone) for (const r of e.rels.filter(r => r.targetId === x.id)) window.Draft.unlink(e.id, r.relationId, x.id, S.back(r.relationId));
+  });
+  app.refresh(); app.announce(pairs.length + gone.length === 1 ? 'Link changed in draft.' : `${count(pairs.length + gone.length, 'link')} changed in draft.`);
+}
+function chooseSources(app, e) {
+  const { g } = app.ctx, kind = g.kind(e), have = sourcesOf(g, e, FROM[kind]), at = id => g.byId.get(id);
+  choose(app, { name: `Where does ${short(e)} come from?`, kinds: FROM[kind], picked: have.map(x => x.id), not: e, onDone: (more, less) => join(app, more.map(id => [e, at(id)]), less.map(id => [e, at(id)])) });
+}
+function chooseTargets(app, kind, s) {
+  const { g } = app.ctx, have = g.lists[kind].filter(e => e.rels.some(r => r.targetId === s.id)), at = id => g.byId.get(id);
+  choose(app, { name: `Which ${KINDS[kind].many} come from ${short(s)}?`, kinds: [kind], picked: have.map(x => x.id), not: s, onDone: (more, less) => join(app, more.map(id => [at(id), s]), less.map(id => [at(id), s])) });
+}
+
+/* ---------- the groups ---------- */
+/* Each source with the items that come from it. An item with several sources stands in full beside the first and as a short line beside the others. */
+function group(app, kind, src, hits, { gaps, narrowed }) {
+  const { g } = app.ctx, inHits = new Set(hits), of = new Map(), full = new Set(), own = new Map(hits.map(e => [e.id, sourcesOf(g, e, [src])]));
+  for (const e of hits) for (const s of own.get(e.id)) of.has(s.id) ? of.get(s.id).push(e) : of.set(s.id, [e]);
+  const docs = new Map(), place = e => { const d = g.docOf(e); if (!docs.has(d)) docs.set(d, d ? 0 : 1); return d; };
+  const sources = [...g.lists[src]], seen = new Set(sources.map(e => e.id));
+  for (const id of of.keys()) if (!seen.has(id)) sources.push(g.byId.get(id));   // outside the part on screen, but linked to it
+  sources.forEach(place);
+  const order = [...docs.keys()].sort((a, b) => (!a - !b) || (a ? byNumber(a, b) || a.id - b.id : 0)), rank = new Map(order.map((d, i) => [d, i]));
+  sources.sort((a, b) => rank.get(g.docOf(a)) - rank.get(g.docOf(b)) || byNumber(a, b));
+  const nest = (e, depth, out) => { full.add(e); out.push({ e, depth }); for (const c of g.children(e)) if (inHits.has(c) && !full.has(c) && g.kind(c) === kind && !own.get(c.id).length) nest(c, depth + 1, out); };
+  const wants = kind === 'functions' ? ['functions', 'parts'] : kind === 'checks' ? g.CHECKED : [kind], needy = !['notes', 'files', 'tests'].includes(src) && !(kind === 'scenarios') && !['flows', 'connections'].includes(kind);
+  const list = [], idle = [];
+  for (const s of sources) {
+    const mine = of.get(s.id) ?? [], out = [];
+    for (const e of mine.sort(byNumber)) full.has(e) ? out.push({ e, short: true }) : nest(e, 0, out);
+    const missing = needy && !mine.length && g.leaves([s]).length > 0 && !g.reaches(s, wants);
+    if (gaps ? missing : mine.length || (missing && !narrowed)) list.push({ s, doc: g.docOf(s), items: out, missing });
+    else if (!narrowed && !gaps) idle.push({ s, doc: g.docOf(s), items: [], missing: false });
+  }
+  const left = gaps ? [] : hits.filter(e => !full.has(e)), other = [], loose = [];
+  for (const e of left) (g.alone(e) && !sourcesOf(g, e, FROM[kind]).length ? loose : other).push(e);
+  return { list, idle, loose, other, docs: order.length };
+}
+/* How many sources still have nothing that answers them. */
+function gapCount(app, kind, src) { return group(app, kind, src, app.ctx.g.lists[kind], { gaps: true }).list.length; }
+/* The kind of source to start with: the one most items are linked to, or the first one there is. */
+function usual(app, kind) {
+  const { g } = app.ctx, n = Object.fromEntries(FROM[kind].map(k => [k, 0]));
+  for (const e of g.lists[kind]) for (const r of e.rels) { const t = g.byId.get(r.targetId), k = t && g.kind(t); if (k in n) n[k]++; }
+  return FROM[kind].reduce((a, b) => n[b] > n[a] ? b : a, FROM[kind].find(k => g.lists[k].length) ?? FROM[kind][0]);
+}
+
+/* ---------- writing new ones in place ---------- */
+function composer(app, kind, src, st) {
+  const { g, S } = app.ctx, K = KINDS[kind], c = st.compose, docs = K.doc ? g.docsFor(kind) : [], from = () => c.from.map(id => g.byId.get(id)).filter(Boolean).sort(byNumber);
+  const doc = () => c.doc ?? window.Kit.into(app, kind, docs, c.from.map(to => ({ to })));
+  const number = () => app.numberIn(kind, K.doc ? doc() : undefined);
+  const name = named(kind) ? el('input', { type: 'text', id: 'cp-name', dir: 'auto', maxLength: 200, value: c.name ?? '', placeholder: K.nameExample, attrs: { 'aria-label': 'Name' } }) : null;
+  const text = area(c.text ?? '', { id: 'cp-text', placeholder: K.example ?? '', className: 'main-text', rows: name ? 2 : 2, attrs: { 'aria-label': K.ask ?? `New ${K.one}` } });
+  const notes = el('ul', { className: 'issues', attrs: { 'aria-live': 'polite' } }), add = el('button', { type: 'button', className: 'main', textContent: 'Add', disabled: true, onclick: () => commit() });
+  const rows = () => window.Kit.linesOf(kind, name && !/\n/.test(text.value.trim()) ? '' : text.value);
+  const num = el('span', { className: 'num', textContent: number() || `New ${K.one}` });
+  let timer;
+  function look() {
+    c.text = text.value; c.name = name?.value;
+    const many = rows(), ready = name ? name.value.trim() || many.length : text.value.trim();
+    add.disabled = !ready; add.textContent = many.length > 1 ? `Add ${count(many.length, K.one, K.many)}` : 'Add';
+    clearTimeout(timer); timer = setTimeout(async () => {
+      const out = [];
+      if (!notes.isConnected) return;
+      if (ready && many.length < 2) {
+        out.push(...(window.Naming?.forNew?.(g, { kind, number: number(), name: name?.value ?? '', text: text.value, docId: K.doc ? doc() : undefined }) ?? []).map(f => [f.level === 'bad', f.say]));
+        if (K.wording && text.value.trim()) { const { rows: r } = await connector.check({ rows: [{ text: text.value, rationale: '1', need: '1' }] }); out.push(...window.Kit.faults(r[0]).map(f => [true, f.text])); }
+      }
+      notes.replaceChildren(...out.slice(0, 4).map(([bad, words]) => el('li', { className: 'line ' + (bad ? 'bad' : 'warn') }, icon('alert'), el('span', { textContent: words }))));
+    }, 300);
+  }
+  function commit() {
+    const many = rows(), list = many.length > 1 ? many : name ? [{ name: name.value.trim() || many[0]?.name, words: name.value.trim() ? text.value.trim() : many[0]?.words ?? '' }] : many;
+    if (!list.length || !(list[0].name || list[0].words)) return;
+    clearTimeout(timer);
+    const made = window.Kit.addRows(app, { kind, doc: K.doc ? doc() : null, rows: list.map(r => ({ ...r, from: r.from ?? c.from })) });
+    if (K.doc && !c.doc) c.doc = made.doc; c.text = ''; c.name = '';
+    app.refresh(); app.announce(`Added ${list.length === 1 ? 'one' : fmtNum(list.length)}. Write the next one.`);
+    const box = document.getElementById(name ? 'cp-name' : 'cp-text'); box?.focus({ preventScroll: true }); box?.closest('.it').scrollIntoView({ block: 'nearest' });
+  }
+  const close = () => { st.compose = null; app.refresh(); document.querySelector(`[data-add="${c.src}"]`)?.focus(); };
+  const keys = ev => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); if (ev.target === name && !name.value.trim()) return; ev.target === name ? text.focus() : commit(); } else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); if (!(text.value.trim() || name?.value.trim())) close(); } };
+  for (const x of [name, text]) if (x) { x.addEventListener('input', look); x.addEventListener('keydown', keys); }
+  const lines = () => from().map(x => short(x)).join(', ');
+  queueMicrotask(look);
+  return el('div', { className: 'it write', attrs: { 'data-line': '' } }, el('div', { className: 'it-top' }, num, el('span', { className: 'it-acts' }, iconBtn('close', 'Stop writing', close, { tip: 'Close' }))),
+    ...[name, text].filter(Boolean), notes,
+    el('div', { className: 'it-foot' }, el('span', { className: 'line small' }, icon('link'), el('span', { textContent: c.from.length ? `From ${lines()}` : `Pick the ${KINDS[src].one} this comes from` }), iconBtn('edit', 'Change where it comes from', () => choose(app, { name: 'Where does it come from?', kinds: FROM[kind], picked: c.from, onDone: (more, less) => { c.from = [...c.from.filter(id => !less.includes(id)), ...more]; app.refresh(); document.getElementById('cp-text')?.focus(); } }))), el('span', { className: 'small quiet hint', textContent: 'Enter adds it. Paste a list to add many.' }), add));
+}
+/* Start writing beside a source. */
+function write(app, kind, id, st) { st.compose = { ...(st.compose?.text ? { text: st.compose.text, name: st.compose.name } : {}), src: id, from: id == null ? [] : [id] }; app.refresh(); const box = document.getElementById(named(kind) ? 'cp-name' : 'cp-text'); box?.focus({ preventScroll: true }); box?.closest('.it').scrollIntoView({ block: 'nearest' }); }
+
+/* ---------- the page ---------- */
+function linked(app, kind, src, hits, st, { foot, narrowed }) {
+  const { g } = app.ctx, K = KINDS[kind], F = KINDS[src], all = group(app, kind, src, hits, { gaps: st.filter === 'gaps', narrowed }), box = el('div', { className: 'lk' });
+  const open = (e, words) => el('button', { type: 'button', className: 'open', dir: 'auto', onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }, el('span', { className: 'num', textContent: e.number || (words ? '' : 'No number') }), words ? (e.number ? ' ' : '') + words : '');
+  const body = (k, e, cls) => { const [a, b] = say(k, e), head = named(k) || ownName(e) ? a : '', rest = head ? b : a; return { head, rest: rest ? el('p', { className: `it-text ${cls}`, dir: 'auto', textContent: rest }) : null }; };
+  const source = s => {
+    const { head, rest } = body(src, s, 'clamp4');
+    return el('div', { className: 'src-card', attrs: { 'data-id': String(s.id) } }, el('div', { className: 'it-top' }, el('div', { className: 'row-id' }, open(s, head), ...[src === 'tests' ? statusText(g.status(s)) : null, mark(s)].filter(Boolean)),
+      el('span', { className: 'it-acts' }, iconBtn('link', `Link ${K.many} to ${short(s)}`, () => chooseTargets(app, kind, s), { tip: `Link ${K.many} that are already here` }), iconBtn('plus', `Add ${K.one} for ${short(s)}`, () => write(app, kind, s.id, st), { tip: `Add ${K.one}`, className: 'go', attrs: { 'data-add': String(s.id) } }))), rest);
+  };
+  const item = ({ e, depth = 0, short: brief }) => {
+    if (brief) return el('button', { type: 'button', className: 'it brief', dir: 'auto', attrs: { 'data-line': '', 'data-id': String(e.id), 'aria-label': `Go to ${title(e)}` }, onclick: () => { const to = box.querySelector(`.it:not(.brief)[data-id="${CSS.escape(String(e.id))}"]`); to?.scrollIntoView({ block: 'center' }); to?.querySelector('button')?.focus({ preventScroll: true }); } }, el('span', { className: 'num', textContent: e.number }), ' ', say(kind, e)[0] ?? '');
+    const { head, rest } = body(kind, e, 'clamp4'), f = foot(e);
+    const n = el('article', { className: 'it' + (depth ? ' child' : ''), attrs: { 'data-id': String(e.id), ...(depth ? {} : { 'data-line': '' }) } }, el('div', { className: 'it-top' }, el('div', { className: 'row-id' }, open(e, head), ...[f.status, mark(e)].filter(Boolean)), el('span', { className: 'it-acts' }, ...f.acts)), rest, f.notes, f.next);
+    if (depth) n.style.setProperty('--depth', Math.min(depth, 4));
+    return n;
+  };
+  const slot = s => el('button', { type: 'button', className: 'slot', onclick: () => write(app, kind, s.id, st), attrs: { 'data-line': 'gap', 'aria-label': `Add ${K.one} for ${short(s)}`, 'data-tip': `Add ${K.one}` } }, icon('plus'));
+  const draw = ({ s, items, missing }) => {
+    const here = st.compose && String(st.compose.src) === String(s.id), svg = document.createElementNS(SVG, 'svg'); svg.setAttribute('class', 'wires'); svg.setAttribute('aria-hidden', 'true');
+    return el('section', { className: 'grp', attrs: { 'aria-label': `${short(s)}: ${count(items.length, K.one, K.many)}` } }, el('div', { className: 'src' }, source(s)), svg, el('div', { className: 'its' }, ...items.map(item), here ? composer(app, kind, src, st) : missing ? slot(s) : null));
+  };
+
+  // titles over the two sides
+  const pick = FROM[kind].length > 1 ? select(FROM[kind].map(k => [k, KINDS[k].title]), src, { id: 'lk-from', onchange: ev => { st.src = ev.target.value; st.compose = null; app.refresh(); }, attrs: { 'aria-label': 'Come from' } }) : null;
+  box.append(el('div', { className: 'grp heads' }, el('div', { className: 'lk-head' }, icon(src), pick ?? el('button', { type: 'button', className: 'open', textContent: F.title, onclick: () => app.go(src) }), iconBtn('plus', `Add ${F.one}`, () => app.create(src))), el('span', {}), el('div', { className: 'lk-head' }, icon(kind), el('h2', { textContent: K.title }))));
+  if (st.compose && st.compose.src == null) box.append(el('div', { className: 'grp' }, el('div', { className: 'src' }), el('span', {}), el('div', { className: 'its' }, composer(app, kind, src, st))));
+  const parts = [], many = all.docs > 1; let doc;
+  for (const x of all.list) { if (many && x.doc !== doc) { doc = x.doc; parts.push(() => el('h3', { className: 'doc-name', textContent: doc_(x.doc) })); } parts.push(() => draw(x)); }
+  const tail = (words, list, warn) => { if (!list.length) return; parts.push(() => el('h3', { className: 'doc-name' + (warn ? ' warn' : ''), textContent: words })); const seen = new Set(list), done = new Set();
+    const nest = (e, depth, out) => { if (done.has(e)) return out; done.add(e); out.push({ e, depth }); g.children(e).filter(c => seen.has(c)).forEach(c => nest(c, depth + 1, out)); return out; };
+    const flat = list.filter(e => !g.parents(e).some(p => seen.has(p))).flatMap(e => nest(e, 0, [])); for (let i = 0; i < flat.length; i += 10) parts.push(() => el('div', { className: 'grp loose' }, el('div', { className: 'src' }), el('span', {}), el('div', { className: 'its' }, ...flat.slice(i, i + 10).map(item)))); };
+  tail(`Not linked to any ${F.one} yet`, all.loose, true);
+  tail(`From ${FROM[kind].filter(k => k !== src).map(k => KINDS[k].many).join(' or ') || 'something else'}`, all.other);
+  const spare = st.idle || all.idle.length <= 15;   // a few are shown at once, many wait behind a button
+  if (all.idle.length) parts.push(() => spare ? el('h3', { className: 'doc-name', textContent: `${F.title} with no ${K.one} of their own` }) : el('div', { className: 'more-row' }, el('button', { type: 'button', textContent: `Show ${count(all.idle.length, F.one, F.many)} with no ${K.one}`, onclick: () => { st.idle = true; app.refresh(); } })), ...(spare ? all.idle.map(x => () => draw(x)) : []));
+  if (!parts.length) box.append(el('p', { className: 'quiet', textContent: st.filter === 'gaps' ? `Every ${F.one} has one.` : 'Nothing matches those filters.' }));
+
+  // drawn a screenful at a time
+  let at = 0; const end = el('div', { className: 'lk-end' });
+  const fill = to => { const f = document.createDocumentFragment(), fresh = []; for (; at < Math.min(to, parts.length); at++) { const n = parts[at](); fresh.push(n); f.append(n); } end.before(f); st.shown = at; if (at >= parts.length) end.remove(); fresh.forEach(n => n.matches('.grp') && sized.observe(n)); };
+  const wire = n => {
+    const svg = n.querySelector('.wires'), card = n.querySelector('.src-card'); if (!svg || !card || !n.isConnected) return;
+    const o = svg.getBoundingClientRect(); if (!o.width) return;
+    const y1 = card.getBoundingClientRect().top - o.top + LINE, w = o.width;
+    svg.replaceChildren(...[...n.querySelectorAll('[data-line]')].flatMap(t => {
+      const y2 = t.getBoundingClientRect().top - o.top + (t.matches('.slot, .brief') ? t.offsetHeight / 2 : LINE), p = document.createElementNS(SVG, 'path'), c = document.createElementNS(SVG, 'circle');
+      p.setAttribute('d', `M0 ${y1} C${w * .5} ${y1} ${w * .5} ${y2} ${w} ${y2}`); c.setAttribute('cx', w); c.setAttribute('cy', y2); c.setAttribute('r', 4);
+      if (t.matches('.slot')) { p.setAttribute('class', 'gap'); c.setAttribute('class', 'gap'); }
+      return [p, c];
+    }));
+    if (svg.childElementCount) { const c = document.createElementNS(SVG, 'circle'); c.setAttribute('cx', 0); c.setAttribute('cy', y1); c.setAttribute('r', 4); if (!n.querySelector('[data-line]:not(.slot)')) c.setAttribute('class', 'gap'); svg.append(c); }
+  };
+  const sized = new ResizeObserver(list => list.forEach(x => wire(x.target)));
+  let frame = 0; const scrolled = () => { if (!box.isConnected) return removeEventListener('scroll', scrolled); frame ||= requestAnimationFrame(() => { frame = 0; for (const n of box.querySelectorAll('.grp')) { const r = n.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight && r.height > 220) wire(n); } }); };
+  addEventListener('scroll', scrolled, { passive: true });
+  box.append(end);
+  const composing = st.compose ? all.list.findIndex(x => String(x.s.id) === String(st.compose.src)) + 6 : 0;
+  fill(Math.max(BATCH, st.shown ?? 0, composing));
+  new IntersectionObserver((seen, watch) => { if (!end.isConnected) return watch.disconnect(); if (seen.some(x => x.isIntersecting)) fill(at + BATCH); }, { rootMargin: '1200px' }).observe(end);
+
+  // pointing at an item lights up what it is joined to
+  const light = id => { for (const n of box.querySelectorAll('.on')) n.classList.remove('on'); if (id == null) return; for (const n of box.querySelectorAll(`[data-id="${CSS.escape(id)}"]`)) { n.classList.add('on'); const grp = n.closest('.grp'); if (n.matches('.src-card')) grp.classList.add('on'); else grp.querySelector('.src-card')?.classList.add('on'); } };
+  box.addEventListener('pointerover', ev => light(ev.target.closest('[data-id]')?.dataset.id ?? null)); box.addEventListener('pointerleave', () => light(null));
+  return box;
+}
+const doc_ = d => d ? title(d) : 'In no document';
+
+window.Linked = { linked, usual, gapCount, chooseSources, choose, join, tie, sourcesOf, write };
+})();

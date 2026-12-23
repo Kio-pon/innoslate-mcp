@@ -61,7 +61,7 @@ function map(host, app, item) {
       s.stop ? el('button', { type: 'button', id: 'to-stop', textContent: 'Jump to gap', onclick: () => toCol(rank(s.stop.kind)) }) : null));
 
   // columns of cards, in an order that keeps linked cards near each other
-  const cards = new Map(), place = new Map(), svg = document.createElementNS(SVG, 'svg'), canvas = el('div', { className: 'canvas' }), pan = el('div', { className: 'map', tabIndex: 0, attrs: { role: 'group', 'aria-label': 'Story map from left to right. Drag, scroll, or use arrow keys to move.' } }, canvas);
+  const cards = new Map(), place = new Map(), svg = document.createElementNS(SVG, 'svg'), canvas = el('div', { className: 'canvas' }), pan = el('div', { className: 'map fill', tabIndex: 0, attrs: { role: 'group', 'aria-label': 'Story map from left to right. Drag, scroll, or use arrow keys to move.' } }, canvas);
   svg.setAttribute('aria-hidden', 'true'); canvas.append(svg);
   const colEls = s.steps.map((x, i) => {
     const kids = s.columns[x.kind], mid = e => { const p = g.comesFrom(e).map(y => place.get(y.id)).filter(n => n != null); return p.length ? p.reduce((a, b) => a + b, 0) / p.length : 1e9; };
@@ -96,7 +96,7 @@ function map(host, app, item) {
   // A link that skips stages is left out when the same two items are already joined step by step.
   const next = new Map(); for (const [a, b, , broken] of edges) if (!broken) next.set(a, [...(next.get(a) ?? []), b]);
   const joined = (a, b) => { const seen = new Set(), go = (x, d) => (next.get(x) ?? []).some(y => (y === b && d > 0) || (!seen.has(y) && (seen.add(y), go(y, d + 1)))); return go(a, 0); };
-  const paths = edges.filter(([a, b, skip]) => skip < 2 || !joined(a, b)).map(([a, b, skip, broken]) => { const p = document.createElementNS(SVG, 'path'); p.setAttribute('pathLength', '1'); if (broken) p.classList.add('broken'); if (skip > 1) p.classList.add('far'); p.style.setProperty('--i', String(rank(g.kind(g.byId.get(a) ?? need)))); svg.append(p); return { a, b, p, skip }; });
+  const paths = edges.filter(([a, b, skip]) => skip < 2 || !joined(a, b)).map(([a, b, skip, broken]) => { const p = document.createElementNS(SVG, 'path'); p.setAttribute('pathLength', '1'); if (broken) p.classList.add('broken'); if (skip > 1) p.classList.add('far'); p.style.setProperty('--i', String(rank(g.kind(g.byId.get(a) ?? need)))); svg.append(p); return { a, b, p, skip, broken: !!broken }; });
   function draw() {
     const o = canvas.getBoundingClientRect();
     svg.setAttribute('width', canvas.scrollWidth); svg.setAttribute('height', canvas.scrollHeight);
@@ -104,21 +104,19 @@ function map(host, app, item) {
       const A = cards.get(a).getBoundingClientRect(), B = cards.get(b).getBoundingClientRect(), y1 = A.top - o.top + Math.min(22, A.height / 2), y2 = B.top - o.top + Math.min(22, B.height / 2);
       if (!skip) { const x = A.left - o.left; p.setAttribute('d', `M${x} ${y1} h-10 V${y2} h10`); continue; }
       const x1 = A.right - o.left, x2 = B.left - o.left, m = Math.min(60, (x2 - x1) / 2);
-      if (skip > 1) { const lane = 104 + (rank(g.kind(g.byId.get(b))) - 4) * 5;   // the free strip under the column titles
-        p.setAttribute('d', `M${x1} ${y1} h14 V${lane + 10} q0 -10 10 -10 H${x2 - 24} q10 0 10 10 V${y2 - 10} q0 10 10 10 h4`); }
+      if (skip > 1) { const c = (x2 - x1) * .35; p.setAttribute('d', `M${x1} ${y1} C${x1 + c} ${y1} ${x2 - c} ${y2} ${x2} ${y2}`); }   // straight across, behind the cards of the stages it skips
       else p.setAttribute('d', `M${x1} ${y1} C${x1 + m} ${y1} ${x2 - m} ${y2} ${x2} ${y2}`);
     }
   }
   new ResizeObserver(draw).observe(canvas); draw();
   if (app.state.mapSeen !== need.id) { app.state.mapSeen = need.id; svg.classList.add('drawing'); }
 
-  // pointing at a card lights up everything it is joined to, back to the need and on to the proof
+  // pointing at a card lights up the items it is linked to, and nothing else: not what those are linked to, and not a gap
   function light(id) {
-    const on = new Set(id == null ? [] : [id]);
-    for (const dir of id == null ? [] : [['a', 'b'], ['b', 'a']]) { const q = [id]; for (const x of q) for (const e of paths) if (e[dir[0]] === x && !q.includes(e[dir[1]])) { q.push(e[dir[1]]); on.add(e[dir[1]]); } }
-    canvas.classList.toggle('lit', on.size > 1);
+    const near = id == null ? [] : paths.filter(e => (e.a === id || e.b === id) && (!e.broken || String(id).startsWith('gap:'))), on = new Set(id == null ? [] : [id, ...near.flatMap(e => [e.a, e.b])]);
+    canvas.classList.toggle('lit', id != null);
     for (const [k, c] of cards) c.classList.toggle('on', on.has(k));
-    for (const e of paths) e.p.classList.toggle('on', on.has(e.a) && on.has(e.b));
+    for (const e of paths) e.p.classList.toggle('on', near.includes(e));
   }
   const idOf = t => { const c = t.closest?.('.card'); return c ? [...cards].find(([, v]) => v === c)?.[0] : null; };
   canvas.addEventListener('pointerover', ev => light(idOf(ev.target))); canvas.addEventListener('pointerleave', () => light(idOf(document.activeElement)));

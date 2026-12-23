@@ -77,10 +77,10 @@ async def test_edit_unlink_undo_and_a_teammate_in_between(pages):  # noqa: F811
 async def test_matrix_links_with_mouse_and_keyboard(pages):  # noqa: F811
     page, f, _ = await pages(samples.chain, "matrix")
     s, i, grid = page.store, page.ids, f.locator("#mx")
-    await expect(f.locator("#view")).to_contain_text("3 of 4 user needs have a stakeholder requirement.")
+    await expect(f.locator("#view")).to_contain_text("1 empty column of 4")
     await f.get_by_role("gridcell", name="SR.1.1, UN.1.4, not linked").click()
     await expect(f.get_by_role("gridcell", name="SR.1.1, UN.1.4, linked")).to_be_visible()
-    await expect(f.locator("#view")).to_contain_text("4 of 4 user needs have a stakeholder requirement.")
+    await expect(f.locator("#view")).to_contain_text("No empty columns")
     await expect(grid).to_be_focused()
     await page.keyboard.press("ArrowDown")
     await page.keyboard.press("Home")
@@ -91,7 +91,7 @@ async def test_matrix_links_with_mouse_and_keyboard(pages):  # noqa: F811
     await save(f)
     assert linked(s, i["r1"], "traced from", i["n4"]) and linked(s, i["n4"], "traced to", i["r1"])
     assert not linked(s, i["r2"], "traced from", i["n2"]) and not linked(s, i["n2"], "traced to", i["r2"])
-    await f.get_by_role("button", name="Stakeholder requirements unlinked (1)").click()
+    await f.get_by_role("button", name="Empty rows (1)").click()
     assert await f.get_by_role("rowheader").count() == 1
 
 

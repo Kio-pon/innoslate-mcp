@@ -70,7 +70,7 @@ function rebuild() {
 
 /* ---------- the list of pages ---------- */
 const GROUPS = [
-  ['', [['overview', 'Overview'], ['story', 'Story'], ['handin', 'What to hand in'], ['check', 'Check the project'], ['write', 'Write requirements'], ['guide', 'How it works']]],
+  ['', [['overview', 'Overview'], ['story', 'Story'], ['handin', 'What to hand in'], ['check', 'Check the project'], ['guide', 'How it works']]],
   ['Sources', [['notes', KINDS.notes.title], ['scenarios', KINDS.scenarios.title]]],
   ['Project stages', CHAIN.map(k => [k, KINDS[k].title])],
   ['Across the project', [['matrix', 'Traceability matrix'], ['diagrams', 'Diagrams'], ['measures', 'Progress and measures']]],
@@ -78,11 +78,14 @@ const GROUPS = [
   ['Files and exports', [['documents', 'Documents and files'], ['all', 'All items'], ['screens', 'Innoslate screens']]],
 ];
 const STATE_WORDS = { done: 'done', part: 'in progress', none: 'not started', waiting: 'not started', failed: 'a test failed' };
+/* Text a student left unsaved on the earlier writing page. Its way in stays until that is saved or removed. */
+function oldDraft() { try { const d = JSON.parse(localStorage.getItem('innoslate-guided:' + home))?.draft; return !!d && [...(d.needs ?? []), ...(d.rows ?? [])].some(x => x.text?.trim()); } catch { return false; } }
 function pages() {
   const { g } = app.ctx, steps = new Map(g.overall().map(s => [s.kind, s]));
   const pick = app.pieces.length > 1 ? window.Kit.select([['', 'Whole project'], ...app.pieces.map(d => [d.id, window.Kit.title(d)])], app.focus?.id ?? '', { id: 'look', onchange: ev => app.look(ev.target.value) }) : null;
-  $('pages').replaceChildren(...(pick ? [el('div', { className: 'look' }, el('label', { htmlFor: 'look', textContent: 'Show' }), pick)] : []), ...GROUPS.map(([name, list]) => el('div', { className: name === 'Project stages' ? 'thread' : '' }, name ? el('h2', { textContent: name }) : null, el('ul', {}, ...list.map(([id, label]) => {
-    const s = steps.get(id), b = el('button', { type: 'button', onclick: () => { menu(false); id === 'write' ? app.openWrite() : app.go(id); }, attrs: { 'data-page': id, 'aria-current': id === view ? 'page' : undefined } }, el('span', { textContent: label }), s || name === 'Sources' ? el('span', { className: 'n', textContent: String(g.lists[id].length) }) : null);
+  const old = oldDraft() ? [['', [['write', 'Unsaved requirements']]]] : [];
+  $('pages').replaceChildren(...(pick ? [el('div', { className: 'look' }, el('label', { htmlFor: 'look', textContent: 'Show' }), pick)] : []), ...[...old, ...GROUPS].map(([name, list]) => el('div', { className: name === 'Project stages' ? 'thread' : '' }, name ? el('h2', { textContent: name }) : null, el('ul', {}, ...list.map(([id, label]) => {
+    const s = steps.get(id), b = el('button', { type: 'button', onclick: () => { menu(false); id === 'write' ? app.openWrite() : app.go(id); }, attrs: { 'data-page': id, 'aria-current': id === view ? 'page' : undefined } }, window.Kit.icon(window.Kit.pageIconOf(id)), el('span', { textContent: label }), s || name === 'Sources' ? el('span', { className: 'n', textContent: String(g.lists[id].length) }) : null);
     if (id !== view) b.removeAttribute('aria-current');
     if (s) { b.title = sayStep(s); b.append(el('span', { className: 'sr-only', textContent: `, ${STATE_WORDS[s.state]}` })); }
     return el('li', { className: s ? s.state : '' }, b);
@@ -103,6 +106,7 @@ const failed = e => el('div', { className: 'panel' }, el('div', { className: 'fi
 function show(entering) {
   const page = VIEWS[view] ? view : 'overview', main = $('view'), y = scrollY;
   pages(); bar();
+  window.Kit.on(page);
   const keep = document.activeElement?.closest?.('#view') ? document.activeElement.id : ''; main.replaceChildren(); main.dataset.view = page;
   try { VIEWS[page](main, app, params); } catch (e) { main.replaceChildren(failed(e)); }
   if (keep) $(keep)?.focus();
@@ -125,6 +129,9 @@ async function load(fresh) {
   } catch (e) { connect(connector.saying(e, 'This page could not open your project. Try again reads all of it from Innoslate once more. Your draft is still here and Innoslate was not changed.'), 'bad'); } finally { clearTimeout(slow); }
 }
 
+/* The bars above and below grow with the text size. Everything that sticks to them follows. */
+new ResizeObserver(() => { document.documentElement.style.setProperty('--top', $('leave').offsetHeight + 'px'); }).observe($('leave'));
+new ResizeObserver(() => { const h = $('bar').offsetHeight; if (h) document.documentElement.style.setProperty('--foot', h + 'px'); }).observe($('bar'));
 $('back').onclick = () => connector.leave(null);
 $('menu').onclick = () => menu(!$('pages').classList.contains('open'));
 $('skip').onclick = () => $('view').focus();

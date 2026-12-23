@@ -41,6 +41,14 @@ function build(items, schema, only = null) {
 
   const said = x => NUMBERED.find(([, ...p]) => starts(x, ...p))?.[0];
   const holds = d => d ? said(d) ?? NAMED.find(([, re]) => re.test(d.name))?.[0] : undefined;
+  /* A section title, a table or template guidance: not written as a requirement, joined to nothing, and shaped like a section. */
+  const JOINED = ['traced from', 'traced to', 'satisfies', 'satisfied by', 'verifies', 'verified by', 'refines', 'refined by'].map(id).filter(x => x != null);
+  function isHeading(e) {
+    if (e.draft || /\bshall\b/i.test(e.html) || e.rels.some(r => JOINED.includes(r.relationId))) return false;
+    const words = e.html.replace(/<[^>]*>/g, ' ').trim(), kids = e.rels.some(r => r.relationId === REL.child);
+    if (!words) return kids || /^\d+(\.\d+)*\.?$/.test(e.number);
+    return /^(?:[A-Z]\.)?\d+(?:\.\d+)*\.?$/.test(e.number) && (kids || words.length > 300 || /^guidance:/i.test(words) || /^\d+\.$/.test(e.number) || /<(table|ul|ol|h\d|img)\b/i.test(e.html));
+  }
   const kindOf = new Map();
   function sort(e) {
     if (kindOf.has(e.id)) return kindOf.get(e.id);
@@ -57,6 +65,7 @@ function build(items, schema, only = null) {
     if (is(e, 'Connection') || is(e, 'Conduit')) return 'connections';
     if (is(e, 'Input/Output')) return 'flows';
     if (is(e, 'Requirement')) {
+      if (isHeading(e)) return 'headings';
       const k = said(e) ?? holds(doc);
       if (k) return k;
       if (own.includes('Verification Requirement')) return 'checks';
