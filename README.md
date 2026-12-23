@@ -203,16 +203,20 @@ The page opens at `http://127.0.0.1:8790/` and only your own computer can reach 
 
 A "Project overview" button in Innoslate's top bar opens a page over the project you are in. It uses the login you already have, so there is no Python, no second login and no server. It covers a whole student project, from the first user need to validation:
 
-- One page for each stage: user needs, stakeholder requirements, system requirements, functions, parts, verification plan, tests and validation. Add, edit and link items there.
+- What to hand in lists the course deliverables gate by gate, what is still missing from each, and prints or exports one at a time. Check the project finds duplicate numbers, missing links, empty items and unclear wording.
+- One page for each stage: user needs, stakeholder requirements, system requirements, functions, parts, verification plan, tests and validation, plus evidence and scenarios. Add, edit and link items there, one at a time or by pasting a list.
 - Write requirements is the guided page above, for writing many at once. It is in the list of pages.
 - Story shows every need as one line and marks where it stops. Open a need to see it as a map.
 - The traceability matrix links two stages when you click a cell.
+- Diagrams shows the pictures Innoslate keeps and draws a diagram from the links where there is none.
 - Progress and measures, trade studies (Pugh matrix and weighted scores), risks and open questions.
 - Files to upload, tables for Excel, a report to print, and a list of every item of any class.
 
 Changes stay on your computer until you press "Preview and save". After a save, every item is read back from Innoslate and compared with what you wrote.
 
-Some things are left to Innoslate, and the pages open the right screen for them: deleting items, drawing diagrams, baselines, and Word or ReqIF reports.
+A project that holds the work of several teams can be shown one part at a time. Pick the part at the top of the list of pages.
+
+Some things are left to Innoslate: deleting items, drawing diagrams by hand, baselines, Word or ReqIF reports, charts and simulations. The page "Innoslate screens" says where each one is and opens it.
 
 ```bash
 python extension/build.py   # writes extension/dist

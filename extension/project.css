@@ -143,16 +143,16 @@ button.track:active { transform: none; }
 
 /* ---------- story: one need as a map ---------- */
 .map-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.map-pick { flex: 0 1 420px; max-width: 560px; min-width: 0; }
+.map-pick { flex: 0 1 560px; max-width: 560px; min-width: 0; }
 .map { overflow: auto; max-height: max(420px, calc(100dvh - 260px)); border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); cursor: grab; scrollbar-width: thin; }
 .map.dragging { cursor: grabbing; user-select: none; }
 .map.dragging * { cursor: grabbing; }
-.canvas { position: relative; display: flex; align-items: flex-start; gap: 76px; width: max-content; min-height: 340px; padding: 0 28px 32px; }
+.canvas { position: relative; display: flex; align-items: flex-start; gap: 76px; width: max-content; min-width: 100%; min-height: 340px; padding: 0 28px 32px; }
 .canvas > svg { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .canvas path { fill: none; stroke: var(--thread); stroke-width: 2; opacity: .55; transition: opacity .15s; }
 .canvas path.broken { stroke: var(--warn); stroke-dasharray: .03 .03; opacity: .9; }
 .canvas.lit path { opacity: .12; } .canvas.lit path.on { opacity: 1; stroke-width: 2.5; }
-.col { position: relative; width: 228px; flex: none; display: grid; gap: 14px; align-content: start; }
+.col { position: relative; flex: 1 0 228px; width: 0; max-width: 380px; display: grid; gap: 14px; align-content: start; }
 .col-head { position: sticky; top: 0; z-index: 3; background: var(--sheet); padding: 14px 0 0; height: 94px; overflow: hidden; margin-bottom: 26px; }
 .col-head button { padding-inline: 0; border: 0; background: none; color: var(--ink); font-weight: 600; text-decoration: none; font-size: 1.0625rem; text-align: start; }
 .col-head button:hover { background: none; text-decoration: underline; }
@@ -168,10 +168,12 @@ button.card:active { transform: none; }
   .drawing path:not(.broken) { stroke-dasharray: 1; animation: thread .4s var(--out) calc(var(--i, 0) * 90ms) both; }
   @keyframes thread { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 }
+/* All eight stages side by side as soon as they fit. */
+@container page (min-width: 1900px) and (max-width: 2399px) { .canvas { gap: 36px; padding-inline: 20px; } .col { flex-basis: 194px; } }
 @container panel (max-width: 1000px) { .track { grid-template-columns: minmax(200px, 2fr) repeat(8, minmax(44px, 1fr)); } .track.heads span { font-size: .75rem; } }
 @container panel (max-width: 700px) { .track { grid-template-columns: repeat(8, minmax(0, 1fr)); row-gap: 8px; } .track-need { grid-column: 1 / -1; } .track.heads { display: none; } }
 @media (max-width: 760px) {
-  .canvas { gap: 48px; padding-inline: 16px; } .col { width: 200px; }
+  .canvas { gap: 48px; padding-inline: 16px; } .col { flex-basis: 200px; }
   .map-tools { display: grid; grid-template-columns: 1fr auto auto; } .map-tools .map-pick { max-width: none; } .map-tools #to-stop { grid-column: 1 / -1; }
   .map { mask-image: linear-gradient(90deg, #000 calc(100% - 36px), #0004); }
 }
