@@ -1,4 +1,4 @@
-// Runs inside Innoslate: adds the button, shows our page over the project, and makes the requests that page asks for.
+// Runs inside Innoslate: adds the top-bar buttons, shows our page over the project, and makes the requests that page asks for.
 // Both pieces sit in shadow roots, so Innoslate's styles and ours cannot affect each other.
 const inProject = () => /^\/[^/]+\/p\/\d+/.test(location.pathname);
 function shadow(html) {
@@ -8,22 +8,27 @@ function shadow(html) {
 }
 
 const entry = shadow(`<style>
-  :host { display: flex; align-items: center; margin: 0 10px; }
-  :host(.loose) { position: fixed; right: 20px; bottom: 20px; margin: 0; z-index: 2147483000; }
+  :host { display: flex; align-items: center; gap: 6px; margin: 0 10px; }
+  :host(.loose) { position: fixed; right: 20px; bottom: 20px; margin: 0; z-index: 2147483000; flex-wrap: wrap; justify-content: flex-end; }
   button { padding: 7px 14px; border: 0; border-radius: 4px; background: #fff; color: #0a5a86; white-space: nowrap; cursor: pointer;
     font: 600 14px/1.4 Ubuntu, Calibri, "Noto Sans", sans-serif; }
+  button.alt { background: #e9eff1; }
   button:hover { background: #dcebf3; }
   button:focus-visible { outline: 3px solid #5aa9d6; outline-offset: 2px; }
-  :host(.loose) button { padding: 11px 18px; background: #0a5a86; color: #fff; box-shadow: 0 3px 14px #0a2a3a66; }
-</style><button type="button">Write requirements</button>`);
-const entryBtn = entry.shadowRoot.querySelector('button');
-entryBtn.onpointerdown = () => { if (!cover && inProject()) prefetchChanges(); };
-entryBtn.onclick = open;
+  :host(.loose) button { padding: 11px 16px; background: #0a5a86; color: #fff; box-shadow: 0 3px 14px #0a2a3a66; }
+  :host(.loose) button.alt { background: #fff; color: #0a5a86; border: 1px solid #0a5a86; }
+  :host(.loose) button.alt:hover { background: #dcebf3; }
+</style><button type="button" class="alt" data-page="overview.html">Project overview</button><button type="button" data-page="page.html">Write requirements</button>`);
+let lastTrigger = entry.shadowRoot.querySelector('button[data-page="page.html"]');
+for (const btn of entry.shadowRoot.querySelectorAll('button')) {
+  btn.onpointerdown = () => { if (!cover && inProject()) prefetchChanges(); };
+  btn.onclick = () => { lastTrigger = btn; open(btn.dataset.page); };
+}
 
-// Innoslate redraws its top bar as you move around, so the button is put back whenever it goes missing.
+// Innoslate redraws its top bar as you move around, so the buttons are put back whenever they go missing.
 function place() {
   if (!inProject()) return entry.remove();
-  const icons = innerWidth >= 1150 && document.getElementById('navbar-switch-projects')?.closest('ul');   // narrower, it would cover the menu
+  const icons = innerWidth >= 1220 && document.getElementById('navbar-switch-projects')?.closest('ul');   // narrower, they would cover the menu
   entry.classList.toggle('loose', !icons);
   if (icons ? icons.firstChild !== entry : entry.parentNode !== document.body) (icons || document.body).prepend(entry);
 }
@@ -41,25 +46,26 @@ function prefetchChanges() {
   const url = `${location.origin}/api/v4/o/${m[1]}/p/${m[2]}/entities/changes?limit=1&offset=0`;
   prefetched = { url, at: Date.now(), promise: request({ url }) };
 }
-function open() {
+function pageTitle(page) { return page === 'overview.html' ? 'Project overview' : 'Write requirements'; }
+function open(page = 'page.html') {
   if (cover || !inProject()) return;
   prefetchChanges();
-  const dark = isDark();
-  const src = `${chrome.runtime.getURL('page.html')}?home=${encodeURIComponent(location.href)}${dark ? '#dark' : ''}`;
+  const dark = isDark(), title = pageTitle(page);
+  const src = `${chrome.runtime.getURL(page)}?home=${encodeURIComponent(location.href)}${dark ? '#dark' : ''}`;
   cover = shadow(`<style>
     dialog { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden;
       background: ${dark ? '#101518' : '#e9eff1'}; opacity: 1; transition: opacity .2s cubic-bezier(.23, 1, .32, 1), transform .2s cubic-bezier(.23, 1, .32, 1); }
     @starting-style { dialog { opacity: 0; transform: translateY(16px); } }
     @media (prefers-reduced-motion: reduce) { dialog { transition: opacity .2s; } @starting-style { dialog { transform: none; } } }
     iframe { display: block; width: 100%; height: 100%; border: 0; }
-  </style><dialog aria-label="Write requirements"><iframe title="Write requirements" src="${src}"></iframe></dialog>`);
+  </style><dialog aria-label="${title}"><iframe title="${title}" src="${src}"></iframe></dialog>`);
   document.documentElement.append(cover);
   const dialog = cover.shadowRoot.querySelector('dialog');
   dialog.oncancel = e => e.preventDefault();   // Escape must not throw away what is being typed
   dialog.showModal();
   dialog.querySelector('iframe').focus();
 }
-function close() { cover?.remove(); cover = null; prefetched = null; entry.shadowRoot.querySelector('button').focus(); }
+function close() { cover?.remove(); cover = null; prefetched = null; lastTrigger?.focus(); }
 
 async function request({ method = 'GET', url, body }) {
   if (!url.startsWith(location.origin + '/api/v4/')) return { status: 0, text: 'not an Innoslate address' };
@@ -80,9 +86,14 @@ async function requests(list) {
   return out;
 }
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
-  if (message === 'open') open();
+  if (message === 'open') open('page.html');
   else if (message === 'where') reply(location.href);
-  else if (message.requests) { requests(message.requests).then(reply); return true; }
+  else if (message.title && cover) {
+    const dialog = cover.shadowRoot.querySelector('dialog'), frame = dialog?.querySelector('iframe');
+    if (dialog) dialog.setAttribute('aria-label', message.title);
+    if (frame) frame.title = message.title;
+    reply(true);
+  } else if (message.requests) { requests(message.requests).then(reply); return true; }
   else if ('leave' in message) {   // after a save, land on the saved document so the new items are on screen
     reply(true);
     if (message.leave?.startsWith(location.origin + '/')) location.assign(message.leave); else close();

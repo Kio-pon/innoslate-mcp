@@ -226,3 +226,129 @@ async def test_logged_out(fake, innoslate):
     await frame.get_by_role("button", name="Reload project").click()
     await frame.get_by_text("Your Innoslate login has ended").wait_for()
     assert await frame.get_by_role("button", name="Back to Innoslate").is_visible()
+
+
+async def open_overview(page):
+    await page.get_by_role("button", name="Project overview").click()
+    frame = page.frame_locator("iframe[title='Project overview']")
+    await frame.locator("#work").wait_for()
+    return frame, next(f for f in page.frames if f.url.startswith("chrome-extension://"))
+
+
+async def test_overview_counts_missing_and_navigation(fake, innoslate):
+    from fake_innoslate import INV, _ent
+
+    # Seed an unlinked clean requirement (SR.1.2) and a linked clean requirement (SR.1.3 -> UN.1.1 / 2101)
+    with fake.store.lock:
+        for eid, num, name, desc, need_id in [
+            (1151, "SR.1.2", "Orphan log", "The system shall record every alert with a timestamp.", None),
+            (1152, "SR.1.3", "Live view", "The system shall display live activity for each area.", 2101),
+        ]:
+            fake.store.E[eid] = _ent(eid, "Requirement", num, name, desc, [103], by="student")
+            fake.store.E[eid]["rels"].append({"relationId": 78, "targetId": 1002, "attrs": {}})
+            fake.store.E[1002]["rels"].append({"relationId": INV[78], "targetId": eid, "attrs": {}})
+            if need_id:
+                fake.store.E[eid]["rels"].append({"relationId": 81, "targetId": need_id, "attrs": {}})
+                fake.store.E[need_id]["rels"].append({"relationId": INV[81], "targetId": eid, "attrs": {}})
+
+    fake.store.gets.clear()
+    frame, _ = await open_overview(innoslate)
+    assert full_reads(fake.store) == 1
+
+    # 1. Coverage counts: 2 of 6 user needs covered (1101 via SR.1.1, 2101 via SR.1.3)
+    assert await frame.locator("#cov-headline").inner_text() == "2 of 6 needs have a requirement"
+    assert "2 of 6 needs have a requirement" in await frame.locator('[data-stage="needs"]').inner_text()
+
+    # 2. Missing items: 4 uncovered needs, 1 unlinked requirement (SR.1.2), 1 wording failure (SR.1.1)
+    assert await frame.locator("#cnt-uncovered").inner_text() == "4 missing"
+    assert await frame.locator("#cnt-unlinked").inner_text() == "1 missing"
+    assert await frame.locator("#cnt-wording").inner_text() == "1 to fix"
+    assert "SR.1.2" in await frame.locator("#list-unlinked").inner_text()
+    wording_text = await frame.locator("#list-wording").inner_text()
+    assert "SR.1.1" in wording_text and "should" in wording_text and "SR.1.2" not in wording_text and "SR.1.3" not in wording_text
+
+    # The document filter narrows the requirements, but a need covered in another document stays covered
+    with fake.store.lock:
+        fake.store.E[1003] = _ent(1003, "Artifact", "SR.2", "Second document", "", [], by="student")
+        fake.store.changes.insert(0, {"id": 1003, "username": "student", "date": 9_999_999_999_999, "type": "CREATE"})
+    await frame.locator("#reload").click()
+    await frame.locator("#f-sr option[value='1003']").wait_for(state="attached")
+    await frame.locator("#f-sr").select_option("1003")
+    assert "No requirements yet" in await frame.locator('[data-stage="requirements"]').inner_text()
+    assert await frame.locator("#cov-headline").inner_text() == "2 of 6 needs have a requirement"
+    await frame.locator("#f-sr").select_option("all")
+    fake.store.gets.clear()
+
+    # 3. Switching to Write requirements from a next-step item opens the right need without re-reading the project
+    await frame.locator("#next-list button", has_text="Write requirement").first.click()
+    write_frame = innoslate.frame_locator("iframe[title='Write requirements']")
+    await write_frame.locator("#work").wait_for()
+    assert await write_frame.locator("#reqs select[id^=n-]").first.input_value() == "1102"
+    assert full_reads(fake.store) == 0, "switching pages must reuse the cached project"
+
+    # Switch back to Project overview via top bar switcher (still only 1 full read)
+    await write_frame.get_by_role("button", name="Project overview").click()
+    ov_frame = innoslate.frame_locator("iframe[title='Project overview']")
+    await ov_frame.locator("#work").wait_for()
+    assert full_reads(fake.store) == 0
+
+    # Opening an Innoslate document from next steps navigates Innoslate to that document
+    await ov_frame.locator("#next-list button", has_text="Open SR.1 in Innoslate").first.click()
+    await innoslate.wait_for_url("**/documents/1002")
+    assert not fake.store.posts, "overview must be strictly read-only"
+    assert not innoslate.errors
+
+
+async def test_overview_empty_project_and_dark_mode(fake, innoslate):
+    with fake.store.lock:
+        fake.store.E.clear()
+    await innoslate.evaluate("document.body.style.background = '#000'")
+    frame, inner = await open_overview(innoslate)
+    assert await inner.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(16, 21, 24)"
+    assert await frame.locator("#cov-headline").inner_text() == "No user needs in this project yet."
+    assert "No user needs yet" in await frame.locator('[data-stage="needs"]').inner_text()
+    assert "Add your first user need" in await frame.locator("#next-list").inner_text()
+    await frame.locator("#next-list button", has_text="Write user needs").click()
+    write_frame = innoslate.frame_locator("iframe[title='Write requirements']")
+    await write_frame.locator("#needs textarea").wait_for()
+    assert not fake.store.posts and not innoslate.errors
+
+
+async def test_overview_large_project_long_text_and_narrow_window(fake, innoslate):
+    from fake_innoslate import INV, _ent
+
+    with fake.store.lock:
+        fake.store.E.clear()
+        fake.store.E[5001] = _ent(5001, "Artifact", "UN.1", "User Needs Document", "", [22], by="student")
+        fake.store.E[5002] = _ent(5002, "Artifact", "SR.1", "Stakeholder Requirements Document", "", [22], by="student")
+        need_ids = []
+        for i in range(1, 201):
+            eid = 6000 + i
+            desc = ("Supervisors need continuous status telemetry " + "without_any_breaks_" * 16) if i == 1 else f"Operators need status update {i}."
+            fake.store.E[eid] = _ent(eid, "Statement", f"UN.1.{i}", f"Need {i}", desc, [120], by="student")
+            fake.store.E[eid]["rels"].append({"relationId": 78, "targetId": 5001, "attrs": {}})
+            fake.store.E[5001]["rels"].append({"relationId": INV[78], "targetId": eid, "attrs": {}})
+            need_ids.append(eid)
+        # 1,000 requirements: first 150 needs covered (50 uncovered), 10 unlinked, 25 failing wording checks
+        for i in range(1, 1001):
+            eid = 7000 + i
+            desc = f"The system should be fast for item {i}." if i <= 25 else f"The system shall monitor sensor {i} continuously."
+            fake.store.E[eid] = _ent(eid, "Requirement", f"SR.1.{i}", f"Req {i}", desc, [103], by="student")
+            fake.store.E[eid]["rels"].append({"relationId": 78, "targetId": 5002, "attrs": {}})
+            fake.store.E[5002]["rels"].append({"relationId": INV[78], "targetId": eid, "attrs": {}})
+            if i > 10:
+                nid = need_ids[(i - 11) % 150]
+                fake.store.E[eid]["rels"].append({"relationId": 81, "targetId": nid, "attrs": {}})
+                fake.store.E[nid]["rels"].append({"relationId": INV[81], "targetId": eid, "attrs": {}})
+
+    await innoslate.set_viewport_size({"width": 390, "height": 844})
+    frame, inner = await open_overview(innoslate)
+    assert await frame.locator("#cov-headline").inner_text() == "150 of 200 needs have a requirement"
+    assert await frame.locator("#cnt-uncovered").inner_text() == "50 missing"
+    assert await frame.locator("#cnt-unlinked").inner_text() == "10 missing"
+    assert await frame.locator("#cnt-wording").inner_text() == "25 to fix"
+    # Verify pagination caps initial DOM size and narrow viewport has no horizontal overflow
+    assert await frame.locator("#list-coverage .row").count() == 50
+    overflow = await inner.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    assert overflow <= 1, f"Horizontal overflow on narrow viewport: {overflow}px"
+    assert not fake.store.posts and not innoslate.errors

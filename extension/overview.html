@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" id="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project overview</title>
+<link rel="stylesheet" href="shared.css">
+<link rel="stylesheet" href="overview.css">
+</head>
+<body>
+<a class="skip-link" href="#ov">Skip to overview</a>
+<div id="leave"><button type="button" id="back">Back to Innoslate</button></div>
+
+<main id="connect">
+  <h1>Project overview</h1>
+  <p id="cmsg" role="status">Reading your project.</p>
+  <button type="button" class="main" id="retry" hidden>Try again</button>
+</main>
+
+<div id="work" hidden>
+  <header>
+    <div>
+      <h1 id="title" tabindex="-1">Project overview</h1>
+      <p class="quiet" id="proj"></p>
+    </div>
+    <button type="button" id="reload">Reload project</button>
+  </header>
+
+  <main id="ov" tabindex="-1">
+    <div id="scope" class="scope" hidden>
+      <label class="small quiet">User needs document<select id="f-un"></select></label>
+      <label class="small quiet">Requirements document<select id="f-sr"></select></label>
+    </div>
+    <div id="widgets" class="widgets"></div>
+  </main>
+  <p id="ov-status" class="sr-only" role="status" aria-live="polite"></p>
+</div>
+
+<script src="overview.js"></script>
+</body>
+</html>

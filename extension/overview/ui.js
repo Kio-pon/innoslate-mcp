@@ -1,0 +1,67 @@
+// Shared DOM, formatting, and pagination helpers for dashboard widgets.
+(() => {
+const nf = new Intl.NumberFormat();
+const fmtNum = n => nf.format(n);
+const count = (n, one, many = one + 's') => `${fmtNum(n)} ${n === 1 ? one : many}`;
+const $ = id => document.getElementById(id);
+
+function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null) continue;
+    if (k === 'attrs') for (const [ak, av] of Object.entries(v)) n.setAttribute(ak, String(av));
+    else n[k] = v;
+  }
+  if (kids.length) n.append(...kids.filter(k => k != null));
+  return n;
+}
+
+function plainBtn(text, onclick, ariaLabel) {
+  return el('button', {
+    type: 'button',
+    className: 'plain',
+    textContent: text,
+    onclick,
+    attrs: ariaLabel ? { 'aria-label': ariaLabel } : undefined,
+  });
+}
+
+function docLabel(number, name) { return name ? `${number} ${name}` : number; }
+
+function emptyNote(text, tone = 'quiet', actionLabel, onAction) {
+  return el('div', { className: 'empty-note' },
+    el('p', { className: 'small ' + tone, textContent: text }),
+    actionLabel && onAction ? plainBtn(actionLabel, onAction) : null);
+}
+
+// Renders large lists in batches so 1,000+ requirements open instantly without stalling the tab.
+function renderPaged(container, items, emptyNode, buildRow, { pageSize = 50, onAnnounce } = {}) {
+  if (!items.length) { container.replaceChildren(emptyNode); return; }
+  let shown = 0;
+  const moreWrap = el('div', { className: 'more-row' });
+  const moreBtn = el('button', { type: 'button', onclick: () => appendBatch(pageSize, true) });
+  const allBtn = plainBtn('Show all', () => appendBatch(items.length - shown, true));
+  moreWrap.append(moreBtn, allBtn);
+
+  function appendBatch(n, userTriggered) {
+    const end = Math.min(items.length, shown + n);
+    const frag = document.createDocumentFragment();
+    for (let i = shown; i < end; i++) frag.append(buildRow(items[i]));
+    shown = end;
+    if (moreWrap.parentNode === container) container.insertBefore(frag, moreWrap);
+    else container.append(frag);
+    const left = items.length - shown;
+    if (left > 0) {
+      moreBtn.textContent = `Show ${fmtNum(Math.min(pageSize, left))} more (${fmtNum(left)} remaining)`;
+      if (moreWrap.parentNode !== container) container.append(moreWrap);
+    } else if (moreWrap.parentNode === container) {
+      moreWrap.remove();
+    }
+    if (userTriggered && onAnnounce) onAnnounce(`Showing ${fmtNum(shown)} of ${fmtNum(items.length)} items.`);
+  }
+  container.replaceChildren();
+  appendBatch(pageSize, false);
+}
+
+window.OverviewUI = { $, el, plainBtn, fmtNum, count, docLabel, emptyNote, renderPaged };
+})();

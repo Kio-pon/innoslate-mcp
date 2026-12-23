@@ -8,5 +8,5 @@
   "action": { "default_title": "Write requirements", "default_icon": "icon.png" },
   "icons": { "128": "icon.png" },
   "content_scripts": [{ "matches": ["https://cloud.innoslate.com/*"], "js": ["launcher.js"] }],
-  "web_accessible_resources": [{ "matches": ["https://cloud.innoslate.com/*"], "resources": ["page.html"] }]
+  "web_accessible_resources": [{ "matches": ["https://cloud.innoslate.com/*"], "resources": ["page.html", "overview.html"] }]
 }

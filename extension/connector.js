@@ -468,5 +468,15 @@ window.connector = {
     return { ok: !problems.length, problems, open: `${at.home}/documents/${doc}`, items: made.map(i => ({ key: i.key, id: i.id, number: i.number })) };
   },
   leave: url => { flushSession(); return tell({ leave: url }); },
+  switchTo(page, params = {}) {
+    flushSession();
+    const qs = new URLSearchParams();
+    const home = new URLSearchParams(location.search).get('home') || at?.home || '';
+    if (home) qs.set('home', home);
+    for (const [k, v] of Object.entries(params)) if (v != null && v !== '') qs.set(k, String(v));
+    const title = page === 'overview.html' ? 'Project overview' : 'Write requirements';
+    tell({ title }).catch(() => {});
+    location.assign(`${chrome.runtime.getURL(page)}?${qs}${location.hash}`);
+  },
 };
 })();
