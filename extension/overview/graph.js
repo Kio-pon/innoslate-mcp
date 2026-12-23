@@ -184,7 +184,7 @@ function build(items, schema, only = null) {
   }
   const docsFor = kind => lists.documents.filter(d => KINDS[kind].doc && (KINDS[kind].doc.label === 'Test Suite'
     ? isSuite(d) && /validation/i.test(d.name) === (kind === 'validation')
-    : !isSuite(d) && (starts(d, KINDS[kind].prefix) || lists[kind].some(e => docOf(e) === d))));
+    : !isSuite(d) && (starts(d, KINDS[kind].prefix, ...(KINDS[kind].doc.also ?? []).map(a => a[0])) || lists[kind].some(e => docOf(e) === d))));
 
   /* The whole path as a table: one row for each system requirement, or for the last item reached when the path stops earlier. */
   function traceRows() {

@@ -212,10 +212,36 @@ async def test_any_class_and_comments(pages):  # noqa: F811
     assert page.store.comments[0]["resolved"]
 
 
+async def test_add_several_and_a_new_kind_of_document(pages):  # noqa: F811
+    page, f, js = await pages(samples.chain, "functions")
+    box = f.locator("dialog.several[open]")
+    await f.get_by_role("button", name="Add several").click()
+    await box.get_by_label("Functions").fill("1. Sound the horn: Loud enough to hear at 20 m.\n- Call the supervisor\n\nSend an alert\nLog the stop\tWith the time it happened\nlog the stop")
+    await expect(box.locator("li")).to_have_count(3)
+    await expect(box).to_contain_text("2 lines left out because they are already here.")   # one is in the project, one was pasted twice
+    await box.get_by_role("button", name="Add 3 functions").click()
+    await expect(f.locator("#bar")).to_contain_text("3 changes in draft")
+    await save(f)
+    made = {e["name"]: e for e in page.store.E.values() if e["name"] in ("Sound the horn", "Call the supervisor", "Log the stop")}
+    assert len(made) == 3 and made["Log the stop"]["description"] == "<p>With the time it happened</p>"
+    assert len({e["number"] for e in made.values()}) == 3 and all(e["number"].startswith("F.") for e in made.values())
+
+    # requirements for a subsystem go in a document of their own
+    await f.locator("[data-page=system]").click()
+    await f.get_by_role("button", name="Add several").click()
+    await box.get_by_label("Document").select_option(label="New document: SSR.1 Subsystem Requirements Document")
+    await box.get_by_label("System requirements").fill("The sensor shall send one reading each second.\nThe sensor shall run for 30 days on one battery.")
+    await box.get_by_role("button", name="Add 2 system requirements").click()
+    await save(f)
+    n = by_number(page.store)
+    assert n["SSR.1"]["name"] == "Subsystem Requirements Document" and linked(page.store, n["SSR.1.2"]["id"], "sourced by", n["SSR.1"]["id"])
+    await expect(f.locator(f"[data-id='{n['SSR.1.1']['id']}']")).to_be_visible()
+
+
 async def test_every_page_fits_and_opens_fast(pages):  # noqa: F811
     page, f, js = await pages(samples.big, "overview")
     names = await js.evaluate("[...document.querySelectorAll('[data-page]')].map(b => b.dataset.page)")
-    assert "write" in names and len(names) == 22
+    assert "write" in names and len(names) == 24
     names.remove("write")   # that one leaves for the writing page
     for width in (1360, 800, 390):
         await page.set_viewport_size({"width": width, "height": 860})

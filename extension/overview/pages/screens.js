@@ -1,1 +1,40 @@
-window.Views.screens = host => host.append(window.Kit.pageHead('Innoslate screens', ''));
+// What only Innoslate's own screens can do, and the way there.
+(() => {
+const { el, plainBtn } = window.OverviewUI;
+const { pageHead } = window.Kit;
+
+/* [what the student wants to do, where to click, screen]. A screen that starts with "/" belongs to the organisation, with * for the project's id. */
+const JOBS = [
+  ['Finish and tidy', [
+    ['Export to Word or Excel', 'Open the document and choose "Download Reports". Tests export from their test suite the same way.', 'documents'],
+    ['Save a baseline', 'Open the document and choose "More", then "Baseline". This saves a copy to compare against later. Requires project owner access.', 'documents'],
+    ['Renumber a document', 'Open the document and choose "More", then "Auto Number".', 'documents'],
+    ['Delete or change many items', 'Select the items in the database, then use the toolbar. Deleting cannot be undone.', 'database'],
+    ['Import a Word, Excel or ReqIF file', 'Pick the file type and follow the steps.', 'import-analyzer'],
+  ]],
+  ['Draw and simulate', [
+    ['Draw or edit a diagram', 'Choose "Create Diagram", or open one you have.', 'diagrams'],
+    ['Simulate a process', 'Give each step a duration, open the action diagram, then run the simulator to see time and cost.', 'diagrams'],
+    ['Add up cost or weight', 'Open the top part in the database and choose "More", then "Rollup".', 'database'],
+  ]],
+  ['Plan the work', [
+    ['Make a Gantt chart, task board, or calendar', 'Choose "Create Chart" and pick the type.', 'charts'],
+    ['Track deadlines', 'Shows upcoming dates and task boards on one page.', 'project-management-dashboard'],
+    ['Make slides', 'Create slides that contain live diagrams from the project.', 'presentations'],
+  ]],
+  ['Check and control', [
+    ['Run Innoslate\'s model check', 'Choose "Run Intelligence". It checks the model against its own rules and gives a pass rate.', 'intelligence'],
+    ['Change classes, labels, or fields', 'The schema applies to everyone in the project. Ask your team first.', 'schema'],
+    ['Copy or export the whole project', 'Use the icons beside the project name.', '/manage-projects'],
+    ['Branch the project', 'Try a big change in a branch, then merge it back.', '/version-control/*'],
+  ]],
+];
+
+window.Views.screens = (host, app) => {
+  const open = to => to.startsWith('/') ? connector.leave(app.ctx.home.replace(/\/p\/(\d+)$/, (_, id) => to.replace('*', id))) : app.screen(to);
+  host.append(pageHead('Innoslate screens', 'Some jobs only work on Innoslate\'s own screens. Here is where each one is.'),
+    el('div', { className: 'screens' }, ...JOBS.map(([name, list]) => el('section', { className: 'panel' }, el('h2', { textContent: name }),
+      el('ul', { className: 'jobs' }, ...list.map(([job, how, to]) => el('li', {}, el('div', {}, el('h3', { textContent: job }), el('p', { className: 'quiet', textContent: how })), plainBtn('Open', () => open(to), `Open Innoslate: ${job}`))))))),
+    el('p', { className: 'small quiet', textContent: 'These open in this tab. Your draft stays here, and "Project overview" in Innoslate\'s top bar brings you back.' }));
+};
+})();

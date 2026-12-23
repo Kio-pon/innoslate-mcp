@@ -48,10 +48,10 @@ button.plain { border-color: transparent; background: none; color: var(--thread)
 #connect :is(form, #address) { display: grid; gap: 10px; margin-top: 8px; }
 #connect .main { justify-self: start; }
 
-header { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: end; gap: 6px 24px; padding: 24px 28px 18px; max-width: 1360px; margin: auto; }
+header { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: end; gap: 6px 24px; padding: 24px 28px 18px; max-width: 2200px; margin: auto; }
 header div { flex: 1 1 320px; }
 #practice { position: relative; z-index: 2; background: var(--side); color: var(--warn); border-bottom: 1px solid var(--rule); padding: 8px 28px; }
-#board { position: relative; max-width: 1360px; margin: auto; padding: 0 28px 120px; display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 2fr); column-gap: var(--gutter); align-items: start; }
+#board { position: relative; max-width: 2200px; margin: auto; padding: 0 28px 120px; display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 2fr); column-gap: var(--gutter); align-items: start; }
 #threads { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 1; }
 .colhead { display: grid; gap: 8px; margin-bottom: 14px; }
 .colhead label { display: grid; gap: 4px; }
@@ -71,7 +71,7 @@ header div { flex: 1 1 320px; }
 .fields :is(input, select) { color: var(--ink); font-size: 1rem; }
 .notes { list-style: none; margin: 8px 0 0; padding: 0; font-size: .9375rem; }
 #bar { position: fixed; inset: auto 0 0; z-index: 2; background: var(--raised); border-top: 1px solid var(--rule); }
-#bar > div { max-width: 1360px; margin: auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+#bar > div { max-width: 2200px; margin: auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 #bar p { flex: 1 1 260px; }
 dialog { width: min(680px, calc(100vw - 32px)); max-height: 84vh; border: 0; border-radius: 8px; padding: 24px; color: var(--ink); background: var(--raised); box-shadow: 0 18px 60px var(--shade);
   opacity: 0; transition: opacity .15s var(--out), transform .15s var(--out), overlay .15s allow-discrete, display .15s allow-discrete; }
@@ -84,6 +84,12 @@ dialog .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 dialog a { color: var(--thread); font-weight: 600; }
 #leave { position: relative; z-index: 2; background: var(--side); border-bottom: 1px solid var(--rule); padding: 8px 28px; }
 #views { display: none; position: relative; z-index: 2; }
+/* A wide window has room for a requirement's text and its fields side by side. */
+@media (min-width: 1600px) {
+  #board { grid-template-columns: minmax(0, 5fr) minmax(0, 9fr); }
+  .req { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); column-gap: 20px; align-content: start; }
+  .req > .top, .req > .notes { grid-column: 1 / -1; } .req > .fields { margin-top: 4px; }
+}
 @media (max-width: 900px) {
   #views { display: flex; gap: 20px; padding: 0 16px; margin-bottom: 18px; border-bottom: 1px solid var(--rule); }
   #views button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 8px 0; background: none; color: var(--quiet); }
@@ -247,13 +253,19 @@ function keep(immediate) {
 window.addEventListener('pagehide', flushKeep);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushKeep(); });
 
+/* The requirements document with the most links to the needs in this document. */
+function answering(needsDoc) {
+  const ids = new Set((doc(P.needs, needsDoc)?.items ?? []).map(n => n.id)), links = d => d.items.filter(r => r.from.some(id => ids.has(id))).length;
+  return P.requirements.docs.filter(links).sort((a, b) => links(b) - links(a))[0];
+}
 function applyProject(viewData, first) {
   P = viewData;
   savedNeedNumbers = new Map();
   for (const d of P.needs.docs) for (const n of d.items) savedNeedNumbers.set(String(n.id), n.number);
   kindTemplate = el('select', {}, ...P.kinds.map(k => new Option(k.replace(/ Requirement$/, ''), k)));
   if (first) {
-    un = P.needs.docs.at(-1)?.id ?? 'new'; sr = 'new';   // a first test should not land in someone's finished document
+    un = P.needs.docs.at(-1)?.id ?? 'new'; sr = 'new';   // on the guided page a first test should not land in someone's finished document
+    if (typeof connector !== 'undefined') sr = answering(un)?.id ?? 'new';   // in the extension, open the document that already answers these needs
     try { const s = JSON.parse(localStorage.getItem(store())); if (fits(s)) ({ draft, un, sr, seq } = s); } catch {}
     still = true; viewTab(P.needs.docs.length || draft.needs.length ? 'reqs' : 'needs');
   }

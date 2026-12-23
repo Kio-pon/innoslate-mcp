@@ -6,6 +6,7 @@ const VIEWS = window.Views = window.Views ?? {};
 
 let home = '', view = 'overview', params = {};
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isNewDoc = v => v === 'new' || /^doc:/.test(v);
 const idOf = v => /^new:/.test(v) ? v : Number(v);   // from the value of a select
 const announce = msg => { $('ov-status').textContent = msg; };
 
@@ -24,16 +25,19 @@ const app = {
   },
   record: test => window.Kit.record(app, test),
   save: () => window.Kit.save(app),
-  newDocNumber(kind) { const K = KINDS[kind], pre = K.doc.prefix ?? K.prefix, n = app.ctx.items.map(e => new RegExp(`^${pre}\\.(\\d+)$`).exec(e.number)?.[1]).filter(Boolean).map(Number); return `${pre}.${Math.max(0, ...n) + 1}`; },
+  /* doc is an id, 'new' for the usual document of that kind, or 'doc:FR' for one of its others. */
+  newDoc(kind, doc = 'new') { const K = KINDS[kind], other = K.doc.also?.find(([pre]) => doc === 'doc:' + pre); return other ? { pre: other[0], name: other[1] } : { pre: K.doc.prefix ?? K.prefix, name: K.doc.name }; },
+  newDocs: kind => ['new', ...(KINDS[kind].doc.also ?? []).map(([pre]) => 'doc:' + pre)].map(v => [v, `New document: ${app.newDocNumber(kind, v)} ${app.newDoc(kind, v).name}`]),
+  newDocNumber(kind, doc) { const { pre } = app.newDoc(kind, doc), n = app.ctx.items.map(e => new RegExp(`^${pre}\\.(\\d+)$`).exec(e.number)?.[1]).filter(Boolean).map(Number); return `${pre}.${Math.max(0, ...n) + 1}`; },
   /* The number a new item would get in that document. Tests and validations are numbered across suites. */
   numberIn(kind, doc) {
     const { g } = app.ctx, byDoc = KINDS[kind].doc && !KINDS[kind].doc.prefix;
-    return g.nextNumber(kind, !byDoc ? null : doc === 'new' ? { number: app.newDocNumber(kind) } : g.byId.get(idOf(doc)));
+    return g.nextNumber(kind, !byDoc ? null : isNewDoc(doc) ? { number: app.newDocNumber(kind, doc) } : g.byId.get(idOf(doc)));
   },
   ensureDoc(kind, doc) {
     const { S } = app.ctx, K = KINDS[kind].doc, artifact = S.classId('Artifact');
-    if (doc !== 'new') return idOf(doc);
-    return Draft.add({ classId: artifact, number: app.newDocNumber(kind), name: K.name, labelIds: [S.label(K.label, artifact)].filter(Boolean) });
+    if (!isNewDoc(doc)) return idOf(doc);
+    return Draft.add({ classId: artifact, number: app.newDocNumber(kind, doc), name: app.newDoc(kind, doc).name, labelIds: [S.label(K.label, artifact)].filter(Boolean) });
   },
   address(e) { const { g } = app.ctx, k = g.kind(e); return `${home}/${k === 'documents' ? (g.isSuite(e) ? 'test-center' : 'documents') : 'database/entity'}/${e.id}`; },
   openIn: e => connector.leave(app.address(e)),
@@ -64,6 +68,7 @@ function rebuild() {
 /* ---------- the list of pages ---------- */
 const GROUPS = [
   ['', [['overview', 'Overview'], ['story', 'Story'], ['handin', 'What to hand in'], ['check', 'Check the project'], ['write', 'Write requirements'], ['guide', 'How it works']]],
+  ['Sources', [['notes', KINDS.notes.title], ['scenarios', KINDS.scenarios.title]]],
   ['Project stages', CHAIN.map(k => [k, KINDS[k].title])],
   ['Across the project', [['matrix', 'Traceability matrix'], ['diagrams', 'Diagrams'], ['measures', 'Progress and measures']]],
   ['Decisions and risks', [['studies', 'Trade studies'], ['risks', 'Risks and open questions']]],
@@ -73,8 +78,8 @@ const STATE_WORDS = { done: 'done', part: 'in progress', none: 'not started', wa
 function pages() {
   const { g } = app.ctx, steps = new Map(g.overall().map(s => [s.kind, s]));
   const pick = app.pieces.length > 1 ? window.Kit.select([['', 'Whole project'], ...app.pieces.map(d => [d.id, window.Kit.title(d)])], app.focus?.id ?? '', { id: 'look', onchange: ev => app.look(ev.target.value) }) : null;
-  $('pages').replaceChildren(...(pick ? [el('div', { className: 'look' }, el('label', { htmlFor: 'look', textContent: 'Show' }), pick)] : []), ...GROUPS.map(([name, list]) => el('div', { className: name === GROUPS[1][0] ? 'thread' : '' }, name ? el('h2', { textContent: name }) : null, el('ul', {}, ...list.map(([id, label]) => {
-    const s = steps.get(id), b = el('button', { type: 'button', onclick: () => { menu(false); id === 'write' ? app.openWrite() : app.go(id); }, attrs: { 'data-page': id, 'aria-current': id === view ? 'page' : undefined } }, el('span', { textContent: label }), s ? el('span', { className: 'n', textContent: String(g.lists[id].length) }) : null);
+  $('pages').replaceChildren(...(pick ? [el('div', { className: 'look' }, el('label', { htmlFor: 'look', textContent: 'Show' }), pick)] : []), ...GROUPS.map(([name, list]) => el('div', { className: name === 'Project stages' ? 'thread' : '' }, name ? el('h2', { textContent: name }) : null, el('ul', {}, ...list.map(([id, label]) => {
+    const s = steps.get(id), b = el('button', { type: 'button', onclick: () => { menu(false); id === 'write' ? app.openWrite() : app.go(id); }, attrs: { 'data-page': id, 'aria-current': id === view ? 'page' : undefined } }, el('span', { textContent: label }), s || name === 'Sources' ? el('span', { className: 'n', textContent: String(g.lists[id].length) }) : null);
     if (id !== view) b.removeAttribute('aria-current');
     if (s) { b.title = sayStep(s); b.append(el('span', { className: 'sr-only', textContent: `, ${STATE_WORDS[s.state]}` })); }
     return el('li', { className: s ? s.state : '' }, b);
@@ -98,7 +103,7 @@ function show(entering) {
   const keep = document.activeElement?.closest?.('#view') ? document.activeElement.id : ''; main.replaceChildren(); main.dataset.view = page;
   try { VIEWS[page](main, app, params); } catch (e) { main.replaceChildren(failed(e)); }
   if (keep) $(keep)?.focus();
-  if (entering) { scrollTo(0, 0); main.querySelector('h1')?.focus({ preventScroll: true }); } else scrollTo(0, y);
+  if (entering) { $('pages').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); scrollTo(0, 0); main.querySelector('h1')?.focus({ preventScroll: true }); } else scrollTo(0, y);
 }
 
 function connect(msg, cls = '') { $('work').hidden = $('menu').hidden = $('find').hidden = true; $('connect').hidden = false; $('cmsg').textContent = msg; $('cmsg').className = cls; $('retry').hidden = false; }

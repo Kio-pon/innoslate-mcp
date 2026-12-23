@@ -123,7 +123,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
   let docPick = null;
   const docs = isNew && K.doc ? g.docsFor(kind) : [];
   if (isNew && K.doc) {
-    docPick = select([...docs.map(x => [x.id, title(x)]), ['new', `New document: ${app.newDocNumber(kind)} ${K.doc.name}`]], docs.at(-1)?.id ?? 'new');
+    docPick = select([...docs.map(x => [x.id, title(x)]), ...app.newDocs(kind)], into(app, kind, docs, links));
     docPick.onchange = () => { number.value = app.numberIn(kind, docPick.value); };
   }
   /* An item that is already in the project can change documents, or get its first one. One that sits under another item goes where that item goes. */
@@ -132,7 +132,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
   if (at != null && homes.length < 2) {
     if (homes.length || !g.docOf(item)) {
       const places = [...new Set([...homes, ...g.docsFor(kind)])];
-      moveTo = select([['', 'No document'], ...places.map(x => [x.id, title(x)]), ['new', `New document: ${app.newDocNumber(kind)} ${K.doc.name}`]], homes[0]?.id ?? '');
+      moveTo = select([['', 'No document'], ...places.map(x => [x.id, title(x)]), ...app.newDocs(kind)], homes[0]?.id ?? '');
       moveField = field('Document', moveTo);
     } else moveField = el('p', { className: 'small quiet', textContent: `In ${title(g.docOf(item))}, because the item it belongs to is there.` });
   }
@@ -195,12 +195,12 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
   const fields = props.map(x => field(FIELD_WORDS[x.p.name] ?? x.p.name, x.input));
   drawLinks(); drawRest();
   body.append(
-    ...(docPick && docs.length > 1 ? [field('Document', docPick)] : []),
+    ...(docPick && docPick.length > 2 ? [field('Document', docPick)] : []),
     ...(K.nameExample ? [nameField, asIs, textField] : [asIs, textField, nameField]).filter(Boolean),
     linkBox,
     ...(type ? [field(K.labelTitle ?? 'Type', type)] : []),
     ...fields,
-    el('details', {}, el('summary', { textContent: 'More' }), ...[...(docPick && docs.length < 2 ? [field('Document', docPick)] : []), field('Number', number), moveField, ...more.map(x => field(x.p.name, x.input)), labelBox, el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox), facts(app, item)].filter(Boolean)),
+    el('details', {}, el('summary', { textContent: 'More' }), ...[...(docPick && docPick.length < 3 ? [field('Document', docPick)] : []), field('Number', number), moveField, ...more.map(x => field(x.p.name, x.input)), labelBox, el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox), facts(app, item)].filter(Boolean)),
   );
   /* What answers this item, and the ways to add the next one. */
   if (item && (window.Chain.rank(kind) >= 0 || INSIDE[kind])) {
@@ -259,6 +259,57 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
   (focus === 'result' ? props.find(x => x.p.name === 'Actual Result')?.input : formatted ? null : K.nameExample ? name : text)?.focus();
   return d;
 }
+/* The document a new item most likely belongs in: the one its neighbours are in, or the last one of the part on screen. */
+function into(app, kind, docs, links = []) {
+  const { g } = app.ctx, near = links.flatMap(l => { const e = g.byId.get(l.to); return e ? [...g.children(e), ...g.follows(e)] : []; }).filter(e => g.kind(e) === kind).map(e => g.docOf(e)), seen = new Set(g.shown);
+  return (docs.find(d => near.includes(d)) ?? docs.findLast(d => seen.has(d)) ?? docs.at(-1))?.id ?? 'new';
+}
+
+/* Many items from pasted lines: one line each, or two columns from a spreadsheet. */
+function several(app, kind, parent = null) {
+  const K = KINDS[kind], { g, S } = app.ctx, classId = S.classId(K.cls), d = dialog('several', `Add several ${K.many}`), named = !!K.nameExample;
+  const docs = K.doc ? g.docsFor(kind) : [], docPick = K.doc && !parent ? select([...docs.map(x => [x.id, title(x)]), ...app.newDocs(kind)], into(app, kind, docs), { onchange: () => draw() }) : null;
+  const text = area('', { rows: 8, placeholder: named ? `${K.nameExample}: ${K.example}` : K.example }), list = el('ol', { className: 'several-list' }), say = el('p', { className: 'small quiet', attrs: { role: 'status' } }), add = el('button', { type: 'button', className: 'main', textContent: 'Add to draft', disabled: true });
+  const plain = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), have = new Set((parent ? g.children(parent) : g.lists[kind]).flatMap(e => [plain(named ? nameOf(e) : textOf(e)), plain(e.name)]).filter(Boolean));
+  let rows = [];
+  const parse = () => {
+    const seen = new Set(have); let again = 0; rows = [];
+    for (const raw of text.value.split('\n')) {
+      const line = raw.replace(/^\s*(?:[-*\u2022\u2013]|\d+[.)])\s+/, '').trim(); if (!line) continue;
+      const cells = line.split('\t').map(c => c.trim()).filter(Boolean), cut = named ? /^([^:]{3,80}):\s+(.+)$/.exec(cells[0]) : null;
+      const [name, words] = named ? (cells[1] ? [cells[0], cells.slice(1).join(' ')] : cut ? [cut[1], cut[2]] : [cells[0], '']) : ['', cells.join(' ')], key = plain(named ? name : words);
+      if (seen.has(key)) { again++; continue; }
+      seen.add(key); rows.push({ name: (name || connector.shortName(words)).slice(0, 200), words });
+    }
+    return again;
+  };
+  const numbers = () => {
+    const first = parent ? (parent.number ? `${parent.number}.${1 + Math.max(0, ...g.children(parent).map(c => Number(/(\d+)$/.exec(c.number)?.[1] ?? 0)))}` : '') : app.numberIn(kind, docPick?.value), m = /^(.*?)(\d+)$/.exec(first);
+    return rows.map((_, i) => m ? m[1] + (Number(m[2]) + i) : '');
+  };
+  function draw() {
+    const again = parse(), n = numbers();
+    list.replaceChildren(...rows.slice(0, 200).map((r, i) => el('li', {}, el('b', { textContent: n[i] }), el('span', { dir: 'auto', textContent: named ? r.name : r.words }), named && r.words ? el('span', { className: 'small quiet', dir: 'auto', textContent: r.words }) : null)));
+    say.textContent = [rows.length ? `${count(rows.length, K.one, K.many)} to add.` : '', again ? `${count(again, 'line')} left out because ${again === 1 ? 'it is' : 'they are'} already here.` : ''].filter(Boolean).join(' ');
+    add.disabled = !rows.length; add.textContent = rows.length ? `Add ${count(rows.length, K.one, K.many)}` : 'Add to draft';
+  }
+  let timer; text.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 120); });
+  add.onclick = () => {
+    clearTimeout(timer); draw(); if (!rows.length) return; const n = numbers();
+    const labels = (K.newLabels ?? []).map(l => S.label(l, classId)).filter(Boolean);
+    Draft.batch(() => {
+      const home = docPick ? app.ensureDoc(kind, docPick.value) : null, at = home != null ? relId(S, K.doc.link) : null, inside = parent ? S.relation('decomposes').id : null;
+      rows.forEach((r, i) => { const id = Draft.add({ classId, number: n[i], name: r.name, html: r.words ? connector.toHtml(r.words) : '', labelIds: labels, attrs: {} }); if (home != null) Draft.link(id, at, home, S.back(at), true); if (parent) Draft.link(id, inside, parent.id, S.back(inside)); });
+    });
+    d.close(); app.refresh(); app.announce(`Added ${count(rows.length, K.one, K.many)} to draft.`);
+  };
+  d.append(el('h2', { textContent: parent ? `Add several inside ${title(parent)}` : `Add several ${K.many}` }),
+    el('p', { className: 'quiet', textContent: named ? 'Write one on each line: the name, a colon, then what it is. You can also paste two columns from a spreadsheet.' : 'Write one on each line, or paste a column from a spreadsheet.' }),
+    field(`${K.many[0].toUpperCase()}${K.many.slice(1)}`, text), ...(docPick ? [field('Document', docPick)] : []), say, list,
+    el('div', { className: 'acts' }, add, el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() })));
+  d.showModal(); text.focus();
+}
+
 /* What Innoslate knows about an item that is not changed here: dates, an attached file, its own wording check, and who touched it last. */
 function facts(app, item) {
   if (!item || Draft.isNew(item.id)) return null;
@@ -384,5 +435,5 @@ function download(name, body, type = 'text/csv') {
   el('a', { href: url, download: name.replace(/[\\/:*?"<>|]+/g, ' ') }).click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-window.Kit = { use: g => { graph = g; }, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, field, select, area, picker, dialog, form, record, save, commentsBox, linkGroups, relId, byNumber, TONE };
+window.Kit = { use: g => { graph = g; }, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, field, select, area, picker, dialog, form, several, record, save, commentsBox, linkGroups, relId, byNumber, TONE };
 })();

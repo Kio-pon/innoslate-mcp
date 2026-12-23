@@ -53,11 +53,11 @@ function stage(kind) {
 
     const screens = { tests: ['test-center', 'Open Test Center'], validation: ['test-center', 'Open Test Center'] }[kind], drawn = ['functions', 'scenarios', 'parts', 'connections'].includes(kind);
     host.append(pageHead(K.title, K.what,
-      kind === 'needs' || kind === 'requirements' ? el('button', { type: 'button', textContent: 'Add multiple', onclick: () => app.openWrite({ action: kind === 'needs' ? 'addneed' : 'addreq' }) }) : null,
       side ? el('button', { type: 'button', textContent: `${KINDS[side].title} (${fmtNum(g.lists[side].length)})`, onclick: () => app.go(side) }) : null,
       home ? el('button', { type: 'button', textContent: `Back to ${KINDS[home].title.toLowerCase()}`, onclick: () => app.go(home) }) : null,
       drawn ? el('button', { type: 'button', textContent: 'Diagrams', onclick: () => app.go('diagrams') }) : null,
       screens ? el('button', { type: 'button', textContent: screens[1], onclick: () => app.screen(screens[0]) }) : null,
+      el('button', { type: 'button', textContent: 'Add several', onclick: () => kind === 'requirements' ? app.openWrite({ action: 'addreq' }) : window.Kit.several(app, kind) }),
       el('button', { type: 'button', className: 'main', id: 'add', textContent: `Add ${K.one}`, onclick: () => app.create(kind) })));
 
     const body = el('div', { className: 'panel' });

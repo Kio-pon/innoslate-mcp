@@ -344,8 +344,7 @@ async def test_overview_counts_missing_and_navigation(fake, innoslate):
     fake.store.gets.clear()
 
     # Going to the writing page does not read the project again
-    await frame.locator("[data-page=needs]").click()
-    await frame.get_by_role("button", name="Add multiple").click()
+    await frame.locator("[data-page=write]").click()
     write_frame = innoslate.frame_locator("iframe[title='Write requirements']")
     await write_frame.locator("#work").wait_for()
     assert full_reads(fake.store) == 0, "switching pages must reuse the cached project"
@@ -371,10 +370,9 @@ async def test_overview_empty_project_and_dark_mode(fake, innoslate):
     frame, inner = await open_overview(innoslate)
     assert await inner.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(22, 21, 19)"
     await frame.get_by_role("heading", name="This project is empty. Start with one user need.").wait_for()
-    await frame.locator("[data-page=needs]").click()
-    await frame.get_by_role("button", name="Add multiple").click()
+    await frame.locator("[data-page=write]").click()
     write_frame = innoslate.frame_locator("iframe[title='Write requirements']")
-    await write_frame.locator("#needs textarea").wait_for()
+    await write_frame.locator("#work").wait_for()
     assert not fake.store.posts and not innoslate.errors
 
 
