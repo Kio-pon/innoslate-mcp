@@ -8,7 +8,13 @@ const text = v => { const s = String(v ?? '').trim(); return s && MULTI_WS.test(
 const norm = v => text(v).toLowerCase();
 const numCmp = new Intl.Collator('en', { numeric: true }).compare;
 const byNumber = (a, b) => numCmp(a.number || '~', b.number || '~') || a.id - b.id;
-const problem = (message, extra) => Object.assign(new Error(message), extra);
+/* An error whose message is written for the student. Any other error is a fault of ours, and its message is never shown. */
+const problem = (message, extra) => Object.assign(new Error(message), { told: true }, extra);
+function saying(e, otherwise = 'Something went wrong on this page. Your draft is still here and Innoslate was not changed.') {
+  if (e?.told) return e.message;
+  console.error(e);
+  return otherwise;
+}
 let at = null;   // { org, api, pid } of the project this page was opened for
 
 /* ---------- requests, made by the Innoslate page underneath (launcher.js) ---------- */
@@ -24,7 +30,7 @@ async function send(requests) {
 async function get(url) {
   const [r] = await send([{ url }]);
   if (r.status !== 200) throw problem(`Innoslate returned error ${r.status}. Try again.`);
-  return JSON.parse(r.text);
+  try { return JSON.parse(r.text); } catch { throw problem('Innoslate sent an answer this page cannot read. Reload Innoslate, check that you are signed in, and try again.', { reconnect: true }); }
 }
 const one = r => { const j = r.status === 200 && JSON.parse(r.text); return Array.isArray(j) ? j[0] : j || undefined; };
 async function getMany(ids) {
@@ -511,6 +517,7 @@ window.connector = {
   /* Everything in the project: { project, items, comments, schema }. The same object is returned until something changes. */
   async model({ fresh } = {}) { const k = await current(fresh); return { key: k, home: at.home, project: k.project, items: k.items, comments: k.comments ?? [], schema: schemaOf(k.schema) }; },
   plain,
+  saying,
   shortName,
   toHtml: t => String(t ?? '').split(/\n+/).map(text).filter(Boolean).map(html).join(''),
   async previewChanges(c) { return { token: (await planChanges(c)).token }; },

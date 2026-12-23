@@ -1,16 +1,36 @@
 // Everything the student has changed but not saved. Pages show the project with these changes on top; nothing here reaches Innoslate until the save.
 (() => {
 const EMPTY = { create: [], update: [], link: [], unlink: [], seq: 0 };
-let d = structuredClone(EMPTY), past = [], place = '';
+let d = structuredClone(EMPTY), past = [], place = '', lost = 0;
 
 const isNew = id => typeof id === 'string';
 const size = () => d.create.length + d.update.length + d.link.filter(l => !l.quiet).length + d.unlink.length;
 function store() { try { size() ? localStorage.setItem(place, JSON.stringify(d)) : localStorage.removeItem(place); } catch { /* private window: the draft lives as long as the page */ } }
+/* What each entry of a kept draft must look like. A draft from another version of the extension, or a damaged one, keeps the entries that still make sense. */
+const end = v => typeof v === 'string' || Number.isFinite(v), ends = l => end(l?.a) && end(l?.b) && Number.isFinite(l.rel) && Number.isFinite(l.back), object = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const FITS = {
+  create: c => typeof c?.key === 'string' && Number.isFinite(c.classId) && ['number', 'name', 'html'].every(k => typeof c[k] === 'string') && Array.isArray(c.labelIds) && object(c.attrs),
+  update: u => Number.isFinite(u?.id) && object(u.set) && (!('attrs' in u.set) || object(u.set.attrs)) && (!('labelIds' in u.set) || Array.isArray(u.set.labelIds)),
+  link: ends, unlink: ends,
+};
+function read() {
+  d = structuredClone(EMPTY); lost = 0;
+  let kept = null;
+  try { kept = localStorage.getItem(place); } catch { return; }
+  if (!kept) return;
+  let was; try { was = JSON.parse(kept); } catch { was = null; }
+  for (const k in FITS) { const list = Array.isArray(was?.[k]) ? was[k] : []; d[k] = list.filter(FITS[k]); lost += list.length - d[k].length; }
+  if (!was || (!size() && !lost)) lost ||= was && Object.keys(FITS).every(k => Array.isArray(was[k])) ? 0 : 1;
+  d.seq = Math.max(0, Number(was?.seq) || 0, ...d.create.map(c => Number(c.key.split(':')[1]) || 0));
+  if (lost) try { localStorage.setItem(place + ':unread', kept); } catch { /* nowhere to put it */ }
+}
 function change(fn) { past.push(JSON.stringify(d)); if (past.length > 100) past.shift(); fn(); store(); }
 
 const Draft = {
   isNew, size,
-  open(home) { place = 'project-draft:' + home; past = []; try { d = { ...structuredClone(EMPTY), ...JSON.parse(localStorage.getItem(place)) }; } catch { d = structuredClone(EMPTY); } },
+  open(home) { place = 'project-draft:' + home; past = []; read(); },
+  /* How many changes of a kept draft could not be opened. */
+  lost: () => lost, seen() { lost = 0; store(); },
   canUndo: () => past.length > 0,
   undo() { if (past.length) { d = JSON.parse(past.pop()); store(); } },
   clear() { change(() => { d = structuredClone(EMPTY); }); past = []; },

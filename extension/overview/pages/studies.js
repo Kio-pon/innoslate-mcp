@@ -81,7 +81,9 @@ const { $, el, plainBtn, count, renderPaged } = window.OverviewUI;
 const { KINDS } = window.Chain;
 const { title, short, textOf, mark, field, area, select, pageHead, linked, linkLine, openBtn, editBtn, linkGroups } = window.Kit;
 const place = app => 'project-studies:' + app.ctx.home;
-const works = app => app.state.comparing ??= (() => { try { return JSON.parse(localStorage.getItem(place(app))) ?? {}; } catch { return {}; } })();
+/* Only comparisons in the shape this version works with; one kept by another version is left out instead of breaking the page. */
+const whole = w => w?.s && Array.isArray(w.other) && [w.s.options, w.s.criteria, w.s.scores].every(Array.isArray) && w.s.scores.length === w.s.criteria.length && w.other.length === w.s.criteria.length && [...w.s.scores, ...w.other].every(r => Array.isArray(r) && r.length === w.s.options.length);
+const works = app => app.state.comparing ??= (() => { try { return Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem(place(app))) ?? {}).filter(([, w]) => whole(w))); } catch { return {}; } })();
 function remember(app) { try { const w = Object.fromEntries(Object.entries(works(app)).filter(([, x]) => x.dirty)); Object.keys(w).length ? localStorage.setItem(place(app), JSON.stringify(w)) : localStorage.removeItem(place(app)); } catch { /* private window: it lives as long as the page */ } }
 const row = (s, method) => s.options.map((_, o) => method === 'pugh' && o === s.baseline ? 0 : null);
 /* other: the scores of the method that is not in use, so trying the other one loses nothing. */

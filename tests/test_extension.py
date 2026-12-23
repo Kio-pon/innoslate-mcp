@@ -51,19 +51,22 @@ async def innoslate(fake, tmp_path):
         ctx = await pw.chromium.launch_persistent_context(str(tmp_path / "profile"), channel="chromium", headless=True, viewport={"width": 1360, "height": 860},
                                                           args=[f"--disable-extensions-except={ext}", f"--load-extension={ext}"])
         page = ctx.pages[0]
+        page.set_default_timeout(10000)
         page.errors = []
         page.on("pageerror", lambda e: page.errors.append(str(e)))
         await page.goto(fake.project_url)
         await page.fill("input[type=password]", PASSWORD)
         await page.locator("input:visible:not([type=password])").first.fill(USER)
         await page.keyboard.press("Enter")
-        await page.get_by_role("button", name="Write requirements").wait_for()
+        await page.get_by_role("button", name="Project overview").wait_for()
         yield page
         await ctx.close()
 
 
 async def open_page(page):
-    await page.get_by_role("button", name="Write requirements").click()
+    """The page for writing requirements, reached the way a student reaches it: from the list of pages in the overview."""
+    await page.get_by_role("button", name="Project overview").click()
+    await page.frame_locator("iframe[title='Project overview']").get_by_role("button", name="Write requirements").click()
     frame = page.frame_locator("iframe[title='Write requirements']")
     await frame.locator("#work").wait_for()
     return frame, next(f for f in page.frames if f.url.startswith("chrome-extension://"))
@@ -160,7 +163,7 @@ async def test_the_project_is_read_once(fake, innoslate):
         await frame.get_by_text(f"Supervisors need report {n}.").first.wait_for()
         await frame.locator("#back").click()
         await innoslate.wait_for_url("**/documents/*")
-        await innoslate.get_by_role("button", name="Write requirements").wait_for()
+        await innoslate.get_by_role("button", name="Project overview").wait_for()
     assert full_reads(fake.store) == 1
 
 
@@ -233,6 +236,56 @@ async def open_overview(page):
     frame = page.frame_locator("iframe[title='Project overview']")
     await frame.locator("#work").wait_for()
     return frame, next(f for f in page.frames if f.url.startswith("chrome-extension://"))
+
+
+async def test_innoslate_gets_one_button(innoslate):
+    names = await innoslate.evaluate("""() => [...document.querySelectorAll('*')].filter(e => e.shadowRoot).flatMap(e => [...e.shadowRoot.querySelectorAll('button')].map(b => b.textContent))""")
+    assert names == ["Project overview"]
+
+
+@pytest.mark.parametrize("kept, left, lost", [
+    ('{"create":[{"key":"new:3","classId":STATEMENT,"number":"UN.1.9","name":"Kept need","html":"<p>Kept need</p>","labelIds":[],"attrs":{}},{"key":"new:4","title":"older shape"}],"update":{"1":2},"link":[["a",1,"b"]],"seq":4}', 1, 2),
+    ("not json at all", 0, 1),
+    ("[]", 0, 1),
+])
+async def test_a_draft_from_another_version_keeps_what_still_fits(fake, innoslate, kept, left, lost):
+    frame, inner = await open_overview(innoslate)
+    key = await inner.evaluate("'project-draft:' + new URLSearchParams(location.search).get('home').match(/^.*?[/]p[/][0-9]+/)[0]")
+    kept = kept.replace("STATEMENT", str(fake.store.class_id["Statement"]))
+    await inner.evaluate("([k, v]) => localStorage.setItem(k, v)", [key, kept])
+    await inner.evaluate("location.reload()")
+    frame = innoslate.frame_locator("iframe[title='Project overview']")
+    await frame.locator("#work").wait_for()
+    await frame.get_by_text(f"{lost} change{'s' if lost > 1 else ''} from an older draft could not be opened.").wait_for()
+    await frame.get_by_role("button", name="OK").click()
+    if left:
+        await frame.get_by_text(f"{left} change in draft").wait_for()
+        await frame.locator("[data-page=needs]").click()
+        await frame.get_by_text("Kept need").first.wait_for()
+    else:
+        await expect(frame.locator("#bar")).to_be_hidden()
+    inner = next(f for f in innoslate.frames if f.url.startswith("chrome-extension://"))
+    assert await inner.evaluate("k => localStorage.getItem(k + ':unread')", key) == kept, "what could not be opened is not thrown away"
+    assert not innoslate.errors
+
+
+async def test_a_fault_of_ours_is_told_in_plain_words_and_try_again_reads_everything(fake, innoslate):
+    frame, inner = await open_overview(innoslate)
+    before = full_reads(fake.store)
+    await inner.evaluate("""() => { const real = Graph.build; let n = 0; Graph.build = (...a) => { if (!n++) throw new TypeError("Cannot read properties of undefined (reading 'map')"); return real(...a); }; }""")
+    await frame.locator("#reload").click()
+    await expect(frame.locator("#cmsg")).to_contain_text("could not open your project")
+    await expect(frame.locator("body")).not_to_contain_text("undefined")
+    await frame.locator("#retry").click()
+    await frame.locator("#work").wait_for()
+    assert full_reads(fake.store) == before + 2, "the reload and the try again each read the whole project"
+
+    await inner.evaluate("() => { const real = Views.risks; Views.risks = () => { Views.risks = real; throw new TypeError('x is not a function'); }; }")
+    await frame.locator("[data-page=risks]").click()
+    await frame.get_by_role("heading", name="This page could not open").wait_for()
+    await expect(frame.locator("#view")).not_to_contain_text("function")
+    await frame.locator("[data-page=needs]").click()
+    await frame.get_by_role("heading", name="User needs", exact=True).wait_for()
 
 
 async def test_a_copy_kept_by_an_older_version_is_not_used(fake, innoslate):

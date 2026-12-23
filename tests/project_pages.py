@@ -16,6 +16,7 @@ async def pages(tmp_path):
             ctx = await pw.chromium.launch_persistent_context(str(tmp_path / "profile"), channel="chromium", headless=True, viewport={"width": 1360, "height": 860},
                                                               args=[f"--disable-extensions-except={ext}", f"--load-extension={ext}"])
             page = ctx.pages[0]
+            page.set_default_timeout(10000)
             page.errors = []
             page.on("pageerror", lambda e: page.errors.append(str(e)))
 

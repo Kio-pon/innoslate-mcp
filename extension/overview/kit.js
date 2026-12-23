@@ -223,7 +223,7 @@ function commentsBox(app, item) {
   const box = el('div', { className: 'field' }), draw = () => {
     const list = app.ctx.comments.filter(c => c.entityId === item.id).sort((a, b) => a.date - b.date);
     const words = area('', { attrs: { 'aria-label': 'New comment' } }), say = el('p', { className: 'small bad' });
-    const run = async (btn, fn) => { btn.disabled = true; try { await fn(); await app.reload(); draw(); } catch (e) { say.textContent = e.message; btn.disabled = false; } };
+    const run = async (btn, fn) => { btn.disabled = true; try { await fn(); await app.reload(); draw(); } catch (e) { say.textContent = connector.saying(e); btn.disabled = false; } };
     words.addEventListener('input', ev => ev.stopPropagation());
     box.replaceChildren(el('span', { className: 'flabel', textContent: 'Comments' }),
       ...list.map(c => el('div', { className: 'comment' }, el('p', { className: 'small quiet', textContent: `${c.by}, ${new Date(c.date).toLocaleDateString()}${c.resolved ? ', resolved' : ''}` }), el('p', { dir: 'auto', textContent: c.text }), c.resolved ? null : plainBtn('Resolve', ev => run(ev.target, () => connector.resolveComment(c.id))))),
@@ -274,7 +274,7 @@ async function save(app) {
     try { ({ token } = await connector.previewChanges(Draft.forSave())); go.disabled = false; }
     catch (e) {
       if (e.stale && !show.again) { show.again = true; await app.reload(true); Draft.rebase(app.ctx.base); app.refresh(); await show(); say.className = 'warn'; say.textContent = 'Someone edited this project while you were working. Your draft now sits on top of their edits, so give it another look before saving.'; return; }
-      say.className = 'bad'; say.textContent = e.details?.length ? 'Fix before saving:' : e.message; bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t })));
+      say.className = 'bad'; say.textContent = e.details?.length ? 'Fix before saving:' : connector.saying(e); bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t })));
     }
   };
   go.onclick = async () => {
@@ -287,7 +287,7 @@ async function save(app) {
       bad.replaceChildren(...r.problems.map(t => el('li', { textContent: t }))); back.textContent = 'Done'; back.className = 'main';
     } catch (e) {
       if (e.stale) { show.again = false; busy = back.disabled = false; return show(); }
-      say.className = 'bad'; say.textContent = e.message; bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t }))); go.disabled = false;
+      say.className = 'bad'; say.textContent = connector.saying(e, 'The save stopped halfway. Open the items in Innoslate to see what arrived before you save again.'); bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t }))); go.disabled = false;
     }
     busy = back.disabled = false; (go.hidden ? back : go).focus();
   };

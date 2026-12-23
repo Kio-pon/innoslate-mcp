@@ -1,6 +1,6 @@
 // Opens the project, draws the list of pages and the bar with unsaved changes, and shows one page at a time.
 (() => {
-const { $, el, plainBtn, count } = window.OverviewUI;
+const { $, el, plainBtn, count, fmtNum } = window.OverviewUI;
 const { CHAIN, KINDS, sayStep } = window.Chain;
 const VIEWS = window.Views = window.Views ?? {};
 
@@ -51,7 +51,7 @@ function rebuild() {
 
 /* ---------- the list of pages ---------- */
 const GROUPS = [
-  ['', [['overview', 'Overview'], ['story', 'Story'], ['guide', 'How it works']]],
+  ['', [['overview', 'Overview'], ['story', 'Story'], ['write', 'Write requirements'], ['guide', 'How it works']]],
   ['Project stages', CHAIN.map(k => [k, KINDS[k].title])],
   ['Across the project', [['matrix', 'Traceability matrix'], ['measures', 'Progress and measures']]],
   ['Decisions and risks', [['studies', 'Trade studies'], ['risks', 'Risks and open questions']]],
@@ -61,7 +61,7 @@ const STATE_WORDS = { done: 'done', part: 'in progress', none: 'not started', wa
 function pages() {
   const { g } = app.ctx, steps = new Map(g.overall().map(s => [s.kind, s]));
   $('pages').replaceChildren(...GROUPS.map(([name, list]) => el('div', { className: name === GROUPS[1][0] ? 'thread' : '' }, name ? el('h2', { textContent: name }) : null, el('ul', {}, ...list.map(([id, label]) => {
-    const s = steps.get(id), b = el('button', { type: 'button', onclick: () => { menu(false); app.go(id); }, attrs: { 'data-page': id, 'aria-current': id === view ? 'page' : undefined } }, el('span', { textContent: label }), s ? el('span', { className: 'n', textContent: String(g.lists[id].length) }) : null);
+    const s = steps.get(id), b = el('button', { type: 'button', onclick: () => { menu(false); id === 'write' ? app.openWrite() : app.go(id); }, attrs: { 'data-page': id, 'aria-current': id === view ? 'page' : undefined } }, el('span', { textContent: label }), s ? el('span', { className: 'n', textContent: String(g.lists[id].length) }) : null);
     if (id !== view) b.removeAttribute('aria-current');
     if (s) { b.title = sayStep(s); b.append(el('span', { className: 'sr-only', textContent: `, ${STATE_WORDS[s.state]}` })); }
     return el('li', { className: s ? s.state : '' }, b);
@@ -70,16 +70,21 @@ function pages() {
 function menu(open) { $('pages').classList.toggle('open', open); $('menu').setAttribute('aria-expanded', String(open)); if (open) $('pages').querySelector('[aria-current]')?.focus(); }
 
 function bar() {
-  const n = Draft.size();
-  $('bar').hidden = !n; document.body.classList.toggle('has-bar', !!n);
+  const n = Draft.size(), lost = Draft.lost();
+  $('bar').hidden = !n && !lost; document.body.classList.toggle('has-bar', !!(n || lost));
+  if (lost) return $('bar').firstChild.replaceChildren(el('p', { className: 'warn', textContent: `${count(lost, 'change')} from an older draft could not be opened.${n ? ` The other ${fmtNum(n)} ${n === 1 ? 'is' : 'are'} still here.` : ''}` }), el('button', { type: 'button', textContent: 'OK', onclick: () => { Draft.seen(); bar(); } }));
   if (n) $('bar').firstChild.replaceChildren(el('p', { textContent: `${count(n, 'change')} in draft` }),
     Draft.canUndo() ? el('button', { type: 'button', textContent: 'Undo', onclick: () => { Draft.undo(); app.refresh(); announce('Undone.'); } }) : null, el('button', { type: 'button', className: 'main', id: 'save', textContent: 'Preview and save', onclick: app.save }));
 }
 
+/* One page that cannot be drawn must not take the others with it. */
+const failed = e => el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h1', { textContent: 'This page could not open', tabIndex: -1 }), el('p', { textContent: connector.saying(e, 'Something in the project tripped it up. Your draft is still here and Innoslate was not changed. The other pages still work.') }), el('button', { type: 'button', className: 'main', textContent: 'Read the project again', onclick: () => load(true) })));
 function show(entering) {
   const page = VIEWS[view] ? view : 'overview', main = $('view'), y = scrollY;
   pages(); bar();
-  const keep = document.activeElement?.closest?.('#view') ? document.activeElement.id : ''; main.replaceChildren(); main.dataset.view = page; VIEWS[page](main, app, params); if (keep) $(keep)?.focus();
+  const keep = document.activeElement?.closest?.('#view') ? document.activeElement.id : ''; main.replaceChildren(); main.dataset.view = page;
+  try { VIEWS[page](main, app, params); } catch (e) { main.replaceChildren(failed(e)); }
+  if (keep) $(keep)?.focus();
   if (entering) { scrollTo(0, 0); main.querySelector('h1')?.focus({ preventScroll: true }); } else scrollTo(0, y);
 }
 
@@ -95,13 +100,13 @@ async function load(fresh) {
     if (first) $('find').append(window.Kit.picker({ label: 'Find anything in the project', hint: 'Find an item', items: () => app.ctx.items, onPick: e => app.edit(e) }));
     show(first);
     if (fresh) announce('Project reloaded.');
-  } catch (e) { if (!e.reconnect && app.ctx) console.error(e); connect(e.message, 'bad'); }
+  } catch (e) { connect(connector.saying(e, 'This page could not open your project. Try again reads all of it from Innoslate once more. Your draft is still here and Innoslate was not changed.'), 'bad'); }
 }
 
 $('back').onclick = () => connector.leave(null);
 $('menu').onclick = () => menu(!$('pages').classList.contains('open'));
 $('skip').onclick = () => $('view').focus();
-$('retry').onclick = () => { $('retry').hidden = true; $('cmsg').className = ''; $('cmsg').textContent = 'Loading project...'; load(false); };
+$('retry').onclick = () => { $('retry').hidden = true; $('cmsg').className = ''; $('cmsg').textContent = 'Loading project...'; load(true); };
 addEventListener('popstate', ev => { view = ev.state?.view ?? 'overview'; params = ev.state?.params ?? {}; if (app.ctx) show(true); });
 addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); $('find').querySelector('input')?.focus(); } });
 load(false);

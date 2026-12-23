@@ -32,7 +32,7 @@ function documents(host, app) {
   const draw = () => list.replaceChildren(...all.map(e => {
     const key = e.attrs[fileProp], f = key && known.get(key), name = f?.name && f.name !== e.name ? f.name : '';
     return el('article', { className: 'row' }, el('div', { className: 'row-top' }, el('div', { className: 'row-id' }, el('button', { type: 'button', className: 'open', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), mark(e)),
-      el('div', { className: 'row-actions' }, key ? plainBtn('Download', () => connector.download(key, f?.name ?? e.name).catch(x => say.replaceChildren(el('p', { className: 'bad', textContent: x.message }))), `Download ${f?.name ?? title(e)}`) : el('span', { className: 'small quiet', textContent: 'No file attached' }), plainBtn(key ? 'Replace file' : 'Attach file', () => { const one = el('input', { type: 'file' }); one.onchange = () => one.files[0] && send([one.files[0]], e); one.click(); }, `${key ? 'Replace' : 'Attach'} file for ${title(e)}`))),
+      el('div', { className: 'row-actions' }, key ? plainBtn('Download', () => connector.download(key, f?.name ?? e.name).catch(x => say.replaceChildren(el('p', { className: 'bad', textContent: connector.saying(x) }))), `Download ${f?.name ?? title(e)}`) : el('span', { className: 'small quiet', textContent: 'No file attached' }), plainBtn(key ? 'Replace file' : 'Attach file', () => { const one = el('input', { type: 'file' }); one.onchange = () => one.files[0] && send([one.files[0]], e); one.click(); }, `${key ? 'Replace' : 'Attach'} file for ${title(e)}`))),
       name || f?.size ? el('p', { className: 'small quiet', textContent: [name, f?.size ? sizeOf(f.size) : ''].filter(Boolean).join(', ') }) : null,
       textOf(e) ? el('p', { className: 'row-text', dir: 'auto', textContent: textOf(e) }) : null,
       refs(app, 'Evidence for', e.rels.filter(r => r.relationId === relId(S, 'referenced by')).map(r => g.byId.get(r.targetId)).filter(Boolean)));
@@ -45,7 +45,7 @@ function documents(host, app) {
     const queue = [...chosen], bad = [], keys = []; add.disabled = true;
     for (const [i, f] of queue.entries()) {
       say.replaceChildren(el('p', { textContent: `Uploading ${queue.length > 1 ? `${i + 1} of ${queue.length}: ` : ''}${f.name}` }));
-      try { const key = await connector.upload(f); known.set(key, { name: f.name, size: f.size }); keys.push([key, f]); } catch (e) { bad.push(e.message); }
+      try { const key = await connector.upload(f); known.set(key, { name: f.name, size: f.size }); keys.push([key, f]); } catch (e) { bad.push(connector.saying(e, `Could not upload ${f.name}.`)); }
     }
     add.disabled = false; pick.value = '';
     if (keys.length) window.Draft.batch(() => { for (const [key, f] of keys) onto ? window.Draft.edit(app.ctx.g.byId.get(onto.id) ?? onto, { attrs: { [fileProp]: key } }) : window.Draft.add({ classId: S.classId('Artifact'), number: next(), name: f.name.replace(/\.[^.]+$/, ''), attrs: { [fileProp]: key } }); });

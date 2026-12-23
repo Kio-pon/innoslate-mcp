@@ -201,13 +201,10 @@ The page opens at `http://127.0.0.1:8790/` and only your own computer can reach 
 
 ## Browser extension (demo)
 
-Two pages that open inside Innoslate, over the project you are in. They use the login you already have, so there is no Python, no second login and no server.
-
-**Write requirements** is the guided page above.
-
-**Project overview** covers a whole student project, from the first user need to validation:
+A "Project overview" button in Innoslate's top bar opens a page over the project you are in. It uses the login you already have, so there is no Python, no second login and no server. It covers a whole student project, from the first user need to validation:
 
 - One page for each stage: user needs, stakeholder requirements, system requirements, functions, parts, verification plan, tests and validation. Add, edit and link items there.
+- Write requirements is the guided page above, for writing many at once. It is in the list of pages.
 - Story shows every need as one line and marks where it stops. Open a need to see it as a map.
 - The traceability matrix links two stages when you click a cell.
 - Progress and measures, trade studies (Pugh matrix and weighted scores), risks and open questions.

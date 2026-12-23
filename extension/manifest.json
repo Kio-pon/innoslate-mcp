@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "Requirements helper for Innoslate (demo)",
+  "name": "Project overview for Innoslate (demo)",
   "version": "0.1.0",
-  "description": "Write stakeholder requirements on a simple page that opens over your Innoslate project. Not made by or connected to SPEC Innovations.",
+  "description": "Follow your Innoslate project from user needs to validation on simple pages that open over it. Not made by or connected to SPEC Innovations.",
   "minimum_chrome_version": "120",
   "background": { "service_worker": "background.js" },
-  "action": { "default_title": "Write requirements", "default_icon": "icon.png" },
+  "action": { "default_title": "Project overview", "default_icon": "icon.png" },
   "icons": { "128": "icon.png" },
   "content_scripts": [{ "matches": ["https://cloud.innoslate.com/*"], "js": ["launcher.js"] }],
   "web_accessible_resources": [{ "matches": ["https://cloud.innoslate.com/*"], "resources": ["page.html", "overview.html"] }]

@@ -14,19 +14,19 @@ const BESIDE = { needs: 'notes', functions: 'flows', parts: 'connections' };
 const DIAGRAM = { functions: 'action', parts: 'asset' };
 
 function row(app, kind, e, depth, errors) {
-  const { g } = app.ctx, name = ownName(e), text = textOf(e), next = NEXT[kind], isTest = kind === 'tests' || kind === 'validation';
+  const { g } = app.ctx, name = KINDS[kind].nameExample || ownName(e) ? e.name : '', text = textOf(e), next = NEXT[kind], isTest = kind === 'tests' || kind === 'validation';
   const missing = next && g.leaves([e]).length && !g.reaches(e, g.NEXT[kind] ?? [next]);
   const leaf = g.leaves([e]).length, want = missing ? next : leaf && (kind === 'requirements' || kind === 'system') && !g.reaches(e, g.CHECKED) ? 'checks' : leaf && kind === 'needs' && !g.reaches(e, ['validation']) ? 'validation' : null;
   const box = el('article', { className: 'row' + (depth ? ' child' : ''), attrs: { 'data-id': String(e.id) } },
     el('div', { className: 'row-top' },
-      el('div', { className: 'row-id' }, el('button', { type: 'button', className: 'open', onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }, el('span', { className: 'num', textContent: e.number || 'No number' }), KINDS[kind].nameExample || name ? ' ' + e.name : ''), isTest ? statusText(g.status(e)) : null, mark(e)),
+      el('div', { className: 'row-id' }, el('button', { type: 'button', className: 'open', onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }, el('span', { className: 'num', textContent: e.number || 'No number' }), name ? ' ' + name : ''), isTest ? statusText(g.status(e)) : null, mark(e)),
       el('div', { className: 'row-actions' },
         isTest ? plainBtn('Record result', () => app.record(e), `Record result for ${title(e)}`) : null,
         want ? plainBtn(`Add ${KINDS[want].one}`, () => app.create(want, [e]), `Add ${KINDS[want].one} for ${short(e)}`) : null,
         DIAGRAM[kind] && !window.Draft.isNew(e.id) && g.children(e).length ? plainBtn('Diagram', () => app.screen(`diagrams/${DIAGRAM[kind]}/${e.id}`), `Open diagram for ${title(e)} in Innoslate`) : null,
         rank(kind) < 0 ? null : plainBtn('Story', () => app.go('story', { item: e.id }), `View story of ${title(e)}`),
         plainBtn('Edit', () => app.edit(e), `Edit ${title(e)}`))),
-    text && text !== e.name ? el('p', { className: 'row-text', dir: 'auto', textContent: text }) : null,
+    text && text !== name ? el('p', { className: 'row-text', dir: 'auto', textContent: text }) : null,
     ...(rank(kind) < 0 ? linkGroups(kind).map(x => refs(app, x.word, linked(app, e, x))) : []),
     refs(app, 'From', g.comesFrom(e), before(kind).length && alone(g, e) ? `Not linked to ${andList(before(kind).map(k => KINDS[k].many)).replace(' and ', ' or ')} yet` : ''),
     refs(app, 'To', g.follows(e), missing ? `No ${kind === 'system' ? 'function or part' : KINDS[next].one} yet` : ''));

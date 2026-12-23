@@ -176,6 +176,13 @@ let needTemplate = null, kindTemplate = null;
 const mountedSelects = new Set();
 const shownFindings = new Map();
 
+/* An error in words meant for the student. A fault of ours goes to the console instead. */
+function told(e) {
+  if (window.connector) return connector.saying(e);
+  if (!/^(Type|Reference|Range|Syntax)Error$/.test(e.name)) return e.message;
+  console.error(e);
+  return 'Something went wrong on this page. Reload it and try again. Your draft is still here.';
+}
 /* The page talks to the local server. The browser extension sets window.connector to do the same work itself. */
 async function call(name, body) {
   if (window.connector) {
@@ -198,17 +205,17 @@ function showConnect(msg, cls = '') {
 }
 $('cform').onsubmit = async ev => {
   ev.preventDefault(); $('go').disabled = true;
-  if (window.connector) return openTab();
+  if (window.connector) return openTab(true);
   url = $('url').value.trim();
   try {
     await call('connect', { url });
     $('cmsg').className = ''; $('cmsg').textContent = PRACTICE ? 'Opening practice project...' : 'Opening a browser window. Sign in to Innoslate there and leave it open.';
     waitLogin();
-  } catch (e) { showConnect(e.message, 'bad'); }
+  } catch (e) { showConnect(told(e), 'bad'); }
 };
-async function openTab() {
+async function openTab(fresh) {
   $('cmsg').className = ''; $('cmsg').textContent = 'Loading project...';
-  try { url = await connector.address(); await loadProject(true); $('title').focus(); } catch (e) { showConnect(e.message, 'bad'); }
+  try { url = await connector.address(); await loadProject(true, fresh); $('title').focus(); } catch (e) { showConnect(told(e), 'bad'); }
 }
 async function waitLogin() {
   try {
@@ -218,11 +225,13 @@ async function waitLogin() {
     $('cmsg').textContent = 'Signed in. Loading project...';
     await loadProject(true);
     $('title').focus();
-  } catch (e) { showConnect(e.message, 'bad'); }
+  } catch (e) { showConnect(told(e), 'bad'); }
 }
 
 /* ---------- project and draft ---------- */
 const store = () => 'innoslate-guided:' + url;
+/* A draft kept by another version of this page is only used when it still has the shape this one works with. */
+const fits = s => [s?.draft?.needs, s?.draft?.rows].every(l => Array.isArray(l) && l.every(x => typeof x?.key === 'string' && typeof x.text === 'string')) && Number.isFinite(s.seq);
 let keepTimer = null, keepDirty = false;
 function flushKeep() {
   if (!keepDirty) return;
@@ -245,7 +254,7 @@ function applyProject(viewData, first) {
   kindTemplate = el('select', {}, ...P.kinds.map(k => new Option(k.replace(/ Requirement$/, ''), k)));
   if (first) {
     un = P.needs.docs.at(-1)?.id ?? 'new'; sr = 'new';   // a first test should not land in someone's finished document
-    try { const s = JSON.parse(localStorage.getItem(store())); if (s) ({ draft, un, sr, seq } = s); } catch {}
+    try { const s = JSON.parse(localStorage.getItem(store())); if (fits(s)) ({ draft, un, sr, seq } = s); } catch {}
     still = true; viewTab(P.needs.docs.length || draft.needs.length ? 'reqs' : 'needs');
   }
   if (!doc(P.needs, un)) un = 'new';
@@ -1252,7 +1261,7 @@ async function check(preForm) {
     findings = {};
     for (let i = 0; i < rows.length; i++) findings[rows[i].key] = j.rows[i];
     showFindings(); tally();
-  } catch (e) { say(e.message, 'bad'); }
+  } catch (e) { say(told(e), 'bad'); }
 }
 function showFindings() {
   let heightChanged = false;
@@ -1294,7 +1303,7 @@ const closer = (text = 'Close') => button(text, () => dlg.close());
 const bullets = list => el('ul', {}, ...list.map(x => el('li', { textContent: typeof x === 'string' ? x : JSON.stringify(x) })));
 function fail(e, note) {
   if (e.reconnect) return dlg.close();
-  dialog(e.message, e.details && bullets(e.details), note && el('p', { textContent: note }), el('div', { className: 'acts' }, closer()));
+  dialog(told(e), e.details && bullets(e.details), note && el('p', { textContent: note }), el('div', { className: 'acts' }, closer()));
 }
 $('word').onclick = async () => {
   try {
