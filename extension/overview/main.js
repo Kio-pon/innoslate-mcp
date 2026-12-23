@@ -52,12 +52,12 @@ function rebuild() {
 /* ---------- the list of pages ---------- */
 const GROUPS = [
   ['', [['overview', 'Overview'], ['story', 'Story'], ['guide', 'How it works']]],
-  ['From need to proof', CHAIN.map(k => [k, KINDS[k].title])],
-  ['Look across', [['matrix', 'Traceability matrix'], ['measures', 'Progress and measures']]],
-  ['Decide', [['studies', 'Trade studies'], ['risks', 'Risks and open questions']]],
-  ['Keep', [['documents', 'Documents and files'], ['all', 'All items']]],
+  ['Project stages', CHAIN.map(k => [k, KINDS[k].title])],
+  ['Across the project', [['matrix', 'Traceability matrix'], ['measures', 'Progress and measures']]],
+  ['Decisions and risks', [['studies', 'Trade studies'], ['risks', 'Risks and open questions']]],
+  ['Files and exports', [['documents', 'Documents and files'], ['all', 'All items']]],
 ];
-const STATE_WORDS = { done: 'done', part: 'partly done', none: 'not started', waiting: 'not started', failed: 'a test failed' };
+const STATE_WORDS = { done: 'done', part: 'in progress', none: 'not started', waiting: 'not started', failed: 'a test failed' };
 function pages() {
   const { g } = app.ctx, steps = new Map(g.overall().map(s => [s.kind, s]));
   $('pages').replaceChildren(...GROUPS.map(([name, list]) => el('div', { className: name === GROUPS[1][0] ? 'thread' : '' }, name ? el('h2', { textContent: name }) : null, el('ul', {}, ...list.map(([id, label]) => {
@@ -72,8 +72,8 @@ function menu(open) { $('pages').classList.toggle('open', open); $('menu').setAt
 function bar() {
   const n = Draft.size();
   $('bar').hidden = !n; document.body.classList.toggle('has-bar', !!n);
-  if (n) $('bar').firstChild.replaceChildren(el('p', { textContent: `${count(n, 'change')} not in Innoslate yet` }),
-    Draft.canUndo() ? el('button', { type: 'button', textContent: 'Undo last', onclick: () => { Draft.undo(); app.refresh(); announce('Undone.'); } }) : null, el('button', { type: 'button', className: 'main', id: 'save', textContent: 'Preview and save', onclick: app.save }));
+  if (n) $('bar').firstChild.replaceChildren(el('p', { textContent: `${count(n, 'change')} in draft` }),
+    Draft.canUndo() ? el('button', { type: 'button', textContent: 'Undo', onclick: () => { Draft.undo(); app.refresh(); announce('Undone.'); } }) : null, el('button', { type: 'button', className: 'main', id: 'save', textContent: 'Preview and save', onclick: app.save }));
 }
 
 function show(entering) {
@@ -101,7 +101,7 @@ async function load(fresh) {
 $('back').onclick = () => connector.leave(null);
 $('menu').onclick = () => menu(!$('pages').classList.contains('open'));
 $('skip').onclick = () => $('view').focus();
-$('retry').onclick = () => { $('retry').hidden = true; $('cmsg').className = ''; $('cmsg').textContent = 'Reading your project.'; load(false); };
+$('retry').onclick = () => { $('retry').hidden = true; $('cmsg').className = ''; $('cmsg').textContent = 'Loading project...'; load(false); };
 addEventListener('popstate', ev => { view = ev.state?.view ?? 'overview'; params = ev.state?.params ?? {}; if (app.ctx) show(true); });
 addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); $('find').querySelector('input')?.focus(); } });
 load(false);

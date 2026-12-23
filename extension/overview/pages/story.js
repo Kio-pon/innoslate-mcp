@@ -11,11 +11,11 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* Where a need's path stops, in one sentence. */
 function stopText(g, s) {
   const x = s.stop;
-  if (!x) return ['Complete, from the need to the validation', 'good'];
+  if (!x) return ['Complete through validation', 'good'];
   if (x.state === 'failed') return [`${short(x.failed[0])} failed`, 'bad'];
-  if (x.missing.length) { const m = x.missing[0]; return [`Stops here: ${short(m)} has no ${x.kind === 'functions' ? 'function or part' : KINDS[x.kind].one}${x.missing.length > 1 ? `, and ${x.missing.length - 1} more` : ''}`, 'warn']; }
-  if (x.open.length) return [`${short(x.open[0])} has no result yet`, 'warn'];
-  return [`Stops before ${KINDS[x.kind].many}`, 'warn'];
+  if (x.missing.length) { const m = x.missing[0]; return [`Missing: ${short(m)} has no ${x.kind === 'functions' ? 'function or part' : KINDS[x.kind].one}${x.missing.length > 1 ? `, and ${x.missing.length - 1} more` : ''}`, 'warn']; }
+  if (x.open.length) return [`${short(x.open[0])} not run yet`, 'warn'];
+  return [`Incomplete before ${KINDS[x.kind].many}`, 'warn'];
 }
 /* The user needs an item leads back to. */
 function rootsOf(g, e) {
@@ -27,19 +27,19 @@ function rootsOf(g, e) {
 /* ---------- every need, one row each ---------- */
 function all(host, app) {
   const { g } = app.ctx, st = app.state.story ??= { filter: 'all' }, stories = g.leaves(g.lists.needs).map(g.story), broken = stories.filter(s => s.stop);
-  host.append(pageHead('Story', 'Follow each user need from left to right. The line stops where the work stops. Pick a need to see its whole story.'));
-  if (!stories.length) return void host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { textContent: 'The story starts with a user need' }), el('p', { textContent: 'Write what somebody needs, and its path to a tested and validated system will grow here.' }), el('button', { type: 'button', className: 'main', textContent: 'Add your first user need', onclick: () => app.create('needs') }))));
+  host.append(pageHead('Story', 'Follow each user need from start to validation. Pick one to open its full map.'));
+  if (!stories.length) return void host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { textContent: 'Start with a user need' }), el('p', { textContent: 'Add a user need to see its path from requirements to validation.' }), el('button', { type: 'button', className: 'main', textContent: 'Add first user need', onclick: () => app.create('needs') }))));
   const row = s => {
     const [words, tone] = stopText(g, s), at = s.stop ? rank(s.stop.kind) : CHAIN.length;
     return el('button', { type: 'button', className: 'track', onclick: () => app.go('story', { item: s.need.id }), attrs: { 'data-need': String(s.need.id), 'aria-label': `${title(s.need)}. ${words}` } },
       el('span', { className: 'track-need' }, el('span', { className: 'num', textContent: short(s.need) }), el('span', { className: 'track-text', dir: 'auto', textContent: textOf(s.need) }), el('span', { className: 'small ' + tone, textContent: words })),
       ...s.steps.map((x, i) => el('span', { className: `stop ${x.state}${i < at ? ' run' : ''}`, title: `${STOPS[x.kind]}: ${sayStep(x)}`, attrs: { 'aria-hidden': 'true' } })));
   };
-  const list = el('div', { className: 'tracks' }), tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Show' } });
-  const sets = [['all', 'All', stories], ['broken', 'Not complete', broken], ['done', 'Complete', stories.filter(s => !s.stop)]];
+  const list = el('div', { className: 'tracks' }), tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Filter' } });
+  const sets = [['all', 'All', stories], ['broken', 'Incomplete', broken], ['done', 'Complete', stories.filter(s => !s.stop)]];
   const draw = () => {
     tabs.replaceChildren(...sets.map(([id, label, l]) => el('button', { type: 'button', textContent: `${label} (${l.length})`, onclick: () => { st.filter = id; draw(); }, attrs: { 'aria-pressed': String(st.filter === id) } })));
-    renderPaged(list, sets.find(x => x[0] === st.filter)[2], el('p', { className: 'quiet', textContent: st.filter === 'done' ? 'No need has reached the end yet.' : 'Nothing here.' }), row, { onAnnounce: app.announce });
+    renderPaged(list, sets.find(x => x[0] === st.filter)[2], el('p', { className: 'quiet', textContent: st.filter === 'done' ? 'No user need has reached validation yet.' : 'No matching user needs.' }), row, { onAnnounce: app.announce });
   };
   draw();
   host.append(el('div', { className: 'panel story-all' }, tabs, el('div', { className: 'track heads', attrs: { 'aria-hidden': 'true' } }, el('span'), ...CHAIN.map(k => el('span', { textContent: STOPS[k] }))), list));
@@ -50,18 +50,18 @@ const LIMIT = 24;
 function map(host, app, item) {
   const { g } = app.ctx, roots = rootsOf(g, item), st = app.state.map ??= {};
   if (!roots.length) {
-    host.append(pageHead('Story', `${title(item)} does not lead back to a user need yet.`), el('div', { className: 'panel' }, el('div', { className: 'first' }, el('p', { textContent: 'Link it to the item it comes from. Then its whole story shows here.' }), el('button', { type: 'button', className: 'main', textContent: `Link ${short(item)}`, onclick: () => app.edit(item) }), plainBtn('Show all user needs', () => app.go('story')))));
+    host.append(pageHead('Story', `${title(item)} is not linked to a user need yet.`), el('div', { className: 'panel' }, el('div', { className: 'first' }, el('p', { textContent: 'Link it to an item in the previous stage to see its full story here.' }), el('button', { type: 'button', className: 'main', textContent: `Link ${short(item)}`, onclick: () => app.edit(item) }), plainBtn('All user needs', () => app.go('story')))));
     return;
   }
   const need = roots.find(r => r.id === st.root) ?? roots[0], s = g.story(need), [words, tone] = stopText(g, s), needs = g.leaves(g.lists.needs), at = needs.indexOf(need);
   const jump = n => app.go('story', { item: n.id });
   const which = select(needs.map(n => [n.id, title(n)]), need.id, { onchange: ev => jump(needs[ev.target.selectedIndex]), attrs: { 'aria-label': 'User need' } });
-  host.append(el('header', {}, el('div', {}, el('h1', { textContent: `The story of ${short(need)}`, tabIndex: -1 }), el('p', { className: 'lead', dir: 'auto', textContent: textOf(need) }), el('p', { className: tone, textContent: words })), el('button', { type: 'button', textContent: 'All user needs', onclick: () => app.go('story') })),
+  host.append(el('header', {}, el('div', {}, el('h1', { textContent: `Story of ${short(need)}`, tabIndex: -1 }), el('p', { className: 'lead', dir: 'auto', textContent: textOf(need) }), el('p', { className: tone, textContent: words })), el('button', { type: 'button', textContent: 'All user needs', onclick: () => app.go('story') })),
     el('div', { className: 'map-tools' }, el('div', { className: 'map-pick' }, which), el('button', { type: 'button', textContent: 'Previous', disabled: at <= 0, onclick: () => jump(needs[at - 1]) }), el('button', { type: 'button', textContent: 'Next', disabled: at < 0 || at === needs.length - 1, onclick: () => jump(needs[at + 1]) }),
-      s.stop ? el('button', { type: 'button', id: 'to-stop', textContent: 'Go to where it stops', onclick: () => toCol(rank(s.stop.kind)) }) : null));
+      s.stop ? el('button', { type: 'button', id: 'to-stop', textContent: 'Jump to gap', onclick: () => toCol(rank(s.stop.kind)) }) : null));
 
   // columns of cards, in an order that keeps linked cards near each other
-  const cards = new Map(), place = new Map(), svg = document.createElementNS(SVG, 'svg'), canvas = el('div', { className: 'canvas' }), pan = el('div', { className: 'map', tabIndex: 0, attrs: { role: 'group', 'aria-label': 'The story from left to right. Drag, scroll or use the arrow keys.' } }, canvas);
+  const cards = new Map(), place = new Map(), svg = document.createElementNS(SVG, 'svg'), canvas = el('div', { className: 'canvas' }), pan = el('div', { className: 'map', tabIndex: 0, attrs: { role: 'group', 'aria-label': 'Story map from left to right. Drag, scroll, or use arrow keys to move.' } }, canvas);
   svg.setAttribute('aria-hidden', 'true'); canvas.append(svg);
   const colEls = s.steps.map((x, i) => {
     const kids = s.columns[x.kind], mid = e => { const p = g.comesFrom(e).map(y => place.get(y.id)).filter(n => n != null); return p.length ? p.reduce((a, b) => a + b, 0) / p.length : 1e9; };
@@ -76,8 +76,8 @@ function map(host, app, item) {
     const what = x.kind === 'functions' ? 'function' : KINDS[x.kind].one;
     const gap = e => { const c = el('div', { className: 'card gap', attrs: { 'data-gap': String(e.id) } }, el('span', { textContent: `${short(e)} has no ${what} yet` }), el('button', { type: 'button', textContent: `Add ${what}`, onclick: () => app.create(x.kind, [e]), attrs: { 'aria-label': `Add ${what} for ${short(e)}` } })); cards.set(`gap:${x.kind}:${e.id}`, c); return c; };
     return el('section', { className: 'col ' + x.state, attrs: { 'data-kind': x.kind, 'aria-label': KINDS[x.kind].title } },
-      el('div', { className: 'col-head' }, el('button', { type: 'button', className: 'plain', textContent: KINDS[x.kind].title, onclick: () => app.go(x.kind) }), el('p', { className: 'small quiet', textContent: x.kind === 'needs' ? 'Where it starts' : x.state === 'waiting' ? 'Comes later' : sayShort(x), title: sayStep(x) })),
-      ...x.missing.slice(0, 3).map(gap), x.missing.length > 3 ? el('p', { className: 'small warn', textContent: `${x.missing.length - 3} more have none.` }) : null,
+      el('div', { className: 'col-head' }, el('button', { type: 'button', className: 'plain', textContent: KINDS[x.kind].title, onclick: () => app.go(x.kind) }), el('p', { className: 'small quiet', textContent: x.kind === 'needs' ? 'Start' : x.state === 'waiting' ? 'Later stage' : sayShort(x), title: sayStep(x) })),
+      ...x.missing.slice(0, 3).map(gap), x.missing.length > 3 ? el('p', { className: 'small warn', textContent: `${x.missing.length - 3} more missing.` }) : null,
       ...shown.map(card), shown.length < order.length ? el('button', { type: 'button', textContent: `Show ${order.length - shown.length} more`, onclick: () => { st.open = `${need.id}${x.kind}`; app.refresh(); } }) : null);
   });
   canvas.append(...colEls); host.append(pan);

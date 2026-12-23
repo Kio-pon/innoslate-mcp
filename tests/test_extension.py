@@ -104,8 +104,8 @@ async def test_write_save_and_go_back(fake, innoslate):
     await frame.locator("#reqs textarea").fill("The system shall list every open alert.")
     await page.keyboard.press("Escape")                                          # must not close the page
     await frame.get_by_role("button", name="Back to Innoslate").click()          # unsaved work: ask first
-    await frame.get_by_text("1 item is not in Innoslate yet").wait_for()
-    await frame.get_by_role("button", name="Go back without saving").click()
+    await frame.get_by_text("1 item in draft").wait_for()
+    await frame.get_by_role("button", name="Leave without saving").click()
     await page.locator("iframe").wait_for(state="detached")
 
     frame, _ = await open_page(page)                                             # the draft is still there
@@ -156,7 +156,7 @@ async def test_the_project_is_read_once(fake, innoslate):
         await frame.get_by_role("button", name="Preview and save").click()
         await frame.get_by_role("button", name="Save to Innoslate").click()
         await frame.get_by_text("Saved 1 user need").wait_for()
-        await frame.get_by_role("button", name="Write more").click()
+        await frame.get_by_role("button", name="Add more").click()
         await frame.get_by_text(f"Supervisors need report {n}.").first.wait_for()
         await frame.locator("#back").click()
         await innoslate.wait_for_url("**/documents/*")
@@ -224,7 +224,7 @@ async def test_logged_out(fake, innoslate):
     frame, inner = await open_page(innoslate)
     fake.store.sessions.clear()
     await frame.get_by_role("button", name="Reload project").click()
-    await frame.get_by_text("Your Innoslate login has ended").wait_for()
+    await frame.get_by_text("Your Innoslate login expired").wait_for()
     assert await frame.get_by_role("button", name="Back to Innoslate").is_visible()
 
 
@@ -262,7 +262,7 @@ async def test_overview_counts_missing_and_navigation(fake, innoslate):
 
     # The wording of SR.1.1 has a "should" in it. A new item in Innoslate shows up after a reload.
     await frame.locator("[data-page=requirements]").click()
-    await frame.get_by_role("button", name="Wording to fix (1)").click()
+    await frame.get_by_role("button", name="Wording issues (1)").click()
     text = await frame.locator("#view .rows").inner_text()
     assert "SR.1.1" in text and "should" in text and "SR.1.2" not in text and "SR.1.3" not in text
     with fake.store.lock:
@@ -277,7 +277,7 @@ async def test_overview_counts_missing_and_navigation(fake, innoslate):
 
     # Going to the writing page does not read the project again
     await frame.locator("[data-page=needs]").click()
-    await frame.get_by_role("button", name="Write several at once").click()
+    await frame.get_by_role("button", name="Add multiple").click()
     write_frame = innoslate.frame_locator("iframe[title='Write requirements']")
     await write_frame.locator("#work").wait_for()
     assert full_reads(fake.store) == 0, "switching pages must reuse the cached project"
@@ -304,7 +304,7 @@ async def test_overview_empty_project_and_dark_mode(fake, innoslate):
     assert await inner.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(22, 21, 19)"
     await frame.get_by_role("heading", name="This project is empty. Start with one user need.").wait_for()
     await frame.locator("[data-page=needs]").click()
-    await frame.get_by_role("button", name="Write several at once").click()
+    await frame.get_by_role("button", name="Add multiple").click()
     write_frame = innoslate.frame_locator("iframe[title='Write requirements']")
     await write_frame.locator("#needs textarea").wait_for()
     assert not fake.store.posts and not innoslate.errors

@@ -97,10 +97,10 @@ def test_lint_catches_common_problems():
     by = {i["number"] + i["name"]: [f["message"] for f in i["findings"]] for i in r["items"]}
     assert r["clean"] == ["SR.1.1"]
     bad = " ".join(by["SR.1.2Bad"])
-    assert "should" in bad and "fast" in bad and "etc" in bad and "no 'shall'" in bad
-    assert any("more than one sentence" in m for m in by["SR.1.3Two"])
+    assert "should" in bad and "fast" in bad and "etc" in bad and 'missing "shall"' in bad
+    assert any("use one sentence per requirement" in m for m in by["SR.1.3Two"])
     assert any("5 seconds" in m for m in by["SR.1.4Num"])
-    assert any("same text as SR.1.1" in m for m in by["SR.1.4Dup"])
+    assert any("duplicate of SR.1.1" in m for m in by["SR.1.4Dup"])
     assert any("number used more than once" in m for m in by["SR.1.4Dup"])
     assert r["errors"] >= 5
 

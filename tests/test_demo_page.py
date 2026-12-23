@@ -45,7 +45,7 @@ async def test_write_undo_and_save(fake, page_url):
         await p.locator("#reqs button", has_text="Remove").nth(0).click()
         texts, needs = p.locator("#reqs textarea"), p.locator("#reqs select[id^=n-]")
         await p.click("#preview")                                 # no need picked: go to that field, do not open a preview
-        assert "SR.2.1 needs a user need" in await p.inner_text("#tally")
+        assert "SR.2.1 must link to a user need" in await p.inner_text("#tally")
         assert await needs.nth(0).evaluate("n => n === document.activeElement")
         await needs.nth(0).select_option("2102")
 
@@ -54,13 +54,13 @@ async def test_write_undo_and_save(fake, page_url):
         assert await texts.nth(0).input_value() == GOOD and await needs.nth(0).input_value() == "2102"
 
         await p.click("#preview")
-        await p.locator("#dtitle", has_text="This will be added").wait_for()
+        await p.locator("#dtitle", has_text="Adding to").wait_for()
         await p.keyboard.press("Enter")                           # a second Enter must not save
         assert not fake.store.posts
         await p.get_by_role("button", name="Save to Innoslate").click()
         await p.locator("#dtitle", has_text="Saved 1 requirement").wait_for()
         await p.get_by_role("button", name="Done").click()
-        await p.get_by_text("Saved in Innoslate. Comes from UN.1.2.").wait_for()
+        await p.get_by_text("Saved in Innoslate. From UN.1.2.").wait_for()
         await browser.close()
     assert not errors
     assert [e["number"] for e in fake.store.E.values() if e["createdBy"] == "student" and e["number"].startswith("SR.2.")] == ["SR.2.1"]

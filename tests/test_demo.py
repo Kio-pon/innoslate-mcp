@@ -86,7 +86,7 @@ def test_save_needs_a_fresh_preview(client, fake):
 
 
 @pytest.mark.parametrize("form,msg", [
-    ({"rows": []}, "user need or a requirement"), ({"rows": [row("")]}, "which user need"),
+    ({"rows": []}, "user need or requirement"), ({"rows": [row("")]}, "which user need"),
     ({"rows": [{"rationale": "x", "need": "2101"}]}, "no text"), ({"rows": [row("999999")]}, "no longer exists"),
     ({"rows": [row(2101)], "sr_doc": 424242}, "Reload the project")])
 def test_problems_are_explained(client, fake, form, msg):
@@ -103,7 +103,7 @@ def test_checks_line_up_with_rows(client):
 
 def test_checks_name_the_real_requirement(client):
     rows = client.post("/api/check", json={"rows": [row("2101", number="SR.1.2"), row("2101", number="SR.1.3")]}).json()["rows"]
-    assert "same text as SR.1.2" in [n["text"] for n in rows[1]]
+    assert "duplicate of SR.1.2" in [n["text"] for n in rows[1]]
 
 
 def test_nothing_is_cut_off(client, fake):

@@ -17,17 +17,17 @@ function matrix(host, app, params) {
   const [rk, ck] = PAIRS[st.pair], R = KINDS[rk], C = KINDS[ck], [, , relName, reads] = linkFor(rk, ck), rel = relId(S, relName);
   const allRows = g.lists[rk], allCols = g.lists[ck], saved = new Map(base.map(e => [e.id, new Set(e.rels.map(r => r.targetId))]));
 
-  host.append(pageHead('Traceability matrix', 'Each row is checked against each column. A dot means the two are linked. Press a square to add or remove a link.',
-    el('button', { type: 'button', textContent: 'Download as CSV', disabled: !allRows.length || !allCols.length, onclick: () => save() }),
-    el('button', { type: 'button', textContent: 'Matrices in Innoslate', onclick: () => app.screen('matrices/traceability') })));
+  host.append(pageHead('Traceability matrix', 'Each row maps to a column. A dot marks a link. Click a cell or press Enter to link or unlink it in draft.',
+    el('button', { type: 'button', textContent: 'Download CSV', disabled: !allRows.length || !allCols.length, onclick: () => save() }),
+    el('button', { type: 'button', textContent: 'Open Innoslate matrices', onclick: () => app.screen('matrices/traceability') })));
 
-  const pick = select(PAIRS.map((p, i) => [i, `${KINDS[p[0]].title} against ${KINDS[p[1]].title.toLowerCase()}`]), st.pair, { id: 'pair', attrs: { 'aria-label': 'What to compare' } });
+  const pick = select(PAIRS.map((p, i) => [i, `${KINDS[p[0]].title} vs. ${KINDS[p[1]].title.toLowerCase()}`]), st.pair, { id: 'pair', attrs: { 'aria-label': 'Matrix pair' } });
   pick.onchange = () => { Object.assign(st, { pair: Number(pick.value), show: 'all', rowDoc: 'all', colDoc: 'all', query: '', x: 0, y: 0, at: [0, 0] }); app.refresh(); };
   const panel = el('div', { className: 'panel' }, el('div', { className: 'map-pick' }, pick));
   host.append(panel);
   if (!allRows.length || !allCols.length) {
     const lack = allCols.length ? rk : ck;
-    return void panel.append(el('div', { className: 'first' }, el('h2', { textContent: `No ${KINDS[lack].many} yet` }), el('p', { textContent: `This matrix needs ${C.many} and ${R.many}.` }),
+    return void panel.append(el('div', { className: 'first' }, el('h2', { textContent: `No ${KINDS[lack].many} yet` }), el('p', { textContent: `Add ${C.many} and ${R.many} to use this matrix.` }),
       el('button', { type: 'button', className: 'main', textContent: `Go to ${KINDS[lack].title.toLowerCase()}`, onclick: () => app.go(lack) })));
   }
 
@@ -38,9 +38,9 @@ function matrix(host, app, params) {
   const nRow = g.leaves(allRows).length, nCol = g.leaves(allCols).length;
   panel.append(el('p', { textContent: `${fmtNum(nCol - looseCols.size)} of ${count(nCol, C.one, C.many)} ${nCol === 1 ? 'has' : 'have'} a ${R.one}. ${fmtNum(nRow - looseRows.size)} of ${count(nRow, R.one, R.many)} ${nRow === 1 ? 'is' : 'are'} linked to a ${C.one}.` }));
 
-  const tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Show' } }, ...[['all', 'All'], ['rows', `${R.title} with no link (${fmtNum(looseRows.size)})`], ['cols', `${C.title} with no link (${fmtNum(looseCols.size)})`]].map(([id, label]) => el('button', { type: 'button', textContent: label, attrs: { 'aria-pressed': String(st.show === id) }, onclick: () => { Object.assign(st, { show: id, x: 0, y: 0, at: [0, 0] }); app.refresh(); } })));
+  const tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Filter' } }, ...[['all', 'All'], ['rows', `${R.title} unlinked (${fmtNum(looseRows.size)})`], ['cols', `${C.title} unlinked (${fmtNum(looseCols.size)})`]].map(([id, label]) => el('button', { type: 'button', textContent: label, attrs: { 'aria-pressed': String(st.show === id) }, onclick: () => { Object.assign(st, { show: id, x: 0, y: 0, at: [0, 0] }); app.refresh(); } })));
   const docPick = (list, key, label) => { const docs = [...new Set(list.map(g.docOf).filter(Boolean))]; if (docs.length < 2) return null; const s = select([['all', label], ...docs.map(d => [d.id, title(d)])], st[key]); s.setAttribute('aria-label', label); s.onchange = () => { st[key] = s.value; st.x = st.y = 0; st.at = [0, 0]; app.refresh(); }; return s; };
-  const find = el('input', { type: 'search', id: 'mq', value: st.query, placeholder: `Find ${R.many}`, attrs: { 'aria-label': `Find ${R.many}` } });
+  const find = el('input', { type: 'search', id: 'mq', value: st.query, placeholder: `Search ${R.many}`, attrs: { 'aria-label': `Search ${R.many}` } });
   panel.append(el('div', { className: 'cov-controls' }, tabs, el('div', { className: 'controls-end wide' }, docPick(allRows, 'rowDoc', `${R.title}: all documents`), docPick(allCols, 'colDoc', `${C.title}: all documents`), allRows.length > 12 ? find : null)));
 
   const inDoc = (e, id) => id === 'all' || String(g.docOf(e)?.id) === id;
@@ -49,8 +49,8 @@ function matrix(host, app, params) {
 
   /* Only the squares in view exist, so 400 by 200 scrolls as easily as 4 by 3. */
   const say = el('p', { className: 'say small', id: 'msay', attrs: { 'aria-live': 'polite' } });
-  const wide = el('div', { className: 'mx-body' }), box = el('div', { className: 'mx', id: 'mx', tabIndex: 0, attrs: { role: 'grid', 'aria-label': `${R.title} against ${C.title.toLowerCase()}`, 'aria-describedby': 'msay' } }, wide);
-  const none = el('p', { className: 'quiet', textContent: 'Nothing here with these filters.' });
+  const wide = el('div', { className: 'mx-body' }), box = el('div', { className: 'mx', id: 'mx', tabIndex: 0, attrs: { role: 'grid', 'aria-label': `${R.title} vs. ${C.title.toLowerCase()}`, 'aria-describedby': 'msay' } }, wide);
+  const none = el('p', { className: 'quiet', textContent: 'Nothing matches those filters.' });
   panel.append(say, box, none);
   const at = (node, x, y) => { node.style.transform = `translate(${x}px, ${y}px)`; return node; };
   let side = SIDE;
@@ -69,12 +69,12 @@ function matrix(host, app, params) {
       }
       out.push(line);
     }
-    const head = el('div', { className: 'mx-head', attrs: { role: 'row', 'aria-rowindex': 1 } }, el('div', { className: 'mx-corner small quiet', textContent: `${R.title} down, ${C.title.toLowerCase()} across`, attrs: { role: 'columnheader' } }));
+    const head = el('div', { className: 'mx-head', attrs: { role: 'row', 'aria-rowindex': 1 } }, el('div', { className: 'mx-corner small quiet', textContent: `${R.title} (rows) vs. ${C.title.toLowerCase()} (columns)`, attrs: { role: 'columnheader' } }));
     for (let c = c0; c < c1; c++) { const h = el('button', { type: 'button', tabIndex: -1, className: 'mx-top' + (c === ac ? ' at' : '') + (looseCols.has(cols[c]) ? ' loose' : ''), title: `${title(cols[c])}\n${textOf(cols[c])}`, onclick: () => app.edit(cols[c]), attrs: { role: 'columnheader', 'aria-colindex': c + 2 } }, el('span', { textContent: short(cols[c]) })); h.style.insetInlineStart = side + c * W + 'px'; head.append(h); }
     wide.replaceChildren(head, ...out);
     box.setAttribute('aria-activedescendant', `x${ar}-${ac}`);
   }
-  const tell = () => { const e = rows[st.at[0]], t = cols[st.at[1]]; if (!e || !t || !st.used) return void say.replaceChildren('Pick a square to see what it joins.'); const on = between(e, t).length; say.replaceChildren(el('b', { textContent: title(e) }), ` ${on ? reads.toLowerCase() : 'is not linked to'} `, el('b', { textContent: title(t) }), on ? '. Press to remove the link.' : '. Press to link them.'); };
+  const tell = () => { const e = rows[st.at[0]], t = cols[st.at[1]]; if (!e || !t || !st.used) return void say.replaceChildren('Hover, use arrow keys, or tap a cell to see what it links.'); const on = between(e, t).length; say.replaceChildren(el('b', { textContent: title(e) }), ` ${on ? (reads === 'From' ? 'comes from' : reads.toLowerCase()) : 'is not linked to'} `, el('b', { textContent: title(t) }), on ? '. Select to unlink.' : '. Select to link.'); };
   function size() {
     side = box.clientWidth < 620 ? 128 : SIDE;
     const some = rows.length && cols.length; box.hidden = say.hidden = !some; none.hidden = !!some; if (!some) return;
@@ -94,7 +94,7 @@ function matrix(host, app, params) {
     const have = between(e, t), y = scrollY;
     window.Draft.batch(() => have.length ? have.forEach(r => window.Draft.unlink(e.id, r, t.id, S.back(r))) : window.Draft.link(e.id, rel, t.id, S.back(rel)));
     st.focus = st.used = st.focused = true; app.refresh(); scrollTo(0, y);
-    app.announce(`${short(e)} and ${short(t)} ${have.length ? 'are no longer linked' : 'are linked'}. Not saved yet.`);
+    app.announce(`${short(e)} and ${short(t)} ${have.length ? 'are no longer linked' : 'are linked'} (in draft).`);
   }
   const cellOf = ev => { const c = ev.target.closest?.('.mx-cell'); return c && [Number(c.dataset.r), Number(c.dataset.c)]; };
   let raf; box.onscroll = () => { st.x = box.scrollLeft; st.y = box.scrollTop; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
@@ -117,7 +117,7 @@ function matrix(host, app, params) {
   matrix.watch?.disconnect(); matrix.watch = new ResizeObserver(() => box.isConnected ? size() : matrix.watch.disconnect()); matrix.watch.observe(box);
 
   function save() {
-    window.Kit.download(`${R.title} against ${C.title.toLowerCase()}.csv`, window.Kit.csv([[`${R.title} \\ ${C.title}`, 'Text', ...cols.map(title)], ...rows.map(e => { const on = new Set(e.rels.map(r => r.targetId)); return [title(e), textOf(e), ...cols.map(c => on.has(c.id) ? 'X' : '')]; })]));
+    window.Kit.download(`${R.title} vs ${C.title.toLowerCase()}.csv`, window.Kit.csv([[`${R.title} \\ ${C.title}`, 'Text', ...cols.map(title)], ...rows.map(e => { const on = new Set(e.rels.map(r => r.targetId)); return [title(e), textOf(e), ...cols.map(c => on.has(c.id) ? 'X' : '')]; })]));
   }
 }
 matrix.pairs = PAIRS;

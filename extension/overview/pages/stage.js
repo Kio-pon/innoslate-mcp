@@ -21,15 +21,15 @@ function row(app, kind, e, depth, errors) {
     el('div', { className: 'row-top' },
       el('div', { className: 'row-id' }, el('button', { type: 'button', className: 'open', onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }, el('span', { className: 'num', textContent: e.number || 'No number' }), KINDS[kind].nameExample || name ? ' ' + e.name : ''), isTest ? statusText(g.status(e)) : null, mark(e)),
       el('div', { className: 'row-actions' },
-        isTest ? plainBtn('Record result', () => app.record(e), `Record the result of ${title(e)}`) : null,
-        want ? plainBtn(`Add ${KINDS[want].one}`, () => app.create(want, [e]), `Add a ${KINDS[want].one} for ${short(e)}`) : null,
-        DIAGRAM[kind] && !window.Draft.isNew(e.id) && g.children(e).length ? plainBtn('Diagram', () => app.screen(`diagrams/${DIAGRAM[kind]}/${e.id}`), `Open the diagram of ${title(e)} in Innoslate`) : null,
-        rank(kind) < 0 ? null : plainBtn('Story', () => app.go('story', { item: e.id }), `Show the story of ${title(e)}`),
+        isTest ? plainBtn('Record result', () => app.record(e), `Record result for ${title(e)}`) : null,
+        want ? plainBtn(`Add ${KINDS[want].one}`, () => app.create(want, [e]), `Add ${KINDS[want].one} for ${short(e)}`) : null,
+        DIAGRAM[kind] && !window.Draft.isNew(e.id) && g.children(e).length ? plainBtn('Diagram', () => app.screen(`diagrams/${DIAGRAM[kind]}/${e.id}`), `Open diagram for ${title(e)} in Innoslate`) : null,
+        rank(kind) < 0 ? null : plainBtn('Story', () => app.go('story', { item: e.id }), `View story of ${title(e)}`),
         plainBtn('Edit', () => app.edit(e), `Edit ${title(e)}`))),
     text && text !== e.name ? el('p', { className: 'row-text', dir: 'auto', textContent: text }) : null,
     ...(rank(kind) < 0 ? linkGroups(kind).map(x => refs(app, x.word, linked(app, e, x))) : []),
     refs(app, 'From', g.comesFrom(e), before(kind).length && alone(g, e) ? `Not linked to ${andList(before(kind).map(k => KINDS[k].many)).replace(' and ', ' or ')} yet` : ''),
-    refs(app, 'Then', g.follows(e), missing ? `No ${kind === 'system' ? 'function or part' : KINDS[next].one} yet` : ''));
+    refs(app, 'To', g.follows(e), missing ? `No ${kind === 'system' ? 'function or part' : KINDS[next].one} yet` : ''));
   if (errors?.length) box.append(el('ul', { className: 'issues' }, ...errors.map(f => el('li', { className: 'bad', textContent: 'Fix: ' + f.text }))));
   return box;
 }
@@ -41,18 +41,18 @@ function stage(kind) {
     const up = before(kind), isTest = kind === 'tests' || kind === 'validation', next = NEXT[kind];
     const open = e => g.leaves([e]).length && !g.reaches(e, g.NEXT[kind] ?? []);
     const filters = [['all', 'All', () => true],
-      ...(up.length ? [['alone', 'Not linked back', e => alone(g, e)]] : []),
-      ...(next ? [['open', kind === 'system' ? 'Nothing carries it out' : `No ${KINDS[next].one}`, open]] : []),
+      ...(up.length ? [['alone', 'Unlinked', e => alone(g, e)]] : []),
+      ...(next ? [['open', kind === 'system' ? 'No function or part' : `No ${KINDS[next].one}`, open]] : []),
       ...(kind === 'requirements' || kind === 'system' ? [['unchecked', 'No check', e => g.leaves([e]).length && !g.reaches(e, g.CHECKED)]] : []),
       ...(isTest ? [['waiting', 'Not run', e => !['Passed', 'Failed'].includes(g.status(e))], ['failed', 'Failed', e => g.status(e) === 'Failed'], ['passed', 'Passed', e => g.status(e) === 'Passed']] : []),
-      ...(all.some(e => e.draft) ? [['draft', 'Not saved yet', e => e.draft]] : [])];
+      ...(all.some(e => e.draft) ? [['draft', 'In draft', e => e.draft]] : [])];
     const side = BESIDE[kind], home = Object.keys(BESIDE).find(k => BESIDE[k] === kind);
     const later = st.filter === 'wording';   // that filter is known once the wording has been checked
     if (!filters.some(f => f[0] === st.filter)) st.filter = 'all';
 
-    const screens = { functions: ['diagrams', 'Diagrams in Innoslate'], parts: ['diagrams', 'Diagrams in Innoslate'], tests: ['test-center', 'Test Center in Innoslate'], validation: ['test-center', 'Test Center in Innoslate'] }[kind];
+    const screens = { functions: ['diagrams', 'Open Innoslate diagrams'], parts: ['diagrams', 'Open Innoslate diagrams'], tests: ['test-center', 'Open Test Center'], validation: ['test-center', 'Open Test Center'] }[kind];
     host.append(pageHead(K.title, K.what,
-      kind === 'needs' || kind === 'requirements' ? el('button', { type: 'button', textContent: 'Write several at once', onclick: () => app.openWrite({ action: kind === 'needs' ? 'addneed' : 'addreq' }) }) : null,
+      kind === 'needs' || kind === 'requirements' ? el('button', { type: 'button', textContent: 'Add multiple', onclick: () => app.openWrite({ action: kind === 'needs' ? 'addneed' : 'addreq' }) }) : null,
       side ? el('button', { type: 'button', textContent: `${KINDS[side].title} (${fmtNum(g.lists[side].length)})`, onclick: () => app.go(side) }) : null,
       home ? el('button', { type: 'button', textContent: `Back to ${KINDS[home].title.toLowerCase()}`, onclick: () => app.go(home) }) : null,
       screens ? el('button', { type: 'button', textContent: screens[1], onclick: () => app.screen(screens[0]) }) : null,
@@ -63,12 +63,12 @@ function stage(kind) {
     if (!all.length) {
       const prev = up.at(-1) ?? null, ready = !up.length || up.some(k => g.lists[k].length);
       body.append(el('div', { className: 'first' }, el('h2', { textContent: `No ${K.many} yet` }),
-        el('p', { textContent: ready ? `Example: ${K.nameExample ? K.nameExample + '. ' : ''}${K.example}` : `Write ${andList(up.map(k => KINDS[k].many)).replace(' and ', ' or ')} first, so each ${K.one} has something to come from.` }),
-        ready ? el('button', { type: 'button', className: 'main', textContent: `Add your first ${K.one}`, onclick: () => app.create(kind) }) : el('button', { type: 'button', className: 'main', textContent: `Go to ${KINDS[prev].title.toLowerCase()}`, onclick: () => app.go(prev) })));
+        el('p', { textContent: ready ? `Example: ${K.nameExample ? K.nameExample + '. ' : ''}${K.example}` : `Add ${andList(up.map(k => KINDS[k].many)).replace(' and ', ' or ')} first, so each ${K.one} has something to link back to.` }),
+        ready ? el('button', { type: 'button', className: 'main', textContent: `Add first ${K.one}`, onclick: () => app.create(kind) }) : el('button', { type: 'button', className: 'main', textContent: `Go to ${KINDS[prev].title.toLowerCase()}`, onclick: () => app.go(prev) })));
       return;
     }
 
-    const tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Show' } }), list = el('div', { className: 'rows' });
+    const tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Filter' } }), list = el('div', { className: 'rows' });
     const search = el('input', { type: 'search', id: 'q', value: st.query, placeholder: 'Number or word', attrs: { 'aria-label': `Search ${K.many}` } });
     const docs = [...new Set(all.map(g.docOf).filter(Boolean))];
     const doc = docs.length > 1 ? window.Kit.select([['all', 'All documents'], ...docs.map(d => [d.id, title(d)])], st.doc, { attrs: { 'aria-label': 'Document' } }) : null;
@@ -81,7 +81,7 @@ function stage(kind) {
       const inHit = new Set(hit), placed = new Set(), order = [];
       const place = (e, depth) => { if (placed.has(e) || !inHit.has(e)) return; placed.add(e); order.push([e, depth]); g.children(e).forEach(c => place(c, depth + 1)); };
       hit.filter(e => !g.parents(e).some(p => inHit.has(p))).forEach(e => place(e, 0)); hit.forEach(e => place(e, 0));
-      renderPaged(list, order, el('p', { className: 'quiet', textContent: 'Nothing here with these filters.' }), ([e, depth]) => row(app, kind, e, depth, wording.get(e.id)), { onAnnounce: app.announce });
+      renderPaged(list, order, el('p', { className: 'quiet', textContent: 'Nothing matches those filters.' }), ([e, depth]) => row(app, kind, e, depth, wording.get(e.id)), { onAnnounce: app.announce });
       if (say) app.announce(`Showing ${count(order.length, K.one, K.many)}.`);
     };
     let timer;
@@ -92,7 +92,7 @@ function stage(kind) {
     if (K.wording) connector.check({ rows: all.map(e => ({ text: textOf(e), rationale: '1', need: '1' })) }).then(({ rows }) => {
       wording = new Map(all.map((e, i) => [e.id, rows[i].filter(f => f.level === 'error')]));
       const bad = e => wording.get(e.id)?.length;
-      if (all.some(bad)) { filters.push(['wording', 'Wording to fix', bad]); if (later) st.filter = 'wording'; draw(); }
+      if (all.some(bad)) { filters.push(['wording', 'Wording issues', bad]); if (later) st.filter = 'wording'; draw(); }
     });
   };
 }

@@ -14,16 +14,16 @@ let at = null;   // { org, api, pid } of the project this page was opened for
 /* ---------- requests, made by the Innoslate page underneath (launcher.js) ---------- */
 const tab = chrome.tabs.getCurrent();
 async function tell(message) {
-  try { return await chrome.tabs.sendMessage((await tab).id, message); } catch { throw problem('Innoslate is not responding. Go back and reload the page.', { reconnect: true }); }
+  try { return await chrome.tabs.sendMessage((await tab).id, message); } catch { throw problem('Innoslate is not responding. Go back to Innoslate and reload.', { reconnect: true }); }
 }
 async function send(requests) {
   const rows = await tell({ requests });
-  if (rows.some(r => r.status === 401 || r.status === 403)) throw problem('Your Innoslate login has ended. Go back, log in, and open this page again. Your draft is kept.', { reconnect: true });
+  if (rows.some(r => r.status === 401 || r.status === 403)) throw problem('Your Innoslate login expired. Sign in again and reopen this page. Your draft is still here.', { reconnect: true });
   return rows;
 }
 async function get(url) {
   const [r] = await send([{ url }]);
-  if (r.status !== 200) throw problem(`Innoslate answered with error ${r.status}. Try again.`);
+  if (r.status !== 200) throw problem(`Innoslate returned error ${r.status}. Try again.`);
   return JSON.parse(r.text);
 }
 const one = r => { const j = r.status === 200 && JSON.parse(r.text); return Array.isArray(j) ? j[0] : j || undefined; };
@@ -77,7 +77,7 @@ function schemaOf(raw) {
   const s = {
     classId(name) {
       const c = classByName.get(norm(name));
-      if (!c) throw problem(`This project has no "${name}" in its schema.`);
+      if (!c) throw problem(`This Innoslate project does not have "${name}".`);
       return c.id;
     },
     relation(name) {
@@ -85,7 +85,7 @@ function schemaOf(raw) {
       let res = relCache.get(key);
       if (res) return res;
       const r = relByName.get(key);
-      if (!r) throw problem(`This project has no "${name}" in its schema.`);
+      if (!r) throw problem(`This Innoslate project does not have "${name}".`);
       res = { id: r.id, back: idOf(r.inverseId ?? r.inverse) ?? relByInv.get(r.id) };
       relCache.set(key, res);
       return res;
@@ -291,13 +291,13 @@ function singleFindings(t, hasRationale) {
   const f = [], add = (level, text) => f.push({ level, text }), low = t.toLowerCase();
   let shalls = 0;
   if (low.includes('shall')) { SHALL_RE.lastIndex = 0; while (SHALL_RE.exec(t)) shalls++; }
-  if (!shalls) add('error', "say what the system shall do, using the word 'shall'");
-  else if (shalls > 1) add('error', `${shalls} 'shall's, split into ${shalls} requirements`);
-  if (t.includes(';') || (SENT_CHECK_RE.test(t) && t.split(SENT_SPLIT_RE).filter(x => x.trim()).length > 1)) add('error', 'more than one sentence');
-  if (shalls && COMPOUND_RE.test(t)) add('warning', "'and'/'or' may join two requirements");
+  if (!shalls) add('error', 'missing "shall"');
+  else if (shalls > 1) add('error', `has ${shalls} "shall" statements; split into ${shalls} requirements`);
+  if (t.includes(';') || (SENT_CHECK_RE.test(t) && t.split(SENT_SPLIT_RE).filter(x => x.trim()).length > 1)) add('error', 'use one sentence per requirement');
+  if (shalls && COMPOUND_RE.test(t)) add('warning', '"and"/"or" may combine two requirements; split them if they are tested separately');
   let words = 1;
   for (let i = 0; i < t.length; i++) if (t.charCodeAt(i) === 32) words++;
-  if (words > 40) add('warning', `${words} words, keep it under 40`);
+  if (words > 40) add('warning', `${words} words; trim it under 40`);
   for (let i = 0; i < COMPILED_RULES.length; i++) {
     const [re, level, why] = COMPILED_RULES[i], m = re.exec(low);
     if (m) add(level, `'${m[0]}': ${why}`);
@@ -305,11 +305,11 @@ function singleFindings(t, hasRationale) {
   if (!hasRationale) {
     if (DIGIT_RE.test(t)) {
       UNIT_RE.lastIndex = 0;
-      for (let m; (m = UNIT_RE.exec(t));) add('warning', `'${m[0]}' is a value; cite its source in the rationale or use TBD`);
+      for (let m; (m = UNIT_RE.exec(t));) add('warning', `"${m[0]}" has no source; cite it in the rationale or use TBD`);
     }
-    if (low.includes('tbd') && TBD_RE.test(low)) add('warning', 'TBD with no rationale; track it with an Issue');
+    if (low.includes('tbd') && TBD_RE.test(low)) add('warning', 'TBD has no rationale; track it with an open question');
   }
-  if (!START_RE.test(low)) add('warning', "start with the subject ('The system shall ...') or a condition ('When ..., the system shall ...')");
+  if (!START_RE.test(low)) add('warning', 'start with the subject ("The system shall ...") or a condition ("When ..., the system shall ...")');
   const key = (NON_ASCII_RE.test(low) ? low.replace(KEY_RE, ' ') : low.replace(ASCII_KEY_RE, ' ')).trim();
   cached = { base: f, key };
   if (findingCache.size > 4000) findingCache.clear();
@@ -321,8 +321,8 @@ function findings(t, rationale, seen, number, need) {
   const dup = seen.has(key);
   if (!dup) seen.set(key, number);
   if (need && !dup) return base;
-  const out = need ? base.slice() : [{ level: 'error', text: 'pick the user need this comes from' }, ...base];
-  if (dup) out.push({ level: 'error', text: 'same text as ' + seen.get(key) });
+  const out = need ? base.slice() : [{ level: 'error', text: 'select a user need to link to' }, ...base];
+  if (dup) out.push({ level: 'error', text: 'duplicate of ' + seen.get(key) });
   return out;
 }
 
@@ -333,13 +333,13 @@ async function plan(form) {
   const project = await current(), { needs: unDocs, requirements: srDocs, kinds } = view(project), s = schemaOf(project.schema), items = [], links = [];
   const needs = form.needs.map(n => ({ key: n.key, text: text(n.text) })).filter(n => n.text);
   const rows = form.rows.map(r => ({ text: text(r.text), kind: r.kind, rationale: text(r.rationale), need: r.need })).filter(r => r.text || r.rationale);
-  if (!rows.length && !needs.length) throw problem('Write a user need or a requirement first.');
+  if (!rows.length && !needs.length) throw problem('Add a user need or requirement first.');
   const artCls = s.classId('Artifact'), stmtCls = s.classId('Statement'), reqCls = s.classId('Requirement');
   const make = (key, classId, number, name, more = {}) => { const e = { key, classId, number, name, description: '', labelIds: [], attrs: {}, ...more }; items.push(e); return key; };
   const document = (group, prefix, id) => {
     const d = group.docs.find(d => d.id === id);
     if (d) return { ref: d.id, number: d.number, next: d.next };
-    if (id !== 'new') throw problem('The document you picked is no longer in the project. Reload the project.');
+    if (id !== 'new') throw problem('That document is no longer in the project. Reload the project.');
     const label = s.label(DOC_LABEL, artCls);
     return { ref: make(prefix.toLowerCase() + '-doc', artCls, group.new_number, DOCS[prefix], { labelIds: label ? [label] : [] }), number: group.new_number, next: 1 };
   };
@@ -354,7 +354,7 @@ async function plan(form) {
   rows.forEach((r, i) => {
     const number = `${d.number}.${d.next + i}`;
     if (!r.text) throw problem(number + ' has a rationale but no text.');
-    if (!refs.has(r.need)) throw problem(number + ' needs a user need that still exists.');
+    if (!refs.has(r.need)) throw problem(number + ' must link to an existing user need.');
     let label = kindLabelCache.get(r.kind);
     if (label === undefined) { label = kindSet.has(r.kind) ? s.label(r.kind, reqCls) : null; kindLabelCache.set(r.kind, label ?? null); }
     const key = make('req-' + number, reqCls, number, shortName(r.text), { description: html(r.text), labelIds: label ? [label] : [], attrs: r.rationale && why ? { [why]: r.rationale } : {} });
@@ -382,16 +382,16 @@ async function store({ s, items, links, updates = [], unlinks = [] }) {
   });
   for (const u of updates) {
     const e = all.get(u.id);
-    if (!e) throw problem(`${u.was} was removed while you were working. Nothing was saved.`, { stale: true, details: [] });
+    if (!e) throw problem(`${u.was} was deleted while you were working. Nothing was saved.`, { stale: true, details: [] });
     if (e.isLocked) throw problem(`${u.was} is locked in Innoslate. Unlock it there first. Nothing was saved.`, { details: [] });
-    if (u.version != null && e.version != null && e.version !== u.version) throw problem(`${e.modifiedBy || 'Somebody'} changed ${u.was} while you were working. Nothing was saved. Look at the new version first.`, { stale: true, details: [] });
+    if (u.version != null && e.version != null && e.version !== u.version) throw problem(`${e.modifiedBy || 'Somebody'} edited ${u.was} while you were working. Nothing was saved. Reload and look at their version first.`, { stale: true, details: [] });
     const { attrs, ...rest } = u.set;
     Object.assign(e, rest, { attrs: { ...e.attrs, ...attrs } });
   }
   // Innoslate refuses a link that is not written, or not removed, on both of its ends in the same save.
   const ends = (list, change) => list.map(([from, name, to]) => {
     const rel = typeof name === 'number' ? { id: name, back: s.back(name) } : s.relation(name), a = all.get(from), b = all.get(to);
-    if (!a || !b) throw problem('A linked item was removed while you were writing. Reload the project.', { details: [] });
+    if (!a || !b) throw problem('A linked item was removed while you were editing. Reload the project.', { details: [] });
     change(a, rel.id, b); change(b, rel.back, a);
     return { name: typeof name === 'number' ? s.relationName(name) : name, rel, a, b };
   });
@@ -402,7 +402,7 @@ async function store({ s, items, links, updates = [], unlinks = [] }) {
   const removed = ends(unlinks, (e, id, other) => { e.rels = (e.rels ?? []).filter(r => r.relationId !== id || r.targetId !== other.id); });
   const payload = [...all.values()];
   const [saved] = await send([{ method: 'POST', url: `${at.api}/entities`, body: JSON.stringify(payload) }]);
-  if (saved.status !== 200) throw problem(`Innoslate refused the save (error ${saved.status}).`, { details: [plain(saved.text).slice(0, 300)] });
+  if (saved.status !== 200) throw problem(`Innoslate could not save that (error ${saved.status}).`, { details: [plain(saved.text).slice(0, 300)] });
 
   // Read everything back and compare it with what was sent, in parallel with checking project changes.
   const written = payload.map(e => e.id);
@@ -412,24 +412,24 @@ async function store({ s, items, links, updates = [], unlinks = [] }) {
   for (const [id, e] of back) backRelSets.set(id, relSetOf(e));
   const compare = (id, title, want) => {
     const got = back.get(id), say = t => problems.push(`${title}: ${t}`);
-    if (!got) return say('not found after the save');
-    if (['number', 'name', 'classId'].some(k => k in want && !same(got[k], want[k]))) say('number, name or type is different');
-    if ('description' in want && plain(got.description) !== plain(want.description)) say('text is different');
-    if (want.labelIds && String([...(got.labelIds ?? [])].sort()) !== String([...want.labelIds].sort())) say('labels are different');
-    for (const [k, v] of Object.entries(want.attrs ?? {})) if (!same(got.attrs?.[k], v)) say(`${s.propertyName(k) || 'a field'} is different`);
+    if (!got) return say('not found after saving');
+    if (['number', 'name', 'classId'].some(k => k in want && !same(got[k], want[k]))) say('number, name, or type differs');
+    if ('description' in want && plain(got.description) !== plain(want.description)) say('text differs');
+    if (want.labelIds && String([...(got.labelIds ?? [])].sort()) !== String([...want.labelIds].sort())) say('labels differ');
+    for (const [k, v] of Object.entries(want.attrs ?? {})) if (!same(got.attrs?.[k], v)) say(`${s.propertyName(k) || 'a field'} differs`);
   };
   for (const e of made) compare(e.id, `${e.number} ${e.name}`, e);
   for (const u of updates) compare(u.id, u.was, u.set);
   const holds = ({ rel, a, b }) => [backRelSets.get(a.id)?.has(rel.id + ':' + b.id), backRelSets.get(b.id)?.has(rel.back + ':' + a.id)];
-  for (const l of added) if (!holds(l).every(Boolean)) problems.push(`${l.a.number} ${l.name} ${l.b.number}: link is missing`);
-  for (const l of removed) if (holds(l).some(Boolean)) problems.push(`${l.a.number} ${l.name} ${l.b.number}: link is still there`);
+  for (const l of added) if (!holds(l).every(Boolean)) problems.push(`${l.a.number} ${l.name} ${l.b.number}: link missing`);
+  for (const l of removed) if (holds(l).some(Boolean)) problems.push(`${l.a.number} ${l.name} ${l.b.number}: link still present`);
   return { made, problems, back, changeList };
 }
 async function allocate(count) {
   if (!count) return [];
   const [r] = await send([{ method: 'POST', url: `${at.api}/allocate_ids?type=entity&count=${count}` }]);
   const ids = r.status === 200 ? JSON.parse(r.text) : [];
-  if (ids.length < count) throw problem(`Innoslate did not give out new item ids (error ${r.status}). Nothing was saved.`, { details: [] });
+  if (ids.length < count) throw problem(`Innoslate could not create new item IDs (error ${r.status}). Nothing was saved.`, { details: [] });
   return ids;
 }
 /* Save a plan, then keep what was read back. If anything is unclear, forget what is known so the next look is a fresh one. */
@@ -449,9 +449,9 @@ async function planChanges({ create = [], update = [], link = [], unlink = [] })
   const checkAttrs = (attrs, title) => {
     for (const [k, v] of Object.entries(attrs ?? {})) {
       const p = s.propertyById(k);
-      if (!p) wrong.push(`${title} has a field this project does not know.`);
+      if (!p) wrong.push(`${title} uses a field not found in this Innoslate project.`);
       else if (v == null || v === '') continue;
-      else if (p.type === 'ENUMERATION' && !p.typeParameters?.choices?.includes(v)) wrong.push(`${title}: "${v}" is not a choice for ${p.name}.`);
+      else if (p.type === 'ENUMERATION' && !p.typeParameters?.choices?.includes(v)) wrong.push(`${title}: "${v}" is not a valid option for ${p.name}.`);
       else if (['PERCENT', 'NUMBER', 'DATETIME'].includes(p.type) && !Number.isFinite(v)) wrong.push(`${title}: ${p.name} must be a number.`);
       else if (p.type === 'PERCENT' && (v < 0 || v > 100)) wrong.push(`${title}: ${p.name} must be between 0 and 100.`);
     }
@@ -459,9 +459,9 @@ async function planChanges({ create = [], update = [], link = [], unlink = [] })
   const described = ({ html, ...rest }) => html === undefined ? rest : { ...rest, description: html };
   const items = create.map(c => {
     const title = `${c.number} ${c.name}`.trim();
-    if (!s.className(c.classId)) wrong.push(`${title} has a type this project does not know.`);
+    if (!s.className(c.classId)) wrong.push(`${title} uses a class not found in this Innoslate project.`);
     if (!c.name?.trim()) wrong.push(`${c.number || 'A new item'} needs a name.`);
-    if (c.labelIds?.some(l => !labelOk(l, c.classId))) wrong.push(`${title} has a label that does not fit its type.`);
+    if (c.labelIds?.some(l => !labelOk(l, c.classId))) wrong.push(`${title} has a label not allowed for its type.`);
     checkAttrs(c.attrs, title);
     return { key: c.key, classId: c.classId, number: text(c.number), name: text(c.name), description: c.html ?? '', labelIds: c.labelIds ?? [], attrs: c.attrs ?? {} };
   });
@@ -469,9 +469,9 @@ async function planChanges({ create = [], update = [], link = [], unlink = [] })
   const updates = [];
   for (const u of update) {
     const e = byId.get(u.id);
-    if (!e) throw problem('An item you changed is no longer in the project. Undo that change and look again.', { stale: true });
+    if (!e) throw problem('An item you edited is no longer in the project. Undo that edit and check again.', { stale: true });
     const was = `${e.number} ${e.name}`.trim();
-    if (e.version !== u.version) throw problem(`${e.modifiedBy || 'Somebody'} changed ${was} since you started. Undo your change to it and look at the new version.`, { stale: true });
+    if (e.version !== u.version) throw problem(`${e.modifiedBy || 'Somebody'} edited ${was} since you loaded the project. Undo your edit to see their version.`, { stale: true });
     if ('name' in u.set && !u.set.name.trim()) wrong.push(`${was} needs a name.`);
     checkAttrs(u.set.attrs, was);
     updates.push({ id: u.id, version: u.version, was, set: described(u.set) });
@@ -479,20 +479,20 @@ async function planChanges({ create = [], update = [], link = [], unlink = [] })
   const end = ref => keys.get(ref) ?? byId.get(ref), has = (a, rel, b) => typeof a === 'number' && typeof b === 'number' && byId.get(a).rels.some(r => r.relationId === rel && r.targetId === b);
   const links = link.filter(([a, rel, b]) => {
     const from = end(a), to = end(b);
-    if (!from || !to) throw problem('An item you linked is no longer in the project. Undo that link and look again.', { stale: true });
+    if (!from || !to) throw problem('An item you linked is no longer in the project. Undo that link and check again.', { stale: true });
     if (a === b) wrong.push(`${from.number || from.name} cannot be linked to itself.`);
-    else if (s.allowed(from.classId, to.classId)?.includes(rel) === false) wrong.push(`Innoslate has no "${s.relationName(rel)}" link from ${from.number || from.name} to ${to.number || to.name}.`);
+    else if (s.allowed(from.classId, to.classId)?.includes(rel) === false) wrong.push(`Innoslate does not allow a "${s.relationName(rel)}" link from ${from.number || from.name} to ${to.number || to.name}.`);
     return !has(a, rel, b);
   });
   const unlinks = unlink.filter(([a, rel, b]) => byId.has(a) && byId.has(b) && has(a, rel, b));
   if (wrong.length) throw problem(wrong[0], { details: wrong });
-  if (!items.length && !updates.length && !links.length && !unlinks.length) throw problem('There is nothing new to save.');
+  if (!items.length && !updates.length && !links.length && !unlinks.length) throw problem('No changes to save.');
   return { s, items, updates, links, unlinks, token: JSON.stringify([at.pid, items, updates, links, unlinks]) };
 }
 
 async function writeComment(method, c) {
   const [r] = await send([{ method, url: `${at.api}/comments`, body: JSON.stringify([c]) }]);
-  if (r.status !== 200) throw problem(`Innoslate did not take the comment (error ${r.status}).`);
+  if (r.status !== 200) throw problem(`Could not post that comment (error ${r.status}).`);
   remember({ ...(await current()), comments: await comments() });
 }
 
@@ -500,7 +500,7 @@ window.connector = {
   async address() {
     const href = new URLSearchParams(location.search).get('home') || await tell('where');
     const m = href.match(/^(https?:\/\/[^/]+)\/([^/]+)\/p\/(\d+)/);
-    if (!m) throw problem('Go back and open one of your Innoslate projects first.');
+    if (!m) throw problem('Go back to Innoslate and open a project first.');
     at = { org: m[2], pid: Number(m[3]), api: `${m[1]}/api/v4/o/${m[2]}`, papi: `${m[1]}/api/v4/o/${m[2]}/p/${m[3]}`, home: m[0] };
     return at.home;
   },
@@ -514,7 +514,7 @@ window.connector = {
   async previewChanges(c) { return { token: (await planChanges(c)).token }; },
   async saveChanges(c, token) {
     const p = await planChanges(c);
-    if (token !== p.token) throw problem('The project or your changes are different since the preview. Look at the new preview, then save.', { stale: true });
+    if (token !== p.token) throw problem('Something changed since this preview loaded. Check the updated preview, then save.', { stale: true });
     const { made, problems } = await commit(p);
     return { ok: !problems.length, problems, ids: Object.fromEntries(made.map(m => [m.key, m.id])) };
   },
@@ -522,21 +522,21 @@ window.connector = {
   async comment(entityId, words) { await writeComment('POST', { projectId: at.pid, entityId, description: html(text(words)), state: 'created' }); },
   async resolveComment(id) {
     const c = (await get(`${at.papi}/comments`)).find(c => c.id === id);
-    if (!c) throw problem('That comment is no longer there.');
+    if (!c) throw problem('That comment is gone.');
     await writeComment('PUT', { ...c, resolved: true, state: 'resolved' });
   },
   async upload(file) {
-    if (file.size > 40e6) throw problem(`${file.name} is over 40 MB. Upload it on the item's own page in Innoslate.`);
+    if (file.size > 40e6) throw problem(`${file.name} is over 40 MB. Upload it on the item page in Innoslate.`);
     const bytes = new Uint8Array(await file.arrayBuffer());
     let raw = '';
     for (let i = 0; i < bytes.length; i += 32768) raw += String.fromCharCode(...bytes.subarray(i, i + 32768));
     const r = await tell({ upload: { url: `${at.papi}/files`, name: file.name, type: file.type, data: btoa(raw) } });
-    if (!r) throw problem('The extension was updated. Reload it in chrome://extensions, reload Innoslate, then upload again.');
-    if (r.status !== 200) throw problem(`Innoslate did not take ${file.name} (error ${r.status}).`);
+    if (!r) throw problem('The extension updated. Reload it in chrome://extensions, reload Innoslate, and upload again.');
+    if (r.status !== 200) throw problem(`Could not upload ${file.name} (error ${r.status}).`);
     return [].concat(JSON.parse(r.text))[0].key;
   },
   fileInfo: async keys => { const rows = keys.length ? await send(keys.map(k => ({ url: `${at.api}/files/${encodeURIComponent(k)}` }))) : []; return new Map(keys.map((k, i) => [k, one(rows[i])]).filter(([, f]) => f)); },
-  async download(key, name) { if (!(await tell({ download: { url: `${at.api}/files/${encodeURIComponent(key)}/download`, name } }))) throw problem('The extension was updated. Reload it in chrome://extensions, reload Innoslate, then download again.'); },
+  async download(key, name) { if (!(await tell({ download: { url: `${at.api}/files/${encodeURIComponent(key)}/download`, name } }))) throw problem('The extension updated. Reload it in chrome://extensions, reload Innoslate, and download again.'); },
   async check(form) {
     const seen = new Map(), src = form.rows, out = new Array(src.length);
     for (let i = 0; i < src.length; i++) {
@@ -548,7 +548,7 @@ window.connector = {
   async preview(form) { const p = await plan(form); return { token: p.token, items: p.items, warnings: [] }; },
   async save(form) {
     const p = await plan(form);
-    if (form.confirm !== p.token) throw problem('The project or your list changed since the preview. Look at the new preview, then save.', { stale: true });
+    if (form.confirm !== p.token) throw problem('Something changed since this preview loaded. Check the updated preview, then save.', { stale: true });
     const { made, problems } = await commit(p), kind = made.some(i => i.key.startsWith('req-')) ? 'sr' : 'un', doc = made.find(i => i.key === kind + '-doc')?.id ?? form[kind + '_doc'];
     return { ok: !problems.length, problems, open: `${at.home}/documents/${doc}`, items: made.map(i => ({ key: i.key, id: i.id, number: i.number })) };
   },

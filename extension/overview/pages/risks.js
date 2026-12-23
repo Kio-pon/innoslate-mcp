@@ -29,7 +29,7 @@ function read(g, e) {
   const p = percent(g.attr(e, 'Probability')), c = percent(g.attr(e, 'Consequence')), status = g.attr(e, 'Status') || 'Open', rated = p != null && c != null;
   return { e, p, c, status, rated, open: !CLOSED.includes(status), cell: rated ? `${bin(p)}-${bin(c)}` : '', level: rated ? levelOf(bin(p), bin(c)) : '' };
 }
-const sayCell = cell => { const [p, c] = cell.split('-').map(Number); return `Probability ${range(p)}%, consequence ${range(c)}%`; };
+const sayCell = cell => { const [p, c] = cell.split('-').map(Number); return `Probability ${range(p)}%, impact ${range(c)}%`; };
 
 function matrix(st, live, onPick) {
   const at = cell => live.filter(r => r.cell === cell);
@@ -41,10 +41,10 @@ function matrix(st, live, onPick) {
       el('span', { className: 'rk-word ' + LEVEL[level][1], textContent: LEVEL[level][0] })));
   };
   const move = cell => { if (st.at === cell) return; $('rk-' + st.at)?.setAttribute('tabindex', '-1'); st.at = cell; $('rk-' + cell).tabIndex = 0; };
-  const table = el('table', { className: 'rk-matrix', attrs: { 'aria-label': 'Risk matrix. Use the arrow keys to move between squares.' } },
+  const table = el('table', { className: 'rk-matrix', attrs: { 'aria-label': 'Risk matrix. Use arrow keys to move between cells.' } },
     el('tbody', {}, ...[4, 3, 2, 1, 0].map(p => el('tr', {}, p === 4 ? el('th', { rowSpan: 5, className: 'rk-up', scope: 'rowgroup' }, el('span', { textContent: 'Probability' })) : null, el('th', { scope: 'row', textContent: range(p) + '%' }), ...[0, 1, 2, 3, 4].map(c => button(p, c)))),
       el('tr', {}, el('td', { colSpan: 2 }), ...[0, 1, 2, 3, 4].map(c => el('th', { scope: 'col', textContent: range(c) + '%' }))),
-      el('tr', {}, el('td', { colSpan: 2 }), el('th', { colSpan: 5, scope: 'colgroup', className: 'rk-along', textContent: 'Consequence' }))));
+      el('tr', {}, el('td', { colSpan: 2 }), el('th', { colSpan: 5, scope: 'colgroup', className: 'rk-along', textContent: 'Impact' }))));
   table.onkeydown = ev => {
     const step = { ArrowUp: [1, 0], ArrowDown: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1] }[ev.key];
     if (!step || !ev.target.closest('.rk-cell')) return;
@@ -59,13 +59,13 @@ function riskRow(app, r) {
   const { g } = app.ctx, { e } = r, after = words(g.attr(e, 'Consequence Description')), less = linked(app, e, 'mitigated by');
   return el('article', { className: 'row', attrs: { 'data-id': String(e.id) } },
     el('div', { className: 'row-top' },
-      el('div', { className: 'row-id' }, openBtn(app, e), !r.open ? said('quiet', r.status) : r.rated ? said(LEVEL[r.level][1], LEVEL[r.level][0] + ' risk') : said('warn', 'Not rated yet'), mark(e)),
-      el('div', { className: 'row-actions' }, editBtn(app, e, r.open && !r.rated ? 'Rate it' : 'Edit'))),
+      el('div', { className: 'row-id' }, openBtn(app, e), !r.open ? said('quiet', r.status) : r.rated ? said(LEVEL[r.level][1], LEVEL[r.level][0] + ' risk') : said('warn', 'Unrated'), mark(e)),
+      el('div', { className: 'row-actions' }, editBtn(app, e, r.open && !r.rated ? 'Set rating' : 'Edit'))),
     textOf(e) && textOf(e) !== e.name ? el('p', { className: 'row-text', dir: 'auto', textContent: textOf(e) }) : null,
-    after ? el('p', { className: 'row-text', dir: 'auto' }, el('span', { className: 'quiet', textContent: 'If it happens: ' }), after) : null,
-    r.p != null || r.c != null ? el('p', { className: 'small quiet tabular', textContent: `Probability ${r.p == null ? 'not set' : r.p + '%'}, consequence ${r.c == null ? 'not set' : r.c + '%'}${r.open ? ', open' : ''}` }) : null,
-    linkLine(app, 'Threatens', linked(app, e, 'caused by'), r.open ? 'Not linked to what it threatens yet' : ''),
-    linkLine(app, 'Reduced by', less, r.open && r.level === 'high' ? 'Nothing reduces this high risk yet. Edit it and pick something under "Reduced by".' : ''));
+    after ? el('p', { className: 'row-text', dir: 'auto' }, el('span', { className: 'quiet', textContent: 'Impact: ' }), after) : null,
+    r.p != null || r.c != null ? el('p', { className: 'small quiet tabular', textContent: `Probability ${r.p == null ? 'not set' : r.p + '%'}, impact ${r.c == null ? 'not set' : r.c + '%'}${r.open ? ', open' : ''}` }) : null,
+    linkLine(app, 'Affects', linked(app, e, 'caused by'), r.open ? 'Not linked to an affected item yet' : ''),
+    linkLine(app, 'Reduced by', less, r.open && r.level === 'high' ? 'This high risk has nothing reducing it yet. Open it and link something under "Reduced by".' : ''));
 }
 
 /* ---------- open questions ---------- */
@@ -75,7 +75,7 @@ function questions(app) {
   const at = e => { const n = PRIORITY.indexOf(g.attr(e, 'Priority')); return n < 0 ? PRIORITY.length : n; }, done = e => g.attr(e, 'Status') === 'Closed';
   const all = g.lists.issues.slice().sort((a, b) => done(a) - done(b) || at(a) - at(b) || byNumber(a, b)), left = all.filter(e => !done(e)).length;
   const box = el('section', { className: 'panel', attrs: { 'aria-labelledby': 'iss-h' } },
-    el('div', { className: 'sechead' }, el('div', {}, el('h2', { id: 'iss-h', textContent: K.title }), el('p', { className: 'small quiet', textContent: all.length ? `${left} of ${count(all.length, 'question')} still open` : K.what })), el('button', { type: 'button', id: 'add-issue', textContent: 'Add open question', onclick: () => app.create('issues') })), list);
+    el('div', { className: 'sechead' }, el('div', {}, el('h2', { id: 'iss-h', textContent: K.title }), el('p', { className: 'small quiet', textContent: all.length ? `${left} of ${count(all.length, 'question')} open` : K.what })), el('button', { type: 'button', id: 'add-issue', textContent: 'Add open question', onclick: () => app.create('issues') })), list);
   renderPaged(list, all, el('p', { textContent: `Example: ${K.example}` }), e => {
     const priority = g.attr(e, 'Priority'), status = g.attr(e, 'Status') || 'Open';
     return el('article', { className: 'row', attrs: { 'data-id': String(e.id) } },
@@ -92,7 +92,7 @@ window.Views = Object.assign(window.Views ?? {}, { risks(host, app) {
   host.append(window.Kit.pageHead('Risks and open questions', K.what, el('button', { type: 'button', className: 'main', id: 'add', textContent: 'Add risk', onclick: () => app.create('risks') })));
   const all = g.lists.risks.map(e => read(g, e)), live = all.filter(r => r.open && r.rated).sort((a, b) => b.p * b.c - a.p * a.c), unrated = all.filter(r => r.open && !r.rated), closed = all.filter(r => !r.open);
   if (!all.length) {
-    host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { textContent: 'No risks yet' }), el('p', { textContent: `Example: ${K.nameExample}. ${K.example}` }), el('button', { type: 'button', className: 'main', textContent: 'Add your first risk', onclick: () => app.create('risks') }))), questions(app));
+    host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { textContent: 'No risks yet' }), el('p', { textContent: `Example: ${K.nameExample}. ${K.example}` }), el('button', { type: 'button', className: 'main', textContent: 'Add first risk', onclick: () => app.create('risks') }))), questions(app));
     return;
   }
 
@@ -108,15 +108,15 @@ window.Views = Object.assign(window.Views ?? {}, { risks(host, app) {
   const draw = () => {
     const rows = shown();
     showAll.hidden = !st.cell; head.textContent = st.cell ? `${sayCell(st.cell)}: ${count(rows.length, 'risk')}` : `All risks (${rows.length})`;
-    renderPaged(list, rows, el('p', { className: 'quiet', textContent: 'No open risks in this square.' }), r => riskRow(app, r), { onAnnounce: app.announce });
+    renderPaged(list, rows, el('p', { className: 'quiet', textContent: 'No open risks in this cell.' }), r => riskRow(app, r), { onAnnounce: app.announce });
   };
   const many = k => live.filter(r => r.level === k).length;
   host.append(el('section', { className: 'panel rk-top', attrs: { 'aria-label': 'Risk matrix' } }, matrix(st, live, pick),
     el('div', { className: 'rk-side' }, el('h2', { textContent: 'Open risks' }),
       el('ul', { className: 'rk-count' }, ...Object.entries(LEVEL).map(([k, [word, tone]]) => el('li', {}, el('b', { className: 'tabular', textContent: String(many(k)) }), said(tone, word.toLowerCase())))),
-      el('p', { className: 'small quiet', textContent: 'Press a square to list only the risks in it.' }),
-      unrated.length ? el('div', {}, el('h3', { textContent: 'Not rated yet' }), el('p', { className: 'small quiet', textContent: `${unrated.length === 1 ? 'This risk needs' : 'These risks need'} a probability and a consequence before ${unrated.length === 1 ? 'it goes' : 'they go'} in the matrix.` }), linkLine(app, '', unrated.map(r => r.e))) : null,
-      closed.length ? el('p', { className: 'small quiet', textContent: `${count(closed.length, 'risk')} left out of the matrix because ${closed.length === 1 ? 'it is' : 'they are'} resolved, declined or a duplicate.` }) : null)),
+      el('p', { className: 'small quiet', textContent: 'Pick a cell to see only the risks in that range.' }),
+      unrated.length ? el('div', {}, el('h3', { textContent: 'Unrated' }), el('p', { className: 'small quiet', textContent: `${unrated.length === 1 ? 'This risk needs' : 'These risks need'} probability and impact ratings before ${unrated.length === 1 ? 'it goes' : 'they go'} in the matrix.` }), linkLine(app, '', unrated.map(r => r.e))) : null,
+      closed.length ? el('p', { className: 'small quiet', textContent: `${count(closed.length, 'risk')} hidden from the matrix because ${closed.length === 1 ? 'it is' : 'they are'} resolved, declined, or duplicate.` }) : null)),
   el('section', { className: 'panel', attrs: { 'aria-labelledby': 'rk-h' } }, el('div', { className: 'sechead' }, head, showAll), list), questions(app));
   draw();
 } });

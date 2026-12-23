@@ -112,7 +112,7 @@ async def build_plan(api: InnoslateAPI, form: dict) -> dict:
     """Numbers are worked out from the live project, never taken from the page."""
     f = clean(form)
     if not f["rows"] and not f["needs"]:
-        raise FormError("Write a user need or a requirement first.")
+        raise FormError("Add a user need or requirement first.")
     for i, r in enumerate(f["rows"], 1):
         if not r["text"]:
             raise FormError(f"Requirement {i} in your list has no text.")
@@ -161,9 +161,6 @@ async def build_plan(api: InnoslateAPI, form: dict) -> dict:
     return {"entities": entities}
 
 
-PLAIN = {"no 'shall'": "say what the system shall do, using the word 'shall'"}
-
-
 def check(form: dict) -> list[list[dict]]:
     """Findings per row, in the order of form['rows'] (empty rows included)."""
     raw = _dicts(form, "rows")
@@ -172,10 +169,10 @@ def check(form: dict) -> list[list[dict]]:
     found = {i["number"]: i["findings"] for i in lint_items([it for it in items if it["text"]])["items"]}
     out = []
     for it, r in zip(items, raw):
-        notes = [{"level": x["severity"], "text": PLAIN.get(x["message"], x["message"])}
+        notes = [{"level": x["severity"], "text": x["message"]}
                  for x in (found.get(it["number"], []) if it["text"] else [])]
         if it["text"] and not _text(r.get("need")):
-            notes.insert(0, {"level": "error", "text": "pick the user need this comes from"})
+            notes.insert(0, {"level": "error", "text": "select a user need to link to"})
         out.append(notes)
     return out
 

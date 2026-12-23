@@ -7,9 +7,9 @@ const { title, short, textOf, pageHead } = window.Kit;
 /* What a stage still needs, in two or three words. */
 function left(s, n) {
   if (s.failed.length) return ['bad', `${fmtNum(s.failed.length)} failed`];
-  if (s.state === 'waiting') return n ? ['warn', 'Not linked yet'] : ['quiet', 'Comes later'];
+  if (s.state === 'waiting') return n ? ['warn', 'Not linked yet'] : ['quiet', 'Later stage'];
   if (s.missing.length) return n ? ['warn', `${fmtNum(s.missing.length)} missing`] : ['quiet', 'Not started'];
-  if (s.open.length) return ['warn', `${fmtNum(s.open.length)} without a result`];
+  if (s.open.length) return ['warn', `${fmtNum(s.open.length)} not run yet`];
   return s.state === 'done' ? ['good', 'Complete'] : ['quiet', 'Not started'];
 }
 function path(app) {
@@ -44,9 +44,9 @@ function comments(app) {
   if (!open.length) return null;
   renderPaged(list, open, null, c => {
     const e = g.byId.get(c.entityId);
-    return el('article', { className: 'row' }, el('div', { className: 'row-top' }, el('p', { className: 'small quiet', textContent: `${c.by} on ${short(e)}, ${new Date(c.date).toLocaleDateString()}` }), el('div', { className: 'row-actions' }, plainBtn('Answer', () => app.edit(e, { focus: 'comments' }), `Answer the comment on ${title(e)}`))), el('p', { className: 'row-text', dir: 'auto', textContent: c.text }));
+    return el('article', { className: 'row' }, el('div', { className: 'row-top' }, el('p', { className: 'small quiet', textContent: `${c.by} on ${short(e)}, ${new Date(c.date).toLocaleDateString()}` }), el('div', { className: 'row-actions' }, plainBtn('Reply', () => app.edit(e, { focus: 'comments' }), `Reply to comment on ${title(e)}`))), el('p', { className: 'row-text', dir: 'auto', textContent: c.text }));
   }, { pageSize: 5, onAnnounce: app.announce });
-  return el('section', { className: 'panel', id: 'comments' }, el('h2', { textContent: `Comments to answer (${fmtNum(open.length)})` }), list);
+  return el('section', { className: 'panel', id: 'comments' }, el('h2', { textContent: `Open comments (${fmtNum(open.length)})` }), list);
 }
 
 function overview(host, app) {
@@ -55,18 +55,18 @@ function overview(host, app) {
   if (!CHAIN.some(k => g.lists[k].length)) return void host.append(...window.Views.guide.first(app));
 
   const needs = g.leaves(g.lists.needs), done = needs.filter(n => !g.story(n).stop).length;
-  host.append(el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: needs.length ? `${fmtNum(done)} of ${count(needs.length, 'user need')} ${needs.length === 1 ? 'goes' : 'go'} all the way to a validation` : 'From need to proof' }), needs.length ? plainBtn('See each need', () => app.go('story')) : null), path(app)));
+  host.append(el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: needs.length ? `${fmtNum(done)} of ${count(needs.length, 'user need')} ${needs.length === 1 ? 'goes' : 'go'} all the way through validation` : 'Project stages' }), needs.length ? plainBtn('View stories', () => app.go('story')) : null), path(app)));
 
   const list = el('ol', { id: 'next-list', className: 'next-list' }), steps = nextSteps(app).slice(0, MOST);
-  const draw = () => list.replaceChildren(...(steps.length ? steps.map((s, i) => row(s, !i)) : [row({ title: 'Every need is linked, tested and validated.', note: 'Print the report to hand it in.', button: 'Go to documents', go: () => app.go('documents') }, true)]));
-  if (!g.lists.needs.length) steps.unshift({ title: 'Add your first user need', note: 'Every requirement comes from one.', button: 'Add user need', go: () => app.create('needs') });
+  const draw = () => list.replaceChildren(...(steps.length ? steps.map((s, i) => row(s, !i)) : [row({ title: 'Every user need is linked, tested, and validated.', note: 'Open Documents and files when you are ready to export your report.', button: 'Open documents', go: () => app.go('documents') }, true)]));
+  if (!g.lists.needs.length) steps.unshift({ title: 'Add first user need', note: 'Every requirement links back to a user need.', button: 'Add user need', go: () => app.create('needs') });
   draw();
-  host.append(el('section', { className: 'panel' }, el('h2', { textContent: 'What should I do next?' }), list), ...[comments(app)].filter(Boolean));
+  host.append(el('section', { className: 'panel' }, el('h2', { textContent: 'What to do next' }), list), ...[comments(app)].filter(Boolean));
 
   const worded = ['requirements', 'system'].flatMap(k => g.lists[k]);
   if (steps.length < MOST && worded.length) connector.check({ rows: worded.map(e => ({ text: textOf(e), rationale: '1', need: '1' })) }).then(({ rows }) => {
     const bad = worded.filter((_, i) => rows[i].some(f => f.level === 'error')); if (!bad.length) return;
-    steps.push({ title: `Fix the wording of ${count(bad.length, 'requirement')}`, note: bad.slice(0, 3).map(short).join(', ') + (bad.length > 3 ? ` and ${fmtNum(bad.length - 3)} more` : ''), button: 'Show them', go: () => app.go(g.kind(bad[0]), { filter: 'wording' }) }); draw();
+    steps.push({ title: `Fix wording for ${count(bad.length, 'requirement')}`, note: bad.slice(0, 3).map(short).join(', ') + (bad.length > 3 ? ` and ${fmtNum(bad.length - 3)} more` : ''), button: 'View items', go: () => app.go(g.kind(bad[0]), { filter: 'wording' }) }); draw();
   });
 }
 window.Views = Object.assign(window.Views ?? {}, { overview });

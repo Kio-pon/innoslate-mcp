@@ -7,7 +7,7 @@ import samples
 from playwright.async_api import expect
 from project_pages import pages, save  # noqa: F401
 
-LINE = "Weighted scores. Each option gets 1 (poor) to 5 (very good) for each criterion."
+LINE = "Weighted scores. Each option is rated from 1 (poor) to 5 (strong) on every criterion."
 TABLE = ("<table><thead><tr><th>Criterion</th><th>Weight</th><th>Vibration sensor</th><th>Camera</th></tr></thead><tbody><tr><td>Cost</td><td>1</td><td>4</td><td>2</td></tr>"
          "<tr><td>Accuracy</td><td>2</td><td>5</td><td>?</td></tr><tr><td>Weighted total</td><td></td><td>4.67</td><td>?</td></tr></tbody></table>")
 STUDY = f"<p>Which sensor should detect a stop?</p><p>{LINE}</p>{TABLE}<p>Prices from two shops.</p>"
@@ -46,14 +46,14 @@ async def test_the_comparison_as_text(pages):  # noqa: F811
     async def ask(method, scores, weights, baseline=0):
         s = {"method": method, "question": "q", "baseline": baseline, "options": list("ABC")[:len(scores[0])], "criteria": [{"name": f"k{i}", "weight": w} for i, w in enumerate(weights)], "scores": scores, "notes": ""}
         return await js.evaluate("s => { const t = Study.totals(s); return [t.each.map(x => x.total), t.leaders, t.complete, Study.verdict(s), Study.sensitivity(s)]; }", s)
-    assert await ask("weighted", [[4, 2, 5], [5, 4, 2]], [1, 2]) == [[4.67, 3.33, 3], [0], True, "A leads with 4.67 out of 5.", "The winner stays the same if any one criterion counts double."]
-    assert await ask("weighted", [[5, 1], [2, 5]], [3, 2]) == [[3.8, 2.6], [0], True, "A leads with 3.80 out of 5.", "If k1 counted double, A and B would tie."]
-    assert (await ask("weighted", [[5, 1], [2, 5]], [1, 1]))[4] == "If k1 counted double, B would lead."
-    assert await ask("weighted", [[3, 5], [5, 3]], [1, 1]) == [[4, 4], [0, 1], True, "A and B tie at 4.00 out of 5.", "If k0 counted double, B would lead. If k1 counted double, A would lead."]
-    assert (await ask("weighted", [[4, 4], [2, 2]], [1, 1]))[4] == "The tie stays if any one criterion counts double."
-    assert await ask("weighted", [[4, 2, None], [5, 4, 5]], [1, 2]) == [[4.67, 3.33, None], [0], False, "A leads with 4.67 out of 5. C is not finished, so it is left out.", ""]
+    assert await ask("weighted", [[4, 2, 5], [5, 4, 2]], [1, 2]) == [[4.67, 3.33, 3], [0], True, "A leads with 4.67 out of 5.", "The winner stays the same if any criterion weight doubles."]
+    assert await ask("weighted", [[5, 1], [2, 5]], [3, 2]) == [[3.8, 2.6], [0], True, "A leads with 3.80 out of 5.", "Doubling k1 changes the result: A and B would tie."]
+    assert (await ask("weighted", [[5, 1], [2, 5]], [1, 1]))[4] == "Doubling k1 changes the result: B would lead."
+    assert await ask("weighted", [[3, 5], [5, 3]], [1, 1]) == [[4, 4], [0, 1], True, "A and B tie at 4.00 out of 5.", "Doubling k0 changes the result: B would lead. Doubling k1 changes the result: A would lead."]
+    assert (await ask("weighted", [[4, 4], [2, 2]], [1, 1]))[4] == "The tie stays if any criterion weight doubles."
+    assert await ask("weighted", [[4, 2, None], [5, 4, 5]], [1, 2]) == [[4.67, 3.33, None], [0], False, "A leads with 4.67 out of 5. C is incomplete, so it is excluded.", ""]
     assert (await ask("weighted", [[4, None]], [1]))[1:3] == [[], False]
-    assert await ask("pugh", [[0, 1, -1], [0, 1, -1], [0, -1, 1]], [1, 1, 3]) == [[0, -1, 1], [2], True, "C leads with a weighted net of +1.", "If k0 or k1 counted double, A, B and C would tie."]
+    assert await ask("pugh", [[0, 1, -1], [0, 1, -1], [0, -1, 1]], [1, 1, 3]) == [[0, -1, 1], [2], True, "C leads with a weighted net of +1.", "Doubling k0 or k1 changes the result: A, B and C would tie."]
     assert (await ask("pugh", [[-1, 0]], [2], 1))[:2] == [[-2, 0], [1]]          # nothing beats the baseline
     assert (await ask("pugh", [[0, 1]], [None]))[3] == "Give every criterion a weight above 0 to see the totals."
 
@@ -84,10 +84,10 @@ async def test_new_study_and_decision_reach_innoslate(pages):  # noqa: F811
     row = f.locator("[aria-labelledby=ts-h] article", has_text="Which <sensor> should we buy")
     await expect(row).to_contain_text("Vibration & sound leads with a weighted net of +1.")
     await expect(row).to_contain_text("No decision linked yet")
-    await row.get_by_role("button", name="Add a decision for").click()
+    await row.get_by_role("button", name="Add decision for").click()
     sheet = f.locator("dialog.sheet")
-    await expect(sheet.get_by_label("What did you decide?")).to_have_value("We chose Vibration & sound.")
-    for box, number in (("Answers", "SYS.1.1"), ("Picks", "C.1")):
+    await expect(sheet.get_by_label("What was decided?")).to_have_value("We chose Vibration & sound.")
+    for box, number in (("Answers", "SYS.1.1"), ("Selects", "C.1")):
         await sheet.get_by_role("combobox", name=f"{box}: find").fill(number)
         await page.keyboard.press("Enter")
     await sheet.get_by_role("button", name="Add decision").click()
@@ -107,24 +107,24 @@ async def test_new_study_and_decision_reach_innoslate(pages):  # noqa: F811
 async def test_edit_a_study_and_leave_a_foreign_one_alone(pages):  # noqa: F811
     page, f, js = await pages(with_studies, "studies")
     ours, foreign = f.locator(f"[data-id='{page.ids['study']}']"), f.locator(f"[data-id='{page.ids['foreign']}']")
-    await expect(ours).to_contain_text("Camera (not finished)")
+    await expect(ours).to_contain_text("Camera (incomplete)")
     await expect(foreign).to_contain_text("works offline")
     assert await foreign.get_by_role("button", name="comparison").count() == 0
-    await foreign.get_by_role("button", name="Edit the text of").click()
+    await foreign.get_by_role("button", name="Edit text of").click()
     await expect(f.locator("dialog.sheet textarea.main-text")).to_have_attribute("readonly", "")
     await f.locator("dialog.sheet").get_by_role("button", name="Close").click()
     await expect(f.locator("section", has_text="Send text messages.")).to_contain_text("No reason written yet")
 
     # opening and closing without a change leaves nothing behind
-    await ours.get_by_role("button", name="Edit the comparison").click()
+    await ours.get_by_role("button", name="Edit comparison").click()
     await f.locator("#ts-keep").click()
     await expect(f.locator("#bar")).to_be_hidden()
 
     # removing can be taken back, a new baseline keeps only the scores that still follow, and the other method keeps its scores
-    await ours.get_by_role("button", name="Edit the comparison").click()
+    await ours.get_by_role("button", name="Edit comparison").click()
     await f.get_by_role("button", name="Remove Accuracy").click()
     assert await f.locator("#ts-c1").count() == 0
-    await f.get_by_role("button", name="Put it back").click()
+    await f.get_by_role("button", name="Undo").click()
     await expect(f.locator("#ts-c1")).to_have_value("Accuracy")
     await f.locator("#ts-m-pugh").check()
     await f.get_by_role("button", name="Add option").click()
@@ -142,7 +142,7 @@ async def test_edit_a_study_and_leave_a_foreign_one_alone(pages):  # noqa: F811
 
     # unfinished work waits on the list, even after the page was closed
     await f.get_by_role("button", name="Back to trade studies").click()
-    await expect(ours).to_contain_text("not kept yet")
+    await expect(ours).to_contain_text("not in your draft yet")
     await page.reload()
     page, f, js = await pages.again("studies")
     ours = f.locator(f"[data-id='{page.ids['study']}']")
@@ -155,11 +155,15 @@ async def test_edit_a_study_and_leave_a_foreign_one_alone(pages):  # noqa: F811
     assert store[page.ids["study"]]["description"] == STUDY.replace("<td>5</td><td>?</td>", "<td>5</td><td>1</td>").replace("<td>4.67</td><td>?</td>", "<td>4.67</td><td>1.33</td>")
     assert store[page.ids["study"]]["name"] == "Stop sensor" and store[page.ids["foreign"]]["description"] == FOREIGN
 
+    # a study saved before the wording changed still opens as a comparison
+    old = STUDY.replace(LINE, "Weighted scores. Each option gets 1 (poor) to 5 (very good) for each criterion.")
+    assert old != STUDY and await js.evaluate("h => JSON.stringify(Study.decode(h))", old) == await js.evaluate("h => JSON.stringify(Study.decode(h))", STUDY) != "null"
+
     # somebody else changes the study while it is open here: say so first, and never replace what this page cannot read
-    await ours.get_by_role("button", name="Edit the comparison").click()
+    await ours.get_by_role("button", name="Edit comparison").click()
     await f.locator("#ts-s0-0").select_option("3")
     await js.evaluate("() => { const real = connector.model; connector.model = async o => { const m = await real(o); return { ...m, items: m.items.map(x => x.number === 'TS.3' ? { ...x, html: window.theirs } : x) }; }; }")
-    for theirs, said in ((STUDY, "Press the button again to replace their version"), (FOREIGN, "Nothing was replaced")):
+    for theirs, said in ((STUDY, "Press the button again to replace their version"), (FOREIGN, "Nothing was overwritten")):
         await js.evaluate("h => { window.theirs = h; }", theirs)
         await f.locator("[data-page=overview]").click()
         await f.locator("#reload").click()
@@ -193,16 +197,16 @@ async def test_risk_matrix(pages):  # noqa: F811
     where = await js.evaluate("Object.fromEntries([...document.querySelectorAll('.rk-cell')].filter(b => b.querySelector('.rk-nums').children.length).map(b => [b.id, [...b.querySelectorAll('.rk-nums span')].map(s => s.textContent)]))")
     assert where == {"rk-0-0": ["R.1"], "rk-1-0": ["R.2"], "rk-4-4": ["R.3", "R.4"], "rk-2-3": ["R.5"]}
     assert await f.locator(".rk-cell").count() == 25
-    await expect(f.locator("#rk-4-4")).to_have_accessible_name("Probability 80 to 100%, consequence 80 to 100%, high risk, 2 risks: R.3, R.4")
+    await expect(f.locator("#rk-4-4")).to_have_accessible_name("Probability 80 to 100%, impact 80 to 100%, high risk, 2 risks: R.3, R.4")
     side = f.locator(".rk-side")
-    await expect(side).to_contain_text("2 risks left out of the matrix because they are resolved")
+    await expect(side).to_contain_text("2 risks hidden from the matrix because they are resolved")
     await expect(side.get_by_role("button", name="R.6 Risk 6")).to_be_visible()
     numbers = "[...document.querySelectorAll('[aria-labelledby=rk-h] .row .num')].map(n => n.textContent)"
     assert await js.evaluate(numbers) == ["R.3", "R.4", "R.5", "R.2", "R.1", "R.6", "R.7", "R.8"]
     rows = f.locator("[aria-labelledby=rk-h] article")
-    await expect(rows.nth(0)).to_contain_text("Nothing reduces this high risk yet")
+    await expect(rows.nth(0)).to_contain_text("This high risk has nothing reducing it yet")
     await expect(rows.nth(1)).to_contain_text("Reduced by F.1 Detect a machine stop")
-    await expect(rows.nth(5)).to_contain_text("Not rated yet")
+    await expect(rows.nth(5)).to_contain_text("Unrated")
     assert "Nothing reduces" not in await rows.nth(6).inner_text()
 
     # one stop for Tab, the arrow keys move and stop at the edge, Enter filters and filters again to clear
@@ -216,18 +220,18 @@ async def test_risk_matrix(pages):  # noqa: F811
     await expect(f.locator("#rk-2-3")).to_have_attribute("aria-pressed", "true")
     await page.keyboard.press("ArrowLeft")
     await page.keyboard.press("Space")
-    await expect(f.locator("[aria-labelledby=rk-h]")).to_contain_text("No open risks in this square.")
+    await expect(f.locator("[aria-labelledby=rk-h]")).to_contain_text("No open risks in this cell.")
     await f.get_by_role("button", name="Show all risks").click()
     assert len(await js.evaluate(numbers)) == 8
 
     # rating the unrated one moves it into the matrix
     await side.get_by_role("button", name="R.6 Risk 6").click()
-    await f.get_by_label("How likely, in percent?").fill("60")
-    await f.get_by_role("button", name="Keep changes").click()
+    await f.get_by_label("Probability (%)").fill("60")
+    await f.get_by_role("button", name="Save to draft").click()
     await expect(f.locator("#rk-3-2")).to_contain_text("R.6")
     await f.get_by_role("button", name="Edit R.1 Risk 1").click()
-    await f.locator("dialog[open]").get_by_label("How bad would it be, in percent?").fill("20")
-    await f.locator("dialog[open]").get_by_role("button", name="Keep changes").click()
+    await f.locator("dialog[open]").get_by_label("Impact (%)").fill("20")
+    await f.locator("dialog[open]").get_by_role("button", name="Save to draft").click()
     await expect(f.locator("#rk-0-1")).to_contain_text("R.1")
     assert await js.evaluate("document.activeElement.textContent") == "Edit"
     assert await js.evaluate("[...document.querySelectorAll('[aria-labelledby=iss-h] .row .num')].map(n => n.textContent)") == ["ISS.3", "ISS.2", "ISS.1"]
@@ -257,7 +261,7 @@ async def test_empty_and_crowded_projects_fit(pages):  # noqa: F811
         await page.set_viewport_size({"width": width, "height": 860})
         await js.evaluate("document.querySelector('[data-page=studies]').click()")
         assert await js.evaluate(fits)
-        await f.get_by_role("button", name="Edit the comparison").click()
+        await f.get_by_role("button", name="Edit comparison").click()
         assert await f.locator(".ts-grid select").count() == 72 and await js.evaluate(fits)
         await js.evaluate("document.querySelector('[data-page=risks]').click()")
         assert await f.locator("[aria-labelledby=rk-h] article").count() == 50 and await js.evaluate(fits)
@@ -265,15 +269,15 @@ async def test_empty_and_crowded_projects_fit(pages):  # noqa: F811
 
 async def test_an_empty_project_says_what_to_do(pages):  # noqa: F811
     _, f, js = await pages(samples.empty, "risks")
-    await expect(f.get_by_role("button", name="Add your first risk")).to_be_visible()
+    await expect(f.get_by_role("button", name="Add first risk")).to_be_visible()
     await expect(f.locator("[aria-labelledby=iss-h]")).to_contain_text("Example: How long are alerts kept?")
     await js.evaluate("document.querySelector('[data-page=studies]').click()")
     await expect(f.locator("#view")).to_contain_text("No trade studies yet")
     await f.get_by_role("button", name="Add trade study").click()
     await f.locator("#ts-q").fill("Which one?")
     await f.get_by_role("button", name="Back to trade studies").click()
-    await expect(f.locator("#view")).to_contain_text("Not added yet: Which one?")
-    await f.get_by_role("button", name="Throw away").click()
-    await f.get_by_role("button", name="Throw away").click()
+    await expect(f.locator("#view")).to_contain_text("Draft not added yet: Which one?")
+    await f.get_by_role("button", name="Drop changes").click()
+    await f.get_by_role("button", name="Drop changes").click()
     assert await js.evaluate("Object.keys(localStorage).filter(k => k.startsWith('project-studies'))") == []
     assert "Not added yet" not in await f.locator("#view").inner_text()

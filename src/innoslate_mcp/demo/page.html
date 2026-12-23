@@ -113,18 +113,18 @@ dialog a { color: var(--thread); font-weight: 600; }
 </style>
 </head>
 <body>
-<p id="practice" hidden>Practice copy. Nothing you do here reaches the real Innoslate.</p>
+<p id="practice" hidden>Practice mode. Nothing here touches your real Innoslate project.</p>
 
 <div id="leave" hidden><button type="button" id="back">Back to Innoslate</button></div>
 
 <main id="connect">
-  <h1>Write your stakeholder requirements</h1>
-  <p>Type them here. The page does the numbering and linking, then saves everything into your Innoslate project.</p>
+  <h1>Write stakeholder requirements</h1>
+  <p>Write user needs and requirements in one place. This page handles numbering and links when you save to Innoslate.</p>
   <form id="cform">
     <div id="address">
-    <label for="url">Innoslate project address</label>
+    <label for="url">Innoslate project URL</label>
     <input id="url" name="url" type="url" required autocomplete="off" placeholder="https://cloud.innoslate.com/your-org/p/1234/dashboard">
-    <p class="quiet small">Open your project in Innoslate and copy its address from the browser.</p>
+    <p class="quiet small">Open your project in Innoslate and copy its URL from the browser address bar.</p>
     </div>
     <button class="main" id="go">Connect</button>
   </form>
@@ -142,17 +142,17 @@ dialog a { color: var(--thread); font-weight: 600; }
     <section id="sneeds" aria-labelledby="hn">
       <div class="colhead"><h2 id="hn">User needs</h2><label class="small quiet">Document<select id="undoc"></select></label></div>
       <div id="needs"></div>
-      <button type="button" id="addneed">Add a user need</button>
+      <button type="button" id="addneed">Add user need</button>
     </section>
     <section id="sreqs" aria-labelledby="hr">
       <div class="colhead"><h2 id="hr">Requirements</h2><label class="small quiet">Document<select id="srdoc"></select></label></div>
       <div id="reqs"></div>
-      <button type="button" id="addreq">Add a requirement</button>
+      <button type="button" id="addreq">Add requirement</button>
     </section>
   </main>
   <div id="bar"><div>
     <p><span id="tally" role="status"></span> <button type="button" class="plain" id="undo" hidden></button></p>
-    <button type="button" id="word">Download Word file</button>
+    <button type="button" id="word">Download Word doc</button>
     <button type="button" class="main" id="preview">Preview and save</button>
   </div></div>
 </div>
@@ -184,11 +184,11 @@ async function call(name, body) {
   let r;
   try {
     r = await fetch('/api/' + name, { method: body ? 'POST' : 'GET', headers: { 'X-Demo-Token': TOKEN, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
-  } catch { throw new Error('The page lost its local server. Start innoslate-demo again, then reload this page.'); }
+  } catch { throw new Error('Lost the local server. Start innoslate-demo again, then reload this page.'); }
   if (r.ok) return name === 'word' ? r.blob() : r.json();
   const j = await r.json().catch(() => ({}));
   if (j.reconnect) showConnect(j.error, 'bad');
-  throw Object.assign(new Error(j.error || 'The local server answered with error ' + r.status + '. Try again.'), j);
+  throw Object.assign(new Error(j.error || 'Local server returned error ' + r.status + '. Try again.'), j);
 }
 
 /* ---------- connect ---------- */
@@ -202,12 +202,12 @@ $('cform').onsubmit = async ev => {
   url = $('url').value.trim();
   try {
     await call('connect', { url });
-    $('cmsg').className = ''; $('cmsg').textContent = PRACTICE ? 'Opening the practice project.' : 'A browser window is opening. Log in to Innoslate there and leave it open.';
+    $('cmsg').className = ''; $('cmsg').textContent = PRACTICE ? 'Opening practice project...' : 'Opening a browser window. Sign in to Innoslate there and leave it open.';
     waitLogin();
   } catch (e) { showConnect(e.message, 'bad'); }
 };
 async function openTab() {
-  $('cmsg').className = ''; $('cmsg').textContent = 'Reading your project.';
+  $('cmsg').className = ''; $('cmsg').textContent = 'Loading project...';
   try { url = await connector.address(); await loadProject(true); $('title').focus(); } catch (e) { showConnect(e.message, 'bad'); }
 }
 async function waitLogin() {
@@ -215,7 +215,7 @@ async function waitLogin() {
     const s = await call('status');
     if (s.state === 'waiting') return setTimeout(waitLogin, 1000);
     if (s.state !== 'ready') return showConnect(s.message, 'bad');
-    $('cmsg').textContent = 'Logged in. Reading your project.';
+    $('cmsg').textContent = 'Signed in. Loading project...';
     await loadProject(true);
     $('title').focus();
   } catch (e) { showConnect(e.message, 'bad'); }
@@ -611,7 +611,7 @@ class VirtualList {
 /* ---------- <select> option template (only mounted draft cards exist in DOM!) ---------- */
 function formatNeedOption(n) {
   const empty = !n.text.trim();
-  return { disabled: empty, text: empty ? 'New user need, nothing written yet' : n.number + '  ' + (n.text.length > 90 ? n.text.slice(0, 87) + '…' : n.text) };
+  return { disabled: empty, text: empty ? 'New user need (empty)' : n.number + '  ' + (n.text.length > 90 ? n.text.slice(0, 87) + '…' : n.text) };
 }
 function applyOption(o, info) {
   if (!o) return;
@@ -620,7 +620,7 @@ function applyOption(o, info) {
 }
 function buildNeedTemplate(needs) {
   needTemplate = document.createElement('select');
-  needTemplate.append(new Option('Pick a user need', ''));
+  needTemplate.append(new Option('Select a user need', ''));
   needOptionIndex = new Map();
   for (let i = 0; i < needs.length; i++) {
     const n = needs[i], info = formatNeedOption(n);
@@ -745,8 +745,8 @@ function savedSource(r) {
     const num = savedNeedNumbers.get(r.from[i]);
     if (num) out = out ? out + ', ' + num : num;
   }
-  if (out) { p.className = 'small quiet'; p.textContent = 'Saved in Innoslate. Comes from ' + out + '.'; }
-  else { p.className = 'small warn'; p.textContent = 'Saved in Innoslate, but not linked to a user need.'; }
+  if (out) { p.className = 'small quiet'; p.textContent = 'Saved in Innoslate. From ' + out + '.'; }
+  else { p.className = 'small warn'; p.textContent = 'Saved in Innoslate, not linked to a user need.'; }
   return p;
 }
 function reqCard(r) {
@@ -771,7 +771,7 @@ function reqCard(r) {
   const kind = kindTemplate.cloneNode(true);
   kind.value = r.ref.kind;
   kind.onchange = () => { r.ref.kind = kind.value; keep(true); };
-  const why = el('input', { value: r.ref.rationale, placeholder: 'Agreed in the interview on 12 January', dir: 'auto' });
+  const why = el('input', { value: r.ref.rationale, placeholder: 'Confirmed in supervisor interview on 12 January', dir: 'auto' });
   why.oninput = () => {
     const wasWritten = written(r.ref);
     r.ref.rationale = why.value;
@@ -780,7 +780,7 @@ function reqCard(r) {
     if (wasWritten !== isWritten) { updateDraftReqNumbers(); updateViewCounts(); tally(); }
     later();
   };
-  const text = el('textarea', { id: 't-' + r.key, value: r.ref.text, rows: 2, placeholder: 'The system shall …', dir: 'auto' });
+  const text = el('textarea', { id: 't-' + r.key, value: r.ref.text, rows: 2, placeholder: 'The system shall ...', dir: 'auto' });
   text.setAttribute('aria-labelledby', 'm-' + r.key);
   text.oninput = () => {
     const wasWritten = written(r.ref), hadText = !!r.ref.text.trim();
@@ -797,18 +797,18 @@ function reqCard(r) {
   };
   const ul = el('ul', { className: 'notes', id: 'f-' + r.key });
   for (const field of [text, need]) field.setAttribute('aria-describedby', 'f-' + r.key);
-  box.append(text, el('div', { className: 'fields' }, el('label', {}, 'Comes from', need), el('label', {}, 'Type', kind), el('label', {}, 'Rationale', why)), ul);
+  box.append(text, el('div', { className: 'fields' }, el('label', {}, 'From', need), el('label', {}, 'Type', kind), el('label', {}, 'Rationale', why)), ul);
   renderCardFindings(r, ul, text);
   return box;
 }
 
 const needsList = new VirtualList($('needs'), {
   estSaved: 112, estDraft: 162, renderItem: needCard,
-  emptyText: 'No user needs yet. Every requirement has to come from one, so add the first here.',
+  emptyText: 'No user needs yet. Add your first user need here before writing requirements.',
 });
 const reqsList = new VirtualList($('reqs'), {
   estSaved: 112, estDraft: 256, renderItem: reqCard,
-  emptyText: 'No requirements here yet. You can add one now, or save your user needs first.',
+  emptyText: 'No requirements yet. Add one now, or save your user needs first.',
   onUnmount(node) {
     const sel = node.querySelector('select[id^="n-"]');
     if (sel) mountedSelects.delete(sel);
@@ -886,7 +886,7 @@ function remove(list, item, addButton) {
   rebuildLinks();
   check();
   $('undo').hidden = !written(item);
-  $('undo').textContent = 'Undo remove';
+  $('undo').textContent = 'Undo';
   $('undo').onclick = () => {
     list.splice(at, 0, item);
     for (const r of linked) r.need = item.key;
@@ -1279,7 +1279,7 @@ function tally() {
   }
   for (let i = 0; i < draft.needs.length; i++) if (written(draft.needs[i])) nCount++;
   const parts = [nCount && count(nCount, 'new user need'), rCount && count(rCount, 'new requirement') + (fix ? ', ' + fix + ' to fix' : '')].filter(Boolean);
-  say(parts.join(' and ') || 'Nothing new yet');
+  say(parts.join(' and ') || 'No unsaved changes');
 }
 
 /* ---------- word, preview, save ---------- */
@@ -1311,18 +1311,18 @@ function gap() {
     $(fieldId)?.focus();
     return true;
   };
-  if (!draft.needs.length && !draft.rows.length) { say('Nothing to save yet. Add a user need or a requirement first.', 'bad'); return true; }
+  if (!draft.needs.length && !draft.rows.length) { say('Nothing to save yet. Add a user need or requirement first.', 'bad'); return true; }
   const n = draft.needs.find(n => !written(n)), r = draft.rows.find(r => !(r.text.trim() && r.need));
-  if (n) return stop('needs', n.key, 't-' + n.key, 'Write the new user need, or remove it.');
+  if (n) return stop('needs', n.key, 't-' + n.key, 'Write this user need, or remove it.');
   if (!r) return false;
-  if (!written(r)) return stop('reqs', r.key, 't-' + r.key, 'Write the new requirement, or remove it.');
+  if (!written(r)) return stop('reqs', r.key, 't-' + r.key, 'Write this requirement, or remove it.');
   const name = draftNumberOf(draft.rows, P.requirements, sr, r.key, 'New requirement');
-  return r.text.trim() ? stop('reqs', r.key, 'n-' + r.key, name + ' needs a user need before you can save.') : stop('reqs', r.key, 't-' + r.key, name + ' has a rationale but no text.');
+  return r.text.trim() ? stop('reqs', r.key, 'n-' + r.key, name + ' must link to a user need before saving.') : stop('reqs', r.key, 't-' + r.key, name + ' has a rationale but no text.');
 }
 $('preview').onclick = async ev => {
   if (gap()) return;
   flushKeep();
-  const b = ev.target; b.disabled = true; b.textContent = 'Checking the project';
+  const b = ev.target; b.disabled = true; b.textContent = 'Checking project...';
   let show;
   try {
     const f = form();
@@ -1343,9 +1343,9 @@ function showPreview(v) {
     frag.append(el('li', {}, el('span', { className: 'num', textContent: it.number }), el('span', { dir: 'auto', textContent: it.name })));
   }
   ul.append(frag);
-  dialog('This will be added to ' + P.project,
+  dialog('Adding to ' + P.project,
     el('p', { textContent: what + ' go into ' + (d ? d.number + ' ' + d.name : 'a new document, ' + group.new_number + ' ' + name) + '.' }),
-    bad ? el('p', { className: 'bad', textContent: count(bad, 'requirement') + ' still marked "Fix". You can save now and correct that in Innoslate later.' }) : null,
+    bad ? el('p', { className: 'bad', textContent: count(bad, 'requirement') + ' still marked "Fix". You can save now and edit in Innoslate later.' }) : null,
     ul,
     el('p', { className: 'quiet', textContent: (rows ? 'Each requirement will be linked to its user need. ' : '') + 'Nothing is deleted.' }),
     ...v.warnings.map(w => el('p', { className: 'warn', textContent: w })),
@@ -1354,22 +1354,22 @@ function showPreview(v) {
 const openLink = href => window.connector ? button('Back to Innoslate', () => { flushKeep(); connector.leave(href); }, 'main')
   : el('a', { href, target: '_blank', rel: 'noreferrer', textContent: 'Open in Innoslate' });
 async function save(token, go, back) {
-  saving = go.disabled = back.disabled = true; go.textContent = 'Saving';
+  saving = go.disabled = back.disabled = true; go.textContent = 'Saving...';
   try {
     const s = await call('save', { ...form(), confirm: token });
     const made = key => s.items.find(i => i.key === key)?.id;
     sr = made('sr-doc') ?? sr; un = made('un-doc') ?? un;
     draft = { needs: [], rows: [] }; findings = {}; keep(true); lastSaved = s.open;
-    dialog(s.ok ? 'Saved ' + [['need-', 'user need'], ['req-', 'requirement']].map(([k, one]) => [s.items.filter(i => i.key.startsWith(k)).length, one]).filter(([n]) => n).map(x => count(...x)).join(' and ') : 'Saved, but some items need a look',
-      el('p', { className: s.ok ? 'good' : 'bad', textContent: s.ok ? 'The copy in Innoslate matches what you typed.' : 'Innoslate stored something different from what you typed:' }),
+    dialog(s.ok ? 'Saved ' + [['need-', 'user need'], ['req-', 'requirement']].map(([k, one]) => [s.items.filter(i => i.key.startsWith(k)).length, one]).filter(([n]) => n).map(x => count(...x)).join(' and ') : 'Saved with differences',
+      el('p', { className: s.ok ? 'good' : 'bad', textContent: s.ok ? 'Saved to Innoslate. Everything read back clean.' : 'A few things came back different from Innoslate:' }),
       s.ok ? null : bullets(s.problems),
-      el('div', { className: 'acts' }, PRACTICE ? null : openLink(s.open), closer(window.connector ? 'Write more' : 'Done')));
+      el('div', { className: 'acts' }, PRACTICE ? null : openLink(s.open), closer(window.connector ? 'Add more' : 'Done')));
     const cached = window.connector?.cachedView?.();
     if (cached) applyProject(cached, false);
     else await loadProject(false);
   } catch (e) {
     await loadProject(false).catch(() => {});
-    fail(e, e.stale || e.details ? null : 'Some items may already be in Innoslate. Look at the list before you save again.');
+    fail(e, e.stale || e.details ? null : 'Some items may already be in Innoslate. Check the list before trying again.');
   }
   saving = false;
 }
@@ -1378,9 +1378,9 @@ $('back').onclick = () => {
   flushKeep();
   const n = [...draft.needs, ...draft.rows].filter(written).length, leave = () => connector.leave(lastSaved);
   if (!n) return leave();
-  dialog(n === 1 ? '1 item is not in Innoslate yet' : n + ' items are not in Innoslate yet',
-    el('p', { textContent: 'They will stay here as a draft, and you can save them next time.' }),
-    el('div', { className: 'acts' }, closer('Keep writing'), button('Go back without saving', leave)));
+  dialog(n === 1 ? '1 item in draft' : n + ' items in draft',
+    el('p', { textContent: 'Your draft stays right here, so you can save it next time.' }),
+    el('div', { className: 'acts' }, closer('Keep editing'), button('Leave without saving', leave)));
 };
 if (window.connector) {
   $('leave').hidden = false; $('address').hidden = $('word').hidden = true; $('url').required = false; $('go').textContent = 'Try again';

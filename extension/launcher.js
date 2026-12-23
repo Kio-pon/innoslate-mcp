@@ -68,14 +68,14 @@ function open(page = 'page.html') {
 function close() { cover?.remove(); cover = null; prefetched = null; lastTrigger?.focus(); }
 
 async function request({ method = 'GET', url, body }) {
-  if (!url.startsWith(location.origin + '/api/v4/')) return { status: 0, text: 'not an Innoslate address' };
+  if (!url.startsWith(location.origin + '/api/v4/')) return { status: 0, text: 'Not an Innoslate project URL' };
   try {
     const r = await fetch(url, { method, credentials: 'same-origin', headers: { Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }) }, body });
     return { status: r.status, text: await r.text() };
   } catch (e) { return { status: 0, text: String(e) }; }
 }
 async function upload({ url, name, type, data }) {
-  if (!url.startsWith(location.origin + '/api/v4/')) return { status: 0, text: 'not an Innoslate address' };
+  if (!url.startsWith(location.origin + '/api/v4/')) return { status: 0, text: 'Not an Innoslate project URL' };
   const body = new FormData();
   body.append('upload_file', new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], name, { type }));
   try {

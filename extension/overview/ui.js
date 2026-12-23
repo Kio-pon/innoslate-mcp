@@ -44,7 +44,7 @@ function renderPaged(container, items, emptyNode, buildRow, { pageSize = 50, onA
     else container.append(frag);
     const left = items.length - shown;
     if (left > 0) {
-      moreBtn.textContent = `Show ${fmtNum(Math.min(pageSize, left))} more (${fmtNum(left)} remaining)`;
+      moreBtn.textContent = `Show ${fmtNum(Math.min(pageSize, left))} more (${fmtNum(left)} left)`;
       if (moreWrap.parentNode !== container) container.append(moreWrap);
     } else if (moreWrap.parentNode === container) {
       moreWrap.remove();

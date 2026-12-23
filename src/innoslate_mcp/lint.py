@@ -11,21 +11,21 @@ import re
 
 RULES: list[tuple[str, str, str]] = [
     # (regex, severity, why)
-    (r"\bshould\b", "error", "use 'shall'; 'should' is a goal, not a requirement"),
-    (r"\bwill\b", "warning", "'will' states a fact or intent; requirements use 'shall'"),
-    (r"\bmay\b|\bmight\b|\bcould\b|\bought\b", "error", "possibility or permission, not an obligation"),
-    (r"\bcan\b|\bbe able to\b", "warning", "capability wording; 'shall <verb>' is testable"),
+    (r"\bshould\b", "error", "replace \"should\" with \"shall\" (\"should\" states a goal)"),
+    (r"\bwill\b", "warning", "replace \"will\" with \"shall\" (\"will\" states a fact or plan)"),
+    (r"\bmay\b|\bmight\b|\bcould\b|\bought\b", "error", "states permission or possibility; use \"shall\" for a requirement"),
+    (r"\bcan\b|\bbe able to\b", "warning", "write \"shall <verb>\" directly so this can be tested"),
     (r"\bas (often|soon|much|far) as possible\b|\bas appropriate\b|\bas needed\b|\bas required\b|\bif possible\b|\bwhere practicable\b|\bif necessary\b",
-     "error", "escape clause, it makes the requirement unverifiable"),
+     "error", "drop the escape clause so this can be tested"),
     (r"\buser[- ]friendly\b|\beasy\b|\beasily\b|\bintuitive\b|\bfast\b|\bquick(ly)?\b|\befficient(ly)?\b|\brobust\b|\bseamless(ly)?\b|\bflexible\b|\bsimple\b|\bmodern\b|\bstate[- ]of[- ]the[- ]art\b|\bminimi[sz]e\b|\bmaximi[sz]e\b|\boptimi[sz]e\b|\badequate\b|\bsufficient\b|\breasonable\b|\bappropriate\b|\bnormal\b|\bsignificant\b",
-     "error", "vague, give a measurable condition or TBD"),
+     "error", "too vague; add a number, condition, or TBD"),
     (r"\bat least\b|\bapproximately\b|\babout\b|\baround\b|\bseveral\b|\bmany\b|\bfew\b|\bsome\b|\bmost\b",
-     "warning", "imprecise amount, prefer 'greater than or equal to <value or TBD>'"),
-    (r"\b100 ?%|\balways\b|\bnever\b|\bevery time\b|\ball the time\b", "warning", "absolute, usually unverifiable"),
-    (r"\betc\.?|\band so on\b|\band/or\b|\bincluding but not limited to\b|\bsuch as\b", "error", "open-ended or ambiguous list"),
-    (r"\bit\b|\bthey\b|\bthem\b|\bthis\b|\bthat one\b", "warning", "pronoun with an unclear referent"),
-    (r"\bnot\b.*\bshall\b|\bshall not\b", "warning", "negative requirement, check that it can be verified"),
-    (r"\bsupport(s|ed)?\b|\bhandle(s|d)?\b|\bprovide(s|d)? for\b", "warning", "weak verb, say what the system does"),
+     "warning", "imprecise amount; use \"at least <value or TBD>\""),
+    (r"\b100 ?%|\balways\b|\bnever\b|\bevery time\b|\ball the time\b", "warning", "hard to prove an absolute; set a measurable limit"),
+    (r"\betc\.?|\band so on\b|\band/or\b|\bincluding but not limited to\b|\bsuch as\b", "error", "open-ended list; name every item you need"),
+    (r"\bit\b|\bthey\b|\bthem\b|\bthis\b|\bthat one\b", "warning", "unclear pronoun; say what it refers to"),
+    (r"\bnot\b.*\bshall\b|\bshall not\b", "warning", "negative wording; say what the system shall do, or make sure it can be tested"),
+    (r"\bsupport(s|ed)?\b|\bhandle(s|d)?\b|\bprovide(s|d)? for\b", "warning", "weak verb; say what the system actually does"),
 ]
 
 UNIT = re.compile(r"\b\d+(\.\d+)?\s*(s|sec|seconds?|ms|minutes?|mins?|hours?|hrs?|%|percent|kb|mb|gb|tb|fps|hz|khz|mhz|days?|weeks?|months?|years?|m|km|kg|users?)\b", re.I)
@@ -47,21 +47,21 @@ def lint_items(items: list[dict], extra_banned: dict[str, str] | None = None, re
             f.append({"severity": sev, "message": msg})
 
         if not text:
-            add("error", "no requirement text")
+            add("error", "requirement text is empty")
         else:
             n_shall = len(re.findall(r"\bshall\b", text, re.I))
             if n_shall == 0:
-                add("error", "no 'shall'")
+                add("error", "missing \"shall\"")
             elif n_shall > 1:
-                add("error", f"{n_shall} 'shall's, split into {n_shall} requirements")
+                add("error", f"has {n_shall} \"shall\" statements; split into {n_shall} requirements")
             sentences = [s for s in re.split(r"(?<=[.;!?])\s+", text) if s.strip()]
             if len(sentences) > 1 or ";" in text:
-                add("error", "more than one sentence")
+                add("error", "use one sentence per requirement")
             if re.search(r"\bshall\b[^.]*\b(and|or)\b[^.]*\b(shall|display|allow|record|send|store|show|provide|generate|notify)\b", text, re.I):
-                add("warning", "'and'/'or' may join two requirements")
+                add("warning", "\"and\"/\"or\" may combine two requirements; split them if they are tested separately")
             words = len(text.split())
             if words > 40:
-                add("warning", f"{words} words, keep it under 40")
+                add("warning", f"{words} words; trim it under 40")
             low = text.lower()
             for pat, sev, why in rules:
                 m = re.search(pat, low)
@@ -69,17 +69,17 @@ def lint_items(items: list[dict], extra_banned: dict[str, str] | None = None, re
                     add(sev, f"'{m.group(0)}': {why}")
             for m in UNIT.finditer(text):
                 if require_tbd_source and not it.get("rationale"):
-                    add("warning", f"'{m.group(0)}' is a value; cite its source in the rationale or use TBD")
+                    add("warning", f"\"{m.group(0)}\" has no source; cite it in the rationale or use TBD")
             if re.search(r"\btbd\b", low) and not it.get("rationale"):
-                add("warning", "TBD with no rationale; track it with an Issue")
+                add("warning", "TBD has no rationale; track it with an open question")
             if not re.match(r"^(the|each|every|all|when|while|if|where|upon|after|before|during|in)\b", low):
-                add("warning", "start with the subject ('The system shall ...') or a condition ('When ..., the system shall ...')")
+                add("warning", "start with the subject (\"The system shall ...\") or a condition (\"When ..., the system shall ...\")")
         if len(name.split()) > 8:
-            add("warning", "name is long, use a short label")
+            add("warning", "name is too long; use a short label")
         if text:
             key = re.sub(r"\W+", " ", text.lower()).strip()
             if key in seen_text:
-                add("error", f"same text as {seen_text[key]}")
+                add("error", f"duplicate of {seen_text[key]}")
             seen_text.setdefault(key, num)
         seen_num[num] = seen_num.get(num, 0) + 1
         out.append({"number": num, "name": name, "findings": f})

@@ -133,7 +133,7 @@ def build_app(session: Any, practice_url: str = "") -> Starlette:
             api, plan, planner, compiled = await compile_form(b)
             token = confirm_token(api.p.key, plan)
             if b.get("confirm") != token:
-                return JSONResponse({"error": "The project or your list changed since the preview. Look at the new preview, then save.",
+                return JSONResponse({"error": "Something changed since this preview loaded. Check the updated preview, then save.",
                                      "stale": True}, 409)
             summary = planner.report(compiled)["summary"]
             result = await planner.commit(compiled)
