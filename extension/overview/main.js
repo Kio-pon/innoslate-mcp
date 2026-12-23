@@ -97,8 +97,8 @@ function bar() {
   const n = Draft.size(), lost = Draft.lost();
   $('bar').hidden = !n && !lost; document.body.classList.toggle('has-bar', !!(n || lost));
   if (lost) return $('bar').firstChild.replaceChildren(el('p', { className: 'warn', textContent: `${count(lost, 'change')} from an older draft could not be opened.${n ? ` The other ${fmtNum(n)} ${n === 1 ? 'is' : 'are'} still here.` : ''}` }), el('button', { type: 'button', textContent: 'OK', onclick: () => { Draft.seen(); bar(); } }));
-  if (n) $('bar').firstChild.replaceChildren(el('p', { textContent: `${count(n, 'change')} in draft` }),
-    Draft.canUndo() ? el('button', { type: 'button', textContent: 'Undo', onclick: () => { Draft.undo(); app.refresh(); announce('Undone.'); } }) : null, el('button', { type: 'button', className: 'main', id: 'save', textContent: 'Preview and save', onclick: app.save }));
+  if (n) $('bar').firstChild.replaceChildren(...[el('p', { textContent: `${count(n, 'change')} in draft` }),
+    Draft.canUndo() ? el('button', { type: 'button', textContent: 'Undo', onclick: () => { Draft.undo(); app.refresh(); announce('Undone.'); } }) : null, el('button', { type: 'button', className: 'main', id: 'save', textContent: 'Preview and save', onclick: app.save })].filter(Boolean));
 }
 
 /* One page that cannot be drawn must not take the others with it. */

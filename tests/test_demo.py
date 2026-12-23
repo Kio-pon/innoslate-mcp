@@ -156,4 +156,6 @@ async def test_id_reservation_on_new_and_old_servers(fake, method):
 def test_short_name():
     assert sr.short_name(GOOD) == "Notify the supervisor within 5 seconds"
     assert sr.short_name("Managers need a weekly summary of the") == "Managers need a weekly summary"
+    assert sr.short_name("The system shall list the last 10 trial stops within 1 second.") == "List the last 10 trial stops"
+    assert sr.short_name("Store the readings of sensor 12") == "Store the readings of sensor 12"
     assert sr.next_index("SR.1", ["SR.1.2", "SR.1.10", "SR.1.10.1", "SR.11.40"]) == 11

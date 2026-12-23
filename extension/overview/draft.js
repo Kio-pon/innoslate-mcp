@@ -35,7 +35,7 @@ const Draft = {
   lost: () => lost, seen() { lost = 0; store(); },
   canUndo: () => past.length > 0,
   undo() { if (past.length) { d = JSON.parse(past.pop()); store(); } },
-  clear() { change(() => { d = structuredClone(EMPTY); }); past = []; },
+  clear() { const { seq } = d; change(() => { d = { ...structuredClone(EMPTY), seq }; }); past = []; },   // a key is never used twice, so nothing can be filed under an item that took the place of another
   /* Several changes that belong together, undone in one step. */
   batch(fn) {
     if (open) return fn();

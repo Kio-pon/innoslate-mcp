@@ -39,7 +39,9 @@ def short_name(text: str, words: int = 8) -> str:
     """A readable entity name from a sentence, without the boilerplate in front."""
     t = re.sub(r"^(the\s+)?(system|product|solution)\s+shall\s+", "", _text(text), flags=re.I)
     w = t.rstrip(".").split()
-    w = w[:words]
+    cut, w = len(w) > words, w[:words]
+    if cut and len(w) > 1 and re.fullmatch(r"[0-9][0-9.,]*%?", w[-1]):
+        w.pop()   # "within 1" without its unit says less than nothing
     while len(w) > 1 and w[-1].lower().strip(",;") in _DANGLING:
         w.pop()
     s = " ".join(w).rstrip(",;")[:NAME_LIMIT]

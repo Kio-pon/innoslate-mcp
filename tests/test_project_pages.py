@@ -311,3 +311,20 @@ def test_colours_can_be_read_in_both_themes():
                 assert (a + .05) / (b + .05) >= need, f"{ink} on {back}"
         a, b = sorted((luminance(c["on-thread"]), luminance(c["fill"])), reverse=True)
         assert (a + .05) / (b + .05) >= 4.5
+
+
+async def test_nothing_says_null(pages):  # noqa: F811
+    """A test with no expected result, and a draft opened again later: both have a part that is left out."""
+    def fill(store):
+        ids = samples.chain(store)
+        ids["bare"] = store.add("Test Case", "TC.9", "Bare run")
+        return ids
+    page, f, js = await pages(fill, "tests")
+    await js.evaluate("id => window.Draft.edit({ id }, { name: 'Bare run again' })", page.ids["bare"])
+    await page.reload()
+    _, f, js = await pages.again("tests")
+    await expect(f.locator("#bar")).to_contain_text("1 change in draft")
+    await f.locator("#view-list").click()
+    await f.locator(f".tr[data-id='{page.ids['bare']}']").get_by_role("button", name="Record result").click()
+    for part in ("#bar", "dialog[open]"):
+        assert "null" not in await f.locator(part).inner_text()

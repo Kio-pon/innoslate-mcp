@@ -296,7 +296,9 @@ const TBD_RE = /\btbd\b/;
 const findingCache = new Map();
 
 function shortName(v) {
-  const w = text(v).replace(/^(the\s+)?(system|product|solution)\s+shall\s+/i, '').replace(/\.+$/, '').split(/\s+/).slice(0, 8);
+  const w = text(v).replace(/^(the\s+)?(system|product|solution)\s+shall\s+/i, '').replace(/\.+$/, '').split(/\s+/), cut = w.length > 8;
+  w.length = Math.min(w.length, 8);
+  if (cut && w.length > 1 && /^\d[\d.,]*%?$/.test(w.at(-1))) w.pop();   // "within 1" without its unit says less than nothing
   while (w.length > 1 && DANGLING.has(w.at(-1).toLowerCase().replace(/^[,;]+|[,;]+$/g, ''))) w.pop();
   const s = w.join(' ').replace(/[,;]+$/, '').slice(0, 120);
   return s.charAt(0).toUpperCase() + s.slice(1);

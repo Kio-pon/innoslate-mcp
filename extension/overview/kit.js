@@ -402,11 +402,11 @@ function record(app, test) {
   const status = p('Status'), choices = S.propertyById(status)?.typeParameters?.choices ?? [], actual = area(String(g.attr(test, 'Actual Result') ?? '')), err = el('p', { className: 'bad', attrs: { role: 'alert' } });
   let now = g.status(test);
   const radios = el('fieldset', { className: 'choices' }, el('legend', { textContent: 'How did it go?' }), ...choices.map(c => el('label', {}, el('input', { type: 'radio', name: 'st', value: c, checked: c === now, onchange: () => { now = c; } }), statusText(c))));
-  d.append(el('h2', { textContent: title(test), dir: 'auto' }), textOf(test) ? el('p', { className: 'quiet', dir: 'auto', textContent: textOf(test) }) : null, g.attr(test, 'Expected Result') ? el('p', { dir: 'auto', textContent: 'Expected: ' + connector.plain(String(g.attr(test, 'Expected Result'))) }) : null,
+  d.append(...[el('h2', { textContent: title(test), dir: 'auto' }), textOf(test) ? el('p', { className: 'quiet', dir: 'auto', textContent: textOf(test) }) : null, g.attr(test, 'Expected Result') ? el('p', { dir: 'auto', textContent: 'Expected: ' + connector.plain(String(g.attr(test, 'Expected Result'))) }) : null,
     radios, field('Actual result', actual), err, el('div', { className: 'acts' }, el('button', { type: 'button', className: 'main', textContent: 'Save to draft', onclick: () => {
       if (/Passed|Failed/.test(now) && !actual.value.trim()) { err.textContent = 'Write what happened so someone can check the result later.'; actual.focus(); return; }
       Draft.edit(test, { attrs: { [status]: now, [p('Actual Result')]: actual.value.trim() } }); d.close(); app.refresh(); app.announce('Test result saved to draft.');
-    } }), el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() })));
+    } }), el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() }))].filter(Boolean));
   d.showModal();
 }
 
