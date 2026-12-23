@@ -411,7 +411,7 @@ async function save(app) {
 const andList = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
 
 function pageHead(name, what, ...actions) {
-  return el('header', {}, el('div', {}, el('h1', { textContent: name, tabIndex: -1 }), el('p', { className: 'quiet lead', textContent: what })), ...actions.filter(Boolean));
+  return el('header', {}, el('div', {}, el('h1', { textContent: name, tabIndex: -1 }), el('p', { className: 'quiet lead', textContent: what })), actions.some(Boolean) ? el('div', { className: 'head-acts' }, ...actions.filter(Boolean)) : null);
 }
 
 /* One item in a list: what it is, what it is joined to, what can be done with it. Side by side on a wide page, one under the other on a narrow one. */

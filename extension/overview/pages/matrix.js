@@ -41,7 +41,7 @@ function matrix(host, app, params) {
   const tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Filter' } }, ...[['all', 'All'], ['rows', `${R.title} unlinked (${fmtNum(looseRows.size)})`], ['cols', `${C.title} unlinked (${fmtNum(looseCols.size)})`]].map(([id, label]) => el('button', { type: 'button', textContent: label, attrs: { 'aria-pressed': String(st.show === id) }, onclick: () => { Object.assign(st, { show: id, x: 0, y: 0, at: [0, 0] }); app.refresh(); } })));
   const docPick = (list, key, label) => { const docs = [...new Set(list.map(g.docOf).filter(Boolean))]; if (docs.length < 2) return null; const s = select([['all', label], ...docs.map(d => [d.id, title(d)])], st[key]); s.setAttribute('aria-label', label); s.onchange = () => { st[key] = s.value; st.x = st.y = 0; st.at = [0, 0]; app.refresh(); }; return s; };
   const find = el('input', { type: 'search', id: 'mq', value: st.query, placeholder: `Search ${R.many}`, attrs: { 'aria-label': `Search ${R.many}` } });
-  panel.append(el('div', { className: 'cov-controls' }, tabs, el('div', { className: 'controls-end wide' }, docPick(allRows, 'rowDoc', `${R.title}: all documents`), docPick(allCols, 'colDoc', `${C.title}: all documents`), allRows.length > 12 ? find : null)));
+  panel.append(el('div', { className: 'cov-controls' }, tabs, el('div', { className: 'controls-end wide' }, docPick(allRows, 'rowDoc', 'Rows: all documents'), docPick(allCols, 'colDoc', 'Columns: all documents'), allRows.length > 12 ? find : null)));
 
   const inDoc = (e, id) => id === 'all' || String(g.docOf(e)?.id) === id;
   let rows, cols = allCols.filter(e => (st.show !== 'cols' || looseCols.has(e)) && inDoc(e, st.colDoc));

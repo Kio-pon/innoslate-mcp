@@ -76,8 +76,8 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; }
 }
 
 /* ---------- the path on the overview: the thread runs as far as the work does ---------- */
-.stepper { list-style: none; margin: 0; padding: 4px 0 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
-.stepper li { position: relative; display: grid; grid-template-rows: 2.5em auto auto; align-content: start; justify-items: start; gap: 2px; padding: 30px 12px 0 0; min-width: 0; }
+.stepper { list-style: none; margin: 0; padding: 4px 0 0; display: grid; grid-template: auto auto auto / repeat(8, minmax(0, 1fr)); }
+.stepper li { position: relative; display: grid; grid-row: span 3; grid-template-rows: subgrid; align-content: start; justify-items: start; gap: 2px; padding: 30px 12px 0 0; min-width: 0; }
 .stepper li::before { content: ''; position: absolute; top: 10px; inset-inline: 0; height: 2px; background: var(--rule); }
 .stepper li.done::before { background: var(--thread); } .stepper li.part::before { background: linear-gradient(90deg, var(--thread) 50%, var(--rule) 50%); } .stepper li:last-child::before { inset-inline-end: calc(100% - 18px); }
 .stepper li::after { content: ''; position: absolute; top: 3px; inset-inline-start: 0; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--field); background: var(--sheet); box-sizing: border-box; }
@@ -86,9 +86,11 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; }
 .stepper li.failed::after { border-color: var(--bad); background: var(--bad); }
 .stepper .open { font-size: .9375rem; line-height: 1.25; min-height: 24px; align-self: start; }
 .step-n { font-size: 1.375rem; line-height: 1.2; font-weight: 600; }
-@container panel (max-width: 760px) {
-  .stepper { grid-template-columns: minmax(0, 1fr); }
-  .stepper li { grid-template: auto / minmax(0, 1fr) 3.5em 8.5em; align-items: baseline; justify-items: stretch; padding: 9px 0 9px 32px; }
+@container panel (max-width: 1000px) { .stepper .open { font-size: .8125rem; } .stepper li { padding-inline-end: 6px; } }
+@container panel (max-width: 800px) {
+  .stepper .open { font-size: .9375rem; }
+  .stepper { grid-template: none / minmax(0, 1fr); }
+  .stepper li { grid-row: auto; grid-template: auto / minmax(0, 1fr) 3.5em 8.5em; align-items: baseline; justify-items: stretch; padding: 9px 0 9px 32px; }
   .stepper .step-n { font-size: 1rem; text-align: end; padding-inline-end: 16px; }
   .stepper li::before { inset: 0 auto 0 7px; width: 2px; height: auto; } .stepper li:first-child::before { top: 18px; } .stepper li:last-child::before { inset-inline-end: auto; bottom: calc(100% - 18px); }
   .stepper li.part::before { background: linear-gradient(var(--thread) 50%, var(--rule) 50%); }

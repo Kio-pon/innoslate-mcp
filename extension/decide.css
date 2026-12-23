@@ -56,7 +56,7 @@
 .rk-cell.high { background: color-mix(in srgb, var(--bad) 21%, var(--sheet)); }
 @media (hover: hover) { .rk-cell:hover { border-color: var(--field); } }
 .rk-cell[aria-pressed=true] { border-color: var(--thread); box-shadow: 0 0 0 2px var(--thread); }
-.rk-nums { display: grid; font-variant-numeric: tabular-nums; }
+.rk-nums { hyphens: auto; display: grid; font-variant-numeric: tabular-nums; }
 .rk-more, .rk-word { font-size: .8125rem; font-weight: 400; white-space: nowrap; }
 .rk-side { display: grid; gap: 14px; }
 .rk-count { list-style: none; margin: 0; padding: 0; }
@@ -89,3 +89,4 @@
   .rk-matrix td:has(button) { height: 76px; }
   .rk-cell { padding: 3px; font-size: .8125rem; } .rk-more, .rk-word { font-size: .75rem; }
 }
+@container page (max-width: 340px) { .rk-cell { padding: 2px; } .rk-more, .rk-word { font-size: .625rem; } .rk-nums { font-size: .6875rem; } }
