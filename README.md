@@ -201,13 +201,29 @@ The page opens at `http://127.0.0.1:8790/` and only your own computer can reach 
 
 ## Browser extension (demo)
 
-The same page, opened from a "Write requirements" button inside Innoslate. It covers the project while you write, saves with the login you already have, and "Back to Innoslate" takes you to the saved document. There is no Python, no second login and no server.
+Two pages that open inside Innoslate, over the project you are in. They use the login you already have, so there is no Python, no second login and no server.
+
+**Write requirements** is the guided page above.
+
+**Project overview** covers a whole student project, from the first user need to validation:
+
+- One page for each stage: user needs, stakeholder requirements, system requirements, functions, parts, verification plan, tests and validation. Add, edit and link items there.
+- Story shows every need as one line and marks where it stops. Open a need to see it as a map.
+- The traceability matrix links two stages when you press a square.
+- Progress and measures, trade studies (Pugh matrix and weighted scores), risks and open questions.
+- Files to upload, tables for Excel, a report to print, and a list of every item of any class.
+
+Changes stay on your computer until you press "Preview and save". After a save, every item is read back from Innoslate and compared with what you wrote.
+
+Some things are left to Innoslate, and the pages open the right screen for them: deleting items, drawing diagrams, baselines, and Word or ReqIF reports.
 
 ```bash
 python extension/build.py   # writes extension/dist
 ```
 
-In Chrome, Edge or Brave open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick `extension/dist`. Reload any Innoslate tab that was already open. Use a blank test project the first time.
+In Chrome, Edge or Brave open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick `extension/dist`. After an update, press the reload arrow on the extension there, then reload any Innoslate tab that was already open. Use a blank test project the first time.
+
+The code is in `extension/overview/`: `chain.js` names the stages and links, `graph.js` works out what is covered, `draft.js` holds unsaved changes, `kit.js` has the shared form and save window, and `pages/` has one file for each page.
 
 ## Development
 

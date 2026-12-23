@@ -253,7 +253,7 @@ function changesList(app) {
   const row = (what, e, ...lines) => rows.push(el('li', {}, el('span', { className: 'num', textContent: what }), el('div', {}, el('p', { dir: 'auto', textContent: title(e) }), ...lines.filter(Boolean).map(l => el('p', { className: 'small quiet', dir: 'auto', textContent: l })))));
   const say = v => v == null || v === '' ? 'empty' : typeof v === 'object' ? `${v.value} ${String(v.units ?? '').toLowerCase()}` : String(v);
   const names = ids => ids.map(l => S.labelNames.get(l)).join(', ') || 'none';
-  for (const c of d.create) { const e = get(c.key); if (e) row('Add', e, textOf(e) !== e.name ? textOf(e) : '', ...Object.entries(c.attrs).map(([k, v]) => `${S.propertyName(k)}: ${say(v)}`)); }
+  for (const c of d.create) { const e = get(c.key); if (e) row('Add', e, textOf(e) !== e.name ? textOf(e) : '', ...Object.entries(c.attrs).map(([k, v]) => `${S.propertyName(k)}: ${S.propertyById(Number(k))?.type === 'FILE' ? 'attached' : say(v)}`)); }
   for (const u of d.update) {
     const o = old.get(u.id); if (!o) continue;
     row('Change', o, ...['number', 'name'].filter(k => k in u.set).map(k => `${k === 'name' ? 'Name' : 'Number'}: "${o[k]}" becomes "${u.set[k]}"`), 'html' in u.set ? `Text: "${textOf(o)}" becomes "${connector.plain(u.set.html)}"` : '', u.set.labelIds ? `Labels: ${names(o.labelIds)} becomes ${names(u.set.labelIds)}` : '', ...Object.entries(u.set.attrs ?? {}).map(([k, v]) => `${S.propertyName(k)}: "${say(o.attrs[k])}" becomes "${say(v)}"`));

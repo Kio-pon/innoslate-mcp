@@ -23,11 +23,15 @@ function path(app) {
 /* Failures first, then the gaps in the order of the path. One item is named once, however many stages it still lacks. */
 function nextSteps(app) {
   const { g } = app.ctx, out = [], seen = new Set(), steps = g.overall(), add = (e, step) => { if (!e || !seen.has(e.id)) { if (e) seen.add(e.id); out.push(step); } };
-  for (const e of steps.flatMap(s => s.failed)) add(e, { title: `${title(e)} failed`, note: connector.plain(String(g.attr(e, 'Actual Result') ?? '')), button: 'Open test', go: () => app.edit(e) });
+  const failed = steps.flatMap(s => s.failed), bad = failed[0];
+  for (const e of failed) seen.add(e.id);
+  if (bad) out.push(failed.length > 1 ? { title: `${count(failed.length, 'test')} failed`, note: failed.slice(0, 3).map(title).join(', '), button: 'Show failed tests', go: () => app.go(g.kind(bad), { filter: 'failed' }) }
+    : { title: `${title(bad)} failed`, note: connector.plain(String(g.attr(bad, 'Actual Result') ?? '')), button: 'Open test', go: () => app.edit(bad) });
   const loose = g.leaves(g.lists.requirements).filter(r => !g.family(r).some(x => g.comesFrom(x).length));
   if (loose.length) add(loose[0], { title: `Link ${title(loose[0])} to a user need`, note: loose.length > 1 ? `${fmtNum(loose.length)} requirements come from no user need.` : '', button: 'Open requirement', go: () => app.edit(loose[0]) });
   for (const s of steps) {
     const e = s.missing.find(x => !seen.has(x.id)), one = KINDS[s.kind].one;
+    for (const x of s.missing) if (x !== e) seen.add(x.id);   // an item that lacks this stage is not asked for a later one yet
     if (e) add(e, { title: `Add a ${one} for ${title(e)}`, note: s.missing.length > 1 ? `${fmtNum(s.missing.length)} ${KINDS[g.kind(e)].many} still have none.` : textOf(e) === e.name ? '' : textOf(e), button: `Add ${one}`, go: () => app.create(s.kind, [e]) });
   }
   return out;
