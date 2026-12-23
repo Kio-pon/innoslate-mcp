@@ -266,6 +266,9 @@ function into(app, kind, docs, links = []) {
   return (docs.find(d => near.includes(d)) ?? docs.findLast(d => seen.has(d)) ?? docs.at(-1))?.id ?? 'new';
 }
 
+/* What the wording rules found wrong in one text. A repeated text is a finding of its own, on Check the project. */
+const faults = row => row.filter(f => f.level === 'error' && !f.text.startsWith('duplicate'));
+
 const numberInside = (g, e) => e.number ? `${e.number}.${1 + Math.max(0, ...g.children(e).map(c => c.number.startsWith(e.number + '.') ? parseInt(c.number.slice(e.number.length + 1)) || 0 : 0))}` : '';
 
 /* Many items from pasted lines: one line each, or two columns from a spreadsheet. */
@@ -438,5 +441,5 @@ function download(name, body, type = 'text/csv') {
   el('a', { href: url, download: name.replace(/[\\/:*?"<>|]+/g, ' ') }).click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-window.Kit = { use: g => { graph = g; }, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, field, select, area, picker, dialog, form, several, numberInside, record, save, commentsBox, linkGroups, relId, byNumber, TONE };
+window.Kit = { use: g => { graph = g; }, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, field, select, area, picker, dialog, form, several, numberInside, faults, record, save, commentsBox, linkGroups, relId, byNumber, TONE };
 })();

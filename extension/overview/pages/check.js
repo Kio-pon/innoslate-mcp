@@ -1,1 +1,221 @@
-window.Views.check = host => host.append(window.Kit.pageHead('Check the project', ''));
+// Check the project: everything a reviewer would circle, worst first, each with the button that fixes it.
+(() => {
+const { $, el, plainBtn, count, fmtNum, renderPaged } = window.OverviewUI;
+const { CHAIN, KINDS, LINKS, METHODS, linkFor, rank } = window.Chain;
+const { title, short, nameOf, textOf, pageHead, mark, csv, download, form, relId, andList } = window.Kit;
+
+const said = (g, e, name) => connector.plain(String(g.attr(e, name) ?? '')).trim();
+const wordsOf = t => t.toLowerCase().replace(/\s+/g, ' ').trim();
+
+/* ---------- what a check has to say ---------- */
+/* The method is a type in Innoslate. Some teams write it in the text instead. */
+const methodOf = (g, e) => g.labels(e).filter(l => METHODS.includes(l)).join(', ') || /\bmethod\s*:\s*([a-z][a-z &]*)/i.exec(`${said(g, e, 'Rationale')}\n${textOf(e)}`)?.[1].trim() || '';
+/* What counts as a pass: the sentence that says so, or the whole text when it names a result that can be seen or measured. */
+function passOf(e) {
+  const t = textOf(e), told = t.split(/(?<=[.!?])\s+/).filter(s => /\b(pass(es|ed)?|accept\w*|criteri\w+|succe(ss|eds?)\w*)\b/i.test(s)).join(' ');
+  return told || (/\b(shall|must|should|at least|at most|within|(no )?(more|less|longer|fewer) than)\b|[≤≥<>±]|\d\s*%/i.test(t) ? t : '');
+}
+/* The same steps and limit as the risk matrix. */
+const CLOSED = ['Resolved', 'Declined', 'Duplicate'], step = v => v == null || v === '' || !Number.isFinite(Number(v)) ? null : Math.max(0, Math.min(4, Math.floor(v / 20)));
+function riskOf(g, e) { const p = step(g.attr(e, 'Probability')), c = step(g.attr(e, 'Consequence')), rated = p != null && c != null; return { open: !CLOSED.includes(g.attr(e, 'Status')), rated, level: rated ? p + c >= 6 ? 'High' : p + c >= 3 ? 'Medium' : 'Low' : '' }; }
+
+/* ---------- names nobody chose ---------- */
+const THING = 'action|asset|artifact|requirement|statement|function|part|step|item|entity|element|component|connection|conduit|link|input/output|i/o|risk|issue|decision|document|diagram|test|test case|scenario|use case|measure|check';
+const LEFTOVER = new RegExp(`^((new|untitled|unnamed) (${THING})|(${THING})[ _-]?\\d+|untitled|unnamed|copy of .+|test(ing)?|todo|tbd|asdf\\w*|xxx+|lorem ipsum.*|action|asset|artifact|requirement|statement|item|entity|i/o|input/output|performing asset)[ _(#-]*\\d*\\)?$`, 'i');
+const UNDECIDED = /\b(tbd|tbc|to be (decided|determined|confirmed|defined|specified))\b/i;
+
+/* The wording of a text never changes, so it is checked once while the page is open. */
+const wording = new Map();
+const worded = g => ['requirements', 'system'].flatMap(k => g.lists[k]);
+async function learn(g) {
+  const fresh = [...new Set(worded(g).map(textOf))].filter(t => t && !wording.has(t));
+  if (!fresh.length) return false;
+  const { rows } = await connector.check({ rows: fresh.map(text => ({ text, rationale: '1', need: '1' })) });
+  fresh.forEach((t, i) => wording.set(t, window.Kit.faults(rows[i]).map(f => f.text)));
+  return true;
+}
+
+/* ---------- the form, opened at the field that has to change ---------- */
+function editAt(app, e, where, value) {
+  const d = form(app, { kind: app.ctx.g.kind(e), item: e }), box = where === 'links' ? d.querySelector('.links [role=combobox]') : [...d.querySelectorAll('label')].find(l => l.textContent === where)?.control;
+  if (!box) return;
+  const more = box.closest('details'); if (more) more.open = true;
+  if (value) { box.value = value; box.dispatchEvent(new Event('input', { bubbles: true })); }
+  box.focus(); box.select?.(); box.scrollIntoView({ block: 'center' });
+}
+const nextFree = (app, e) => app.numberIn(app.ctx.g.kind(e), app.ctx.g.docOf(e)?.id);
+const edit = where => (app, e) => editAt(app, e, where), number = (app, e) => editAt(app, e, 'Number', nextFree(app, e)), add = kind => (app, e) => app.create(kind, [e]);
+/* A need stands on a note. With no notes yet, the first one is written here and linked straight away. */
+const source = (app, e) => app.ctx.g.lists.notes.length ? editAt(app, e, 'links') : form(app, { kind: 'notes', links: [{ rel: app.ctx.S.back(relId(app.ctx.S, 'traced from')), to: e.id }] });
+
+/* ---------- what is looked for ----------
+   id, how serious (1 to 3), title for n of them, why it matters, the button, what it does, and find: g => items, or [item, note, own button] */
+const have = (n, one, many, rest) => `${count(n, one + ' has', many + ' have')} ${rest}`;
+const missing = (kind, next, by) => g => next.some(k => g.lists[k].length) ? g.coverage(kind, by).missing : [];   // only once the next stage has been started
+const FINDINGS = [
+  ['failed', 1, n => `${count(n, 'test')} failed`, 'Reviewers ask about these first. Fix the cause, run the test again and record the new result.', 'Record result', (app, e) => app.record(e),
+    g => [...g.lists.tests, ...g.lists.validation].filter(e => g.status(e) === 'Failed').map(e => [e, said(g, e, 'Actual Result')])],
+  ['risk', 1, n => `${count(n, 'high risk has', 'high risks have')} nothing reducing ${n === 1 ? 'it' : 'them'}`, 'Link each one to the requirement, function or part that makes it less likely or less harmful.', 'Open risk', (app, e) => app.edit(e),
+    (g, S) => { const less = [relId(S, 'mitigated by'), relId(S, 'resolved by')]; return g.lists.risks.filter(e => { const r = riskOf(g, e); return r.open && r.level === 'High' && !e.rels.some(l => less.includes(l.relationId)); }); }],
+  ['twice', 1, n => `${count(n, 'item has', 'items have')} a number that is already taken`, 'When two items share a number, nobody can tell which one you mean.', 'Change number', number, g => numbers(g).twice],
+  ['empty', 1, n => have(n, 'requirement', 'requirements', 'no text'), 'A name alone gives nobody anything to build or test.', 'Write text', (app, e) => app.edit(e),
+    g => worded(g).filter(e => e.name.trim() && !textOf(e) && !g.children(e).length)],
+  ['source', 1, n => have(n, 'user need', 'user needs', 'no source'), 'Link each need to what somebody said or what you saw, so a reviewer can follow it back.', 'Link a source', source,
+    g => g.leaves(g.lists.needs).filter(e => !g.grounded(e))],
+  ['origin', 1, n => n === 1 ? '1 requirement does not say where it comes from' : `${fmtNum(n)} requirements do not say where they come from`, 'Link each one to the user need or the requirement it answers. If there is none, ask yourselves why you need it.', 'Link it', edit('links'),
+    g => g.leaves(worded(g)).filter(e => g.alone(e))],
+  ['check', 1, n => have(n, 'requirement', 'requirements', 'no check'), 'Without a check you cannot show that the requirement was met.', 'Add check', add('checks'),
+    g => ['requirements', 'system'].flatMap(k => g.coverage(k, g.CHECKED).missing)],
+
+  ['need', 2, n => have(n, 'user need', 'user needs', 'no requirement'), 'Nothing in the design answers these yet.', 'Add requirement', add('requirements'), missing('needs', ['requirements'], ['requirements'])],
+  ['target', 2, n => have(n, 'stakeholder requirement', 'stakeholder requirements', 'no system requirement'), 'Engineers need a target they can design to and measure.', 'Add system requirement', add('system'), missing('requirements', ['system'], ['system'])],
+  ['doer', 2, n => have(n, 'system requirement', 'system requirements', 'no function or part'), 'Nothing in the design does this yet.', 'Add function', add('functions'), missing('system', ['functions', 'parts'], ['functions', 'parts'])],
+  ['part', 2, n => have(n, 'function', 'functions', 'no part'), 'Say which part does the job.', 'Add part', add('parts'), missing('functions', ['parts'], ['parts'])],
+  ['test', 2, n => have(n, 'check', 'checks', 'no test'), 'The plan is there, but no test follows it.', 'Add test', add('tests'), missing('checks', ['tests'], ['tests'])],
+  ['how', 2, n => `${count(n, 'check does', 'checks do')} not say how to check or what counts as a pass`, 'Two people should run the same check and agree on the result.', 'Edit check', (app, e) => methodOf(app.ctx.g, e) ? app.edit(e) : editAt(app, e, KINDS.checks.labelTitle),
+    g => g.leaves(g.lists.checks).map(e => [e, [methodOf(g, e) ? '' : 'No method.', passOf(e) ? '' : 'Does not say what counts as a pass.'].filter(Boolean).join(' ')]).filter(x => x[1])],
+  ['expected', 2, n => have(n, 'test', 'tests', 'no expected result'), 'Write it before you run the test, so you know what a pass looks like.', 'Add expected result', edit('Expected result'),
+    g => [...g.lists.tests, ...g.lists.validation].filter(e => !said(g, e, 'Expected Result'))],
+  ['bare', 2, n => have(n, 'test', 'tests', 'a result but no record of what happened'), 'Write down what you saw or measured.', 'Record result', (app, e) => app.record(e),
+    g => [...g.lists.tests, ...g.lists.validation].filter(e => ['Passed', 'Failed'].includes(g.status(e)) && !said(g, e, 'Actual Result'))],
+  ['idle', 2, n => `${count(n, 'check or test is', 'checks and tests are')} not linked to a requirement or need`, 'Nobody can tell what these prove.', 'Link it', edit('links'),
+    g => ['checks', 'tests', 'validation'].flatMap(k => g.leaves(g.lists[k]).filter(e => g.alone(e)))],
+  ['backwards', 2, n => `${count(n, 'link points', 'links point')} the wrong way`, 'Innoslate reads a link in one direction, so its own reports get these wrong.', 'Turn it round', null, backwards],
+  ['decision', 2, n => have(n, 'trade study', 'trade studies', 'no decision'), 'Write down which option you picked and why.', 'Add decision', add('decisions'),
+    g => g.lists.studies.filter(e => !decisionsOf(g, e).length)],
+  ['unrated', 2, n => have(n, 'risk', 'risks', 'no rating'), 'Set how likely it is and how hard it would hit.', 'Set rating', edit('Probability (%)'),
+    g => g.lists.risks.filter(e => { const r = riskOf(g, e); return r.open && !r.rated; })],
+  ['tbd', 2, n => `${count(n, 'item still says', 'items still say')} TBD or "to be decided"`, 'Add an open question for each one, so somebody goes and finds the answer.', 'Add question', add('issues'),
+    g => g.shown.filter(e => !['issues', 'files', 'documents'].includes(g.kind(e)) && UNDECIDED.test(`${e.name}\n${textOf(e)}`) && !e.rels.some(r => g.kind(g.byId.get(r.targetId) ?? {}) === 'issues'))
+      .map(e => [e, around(UNDECIDED.test(textOf(e)) ? textOf(e) : ''), linkFor('issues', g.kind(e)) ? null : ['Edit', (app, x) => app.edit(x)]])],
+  ['wording', 2, n => have(n, 'requirement', 'requirements', 'a wording problem'), 'If a requirement is vague or asks for two things, nobody can test it.', 'Fix wording', (app, e) => app.edit(e),
+    g => worded(g).filter(e => wording.get(textOf(e))?.length).map(e => [e, wording.get(textOf(e)).map(t => t[0].toUpperCase() + t.slice(1) + '.').join(' ')])],
+  ['leftover', 2, n => `${count(n, 'item was', 'items were')} never given a real name`, 'Names like "New Action" or "Test 1" tell the reader nothing.', 'Rename', (app, e) => editAt(app, e, KINDS[app.ctx.g.kind(e)].nameExample ? 'Name' : 'Short name'),
+    g => g.shown.filter(e => LEFTOVER.test(e.name.trim())).map(e => [e, textOf(e) === e.name ? '' : textOf(e)])],
+
+  ['nameless', 3, n => have(n, 'item', 'items', 'no name'), 'Diagrams and tables show these as blanks.', 'Add name', (app, e) => editAt(app, e, KINDS[app.ctx.g.kind(e)].nameExample ? 'Name' : 'Short name'),
+    g => g.shown.filter(e => !e.name.trim() && (KINDS[g.kind(e)].nameExample && !['connections', 'flows'].includes(g.kind(e)) || !nameOf(e)))],
+  ['number', 3, n => have(n, 'item', 'items', 'no number'), 'Reviewers point at items by number, and so do your tables.', 'Add number', number,
+    g => CHAIN.flatMap(k => g.lists[k].filter(e => !e.number.trim()))],
+  ['loose', 3, n => `${count(n, 'item is', 'items are')} not linked to anything`, 'Link each one to the item it belongs with. If you no longer need it, delete it in Innoslate.', 'Link it', edit('links'),
+    g => ['functions', 'parts', 'connections', 'flows', 'scenarios', 'risks', 'issues', 'studies', 'decisions', 'measures', 'files'].flatMap(k => g.lists[k].filter(e => e.rels.every(r => { const t = g.byId.get(r.targetId); return !t || g.kind(t) === 'documents'; })))],
+  ['untold', 3, n => `${count(n, 'scenario does', 'scenarios do')} not say what happens`, 'Write what happens step by step, and who is there.', 'Write it', (app, e) => editAt(app, e, KINDS.scenarios.ask),
+    g => g.lists.scenarios.filter(e => !textOf(e) && !g.children(e).length && !g.parents(e).length)],
+  ['reason', 3, n => have(n, 'decision', 'decisions', 'no reason'), 'A reviewer will ask why you picked it.', 'Add reason', edit('Why did you pick this?'),
+    g => g.lists.decisions.filter(e => !said(g, e, 'Justification') && !textOf(e))],
+  ['copy', 3, n => `${count(n, 'item repeats', 'items repeat')} another one word for word`, 'Keep one and link to it. Two copies soon say different things.', 'Open', (app, e) => app.edit(e), copies],
+  ['shared', 3, n => `${count(n, 'number is', 'numbers are')} used in more than one place`, 'Innoslate allows this. In a report, say which document you mean, or renumber one of them.', 'Change number', number, g => numbers(g).shared],
+].map(([id, tier, name, why, button, fix, look]) => ({ id, tier, name, why, button, fix, look }));
+
+function around(t) {
+  const m = UNDECIDED.exec(t); if (!m) return '';
+  const from = Math.max(0, m.index - 60), to = m.index + m[0].length + 60;
+  return `${from ? '...' : ''}${t.slice(from, to).replace(/\s+/g, ' ')}${to < t.length ? '...' : ''}`;
+}
+const decisionsOf = (g, study) => g.lists.decisions.filter(d => [[d, study], [study, d]].some(([a, b]) => a.rels.some(r => r.targetId === b.id)));
+
+/* The same number twice in one document, or in one breakdown for items that sit in no document. Two documents that use the same numbers are the softer kind. The first line of a document often carries the document's own number, which is fine. */
+function numbers(g) {
+  const top = (e, seen = new Set()) => { const p = g.parents(e)[0]; return !p || seen.has(p) ? e : (seen.add(p), top(p, seen)); };
+  const home = e => { const k = g.kind(e); return k === 'documents' ? e : g.docOf(e) ?? (g.parents(e).length ? top(e) : k); }, by = new Map(), twice = [], shared = [];
+  for (const e of g.shown) { const n = e.number.trim().toLowerCase(); if (n && g.docOf(e)?.number !== e.number) by.set(n, [...by.get(n) ?? [], e]); }
+  for (const list of by.values()) {
+    if (list.length < 2) continue;
+    const homes = Map.groupBy(list, home);
+    for (const [, [first, ...rest]] of homes) for (const e of rest) twice.push([e, `Also the number of ${nameOf(first) || 'an item with no name'}`]);
+    if (homes.size > 1) { const at = [...homes.keys()].filter(h => typeof h !== 'string').map(title); shared.push([list[0], `In ${andList([...at, ...(at.length < homes.size ? ['outside any document'] : [])])}`]); }
+  }
+  return { twice, shared };
+}
+/* Requirements, checks and needs are compared by text, everything else by name. Connections and flows may well share a name. */
+function copies(g) {
+  const seen = new Map(), out = [];
+  const look = (key, e, what) => { const first = seen.get(key); if (first) out.push([e, first.number ? `Same ${what} as ${first.number === e.number ? 'the other ' : ''}${first.number}${g.docOf(first) && g.docOf(first) !== g.docOf(e) ? ` in ${title(g.docOf(first))}` : ''}` : `Another ${KINDS[g.kind(first)].one} has the same ${what}`]); else seen.set(key, e); };
+  for (const k of ['needs', 'requirements', 'system', 'checks']) for (const e of g.lists[k]) { const t = wordsOf(textOf(e)); if (t.split(' ').length > 3) look('text ' + t, e, 'text'); }
+  for (const k of ['functions', 'parts', 'tests', 'validation', 'risks', 'studies', 'decisions', 'measures']) for (const e of g.lists[k]) { const n = wordsOf(e.name); if (n && !LEFTOVER.test(n)) look(`${k} ${n}`, e, 'name'); }
+  return out;
+}
+/* A requirement that "verifies" its own check. "Traced" links are left alone, because courses use them in both directions. */
+function backwards(g, S) {
+  const out = [];
+  for (const [from, to, name] of LINKS) {
+    if (name === 'traced from' || rank(from) < 0 || rank(to) < 0 || from === to) continue;
+    const right = relId(S, name), wrong = S.back(right);
+    if (wrong == null) continue;
+    for (const e of g.lists[from]) for (const r of e.rels) {
+      const t = g.byId.get(r.targetId);
+      if (r.relationId !== wrong || !t || g.kind(t) !== to || e.rels.some(x => x.relationId === right && x.targetId === t.id)) continue;
+      out.push([e, `Now it says: ${short(t)} ${name} ${short(e)}`, ['Turn it round', app => { window.Draft.batch(() => { window.Draft.unlink(e.id, wrong, t.id, right); window.Draft.link(e.id, right, t.id, wrong); }); app.refresh(); app.announce(`Now ${short(e)} ${name} ${short(t)}.`); }]]);
+    }
+  }
+  return out;
+}
+
+/* Everything found, worst first: [{ id, tier, name, why, button, fix, list: [[item, note, own button]] }]. Worked out once for each state of the project. */
+const cache = new WeakMap();
+function find(app) {
+  const { g, S } = app.ctx, was = cache.get(g);
+  if (was?.wording === wording.size) return was.all;
+  const all = FINDINGS.map(f => ({ ...f, list: was && f.id !== 'wording' ? was.all.find(x => x.id === f.id).list : f.look(g, S).map(x => Array.isArray(x) ? x : [x, '']) }));
+  cache.set(g, { wording: wording.size, all });
+  return all;
+}
+
+/* ---------- findings the student wants to leave as they are, kept on this computer for each project ---------- */
+const kept = app => 'project-left:' + app.ctx.home, keyOf = (f, e) => `${f.id}:${e.id}`;
+function leftAlone(app) { try { const l = JSON.parse(localStorage.getItem(kept(app))); return new Set(Array.isArray(l) ? l : []); } catch { return new Set(); } }
+function leave(app, keys) { try { keys.size ? localStorage.setItem(kept(app), JSON.stringify([...keys])) : localStorage.removeItem(kept(app)); } catch { /* private window: nothing is kept */ } }
+
+/* ---------- the page ---------- */
+const land = id => { $('ck-' + id)?.scrollIntoView({ block: 'start' }); $(`ck-${id}-h`)?.focus({ preventScroll: true }); };
+const TIERS = [[1, 'Fix these first'], [2, 'Then fix these'], [3, 'Worth a look']], FEW = 3;
+
+function item(app, f, [e, note, own], redraw) {
+  const [button, fix] = own ?? [f.button, f.fix], id = `${f.id}-${e.id}`;
+  const skip = window.Draft.isNew(e.id) ? null : plainBtn('Leave it', () => { const l = leftAlone(app); l.add(keyOf(f, e)); leave(app, l); redraw(f.id); app.announce('Left as it is.'); }, `Leave ${title(e)} as it is`);
+  if (skip) skip.title = 'Stop showing this here';
+  return el('li', { className: 'ck-item' }, el('div', {}, el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), note ? el('p', { className: 'small quiet clamp', dir: 'auto', textContent: note, title: note }) : null, mark(e)),
+    el('div', { className: 'ck-acts' }, el('button', { type: 'button', id: 'fix-' + id, textContent: button, onclick: () => { app.state.check.last = f.id; fix(app, e); }, attrs: { 'aria-label': `${button}: ${title(e)}` } }),
+      skip));
+}
+function panel(app, f, st, redraw) {
+  const open = st.open.has(f.id), all = f.list, only = st.only?.id === f.id ? all.filter(([e]) => st.only.ids.has(e.id)) : null, items = only ?? all, list = el('ul', { className: 'ck-items' }), n = items.length, draw = x => item(app, f, x, redraw);
+  if (open) renderPaged(list, items, el('li', { className: 'quiet', textContent: 'These are all fixed.' }), draw, { pageSize: 60, onAnnounce: app.announce }); else list.append(...items.slice(0, FEW).map(draw));
+  const wide = !open || (only && n < all.length), say = wide ? `Show all ${fmtNum(all.length)}` : 'Show fewer';
+  const more = all.length > FEW ? plainBtn(say, () => { wide ? st.open.add(f.id) : st.open.delete(f.id); st.only = null; redraw(f.id); land(f.id); }, `${say}: ${f.name(all.length)}`) : null;
+  if (more) more.id = 'more-' + f.id;
+  return el('section', { className: 'panel ck' + (open ? ' all' : ''), id: 'ck-' + f.id, attrs: { 'aria-labelledby': `ck-${f.id}-h` } }, el('div', {}, el('h3', { id: `ck-${f.id}-h`, tabIndex: -1, className: f.id === 'failed' ? 'bad' : f.tier === 1 ? 'warn' : '', textContent: f.name(n) }), el('p', { className: 'quiet ck-why', textContent: f.why })), list, more);
+}
+
+window.Views.check = (host, app, params) => {
+  const { g } = app.ctx, st = app.state.check ??= {}, box = el('div', { className: 'ck-page' });
+  if (!g.shown.length) return host.append(pageHead('Check the project', 'Finds what a reviewer would circle, before they do.'), el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { textContent: 'Nothing to check yet' }), el('p', { textContent: 'Add your first user need. This page checks every item from then on.' }), el('button', { type: 'button', className: 'main', textContent: 'Add first user need', onclick: () => app.create('needs') }))));
+  st.open ??= new Set(); if (params.filter) st.open.add(params.filter);
+  if (st.only?.id !== params.filter) st.only = null;   // the hand-in page can ask for some items of one finding
+  let groups = [];
+  const save = el('button', { type: 'button', id: 'ck-csv', textContent: 'Download list (CSV)', onclick: () => download('Things to fix.csv', csv([['How serious', 'Problem', 'Number', 'Name or text', 'Type', 'Document', 'Note'], ...groups.flatMap(f => f.list.map(([e, note]) => [TIERS[f.tier - 1][1], f.name(1).replace(/^1 /, ''), e.number, nameOf(e), KINDS[g.kind(e)].one, g.docOf(e) ? title(g.docOf(e)) : '', note]))])) });
+  function draw() {
+    const left = leftAlone(app), found = find(app);
+    groups = found.map(f => ({ ...f, list: f.list.filter(([e]) => !left.has(keyOf(f, e))) }));
+    const some = groups.filter(f => f.list.length), clean = groups.filter(f => !f.list.length), size = l => l.reduce((n, f) => n + f.list.length, 0), hidden = size(found) - size(groups), at = box.contains(document.activeElement) ? document.activeElement.id : '';
+    save.hidden = !some.length;
+    const redraw = id => { const y = scrollY; draw(); scrollTo(0, y); if (!box.contains(document.activeElement)) $(`ck-${id}-h`)?.focus({ preventScroll: true }); };
+    box.replaceChildren(...TIERS.flatMap(([tier, name]) => { const l = some.filter(f => f.tier === tier); return l.length ? [el('section', { className: 'ck-tier' }, el('h2', { textContent: name }), el('div', { className: 'ck-grid' }, ...l.map(f => panel(app, f, st, redraw))))] : []; }),
+      ...(some.length ? [] : [el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { className: 'good', textContent: 'No problems found' }), el('p', { textContent: `All ${FINDINGS.length} checks came back clean. This page cannot tell if an idea is good, so ask someone outside your team to read it too.` })))]),
+      ...(some.length && clean.length ? [el('details', { className: 'ck-clean' }, el('summary', { textContent: `${count(clean.length, 'other check')} found nothing` }), el('ul', {}, ...clean.map(f => el('li', { className: 'quiet', textContent: f.name(0) }))))] : []),
+      ...(hidden ? [el('p', { className: 'quiet' }, `You left ${count(hidden, 'finding')} as ${hidden === 1 ? 'it is' : 'they are'}. `, plainBtn('Show again', () => { leave(app, new Set()); redraw(some[0]?.id); app.announce('Showing everything again.'); }))] : []));
+    if (at) $(at)?.focus({ preventScroll: true });
+  }
+  host.append(pageHead('Check the project', 'What a reviewer would circle, most serious first. Fix it here, then save.', save), box);
+  draw();
+  learn(g).then(more => {
+    if (!box.isConnected) return;
+    if (more) draw();
+    const id = params.landed ? '' : params.filter; params.landed = true;
+    if (id) land(id);
+    else if (st.last && document.activeElement === document.body) $(`ck-${st.last}-h`)?.focus({ preventScroll: true });   // what was fixed left the list, and its button with it
+    st.last = '';
+  });
+};
+window.Kit.review = { find, methodOf, passOf, riskOf, decisionsOf, said };
+})();

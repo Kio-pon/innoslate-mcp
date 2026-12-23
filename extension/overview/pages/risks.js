@@ -56,7 +56,7 @@ function matrix(st, live, onPick) {
 }
 
 function riskRow(app, r) {
-  const { g } = app.ctx, { e } = r, after = words(g.attr(e, 'Consequence Description')), less = linked(app, e, 'mitigated by');
+  const { g } = app.ctx, { e } = r, after = words(g.attr(e, 'Consequence Description')), less = [...linked(app, e, 'mitigated by'), ...linked(app, e, 'resolved by')];
   return row({ id: e.id, text: textOf(e) === nameOf(e) ? '' : textOf(e),
     name: [openBtn(app, e), !r.open ? said('quiet', r.status) : r.rated ? said(LEVEL[r.level][1], LEVEL[r.level][0] + ' risk') : said('warn', 'Unrated'), mark(e)],
     acts: [editBtn(app, e, r.open && !r.rated ? 'Set rating' : 'Edit')],

@@ -92,7 +92,7 @@ function stage(kind) {
     body.append(el('div', { className: 'cov-controls' }, tabs, el('div', { className: 'controls-end' }, doc, all.length > 8 ? search : null)), list);
     draw();
     if (K.wording) connector.check({ rows: all.map(e => ({ text: textOf(e), rationale: '1', need: '1' })) }).then(({ rows }) => {
-      wording = new Map(all.map((e, i) => [e.id, rows[i].filter(f => f.level === 'error')]));
+      wording = new Map(all.map((e, i) => [e.id, window.Kit.faults(rows[i])]));
       const bad = e => wording.get(e.id)?.length;
       if (all.some(bad)) { filters.push(['wording', 'Wording issues', bad]); if (later) st.filter = 'wording'; draw(); }
     });

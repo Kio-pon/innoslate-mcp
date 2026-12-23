@@ -59,7 +59,7 @@ function measures(host, app) {
   });
   const worded = {};
   for (const { kind, list, K, out } of spots) if (list.length) connector.check({ rows: list.map(e => ({ text: textOf(e), rationale: '1', need: '1' })) }).then(({ rows: found }) => {
-    const bad = found.filter(r => r.some(f => f.level === 'error')).length; worded[kind] = [list.length - bad, list.length];
+    const bad = found.filter(r => window.Kit.faults(r).length).length; worded[kind] = [list.length - bad, list.length];
     out.append(el('p', {}, el('b', { className: 'tabular', textContent: `${fmtNum(list.length - bad)} of ${count(list.length, K.one, K.many)}` }), ' pass wording rules'), bar(list.length - bad, list.length), ...(bad ? [el('div', { className: 'row-actions' }, plainBtn(`Show ${fmtNum(bad)} to fix`, () => app.go(kind, { filter: 'wording' }), `Show ${bad} ${K.many} with wording issues`))] : []));
   });
   const kinds = new Map(); for (const e of g.lists.system) for (const l of g.labels(e)) if (/requirement$/i.test(l)) kinds.set(l, (kinds.get(l) ?? 0) + 1);

@@ -73,7 +73,7 @@ function overview(host, app) {
 
   const worded = ['requirements', 'system'].flatMap(k => g.lists[k]);
   if (steps.length < MOST && worded.length) connector.check({ rows: worded.map(e => ({ text: textOf(e), rationale: '1', need: '1' })) }).then(({ rows }) => {
-    const bad = worded.filter((_, i) => rows[i].some(f => f.level === 'error')); if (!bad.length) return;
+    const bad = worded.filter((_, i) => window.Kit.faults(rows[i]).length); if (!bad.length) return;
     steps.push({ title: `Fix wording for ${count(bad.length, 'requirement')}`, note: bad.slice(0, 3).map(short).join(', ') + (bad.length > 3 ? ` and ${fmtNum(bad.length - 3)} more` : ''), button: 'View items', go: () => app.go(g.kind(bad[0]), { filter: 'wording' }) }); draw();
   });
 }
