@@ -369,7 +369,7 @@ async def test_overview_counts_missing_and_navigation(fake, innoslate):
 
     # Opening a document goes to that document in Innoslate
     await ov_frame.locator("[data-page=documents]").click()
-    await ov_frame.get_by_role("button", name="Open SR.1 ").and_(ov_frame.locator(".plain")).first.click()
+    await ov_frame.get_by_role("button", name="Open SR.1 ").and_(ov_frame.locator(".icon-btn")).first.click()
     await innoslate.wait_for_url("**/documents/1002")
     assert not fake.store.posts, "overview must be strictly read-only"
     assert not innoslate.errors

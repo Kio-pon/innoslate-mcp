@@ -53,7 +53,7 @@ async def test_steps_follow_the_diagram_in_innoslate(pages):  # noqa: F811
 
 async def test_look_at_one_part_of_the_project(pages):  # noqa: F811
     page, f, js = await pages(imported, "needs")
-    rows, count = f.locator("#view .it:not(.brief)[data-id]"), lambda n: f.locator(f"[data-page={n}] .n")  # noqa: E731
+    rows, count = f.locator("#view :is(.it:not(.brief), .tr)[data-id]"), lambda n: f.locator(f"[data-page={n}] .n")  # noqa: E731
     await expect(rows).to_have_count(5)
     await f.get_by_label("Show").select_option(label="UN.2 Needs of the night shift")
     await expect(rows).to_have_count(1)
@@ -66,7 +66,7 @@ async def test_look_at_one_part_of_the_project(pages):  # noqa: F811
     await f.locator("#add").click()
     await f.locator("dialog.sheet[open]").get_by_label("Name").first.fill("Dimmer")
     await f.locator("dialog.sheet[open]").get_by_role("button", name="Add part", exact=True).click()
-    await expect(f.locator("#view .it:not(.brief)[data-id]")).to_have_count(1)
+    await expect(f.locator("#view [data-id]")).to_have_count(1)
 
     await f.get_by_label("Show").select_option(label="Items linked to none of these")
     await expect(f.locator(f"#view [data-id='{page.ids['loose']}']")).to_be_visible()

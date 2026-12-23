@@ -17,9 +17,9 @@ const STORY = {
 };
 
 function path(app) {
-  return el('ol', { className: 'path' }, ...CHAIN.map(k => el('li', {}, el('h3', {}, el('button', { type: 'button', className: 'open', textContent: KINDS[k].title, onclick: () => app.go(k) })), el('p', { className: 'quiet', textContent: STORY[k][0] }), el('p', { textContent: STORY[k][1] }))));
+  return el('ol', { className: 'path' }, ...CHAIN.map(k => el('li', {}, el('h3', { className: 'panel-head' }, window.Kit.icon(k), el('button', { type: 'button', className: 'open', textContent: KINDS[k].title, onclick: () => app.go(k) })), el('p', { className: 'quiet', textContent: STORY[k][0] }), el('p', { textContent: STORY[k][1] }))));
 }
-const know = () => el('section', { className: 'panel' }, el('h2', { textContent: 'How this tool works' }), el('dl', { className: 'know' }, ...[
+const know = () => el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('info'), 'How this tool works'), el('dl', { className: 'know' }, ...[
   ['Changes stay in a local draft', 'New items and edits stay on your computer until you choose "Preview and save". You see every change first, and after saving, each item is read back from Innoslate to make sure it matched.'],
   ['Every item links to the stage before it', 'Requirements link to user needs, functions cover requirements, and tests prove checks. Each page flags missing links, and Story shows the full line.'],
   ['Verification vs. validation', 'Verification tests if the system meets its requirements. Validation asks real users if it actually solved their problem.'],

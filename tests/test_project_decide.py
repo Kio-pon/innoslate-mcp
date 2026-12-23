@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import samples
 from playwright.async_api import expect
@@ -83,7 +84,7 @@ async def test_new_study_and_decision_reach_innoslate(pages):  # noqa: F811
     await f.locator("#ts-keep").click()
     row = f.locator("[aria-labelledby=ts-h] article", has_text="Which <sensor> should we buy")
     await expect(row).to_contain_text("Vibration & sound leads with a weighted net of +1.")
-    await expect(row).to_contain_text("No decision linked yet")
+    await expect(row).to_contain_text("No decision yet")
     await row.get_by_role("button", name="Add decision for").click()
     sheet = f.locator("dialog.sheet")
     await expect(sheet.get_by_label("What was decided?")).to_have_value("We chose Vibration & sound.")
@@ -142,7 +143,7 @@ async def test_edit_a_study_and_leave_a_foreign_one_alone(pages):  # noqa: F811
     await expect(f.locator(".ts-result")).to_have_text("Vibration sensor leads with 4.67 out of 5.")
 
     # unfinished work waits on the list, even after the page was closed
-    await f.get_by_role("button", name="Back to trade studies").click()
+    await f.locator("#view").get_by_role("button", name="Trade studies", exact=True).click()
     await expect(ours).to_contain_text("not in your draft yet")
     await page.reload()
     page, f, js = await pages.again("studies")
@@ -205,7 +206,7 @@ async def test_risk_matrix(pages):  # noqa: F811
     numbers = "[...document.querySelectorAll('[aria-labelledby=rk-h] .row .num')].map(n => n.textContent)"
     assert await js.evaluate(numbers) == ["R.3", "R.4", "R.5", "R.2", "R.1", "R.6", "R.7", "R.8"]
     rows = f.locator("[aria-labelledby=rk-h] article")
-    await expect(rows.nth(0)).to_contain_text("This high risk has nothing reducing it yet")
+    await expect(rows.nth(0)).to_contain_text("Nothing reduces this high risk yet")
     await expect(rows.nth(1)).to_contain_text("Reduced by F.1 Detect a machine stop")
     await expect(rows.nth(5)).to_contain_text("Unrated")
     assert "Nothing reduces" not in await rows.nth(6).inner_text()
@@ -234,7 +235,7 @@ async def test_risk_matrix(pages):  # noqa: F811
     await f.locator("dialog[open]").get_by_label("Impact (%)").fill("20")
     await f.locator("dialog[open]").get_by_role("button", name="Save to draft").click()
     await expect(f.locator("#rk-0-1")).to_contain_text("R.1")
-    assert await js.evaluate("document.activeElement.textContent") == "Edit"
+    assert await js.evaluate("document.activeElement.dataset.tip") == "Edit"
     assert await js.evaluate("[...document.querySelectorAll('[aria-labelledby=iss-h] .row .num')].map(n => n.textContent)") == ["ISS.3", "ISS.2", "ISS.1"]
     await expect(f.locator("[aria-labelledby=iss-h]")).to_contain_text("About SR.1.1 Alert within 5 seconds")
 
@@ -276,9 +277,61 @@ async def test_an_empty_project_says_what_to_do(pages):  # noqa: F811
     await expect(f.locator("#view")).to_contain_text("No trade studies yet")
     await f.get_by_role("button", name="Add trade study").click()
     await f.locator("#ts-q").fill("Which one?")
-    await f.get_by_role("button", name="Back to trade studies").click()
+    await f.locator("#view").get_by_role("button", name="Trade studies", exact=True).click()
     await expect(f.locator("#view")).to_contain_text("Draft not added yet: Which one?")
     await f.get_by_role("button", name="Drop changes").click()
     await f.get_by_role("button", name="Drop changes").click()
     assert await js.evaluate("Object.keys(localStorage).filter(k => k.startsWith('project-studies'))") == []
     assert "Not added yet" not in await f.locator("#view").inner_text()
+
+
+PROSE = """<p>Weighted method. Criteria (weight): cost (0.3); size, with the case (0.2); accuracy (0.5). Totals: A Camera 3.10; B Vibration sensor 4.40.</p>"""
+
+
+async def test_a_study_written_in_innoslate_is_read_and_scored_here(pages):  # noqa: F811
+    def seed(store):
+        ids = samples.chain(store)
+        ids["prose"] = store.add("Artifact", "TS.8", "Trade study: sensor", labels=["Trade Study"])
+        store.E[ids["prose"]]["description"] = PROSE
+        ids["grid"] = store.add("Artifact", "TS.9", "Trade study: horn", labels=["Trade Study"])
+        store.E[ids["grid"]]["description"] = ("<p>Which horn?</p><table><tr><th>Criteria</th><th>Weight</th><th>Loud</th><th>Small</th></tr><tr><td>Price</td><td>2</td><td>S</td><td>+</td></tr>"
+                                               "<tr><td>Range</td><td>3</td><td>S</td><td>-</td></tr><tr><td>Total</td><td></td><td>0</td><td>-1</td></tr></table>")
+        return ids
+    page, f, js = await pages(seed, "studies")
+    ids, store = page.ids, page.store
+    line = f.locator(f"article[data-id='{ids['prose']}']")
+    await expect(line).to_contain_text("B Vibration sensor leads with 4.4.")
+    assert await line.get_by_role("button", name="in Innoslate").count() == 0, "the study is read here"
+    await line.get_by_role("button", name="Open TS.8").click()
+    await expect(f.locator("#view")).to_contain_text("size, with the case")
+    await expect(f.locator("#view")).to_contain_text("20%")
+    await f.get_by_role("button", name="Score it here").click()
+    await expect(f.locator("#ts-c1")).to_have_value("size, with the case")
+    await expect(f.locator("#ts-o1")).to_have_value("B Vibration sensor")
+    for at in ("0-0", "1-0", "2-0"):
+        await f.locator(f"#ts-s{at}").select_option("3")
+    await f.locator("#ts-keep").click()
+    await save(f)
+    now = store.E[ids["prose"]]["description"]
+    assert "<table" in now and "Totals: A Camera 3.10; B Vibration sensor 4.40." in now, "the words that were there are kept"
+
+    read = await js.evaluate("async id => { const m = await connector.model(); return Study.glean(m.items.find(e => e.id === id).html); }", ids["grid"])
+    assert read["method"] == "pugh" and read["options"] == ["Loud", "Small"] and read["scores"] == [[0, 1], [0, -1]]
+    assert read["criteria"] == [{"name": "Price", "weight": 2}, {"name": "Range", "weight": 3}]
+    none = await js.evaluate("Study.glean('<p>We looked at three cameras and liked the second (0.3 kg).</p>')")
+    assert not none["options"] and not none["criteria"], "nothing is guessed"
+
+
+async def test_link_a_risk_from_its_row(pages):  # noqa: F811
+    page, f, _ = await pages(samples.chain, "risks")
+    ids, store = page.ids, page.store
+    line = f.locator(f"article[data-id='{ids['risk']}']")
+    await line.get_by_role("button", name=re.compile("^Reduced by: change links")).click()
+    ask = f.locator("dialog.choose[open]")
+    await ask.get_by_role("button", name="Parts").click()
+    await ask.get_by_role("checkbox", name=re.compile("C.2")).check()
+    await ask.get_by_role("button", name="Done").click()
+    await expect(line).to_contain_text("C.2")
+    await save(f)
+    c2 = next(i for i, e in store.E.items() if e["number"] == "C.2")
+    assert any(r["targetId"] == c2 and r["relationId"] == store.rel["mitigated by"] for r in store.E[ids["risk"]]["rels"])

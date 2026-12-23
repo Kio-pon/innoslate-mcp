@@ -377,7 +377,31 @@ async function plan(form) {
     const key = make('req-' + number, reqCls, number, shortName(r.text), { description: html(r.text), labelIds: label ? [label] : [], attrs: r.rationale && why ? { [why]: r.rationale } : {} });
     links.push([key, 'sourced by', d.ref], [key, 'traced from', refs.get(r.need)]);
   });
-  return { s, items, links, token: JSON.stringify([at.pid, items, links]) };
+  const token = JSON.stringify([at.pid, items, links]);
+  if (form.confirm && form.confirm !== token) {   // a save after a preview: say which number went to somebody else
+    let had = []; try { had = JSON.parse(form.confirm)[1].filter(i => i.number).map(i => [i.key, i.number]); } catch { /* not a token of ours */ }
+    const used = new Map(project.items.map(e => [e.number, e])), gone = had.find(([, n]) => used.has(n)), e = gone && used.get(gone[1]), next = items.find(i => i.key === gone?.[0])?.number ?? items[had.findIndex(h => h === gone)]?.number;
+    if (e) throw problem(`${tookIt(e)}. Nothing was saved.${next && next !== e.number ? ` Yours is ${next} now.` : ''} Check the preview again, then save.`, { stale: true });
+  }
+  return { s, items, links, token };
+}
+/* ---------- two people, one number ---------- */
+const tookIt = e => `${e.modifiedBy || 'Somebody'} used ${e.number} for "${e.name || shortName(plain(e.html ?? e.description)) || 'an item with no name'}"`;
+/* wants: [[id or key, number]]. before: the project the student was looking at. Finds the numbers somebody else took since then, and moves ours to the next free ones, in the same order. */
+function takenSince(before, now, wants) {
+  const key = n => text(n).toLowerCase(), mine = new Set(wants.map(w => w[0])), had = new Map(before.items.map(e => [e.id, key(e.number)])), used = new Map();
+  for (const e of now.items) { const k = key(e.number); if (k && !mine.has(e.id) && (!used.has(k) || had.get(e.id) !== k)) used.set(k, e); }
+  const taken = wants.map(w => used.get(key(w[1]))).filter(e => e && had.get(e.id) !== key(e.number));
+  if (!taken.length) return null;
+  const moved = [], busy = new Set(used.keys()), hit = new Set(taken.map(e => key(e.number)));
+  for (let [id, number] of [...wants].sort((a, b) => numCmp(a[1], b[1]))) {
+    const from = number; for (const m of moved) if (number.startsWith(m[1] + '.')) number = m[2] + number.slice(m[1].length);
+    const m = /^(.*?)(\d+)$/.exec(number);
+    /* A number that was a repeat before this is the student's own choice. */
+    if (m && busy.has(key(number)) && (hit.has(key(number)) || !used.has(key(number)))) for (let n = Number(m[2]); busy.has(key(number));) number = m[1] + String(++n).padStart(m[2].length, '0');
+    busy.add(key(number)); if (number !== from) moved.push([id, from, number]);
+  }
+  return { taken: [...new Set(taken)], moved };
 }
 function relSetOf(e) {
   const set = new Set();
@@ -452,8 +476,14 @@ async function allocate(count) {
 }
 /* Save a plan, then keep what was read back. If anything is unclear, forget what is known so the next look is a fresh one. */
 async function commit(p) {
-  let result;
+  let result; const before = known?.newest ?? 0;
   try { result = await store(p); } catch (e) { remember(null); throw e; }
+  /* Between the last look and the save there is still a moment. Whatever others saved in it is read back, and a number that now exists twice is told. */
+  const ours = new Map([...result.made, ...(p.updates ?? []).filter(u => u.set.number).map(u => ({ id: u.id, number: u.set.number }))].filter(e => e.number).map(e => [e.number, e.id]));
+  const others = ours.size ? [...new Set((result.changeList ?? []).filter(c => c.date > before && c.type !== 'DELETE' && !result.back.has(c.id)).map(c => c.id))] : [];
+  if (others.length) try {
+    for (const e of (await getMany(others)).values()) if (ours.has(e.number)) result.problems.push(`${tookIt(e)} at the same moment, so two items now have that number. Open "Check the project" to give one of them the next free number.`);
+  } catch { /* the save itself went well: the page finds the repeat when it reads the project again */ }
   if (result.problems.length) remember(null); else try { absorb(result.back, result.changeList); } catch { remember(null); }
   return result;
 }
@@ -461,8 +491,9 @@ async function commit(p) {
 /* ---------- any change to any item, for the project pages ----------
    changes: { create: [{ key, classId, number, name, html, labelIds, attrs }], update: [{ id, version, set: { number, name, html, labelIds, attrs } }],
               link: [[from, relationId, to]], unlink: [[from, relationId, to]] }   from and to are ids, or keys of items being created */
+let behind = null;   // what the page last read, and what the project is now
 async function planChanges({ create = [], update = [], link = [], unlink = [] }) {
-  const project = await current(), s = schemaOf(project.schema), byId = new Map(project.items.map(e => [e.id, e])), wrong = [];
+  const last = known, project = await current(), s = schemaOf(project.schema), byId = new Map(project.items.map(e => [e.id, e])), wrong = [];
   const labelOk = (id, classId) => s.labels(classId).includes(s.labelNames.get(id));
   const checkAttrs = (attrs, title) => {
     for (const [k, v] of Object.entries(attrs ?? {})) {
@@ -505,6 +536,13 @@ async function planChanges({ create = [], update = [], link = [], unlink = [] })
   const unlinks = unlink.filter(([a, rel, b]) => byId.has(a) && byId.has(b) && has(a, rel, b));
   if (wrong.length) throw problem(wrong[0], { details: wrong });
   if (!items.length && !updates.length && !links.length && !unlinks.length) throw problem('No changes to save.');
+  /* Somebody saved since the page last read the project. A number they took is not used twice: the page gets the next free ones and shows a new preview. It keeps being said until the page has read the project again. */
+  if (last && last !== project) behind = { before: last, now: project }; else if (behind?.now !== project) behind = null;
+  const both = behind && takenSince(behind.before, project, [...items.map(i => [i.key, i.number]), ...updates.map(u => [u.id, u.set.number])].filter(w => w[1]));
+  if (both) {
+    const { taken, moved } = both, now = moved.map(m => m[2]);
+    throw problem(`${taken.slice(0, 2).map(tookIt).join(' and ')}${taken.length > 2 ? `, and ${taken.length - 2} more numbers are taken too` : ''}.${!now.length ? '' : now.length === 1 ? ` Yours is ${now[0]} now.` : ` Your ${now.length} items moved on to ${now[0]} up to ${now.at(-1)}.`} Nothing is saved yet.`, { stale: true, renumber: moved.map(m => [m[0], m[2]]) });
+  }
   return { s, items, updates, links, unlinks, token: JSON.stringify([at.pid, items, updates, links, unlinks]) };
 }
 

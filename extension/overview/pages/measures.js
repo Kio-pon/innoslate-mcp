@@ -44,14 +44,14 @@ function measures(host, app) {
   host.append(pageHead('Progress and measures', 'How much is linked, how tests are going, and the numbers you track.',
     el('button', { type: 'button', textContent: 'Download CSV', onclick: () => save() })));
 
-  const steps = el('section', { className: 'panel' }, el('h2', { textContent: 'Stage coverage' }), el('div', { className: 'rows' }, ...(rows.some(r => r.total) ? [] : [el('p', { className: 'quiet', textContent: 'Nothing to track yet. Add a user need to get started.' })]), ...rows.filter(r => r.total).map(({ s: [kind, , words, filter, pair], total, covered }) => {
+  const steps = el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('measures'), 'Stage coverage'), el('div', { className: 'rows' }, ...(rows.some(r => r.total) ? [] : [el('p', { className: 'quiet', textContent: 'Nothing to track yet. Add a user need to get started.' })]), ...rows.filter(r => r.total).map(({ s: [kind, , words, filter, pair], total, covered }) => {
     const K = KINDS[kind], left = total - covered;
     return el('div', { className: 'gauge' }, el('p', {}, el('b', { className: 'tabular', textContent: `${fmtNum(covered)} of ${count(total, K.one, K.many)}` }), ' ' + (total === 1 ? words.replace(/^have/, 'has').replace(/^were/, 'was').replace('carries them', 'carries it').replace('does them', 'does it') : words)), bar(covered, total),
       el('div', { className: 'row-actions' }, left && filter ? plainBtn(`Show ${fmtNum(left)} missing`, () => app.go(kind, { filter }), `Show ${left} ${K.many} that do not ${words}`) : null, total ? plainBtn('Matrix', () => app.go('matrix', { filter: pair }), `Open matrix: ${K.title} (${words})`) : null));
   })));
 
-  const tests = el('section', { className: 'panel' }, el('h2', { textContent: 'Tests and validation' }), results(g, 'tests'), results(g, 'validation'));
-  const wording = el('section', { className: 'panel' }, el('h2', { textContent: 'Requirement wording' }));
+  const tests = el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('tests'), 'Tests and validation'), results(g, 'tests'), results(g, 'validation'));
+  const wording = el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('requirements'), 'Requirement wording'));
   const spots = ['requirements', 'system'].map(kind => {
     const list = g.lists[kind], K = KINDS[kind], out = el('div', { className: 'subgroup' }, el('h3', { textContent: K.title })); wording.append(out);
     if (!list.length) out.append(el('p', { className: 'small quiet', textContent: `No ${K.many} yet` }));
@@ -66,7 +66,7 @@ function measures(host, app) {
   if (kinds.size) wording.append(el('div', { className: 'subgroup' }, el('h3', { textContent: 'System requirement types' }), el('ul', { className: 'key small tabular' }, ...[...kinds].sort((a, b) => b[1] - a[1]).map(([l, n]) => el('li', { textContent: `${l.replace(/ requirement$/i, '')} ${fmtNum(n)}` })))));
 
   const M = KINDS.measures, list = g.lists.measures, get = (e, p) => g.attr(e, p) ?? '';
-  const tracked = el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { textContent: M.title }), el('p', { className: 'quiet', textContent: M.what })), el('button', { type: 'button', id: 'add', textContent: 'Add measure', onclick: () => app.create('measures') })));
+  const tracked = el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { textContent: M.title }), el('p', { className: 'quiet', textContent: M.what })), window.Kit.wordBtn('plus', 'Add measure', () => app.create('measures'), { id: 'add' })));
   if (!list.length) tracked.append(el('p', { className: 'quiet', textContent: 'No measures yet. Example: alert time, limit 5 s, goal 2 s, current 3.4 s.' }));
   else tracked.append(el('div', { className: 'table' }, el('table', {}, el('thead', {}, el('tr', {}, ...['Measure', 'Limit', 'Goal', 'Current', 'Result'].map(t => el('th', { textContent: t, attrs: { scope: 'col' } })))), el('tbody', {}, ...list.map(e => {
     const v = ['Threshold Value', 'Objective Value', 'Projected Value'].map(p => get(e, p)), unit = get(e, 'Units'), [tone, words] = standing(...v);

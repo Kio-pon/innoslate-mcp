@@ -16,14 +16,15 @@ function el(tag, props = {}, ...kids) {
   return n;
 }
 
+/* Actions that repeat on rows are icons, and one action has the same icon on every page. The words stay as the label and for a screen reader. */
+const ICON_OF = {
+  Edit: 'edit', 'Edit text': 'edit', 'Edit comparison': 'edit', Story: 'story', Diagram: 'diagrams', Matrix: 'matrix', Details: 'info', 'Open in Innoslate': 'open', Download: 'download',
+  'Attach file': 'files', 'Replace file': 'upload', Remove: 'close', Close: 'close', 'Show items': 'list', 'Add decision': 'decisions', 'Score it here': 'studies', 'Leave it': 'eye-off', Copy: 'copy',
+};
 function plainBtn(text, onclick, ariaLabel) {
-  return el('button', {
-    type: 'button',
-    className: 'plain',
-    textContent: text,
-    onclick,
-    attrs: ariaLabel ? { 'aria-label': ariaLabel } : undefined,
-  });
+  const name = ICON_OF[text], b = el('button', { type: 'button', className: name ? 'icon-btn' : 'plain', textContent: name ? '' : text, onclick, attrs: name ? { 'aria-label': ariaLabel ?? text, 'data-tip': text } : ariaLabel ? { 'aria-label': ariaLabel } : undefined });
+  if (name) b.append(window.Kit.icon(name));
+  return b;
 }
 
 // Renders large lists in batches so 1,000+ requirements open instantly without stalling the tab.

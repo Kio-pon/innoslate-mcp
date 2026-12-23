@@ -30,11 +30,12 @@ const JOBS = [
   ]],
 ];
 
+const GROUP_ICON = { 'Finish and tidy': 'check-page', 'Draw and simulate': 'diagrams', 'Plan the work': 'measures', 'Check and control': 'validation' };
 window.Views.screens = (host, app) => {
   const open = to => to.startsWith('/') ? connector.leave(app.ctx.home.replace(/\/p\/(\d+)$/, (_, id) => to.replace('*', id))) : app.screen(to);
   host.append(pageHead('Innoslate screens', 'Some jobs only work on Innoslate\'s own screens. Here is where each one is.'),
-    el('div', { className: 'screens' }, ...JOBS.map(([name, list]) => el('section', { className: 'panel' }, el('h2', { textContent: name }),
-      el('ul', { className: 'jobs' }, ...list.map(([job, how, to]) => el('li', {}, el('div', {}, el('h3', { textContent: job }), el('p', { className: 'quiet', textContent: how })), plainBtn('Open', () => open(to), `Open Innoslate: ${job}`))))))),
+    el('div', { className: 'screens' }, ...JOBS.map(([name, list]) => el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon(GROUP_ICON[name] ?? 'screens'), name),
+      el('ul', { className: 'jobs' }, ...list.map(([job, how, to]) => el('li', {}, el('div', {}, el('h3', { textContent: job }), el('p', { className: 'quiet', textContent: how })), window.Kit.iconBtn('open', `Open Innoslate: ${job}`, () => open(to), { tip: 'Open in Innoslate' }))))))),
     el('p', { className: 'small quiet', textContent: 'These open in this tab. Your draft stays here, and "Project overview" in Innoslate\'s top bar brings you back.' }));
 };
 })();

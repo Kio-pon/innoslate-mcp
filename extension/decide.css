@@ -90,3 +90,10 @@
   .rk-cell { padding: 3px; font-size: .8125rem; } .rk-more, .rk-word { font-size: .75rem; }
 }
 @container page (max-width: 340px) { .rk-cell { padding: 2px; } .rk-more, .rk-word { font-size: .625rem; } .rk-nums { font-size: .6875rem; } }
+
+/* a study read on the page */
+.ts-rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; } .ts-rank li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(60px, 3fr) 3em; gap: 14px; align-items: center; } .ts-rank b { text-align: end; }
+.ts-bar { height: 8px; background: var(--press); } .ts-bar > span { display: block; height: 100%; background: var(--quiet); } .ts-rank .top .ts-bar > span { background: var(--thread); }
+.ts-file { display: grid; gap: 10px; } .ts-file img { max-width: 100%; max-height: 560px; justify-self: start; background: #fff; }
+.with-link { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.ts-editor ~ .panel .rich, .panel > .rich { white-space: pre-line; }

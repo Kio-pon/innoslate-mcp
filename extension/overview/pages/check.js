@@ -2,10 +2,10 @@
 (() => {
 const { $, el, plainBtn, count, fmtNum, renderPaged } = window.OverviewUI;
 const { CHAIN, KINDS, LINKS, METHODS, linkFor, rank } = window.Chain;
-const { title, short, nameOf, textOf, pageHead, mark, csv, download, form, relId, andList } = window.Kit;
+const { title, short, nameOf, textOf, pageHead, mark, csv, download, form, relId, andList, select, icon, iconBtn, wordBtn } = window.Kit;
+const { Naming, Draft } = window;
 
 const said = (g, e, name) => connector.plain(String(g.attr(e, name) ?? '')).trim();
-const wordsOf = t => t.toLowerCase().replace(/\s+/g, ' ').trim();
 
 /* ---------- what a check has to say ---------- */
 /* The method is a type in Innoslate. Some teams write it in the text instead. */
@@ -19,9 +19,6 @@ function passOf(e) {
 const CLOSED = ['Resolved', 'Declined', 'Duplicate'], step = v => v == null || v === '' || !Number.isFinite(Number(v)) ? null : Math.max(0, Math.min(4, Math.floor(v / 20)));
 function riskOf(g, e) { const p = step(g.attr(e, 'Probability')), c = step(g.attr(e, 'Consequence')), rated = p != null && c != null; return { open: !CLOSED.includes(g.attr(e, 'Status')), rated, level: rated ? p + c >= 6 ? 'High' : p + c >= 3 ? 'Medium' : 'Low' : '' }; }
 
-/* ---------- names nobody chose ---------- */
-const THING = 'action|asset|artifact|requirement|statement|function|part|step|item|entity|element|component|connection|conduit|link|input/output|i/o|risk|issue|decision|document|diagram|test|test case|scenario|use case|measure|check';
-const LEFTOVER = new RegExp(`^((new|untitled|unnamed) (${THING})|(${THING})[ _-]?\\d+|untitled|unnamed|copy of .+|test(ing)?|todo|tbd|asdf\\w*|xxx+|lorem ipsum.*|action|asset|artifact|requirement|statement|item|entity|i/o|input/output|performing asset)[ _(#-]*\\d*\\)?$`, 'i');
 const UNDECIDED = /\b(tbd|tbc|to be (decided|determined|confirmed|defined|specified))\b/i;
 
 /* The wording of a text never changes, so it is checked once while the page is open. */
@@ -43,8 +40,7 @@ function editAt(app, e, where, value) {
   if (value) { box.value = value; box.dispatchEvent(new Event('input', { bubbles: true })); }
   box.focus(); box.select?.(); box.scrollIntoView({ block: 'center' });
 }
-const nextFree = (app, e) => app.numberIn(app.ctx.g.kind(e), app.ctx.g.docOf(e)?.id);
-const edit = where => (app, e) => editAt(app, e, where), number = (app, e) => editAt(app, e, 'Number', nextFree(app, e)), add = kind => (app, e) => app.create(kind, [e]);
+const edit = where => (app, e) => editAt(app, e, where), add = kind => (app, e) => app.create(kind, [e]);
 /* A need stands on a note. With no notes yet, the first one is written here and linked straight away. */
 const source = (app, e) => app.ctx.g.lists.notes.length ? editAt(app, e, 'links') : form(app, { kind: 'notes', links: [{ rel: app.ctx.S.back(relId(app.ctx.S, 'traced from')), to: e.id }] });
 
@@ -57,7 +53,6 @@ const FINDINGS = [
     g => [...g.lists.tests, ...g.lists.validation].filter(e => g.status(e) === 'Failed').map(e => [e, said(g, e, 'Actual Result')])],
   ['risk', 1, n => `${count(n, 'high risk has', 'high risks have')} nothing reducing ${n === 1 ? 'it' : 'them'}`, 'Link each one to the requirement, function or part that makes it less likely or less harmful.', 'Open risk', (app, e) => app.edit(e),
     (g, S) => { const less = [relId(S, 'mitigated by'), relId(S, 'resolved by')]; return g.lists.risks.filter(e => { const r = riskOf(g, e); return r.open && r.level === 'High' && !e.rels.some(l => less.includes(l.relationId)); }); }],
-  ['twice', 1, n => `${count(n, 'item has', 'items have')} a number that is already taken`, 'When two items share a number, nobody can tell which one you mean.', 'Change number', number, g => numbers(g).twice],
   ['empty', 1, n => have(n, 'requirement', 'requirements', 'no text'), 'A name alone gives nobody anything to build or test.', 'Write text', (app, e) => app.edit(e),
     g => worded(g).filter(e => e.name.trim() && !textOf(e) && !g.children(e).length)],
   ['source', 1, n => have(n, 'user need', 'user needs', 'no source'), 'Link each need to what somebody said or what you saw, so a reviewer can follow it back.', 'Link a source', source,
@@ -90,21 +85,30 @@ const FINDINGS = [
       .map(e => [e, around(UNDECIDED.test(textOf(e)) ? textOf(e) : ''), linkFor('issues', g.kind(e)) ? null : ['Edit', (app, x) => app.edit(x)]])],
   ['wording', 2, n => have(n, 'requirement', 'requirements', 'a wording problem'), 'If a requirement is vague or asks for two things, nobody can test it.', 'Fix wording', (app, e) => app.edit(e),
     g => worded(g).filter(e => wording.get(textOf(e))?.length).map(e => [e, wording.get(textOf(e)).map(t => t[0].toUpperCase() + t.slice(1) + '.').join(' ')])],
-  ['leftover', 2, n => `${count(n, 'item was', 'items were')} never given a real name`, 'Names like "New Action" or "Test 1" tell the reader nothing.', 'Rename', (app, e) => editAt(app, e, KINDS[app.ctx.g.kind(e)].nameExample ? 'Name' : 'Short name'),
-    g => g.shown.filter(e => LEFTOVER.test(e.name.trim())).map(e => [e, textOf(e) === e.name ? '' : textOf(e)])],
-
-  ['nameless', 3, n => have(n, 'item', 'items', 'no name'), 'Diagrams and tables show these as blanks.', 'Add name', (app, e) => editAt(app, e, KINDS[app.ctx.g.kind(e)].nameExample ? 'Name' : 'Short name'),
-    g => g.shown.filter(e => !e.name.trim() && (KINDS[g.kind(e)].nameExample && !['connections', 'flows'].includes(g.kind(e)) || !nameOf(e)))],
-  ['number', 3, n => have(n, 'item', 'items', 'no number'), 'Reviewers point at items by number, and so do your tables.', 'Add number', number,
-    g => CHAIN.flatMap(k => g.lists[k].filter(e => !e.number.trim()))],
   ['loose', 3, n => `${count(n, 'item is', 'items are')} not linked to anything`, 'Link each one to the item it belongs with. If you no longer need it, delete it in Innoslate.', 'Link it', edit('links'),
     g => ['functions', 'parts', 'connections', 'flows', 'scenarios', 'risks', 'issues', 'studies', 'decisions', 'measures', 'files'].flatMap(k => g.lists[k].filter(e => e.rels.every(r => { const t = g.byId.get(r.targetId); return !t || g.kind(t) === 'documents'; })))],
   ['untold', 3, n => `${count(n, 'scenario does', 'scenarios do')} not say what happens`, 'Write what happens step by step, and who is there.', 'Write it', (app, e) => editAt(app, e, KINDS.scenarios.ask),
     g => g.lists.scenarios.filter(e => !textOf(e) && !g.children(e).length && !g.parents(e).length)],
   ['reason', 3, n => have(n, 'decision', 'decisions', 'no reason'), 'A reviewer will ask why you picked it.', 'Add reason', edit('Why did you pick this?'),
     g => g.lists.decisions.filter(e => !said(g, e, 'Justification') && !textOf(e))],
-  ['copy', 3, n => `${count(n, 'item repeats', 'items repeat')} another one word for word`, 'Keep one and link to it. Two copies soon say different things.', 'Open', (app, e) => app.edit(e), copies],
-  ['shared', 3, n => `${count(n, 'number is', 'numbers are')} used in more than one place`, 'Innoslate allows this. In a report, say which document you mean, or renumber one of them.', 'Change number', number, g => numbers(g).shared],
+
+  /* Numbers and names, from naming.js. Each line can carry the new number or name it suggests. */
+  ...[
+    ['twice', 'taken', n => `${count(n, 'item has', 'items have')} a number that is already taken`, 'When two items share a number, nobody can tell which one you mean. The older item keeps the number.'],
+    ['shared', 'shared', n => `${count(n, 'document has', 'documents have')} the same number as another document`, 'The numbers inside then exist twice as well. Give one document a new number and everything inside moves along.'],
+    ['parent', 'parent', n => `${count(n, 'number does', 'numbers do')} not match the item ${n === 1 ? 'it is' : 'they are'} inside`, 'People look for SR.1.2.1 under SR.1.2.'],
+    ['odd', 'odd', n => `${count(n, 'number looks', 'numbers look')} different from the ones around ${n === 1 ? 'it' : 'them'}`, 'One pattern makes an item easy to find in a report.'],
+    ['number', 'missing', n => have(n, 'item', 'items', 'no number'), 'Reviewers point at items by number, and so do your tables.'],
+    ['copy', 'twin', n => `${count(n, 'item repeats', 'items repeat')} another one word for word`, 'Keep one and link to it. Two copies soon say different things.', false],
+    ['near', 'twin', n => `${count(n, 'item says', 'items say')} almost the same as another one`, 'Read both. If they mean the same thing, keep one and link to it.', true],
+    ['leftover', 'leftover', n => `${count(n, 'item was', 'items were')} never given a real name`, 'Names like "New Action" or "Test 1" tell the reader nothing.'],
+    ['nameless', 'noname', n => have(n, 'item', 'items', 'no name'), 'Diagrams and tables show these as blanks.'],
+    ['cut', 'cut', n => `${count(n, 'name is', 'names are')} cut off`, 'The end went missing when it was copied or saved.'],
+    ['filename', 'filename', n => `${count(n, 'name is', 'names are')} still the name of a file`, 'Say what it shows, who it was with and the date.'],
+    ['verb', 'verb', n => `${count(n, 'function is', 'functions are')} not named after what ${n === 1 ? 'it does' : 'they do'}`, 'Start with the verb, for example "Detect a machine stop".'],
+    ['case', 'case', n => `${count(n, 'name starts', 'names start')} with a small letter`, 'Most of the names beside them start with a capital.'],
+    ['long', 'long', n => `${count(n, 'name is', 'names are')} too long for a diagram`, 'Keep a few words and move the rest to the text.'],
+  ].map(([id, code, name, why, near]) => [id, 1.5, name, why, 'Edit', null, g => Naming.study(g).findings.filter(f => f.code === code && !f.keeps && (near == null || !!f.near === near)).map(f => [f.item, f.say + '.', null, f])]),
 ].map(([id, tier, name, why, button, fix, look]) => ({ id, tier, name, why, button, fix, look }));
 
 function around(t) {
@@ -114,27 +118,6 @@ function around(t) {
 }
 const decisionsOf = (g, study) => g.lists.decisions.filter(d => [[d, study], [study, d]].some(([a, b]) => a.rels.some(r => r.targetId === b.id)));
 
-/* The same number twice in one document, or in one breakdown for items that sit in no document. Two documents that use the same numbers are the softer kind. The first line of a document often carries the document's own number, which is fine. */
-function numbers(g) {
-  const top = (e, seen = new Set()) => { const p = g.parents(e)[0]; return !p || seen.has(p) ? e : (seen.add(p), top(p, seen)); };
-  const home = e => { const k = g.kind(e); return k === 'documents' ? e : g.docOf(e) ?? (g.parents(e).length ? top(e) : k); }, by = new Map(), twice = [], shared = [];
-  for (const e of g.shown) { const n = e.number.trim().toLowerCase(); if (n && g.docOf(e)?.number !== e.number) by.set(n, [...by.get(n) ?? [], e]); }
-  for (const list of by.values()) {
-    if (list.length < 2) continue;
-    const homes = Map.groupBy(list, home);
-    for (const [, [first, ...rest]] of homes) for (const e of rest) twice.push([e, `Also the number of ${nameOf(first) || 'an item with no name'}`]);
-    if (homes.size > 1) { const at = [...homes.keys()].filter(h => typeof h !== 'string').map(title); shared.push([list[0], `In ${andList([...at, ...(at.length < homes.size ? ['outside any document'] : [])])}`]); }
-  }
-  return { twice, shared };
-}
-/* Requirements, checks and needs are compared by text, everything else by name. Connections and flows may well share a name. */
-function copies(g) {
-  const seen = new Map(), out = [];
-  const look = (key, e, what) => { const first = seen.get(key); if (first) out.push([e, first.number ? `Same ${what} as ${first.number === e.number ? 'the other ' : ''}${first.number}${g.docOf(first) && g.docOf(first) !== g.docOf(e) ? ` in ${title(g.docOf(first))}` : ''}` : `Another ${KINDS[g.kind(first)].one} has the same ${what}`]); else seen.set(key, e); };
-  for (const k of ['needs', 'requirements', 'system', 'checks']) for (const e of g.lists[k]) { const t = wordsOf(textOf(e)); if (t.split(' ').length > 3) look('text ' + t, e, 'text'); }
-  for (const k of ['functions', 'parts', 'tests', 'validation', 'risks', 'studies', 'decisions', 'measures']) for (const e of g.lists[k]) { const n = wordsOf(e.name); if (n && !LEFTOVER.test(n)) look(`${k} ${n}`, e, 'name'); }
-  return out;
-}
 /* A requirement that "verifies" its own check. "Traced" links are left alone, because courses use them in both directions. */
 function backwards(g, S) {
   const out = [];
@@ -145,7 +128,7 @@ function backwards(g, S) {
     for (const e of g.lists[from]) for (const r of e.rels) {
       const t = g.byId.get(r.targetId);
       if (r.relationId !== wrong || !t || g.kind(t) !== to || e.rels.some(x => x.relationId === right && x.targetId === t.id)) continue;
-      out.push([e, `Now it says: ${short(t)} ${name} ${short(e)}`, ['Turn it round', app => { window.Draft.batch(() => { window.Draft.unlink(e.id, wrong, t.id, right); window.Draft.link(e.id, right, t.id, wrong); }); app.refresh(); app.announce(`Now ${short(e)} ${name} ${short(t)}.`); }]]);
+      out.push([e, `Now it says: ${short(t)} ${name} ${short(e)}`, ['Turn it round', app => { Draft.batch(() => { Draft.unlink(e.id, wrong, t.id, right); Draft.link(e.id, right, t.id, wrong); }); app.refresh(); app.announce(`Now ${short(e)} ${name} ${short(t)}.`); }]]);
     }
   }
   return out;
@@ -168,42 +151,100 @@ function leave(app, keys) { try { keys.size ? localStorage.setItem(kept(app), JS
 
 /* ---------- the page ---------- */
 const land = id => { $('ck-' + id)?.scrollIntoView({ block: 'start' }); $(`ck-${id}-h`)?.focus({ preventScroll: true }); };
-const TIERS = [[1, 'Fix these first'], [2, 'Then fix these'], [3, 'Worth a look']], FEW = 3;
+const TIERS = [[1, 'Fix these first'], [1.5, 'Numbers and names'], [2, 'Then fix these'], [3, 'Worth a look']], FEW = 3;
 
 function item(app, f, [e, note, own], redraw) {
   const [button, fix] = own ?? [f.button, f.fix], id = `${f.id}-${e.id}`;
-  const skip = window.Draft.isNew(e.id) ? null : plainBtn('Leave it', () => { const l = leftAlone(app); l.add(keyOf(f, e)); leave(app, l); redraw(f.id); app.announce('Left as it is.'); }, `Leave ${title(e)} as it is`);
+  const skip = Draft.isNew(e.id) ? null : plainBtn('Leave it', () => { const l = leftAlone(app); l.add(keyOf(f, e)); leave(app, l); redraw(f.id); app.announce('Left as it is.'); }, `Leave ${title(e)} as it is`);
   if (skip) skip.title = 'Stop showing this here';
   return el('li', { className: 'ck-item' }, el('div', {}, el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), note ? el('p', { className: 'small quiet clamp', dir: 'auto', textContent: note, title: note }) : null, mark(e)),
     el('div', { className: 'ck-acts' }, el('button', { type: 'button', id: 'fix-' + id, textContent: button, onclick: () => { app.state.check.last = f.id; fix(app, e); }, attrs: { 'aria-label': `${button}: ${title(e)}` } }),
       skip));
 }
+/* ---------- numbers and names ----------
+   Nothing changes by itself: a line is ticked, or its own button is pressed, and the change waits in the draft like any other. */
+const newOf = f => f?.fix?.number ?? f?.fix?.name, nameField = (g, e) => KINDS[g.kind(e)].nameExample ? 'Name' : 'Short name';
+function apply(app, rows, st) {
+  const { g } = app.ctx, numbers = Naming.changes(g, rows.filter(x => x[3].fix.number).map(x => ({ item: x[0], number: x[3].fix.number }))), names = rows.filter(x => x[3].fix.name);
+  toDraft(app, numbers, names.map(x => [x[0], x[3].fix.name])); for (const [e, , , f] of rows) st.ticks.delete(f.code + e.id);
+}
+function toDraft(app, numbers, names = []) {
+  Draft.batch(() => { for (const c of numbers) Draft.edit(c.item, { number: c.to }); for (const [e, name] of names) Draft.edit(e, { name }); });
+  app.refresh(); app.announce(`${count(numbers.length + names.length, 'change')} in the draft. Undo takes ${numbers.length + names.length === 1 ? 'it' : 'them'} back in one step.`);
+}
+const textsWith = (g, changes) => { const l = Naming.mentions(g, changes), n = l.length, old = changes.length === 1 ? 'the old number' : 'old numbers'; return n ? `${andList([...l.slice(0, 3).map(([e]) => short(e)), ...(n > 3 ? [count(n - 3, 'other item')] : [])])} ${n === 1 ? `mentions ${old} in its text. Check that text too.` : `mention ${old} in their text. Check those texts too.`}` : ''; };
+function nameRow(app, f, [e, note, , found], st, redraw) {
+  const { g } = app.ctx, to = newOf(found), number = found.fix?.number, key = found.code + e.id, own = numberish(found.code) ? 'Number' : nameField(g, e), all = number ? Naming.renumber(g, e, number) : [], inside = all.length - 1;
+  const said = [note, inside > 0 ? `${count(inside, 'number')} inside ${inside === 1 ? 'moves' : 'move'} along.` : '', number ? textsWith(g, all) : ''].filter(Boolean).join(' ');
+  const box = to ? el('input', { type: 'checkbox', id: 'tick-' + key, checked: st.ticks.has(key), onchange: () => { st.ticks[box.checked ? 'add' : 'delete'](key); st.total(); }, attrs: { 'aria-label': `Change ${title(e)} to ${to}` } }) : el('span');
+  return el('li', { className: 'nm-row' }, box,
+    el('div', {}, el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), el('p', { className: 'small quiet', dir: 'auto', textContent: said }), mark(e)),
+    to ? el('div', { className: 'nm-to' }, ...(number && e.number ? [el('span', { className: 'quiet', textContent: e.number })] : []), icon('next'), el('span', { className: 'sr-only', textContent: 'to' }), el('strong', { dir: 'auto', textContent: to })) : el('span'),
+    el('div', { className: 'ck-acts' }, to ? el('button', { type: 'button', id: `fix-${f.id}-${e.id}`, textContent: number ? 'Use number' : 'Use name', onclick: () => { st.last = f.id; apply(app, [[e, note, , found]], st); }, attrs: { 'aria-label': `Use ${to} for ${title(e)}` } }) : null,
+      found.other ? iconBtn('open', `Open the other one: ${title(found.other)}`, () => app.edit(found.other), { tip: 'Open the other one' }) : null,
+      iconBtn('edit', `Change ${numberish(found.code) ? 'number' : 'name'}: ${title(e)}`, () => { st.last = f.id; editAt(app, e, own, to); }, { tip: to ? 'Write your own' : 'Write a name' }),
+      Draft.isNew(e.id) ? null : iconBtn('eye-off', `Leave ${title(e)} as it is`, () => { const l = leftAlone(app); l.add(keyOf(f, e)); leave(app, l); redraw(f.id); app.announce('Left as it is.'); }, { tip: 'Leave it' })));
+}
+const numberish = code => ['taken', 'shared', 'parent', 'odd', 'missing'].includes(code);
+/* One bar for everything that is ticked, in all groups. It stays in view while the list scrolls. */
+function tickBar(app, st, groups) {
+  const bar = el('div', { className: 'nm-bar', hidden: true, attrs: { role: 'group', 'aria-label': 'Ticked changes' } }), rows = groups.flatMap(f => f.list).filter(x => newOf(x[3])), chosen = () => rows.filter(x => st.ticks.has(x[3].code + x[0].id));
+  st.total = () => {
+    const on = chosen(), n = on.length;
+    bar.hidden = !n;
+    if (n) bar.replaceChildren(wordBtn('check', `Change ${fmtNum(n)} in draft`, () => apply(app, on, st), { id: 'nm-go' }), plainBtn('Untick all', () => { st.ticks.clear(); for (const b of document.querySelectorAll('.nm-row input, .nm-all input')) b.checked = false; st.total(); app.announce('Nothing is ticked.'); }));
+    for (const f of groups) { const all = $('all-' + f.id); if (all) { const can = f.list.filter(x => newOf(x[3])), some = can.filter(x => st.ticks.has(x[3].code + x[0].id)).length; all.checked = some === can.length; all.indeterminate = !!some && some < can.length; } }
+  };
+  return bar;
+}
+/* Tick the whole group. Lines further down the list are ticked too, so the label says how many. */
+function tickAll(f, st) {
+  const can = f.list.filter(x => newOf(x[3])); if (can.length < 2) return null;
+  const box = el('input', { type: 'checkbox', id: 'all-' + f.id, onchange: () => { for (const [e, , , x] of can) { const key = x.code + e.id; st.ticks[box.checked ? 'add' : 'delete'](key); const b = $('tick-' + key); if (b) b.checked = box.checked; } st.total(); } });
+  return el('label', { className: 'nm-all' }, box, `Tick all ${count(can.length, 'suggestion')}`);
+}
+
+/* A document or a stage numbered again from 1, in the order it has now. */
+function orderPanel(app, st) {
+  const { g } = app.ctx, all = Naming.places(g); if (!all.length) return null;
+  const out = el('div', { className: 'nm-order' }), pick = select([['', 'Pick a document or a stage'], ...all.map(p => [p.id, `${p.name} (${[`${fmtNum(p.change)} of ${fmtNum(p.count)} change`, p.repeated ? `${fmtNum(p.repeated)} repeated` : '', p.missing ? `${fmtNum(p.missing)} without a number` : ''].filter(Boolean).join(', ')})`])], st.place, { id: 'nm-place', onchange: () => { st.place = pick.value; draw(); }, attrs: { 'aria-label': 'What to number again' } });
+  function draw() {
+    const p = all.find(p => String(p.id) === pick.value); if (!p) return out.replaceChildren();
+    const rows = Naming.order(g, p.id).filter(c => c.from !== c.to), list = el('ul', { className: 'nm-list' }), told = textsWith(g, rows);
+    renderPaged(list, rows, null, c => el('li', {}, el('span', { className: 'quiet', textContent: c.from || 'No number' }), icon('next'), el('span', { className: 'sr-only', textContent: 'to' }), el('strong', { textContent: c.to }), el('span', { className: 'clamp', dir: 'auto', textContent: nameOf(c.item) || 'No name' })), { pageSize: 40, onAnnounce: app.announce });
+    out.replaceChildren(el('p', { className: 'quiet', textContent: `The order stays as it is now. ${count(rows.length, 'number')} ${rows.length === 1 ? 'changes' : 'change'}. Links keep working.${told ? ' ' + told : ''}` }), wordBtn('check', `Change ${count(rows.length, 'number')} in draft`, () => { st.place = ''; st.last = 'order'; toDraft(app, rows); }, { id: 'nm-order-go' }), list);
+  }
+  draw();
+  return el('section', { className: 'panel nm', id: 'nm-again', attrs: { 'aria-labelledby': 'ck-order-h' } }, el('div', {}, el('h3', { id: 'ck-order-h', tabIndex: -1, textContent: 'Number a document again from 1' }), el('p', { className: 'quiet ck-why', textContent: 'For when a list has gaps, repeats or items in the wrong place. You see the old and new numbers first.' })), pick, out);
+}
+
 function panel(app, f, st, redraw) {
-  const open = st.open.has(f.id), all = f.list, only = st.only?.id === f.id ? all.filter(([e]) => st.only.ids.has(e.id)) : null, items = only ?? all, list = el('ul', { className: 'ck-items' }), n = items.length, draw = x => item(app, f, x, redraw);
+  const open = st.open.has(f.id), all = f.list, only = st.only?.id === f.id ? all.filter(([e]) => st.only.ids.has(e.id)) : null, items = only ?? all, list = el('ul', { className: 'ck-items' }), n = items.length, names = f.tier === 1.5, draw = x => names ? nameRow(app, f, x, st, redraw) : item(app, f, x, redraw);
   if (open) renderPaged(list, items, el('li', { className: 'quiet', textContent: 'These are all fixed.' }), draw, { pageSize: 60, onAnnounce: app.announce }); else list.append(...items.slice(0, FEW).map(draw));
   const wide = !open || (only && n < all.length), say = wide ? `Show all ${fmtNum(all.length)}` : 'Show fewer';
   const more = all.length > FEW ? plainBtn(say, () => { wide ? st.open.add(f.id) : st.open.delete(f.id); st.only = null; redraw(f.id); land(f.id); }, `${say}: ${f.name(all.length)}`) : null;
   if (more) more.id = 'more-' + f.id;
-  return el('section', { className: 'panel ck' + (open ? ' all' : ''), id: 'ck-' + f.id, attrs: { 'aria-labelledby': `ck-${f.id}-h` } }, el('div', {}, el('h3', { id: `ck-${f.id}-h`, tabIndex: -1, className: f.id === 'failed' ? 'bad' : f.tier === 1 ? 'warn' : '', textContent: f.name(n) }), el('p', { className: 'quiet ck-why', textContent: f.why })), list, more);
+  return el('section', { className: 'panel ck' + (names ? ' nm' : open ? ' all' : ''), id: 'ck-' + f.id, attrs: { 'aria-labelledby': `ck-${f.id}-h` } }, el('div', {}, el('h3', { id: `ck-${f.id}-h`, tabIndex: -1, className: f.id === 'failed' ? 'bad' : f.tier === 1 || f.id === 'twice' ? 'warn' : '', textContent: f.name(n) }), el('p', { className: 'quiet ck-why', textContent: f.why }), names ? tickAll(f, st) : null), list, more);
 }
 
 window.Views.check = (host, app, params) => {
   const { g } = app.ctx, st = app.state.check ??= {}, box = el('div', { className: 'ck-page' });
   if (!g.shown.length) return host.append(pageHead('Check the project', 'Finds what a reviewer would circle, before they do.'), el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { textContent: 'Nothing to check yet' }), el('p', { textContent: 'Add your first user need. This page checks every item from then on.' }), el('button', { type: 'button', className: 'main', textContent: 'Add first user need', onclick: () => app.create('needs') }))));
-  st.open ??= new Set(); if (params.filter) st.open.add(params.filter);
+  st.open ??= new Set(); st.ticks ??= new Set(); st.place ??= ''; st.total = () => {}; if (params.filter) st.open.add(params.filter);
   if (st.only?.id !== params.filter) st.only = null;   // the hand-in page can ask for some items of one finding
   let groups = [];
-  const save = el('button', { type: 'button', id: 'ck-csv', textContent: 'Download list (CSV)', onclick: () => download('Things to fix.csv', csv([['How serious', 'Problem', 'Number', 'Name or text', 'Type', 'Document', 'Note'], ...groups.flatMap(f => f.list.map(([e, note]) => [TIERS[f.tier - 1][1], f.name(1).replace(/^1 /, ''), e.number, nameOf(e), KINDS[g.kind(e)].one, g.docOf(e) ? title(g.docOf(e)) : '', note]))])) });
+  const save = el('button', { type: 'button', id: 'ck-csv', textContent: 'Download list (CSV)', onclick: () => download('Things to fix.csv', csv([['How serious', 'Problem', 'Number', 'Name or text', 'Type', 'Document', 'Note', 'Suggestion'], ...groups.flatMap(f => f.list.map(([e, note, , found]) => [TIERS.find(t => t[0] === f.tier)[1], f.name(1).replace(/^1 /, ''), e.number, nameOf(e), KINDS[g.kind(e)].one, g.docOf(e) ? title(g.docOf(e)) : '', note, found?.fix?.number ?? found?.fix?.name ?? '']))])) });
   function draw() {
     const left = leftAlone(app), found = find(app);
     groups = found.map(f => ({ ...f, list: f.list.filter(([e]) => !left.has(keyOf(f, e))) }));
     const some = groups.filter(f => f.list.length), clean = groups.filter(f => !f.list.length), size = l => l.reduce((n, f) => n + f.list.length, 0), hidden = size(found) - size(groups), at = box.contains(document.activeElement) ? document.activeElement.id : '';
     save.hidden = !some.length;
     const redraw = id => { const y = scrollY; draw(); scrollTo(0, y); if (!box.contains(document.activeElement)) $(`ck-${id}-h`)?.focus({ preventScroll: true }); };
-    box.replaceChildren(...TIERS.flatMap(([tier, name]) => { const l = some.filter(f => f.tier === tier); return l.length ? [el('section', { className: 'ck-tier' }, el('h2', { textContent: name }), el('div', { className: 'ck-grid' }, ...l.map(f => panel(app, f, st, redraw))))] : []; }),
+    box.replaceChildren(...TIERS.flatMap(([tier, name]) => { const l = some.filter(f => f.tier === tier); return l.length ? [el('section', { className: 'ck-tier' }, el('h2', { textContent: name }), tier === 1.5 ? el('div', { className: 'nm-groups' }, el('p', { className: 'quiet ck-why', textContent: 'Tick the suggestions you agree with, then change them in one go. They wait in your draft until you save.' }), ...l.map(f => panel(app, f, st, redraw)), orderPanel(app, st), tickBar(app, st, l)) : el('div', { className: 'ck-grid' }, ...l.map(f => panel(app, f, st, redraw))))] : []; }),
       ...(some.length ? [] : [el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { className: 'good', textContent: 'No problems found' }), el('p', { textContent: `All ${FINDINGS.length} checks came back clean. This page cannot tell if an idea is good, so ask someone outside your team to read it too.` })))]),
       ...(some.length && clean.length ? [el('details', { className: 'ck-clean' }, el('summary', { textContent: `${count(clean.length, 'other check')} found nothing` }), el('ul', {}, ...clean.map(f => el('li', { className: 'quiet', textContent: f.name(0) }))))] : []),
       ...(hidden ? [el('p', { className: 'quiet' }, `You left ${count(hidden, 'finding')} as ${hidden === 1 ? 'it is' : 'they are'}. `, plainBtn('Show again', () => { leave(app, new Set()); redraw(some[0]?.id); app.announce('Showing everything again.'); }))] : []));
+    st.total();
     if (at) $(at)?.focus({ preventScroll: true });
   }
   host.append(pageHead('Check the project', 'What a reviewer would circle, most serious first. Fix it here, then save.', save), box);

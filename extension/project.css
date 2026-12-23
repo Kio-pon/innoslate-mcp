@@ -285,3 +285,6 @@ button.card:active { transform: none; }
 .jobs { list-style: none; margin: 0; padding: 0; } .screens .panel > h2 { margin-bottom: 4px; }
 .jobs li { display: flex; justify-content: space-between; align-items: start; gap: 20px; padding: 13px 0; border-top: 1px solid var(--rule); }
 .jobs li > button { flex: none; } .jobs li:first-child { border-top: 0; } .jobs p { margin: 2px 0 0; max-width: 64ch; } .jobs h3 { margin: 0; font-size: 1rem; }
+
+/* a small drawing in front of an item, saying what kind it is */
+.row-id > .ic { display: inline-block; vertical-align: -3px; width: 17px; height: 17px; margin-inline-end: 8px; color: var(--quiet); }

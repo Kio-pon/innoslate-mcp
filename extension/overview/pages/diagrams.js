@@ -383,7 +383,7 @@ function everything(host, app) {
   }
   const whole = [['functions', P.topActs], ['parts', P.topParts]].filter(([k, l]) => l.length > 1 && l.length <= WHOLE_LIMIT && (k === 'functions' || P.conns.length)).map(([item]) => { const way = waysToSee(app, item)[0]; return { item, type: way.key, group: way.group, way, words: `Drawn from the links, ${factsOf(P, item, way).replace('step', 'function')}` }; });
   const empty = !P.all.some(e => P.isAct(e) || P.isPart(e));
-  host.append(pageHead('Diagrams', 'See what the system does, step by step, and how its parts connect.', empty ? null : el('button', { type: 'button', textContent: 'Open Innoslate diagrams', onclick: () => app.screen('diagrams') })));
+  host.append(pageHead('Diagrams', 'See what the system does, step by step, and how its parts connect.', empty ? null : window.Kit.iconBtn('open', 'Open the diagrams in Innoslate', () => app.screen('diagrams'), { className: 'box' })));
   if (!empty) for (const [id, name, what] of GROUPS) {
     const cards = [...whole, ...have].filter(x => x.group === id);
     if (!cards.length) continue;
@@ -418,7 +418,7 @@ function open(host, app, item, type) {
   let way = ways.find(w => w.key === (st.way ?? type)) ?? (item.diagrams?.[type] ? standIn(ways, type) : ways[0]);
   const group = way?.group ?? (item.diagrams?.[type] ? typeOf(type)[0] : item === 'functions' || P.isAct(item) ? 'order' : item === 'parts' || P.isPart(item) ? 'parts' : 'other');
   const lead = group === 'order' ? 'What happens, step by step.' : group === 'parts' ? 'The parts, and what flows between them.' : group === 'risk' ? 'How likely this risk is, and how hard it would hit.' : 'A diagram from Innoslate.';
-  host.append(el('header', {}, el('div', {}, el('h1', { textContent: heading(item), tabIndex: -1, dir: 'auto' }), el('p', { className: 'quiet lead', textContent: lead })), el('button', { type: 'button', textContent: 'All diagrams', onclick: () => app.go('diagrams') })));
+  host.append(el('header', {}, el('div', {}, el('h1', { tabIndex: -1, dir: 'auto' }, window.Kit.icon('diagrams'), heading(item)), el('p', { className: 'quiet lead', textContent: lead })), window.Kit.wordBtn('back', 'All diagrams', () => app.go('diagrams'))));
 
   // what is on the stage: a picture with its size
   let content = null, size = [0, 0], zoom = 1, turn = 0, laid = 0;

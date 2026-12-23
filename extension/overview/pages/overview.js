@@ -46,19 +46,19 @@ function comments(app) {
     const e = g.byId.get(c.entityId);
     return itemRow({ main: [el('p', { className: 'small quiet', textContent: `${c.by} on ${short(e)}, ${day(c.date)}` }), el('p', { className: 'row-text', dir: 'auto', textContent: c.text })], acts: [plainBtn('Reply', () => app.edit(e, { focus: 'comments' }), `Reply to comment on ${title(e)}`)] });
   }, { pageSize: 5, onAnnounce: app.announce });
-  return el('section', { className: 'panel', id: 'comments' }, el('h2', { textContent: `Open comments (${fmtNum(open.length)})` }), list);
+  return el('section', { className: 'panel', id: 'comments' }, el('h2', {}, window.Kit.icon('comment'), `Open comments (${fmtNum(open.length)})`), list);
 }
 
 /* What the team changed last, so nobody has to ask who is working on what. */
 function recent(app) {
   const list = app.ctx.g.shown.filter(e => e.modified && !e.draft).sort((a, b) => b.modified - a.modified).slice(0, 6);
   if (!list.length) return null;
-  return el('section', { className: 'panel', id: 'recent' }, el('div', { className: 'sechead' }, el('h2', { textContent: 'Changed last' }), plainBtn('Show all', () => { app.state.all = { kind: 'all', query: '', order: 'changed', who: '', label: '' }; app.go('all'); }, 'Show all items, newest change first')),
+  return el('section', { className: 'panel', id: 'recent' }, el('div', { className: 'sechead' }, el('h2', { className: 'panel-head' }, window.Kit.icon('reload'), 'Changed last'), plainBtn('Show all', () => { app.state.all = { kind: 'all', query: '', order: 'changed', who: '', label: '' }; app.go('all'); }, 'Show all items, newest change first')),
     el('div', { className: 'rows' }, ...list.map(e => itemRow({ name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.edit(e) })], main: [el('p', { className: 'small quiet', textContent: `${day(e.modified)}${e.modifiedBy ? `, by ${e.modifiedBy}` : ''}` })] }))));
 }
 
 function overview(host, app) {
-  const { g, project } = app.ctx, reload = el('button', { type: 'button', id: 'reload', textContent: 'Reload project', onclick: async () => { reload.disabled = true; await app.load(true); } });
+  const { g, project } = app.ctx, reload = window.Kit.iconBtn('reload', 'Reload project', async () => { reload.disabled = true; await app.load(true); }, { id: 'reload', className: 'box' });
   host.append(pageHead('Project overview', !app.focus ? project : app.focus.id === 'rest' ? `${project}, items linked to no user needs document` : `${project}, only ${title(app.focus)}`, reload));
   if (!CHAIN.some(k => g.lists[k].length)) return void host.append(...window.Views.guide.first(app));
 
@@ -69,7 +69,7 @@ function overview(host, app) {
   const draw = () => list.replaceChildren(...(steps.length ? steps.map((s, i) => row(s, !i)) : [row({ title: 'Every user need is linked, tested, and validated.', note: 'Open Documents and files when you are ready to export your report.', button: 'Open documents', go: () => app.go('documents') }, true)]));
   if (!g.lists.needs.length) steps.unshift({ title: 'Add first user need', note: 'Every requirement links back to a user need.', button: 'Add user need', go: () => app.create('needs') });
   draw();
-  host.append(el('section', { className: 'panel' }, el('h2', { textContent: 'What to do next' }), list), el('div', { className: 'halves' }, ...[comments(app), recent(app)].filter(Boolean)));
+  host.append(el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('check-page'), 'What to do next'), list), el('div', { className: 'halves' }, ...[comments(app), recent(app)].filter(Boolean)));
 
   const worded = ['requirements', 'system'].flatMap(k => g.lists[k]);
   if (steps.length < MOST && worded.length) connector.check({ rows: worded.map(e => ({ text: textOf(e), rationale: '1', need: '1' })) }).then(({ rows }) => {

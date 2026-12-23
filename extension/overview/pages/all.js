@@ -11,7 +11,7 @@ function all(host, app) {
   const named = S.classes.filter(c => !c.isAbstract && !c.isHidden).sort((a, b) => a.name.localeCompare(b.name));
   const cls = select([['', 'Add item by Innoslate class'], ...named.map(c => [c.id, c.name])], '', { id: 'addclass', attrs: { 'aria-label': 'Add item by Innoslate class' } });
   cls.onchange = () => { const c = named.find(c => c.id === Number(cls.value)); cls.value = ''; if (c) window.Kit.form(app, { kind: 'other', preset: { classId: c.id } }); };
-  host.append(pageHead('All items', 'Everything in the project, including Innoslate classes outside the eight stages.', cls, el('button', { type: 'button', textContent: 'Open Innoslate database', onclick: () => app.screen('database') })));
+  host.append(pageHead('All items', 'Everything in the project, including Innoslate classes outside the eight stages.', cls, window.Kit.iconBtn('open', 'Open the database in Innoslate', () => app.screen('database'), { className: 'box' })));
 
   const kind = select([['all', `All types (${fmtNum(items.length)})`], ...kinds.map(k => [k, `${KINDS[k].title} (${fmtNum(g.lists[k].length)})`])], st.kind, { attrs: { 'aria-label': 'Type' } });
   const order = select([['number', 'By number'], ['changed', 'Recently updated']], st.order, { attrs: { 'aria-label': 'Sort order' } });
@@ -27,7 +27,7 @@ function all(host, app) {
     renderPaged(list, hit, el('p', { className: 'quiet', textContent: items.length ? 'Nothing matches those filters.' : 'Nothing in this project yet. Start with a user need.' }), e => {
       const k = g.kind(e), text = textOf(e), made = S.className(e.classId), one = KINDS[k].one, labels = g.labels(e);
       return row({ id: e.id, text: text === nameOf(e) ? '' : text,
-        name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), mark(e)],
+        name: [window.Kit.icon(k), el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), mark(e)],
         side: [el('p', { className: 'small quiet', textContent: [k === 'other' ? made : one[0].toUpperCase() + one.slice(1), labels.length ? labels.join(', ') : '', count(e.rels.length, 'link')].filter(Boolean).join(', ') }),
           e.modified ? el('p', { className: 'small quiet', textContent: `Changed ${day(e.modified)}${e.modifiedBy ? ` by ${e.modifiedBy}` : ''}` }) : null],
         acts: [rank(k) >= 0 ? plainBtn('Story', () => app.go('story', { item: e.id }), `View story of ${title(e)}`) : null, window.Draft.isNew(e.id) ? null : plainBtn('Open in Innoslate', () => app.openIn(e), `Open ${title(e)} in Innoslate`)] });
@@ -36,7 +36,7 @@ function all(host, app) {
   kind.onchange = () => { st.kind = kind.value; draw(); }; order.onchange = () => { st.order = order.value; draw(); };
   if (who) who.onchange = () => { st.who = who.value; draw(); }; if (label) label.onchange = () => { st.label = label.value; draw(); };
   let timer; search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { st.query = search.value; draw(); }, 120); };
-  host.append(el('div', { className: 'panel' }, el('div', { className: 'filters' }, ...[kind, label, who, order, search].filter(Boolean)), say, list));
+  host.append(el('div', { className: 'filters' }, ...[kind, label, who, order, search].filter(Boolean)), el('div', { className: 'panel' }, say, list));
   draw();
 }
 window.Views = Object.assign(window.Views ?? {}, { all });

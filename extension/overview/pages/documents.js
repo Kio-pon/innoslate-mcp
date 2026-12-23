@@ -16,7 +16,7 @@ function documents(host, app) {
 
   const main = d => [...(inside.get(d) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0], place = d => { const i = rank(main(d)); return i < 0 ? CHAIN.length : i; };
   const numbers = g.lists.documents.map(d => d.number).filter(Boolean), twice = new Set(numbers.filter((n, i) => numbers.indexOf(n) !== i));
-  const docs = el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: 'Documents' })), g.lists.documents.length
+  const docs = el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { className: 'panel-head' }, window.Kit.icon('documents'), 'Documents')), g.lists.documents.length
     ? el('div', { className: 'rows' }, ...[...g.lists.documents].sort((a, b) => place(a) - place(b)).map(d => {
       const m = [...(inside.get(d) ?? [])].sort((a, b) => b[1] - a[1]), kind = m[0]?.[0];
       return row({ id: d.id, name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(d), onclick: () => app.edit(d), attrs: { 'aria-label': `Open ${title(d)}` } }), mark(d)],
@@ -27,8 +27,8 @@ function documents(host, app) {
     g.lists.documents.length ? el('p', { className: 'small quiet', textContent: 'Innoslate can export Word, Excel, and ReqIF reports and keep baselines. Open a document there and look under Reports and More.' }) : null);
 
   /* files */
-  const pick = el('input', { type: 'file', multiple: true, hidden: true, id: 'pick-file' }), say = el('div', { className: 'small', attrs: { role: 'status' } }), add = el('button', { type: 'button', className: 'main', id: 'upload', textContent: 'Upload files', onclick: () => pick.click() });
-  const files = el('section', { className: 'panel drop' }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { textContent: 'Files' }), el('p', { className: 'quiet', textContent: 'Drop or upload drawings, photos, datasheets, or test videos here, then link each file to what it proves.' })), add), pick, say);
+  const pick = el('input', { type: 'file', multiple: true, hidden: true, id: 'pick-file' }), say = el('div', { className: 'small', attrs: { role: 'status' } }), add = window.Kit.wordBtn('upload', 'Upload files', () => pick.click(), { className: 'main', id: 'upload' });
+  const files = el('section', { className: 'panel drop' }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { className: 'panel-head' }, window.Kit.icon('files'), 'Files'), el('p', { className: 'quiet', textContent: 'Drop or upload drawings, photos, datasheets, or test videos here, then link each file to what it proves.' })), add), pick, say);
   const list = el('div', { className: 'rows' }), all = g.lists.files; files.append(list);
   const draw = () => list.replaceChildren(...all.map(e => {
     const key = e.attrs[fileProp], f = key && known.get(key), name = f?.name && f.name !== e.name ? f.name : '';
@@ -60,7 +60,7 @@ function documents(host, app) {
   files.ondrop = ev => { ev.preventDefault(); files.classList.remove('over'); if (ev.dataTransfer.files.length) send(ev.dataTransfer.files); };
 
   const line = (name, what, button, fn) => el('div', { className: 'next-row' }, el('div', { className: 'next-copy' }, el('h3', { textContent: name }), el('p', { className: 'small quiet next-note', textContent: what })), el('button', { type: 'button', textContent: button, onclick: fn }));
-  const copies = el('section', { className: 'panel exports' }, el('h2', { textContent: 'Exports' }),
+  const copies = el('section', { className: 'panel exports' }, el('h2', {}, window.Kit.icon('download'), 'Exports'),
     window.Draft.size() ? el('p', { className: 'small warn', textContent: 'Exports include your draft changes too.' }) : null,
     line('Project report', 'Every stage, traceability table, test result, risk, and trade study ready to print. Pick "Save as PDF" in the print window.', 'Print or save PDF', () => print(app)),
     line('Traceability table', 'Each user need across its requirements, functions, parts, checks, tests, and validation. Opens in Excel.', 'Download CSV', () => download('Traceability table.csv', csv(traceTable(g)))),

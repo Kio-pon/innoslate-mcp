@@ -266,8 +266,7 @@ async def test_innoslate_screens_open_the_right_place(pages):  # noqa: F811
 async def test_every_page_fits_and_opens_fast(pages):  # noqa: F811
     page, f, js = await pages(samples.big, "overview")
     names = await js.evaluate("[...document.querySelectorAll('[data-page]')].map(b => b.dataset.page)")
-    assert "write" in names and len(names) == 24
-    names.remove("write")   # that one leaves for the writing page
+    assert len(names) == 23
     for width in (1360, 800, 390):
         await page.set_viewport_size({"width": width, "height": 860})
         for name in names:

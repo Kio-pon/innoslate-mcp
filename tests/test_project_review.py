@@ -51,18 +51,18 @@ async def test_every_mistake_is_found_once(pages):  # noqa: F811
         "wording": "1 requirement has a wording problem", "leftover": "1 item was never given a real name",
         "number": "1 item has no number", "loose": "4 items are not linked to anything", "copy": "1 item repeats another one word for word"}
     # worst first, the reason under each title, and what is fine in one folded line
-    assert await f.locator(".ck-tier > h2").all_text_contents() == ["Fix these first", "Then fix these", "Worth a look"]
+    assert await f.locator(".ck-tier > h2").all_text_contents() == ["Fix these first", "Numbers and names", "Then fix these", "Worth a look"]
     await expect(f.locator("#ck-how")).to_contain_text("No method. Does not say what counts as a pass.")
     await expect(f.locator("#ck-copy")).to_contain_text("Same text as SR.1.2")
     await expect(f.locator("#ck-tbd")).to_contain_text("each alert for TBD days")
-    await expect(f.locator(".ck-clean summary")).to_have_text("7 other checks found nothing")
+    await expect(f.locator(".ck-clean summary")).to_have_text("15 other checks found nothing")
     # the same numbers as the pages of the stages
-    for view, tab in (("needs", "No evidence (5)"), ("needs", "No stakeholder requirement (1)"), ("requirements", "No system requirement (1)"), ("system", "No function or part (3)"), ("functions", "No part (1)"), ("system", "Wording issues (1)")):
+    for view, tab in (("needs", "No evidence (5)"), ("needs", "No stakeholder requirement (1)"), ("requirements", "No system requirement (1)"), ("system", "No function or part (3)"), ("functions", "No part (1)"), ("system", "Wording (1)")):
         await js.evaluate(OPEN, [view, {}])
         await expect(f.get_by_role("button", name=tab)).to_be_visible()
     await js.evaluate(OPEN, ["check", {}])
     rows = await rows_of(page, f.get_by_role("button", name="Download list (CSV)"))
-    assert rows[0] == ["How serious", "Problem", "Number", "Name or text", "Type", "Document", "Note"] and len(rows) == 35
+    assert rows[0] == ["How serious", "Problem", "Number", "Name or text", "Type", "Document", "Note", "Suggestion"] and len(rows) == 35
     assert rows[1][:4] == ["Fix these first", "test failed", "TC.2", "Summary against the log"]
 
 
