@@ -29,6 +29,7 @@ async function send(requests) {
 }
 async function get(url) {
   const [r] = await send([{ url }]);
+  if (!r.status) throw problem('Innoslate did not answer. Check your internet connection, then try again.');
   if (r.status !== 200) throw problem(`Innoslate returned error ${r.status}. Try again.`);
   try { return JSON.parse(r.text); } catch { throw problem('Innoslate sent an answer this page cannot read. Reload Innoslate, check that you are signed in, and try again.', { reconnect: true }); }
 }
@@ -418,6 +419,7 @@ async function store({ s, items, links, updates = [], unlinks = [] }) {
   const removed = ends(unlinks, (e, id, other) => { e.rels = (e.rels ?? []).filter(r => r.relationId !== id || r.targetId !== other.id); });
   const payload = [...all.values()];
   const [saved] = await send([{ method: 'POST', url: `${at.api}/entities`, body: JSON.stringify(payload) }]);
+  if (!saved.status) throw problem('Innoslate did not answer, so some of this may already be saved. Reload the project and look before you save again.', { details: [] });
   if (saved.status !== 200) throw problem(`Innoslate could not save that (error ${saved.status}).`, { details: [plain(saved.text).slice(0, 300)] });
 
   // Read everything back and compare it with what was sent, in parallel with checking project changes.
@@ -445,7 +447,7 @@ async function allocate(count) {
   if (!count) return [];
   const [r] = await send([{ method: 'POST', url: `${at.api}/allocate_ids?type=entity&count=${count}` }]);
   const ids = r.status === 200 ? JSON.parse(r.text) : [];
-  if (ids.length < count) throw problem(`Innoslate could not create new item IDs (error ${r.status}). Nothing was saved.`, { details: [] });
+  if (ids.length < count) throw problem(r.status ? `Innoslate could not create new item IDs (error ${r.status}). Nothing was saved.` : 'Innoslate did not answer. Nothing was saved. Check your internet connection, then try again.', { details: [] });
   return ids;
 }
 /* Save a plan, then keep what was read back. If anything is unclear, forget what is known so the next look is a fresh one. */
@@ -508,7 +510,7 @@ async function planChanges({ create = [], update = [], link = [], unlink = [] })
 
 async function writeComment(method, c) {
   const [r] = await send([{ method, url: `${at.api}/comments`, body: JSON.stringify([c]) }]);
-  if (r.status !== 200) throw problem(`Could not post that comment (error ${r.status}).`);
+  if (r.status !== 200) throw problem(r.status ? `Could not post that comment (error ${r.status}).` : 'Innoslate did not answer. Reload the project to see if your comment is there before you post it again.');
   remember({ ...(await current()), comments: await comments() });
 }
 
@@ -549,7 +551,7 @@ window.connector = {
     for (let i = 0; i < bytes.length; i += 32768) raw += String.fromCharCode(...bytes.subarray(i, i + 32768));
     const r = await tell({ upload: { url: `${at.papi}/files`, name: file.name, type: file.type, data: btoa(raw) } });
     if (!r) throw problem('The extension updated. Reload it in chrome://extensions, reload Innoslate, and upload again.');
-    if (r.status !== 200) throw problem(`Could not upload ${file.name} (error ${r.status}).`);
+    if (r.status !== 200) throw problem(r.status ? `Could not upload ${file.name} (error ${r.status}).` : `Innoslate did not answer, so ${file.name} was not uploaded. Try again.`);
     return [].concat(JSON.parse(r.text))[0].key;
   },
   fileInfo: async keys => { const rows = keys.length ? await send(keys.map(k => ({ url: `${at.api}/files/${encodeURIComponent(k)}` }))) : []; return new Map(keys.map((k, i) => [k, one(rows[i])]).filter(([, f]) => f)); },

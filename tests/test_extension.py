@@ -288,6 +288,17 @@ async def test_a_fault_of_ours_is_told_in_plain_words_and_try_again_reads_everyt
     await frame.get_by_role("heading", name="User needs", exact=True).wait_for()
 
 
+async def test_an_answer_that_never_comes(fake, innoslate):
+    fake.store.silent = ("/schema", "once")
+    frame, _ = await open_overview(innoslate)   # asked again by itself
+    fake.store.silent = ("/schema",)
+    await frame.locator("#reload").click()
+    await expect(frame.locator("#cmsg")).to_have_text("Innoslate did not answer. Check your internet connection, then try again.", timeout=15000)
+    fake.store.silent = None
+    await frame.locator("#retry").click()
+    await frame.locator("#work").wait_for()
+
+
 async def test_a_copy_kept_by_an_older_version_is_not_used(fake, innoslate):
     _, inner = await open_overview(innoslate)
     await inner.evaluate("""async () => {

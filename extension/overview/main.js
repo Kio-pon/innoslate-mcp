@@ -111,6 +111,7 @@ function show(entering) {
 
 function connect(msg, cls = '') { $('work').hidden = $('menu').hidden = $('find').hidden = true; $('connect').hidden = false; $('cmsg').textContent = msg; $('cmsg').className = cls; $('retry').hidden = false; }
 async function load(fresh) {
+  const slow = setTimeout(() => { if (!$('connect').hidden) $('cmsg').textContent = 'Innoslate is answering slowly. Still loading...'; }, 8000);
   try {
     if (!home) { home = await connector.address(); Draft.open(home); const q = new URLSearchParams(location.search); view = q.get('view') ?? 'overview'; params = Object.fromEntries(q); }
     const first = !app.model;
@@ -121,7 +122,7 @@ async function load(fresh) {
     if (first) $('find').append(window.Kit.picker({ label: 'Find anything in the project', hint: 'Find an item', items: () => app.ctx.items, onPick: e => app.edit(e) }));
     show(first);
     if (fresh) announce('Project reloaded.');
-  } catch (e) { connect(connector.saying(e, 'This page could not open your project. Try again reads all of it from Innoslate once more. Your draft is still here and Innoslate was not changed.'), 'bad'); }
+  } catch (e) { connect(connector.saying(e, 'This page could not open your project. Try again reads all of it from Innoslate once more. Your draft is still here and Innoslate was not changed.'), 'bad'); } finally { clearTimeout(slow); }
 }
 
 $('back').onclick = () => connector.leave(null);

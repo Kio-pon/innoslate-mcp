@@ -52,6 +52,9 @@ def build(out: Path = HERE / "dist", for_tests: bool = False) -> Path:
 
     for f in ("background.js", "launcher.js", "icon.png"):
         shutil.copyfile(HERE / f, out / f)
+    if for_tests:   # the tests do not wait half a minute for an answer that never comes
+        launcher = out / "launcher.js"
+        launcher.write_text(launcher.read_text(encoding="utf-8").replace("WAIT = 25000", "WAIT = 4000"), encoding="utf-8")
     manifest = json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))
     if for_tests:
         for block in manifest["content_scripts"] + manifest["web_accessible_resources"]:

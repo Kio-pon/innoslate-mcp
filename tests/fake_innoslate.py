@@ -164,6 +164,7 @@ class Store:
         self.login_style = "single"   # or "two-step", or "sso" (login form on another origin)
         self.qc_runs = 0
         self.changes: list[dict] = []   # newest first, one row per saved entity
+        self.silent = None   # (part of a path,) never answers; (part of a path, 'once') only the first time
         self.gets: list[str] = []
         self.allocate_method = "POST"  # Innoslate 4.15 and later; "GET" for older servers
 
@@ -417,6 +418,11 @@ def make_handler(store: Store):
                 if not self.headers.get("Referer"):      # the real service does this
                     return self._send(403, {"title": "Referer/Origin header mismatch", "message": "Request has been denied"})
                 store.gets.append(path)
+                if store.silent and store.silent[0] in path:   # an answer that never comes
+                    if len(store.silent) > 1:
+                        store.silent = None
+                    time.sleep(5)
+                    return self.close_connection
                 return self._api_get(path, q)
             m = re.match(rf"^/{ORG}/p/{PID}(/.*)?$", path)
             if m:

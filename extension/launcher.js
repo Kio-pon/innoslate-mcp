@@ -62,10 +62,11 @@ function open() {
 }
 function close() { cover?.remove(); cover = null; prefetched = null; button.focus(); }
 
+const WAIT = 25000;   // milliseconds for one read. Without a limit, one answer that never comes would leave the page loading for ever.
 async function request({ method = 'GET', url, body }) {
   if (!url.startsWith(location.origin + '/api/v4/')) return { status: 0, text: 'Not an Innoslate project URL' };
   try {
-    const r = await fetch(url, { method, credentials: 'same-origin', headers: { Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }) }, body });
+    const r = await fetch(url, { method, credentials: 'same-origin', headers: { Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }) }, body, signal: AbortSignal.timeout(method === 'GET' ? WAIT : 120000) });
     return { status: r.status, text: await r.text() };
   } catch (e) { return { status: 0, text: String(e) }; }
 }
@@ -88,11 +89,12 @@ async function picture(url) {
 }
 async function requests(list) {
   const out = new Array(list.length); let next = 0;
-  const runOne = item => {
-    if ((!item.method || item.method === 'GET') && prefetched && prefetched.url === item.url && Date.now() - prefetched.at < 5000) {
-      const p = prefetched.promise; prefetched = null; return p;
-    }
-    return request(item);
+  const runOne = async item => {
+    if (item.method && item.method !== 'GET') return request(item);
+    const early = prefetched && prefetched.url === item.url && Date.now() - prefetched.at < 5000 ? prefetched.promise : null;
+    if (early) prefetched = null;
+    const r = await (early ?? request(item));
+    return r.status ? r : request(item);   // a read that got no answer is asked once more
   };
   await Promise.all(Array.from({ length: Math.min(24, list.length) }, async () => { while (next < list.length) { const i = next++; out[i] = await runOne(list[i]); } }));
   return out;
