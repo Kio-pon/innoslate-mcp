@@ -55,8 +55,8 @@ const Draft = {
     const all = new Map(items.map(e => [e.id, e])), touch = (id, mark) => { const e = all.get(id); if (e) { const c = { ...e, rels: e.rels.slice(), draft: e.draft ?? mark }; all.set(id, c); return c; } };
     for (const c of d.create) all.set(c.key, { ...c, id: c.key, rels: [], draft: 'new' });
     for (const u of d.update) { const e = touch(u.id, 'changed'); if (e) Object.assign(e, u.set, { attrs: { ...e.attrs, ...u.set.attrs } }); }
-    for (const l of d.link) if (all.has(l.a) && all.has(l.b)) { const mark = l.quiet ? undefined : 'linked'; touch(l.a, mark).rels.push({ relationId: l.rel, targetId: l.b }); touch(l.b, mark).rels.push({ relationId: l.back, targetId: l.a }); }
-    for (const l of d.unlink) for (const [a, r, b] of [[l.a, l.rel, l.b], [l.b, l.back, l.a]]) { const e = touch(a, 'linked'); if (e) e.rels = e.rels.filter(x => x.relationId !== r || x.targetId !== b); }
+    for (const l of d.link) if (all.has(l.a) && all.has(l.b)) { touch(l.a, l.quiet ? undefined : 'linked').rels.push({ relationId: l.rel, targetId: l.b }); touch(l.b).rels.push({ relationId: l.back, targetId: l.a }); }
+    for (const l of d.unlink) for (const [a, r, b, m] of [[l.a, l.rel, l.b, 'linked'], [l.b, l.back, l.a]]) { const e = touch(a, m); if (e) e.rels = e.rels.filter(x => x.relationId !== r || x.targetId !== b); }
     return [...all.values()];
   },
 };

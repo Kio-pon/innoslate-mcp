@@ -125,7 +125,7 @@ async function load(fresh) {
     rebuild();
     $('connect').hidden = true; $('work').hidden = $('menu').hidden = $('find').hidden = false;
     $('proj').textContent = app.ctx.project;
-    if (first) $('find').append(window.Kit.picker({ label: 'Find anything in the project', items: () => app.ctx.items, onPick: e => app.edit(e) }));
+    if (first) $('find').append(window.Kit.picker({ label: 'Find anything in the project', hint: 'Find an item', items: () => app.ctx.items, onPick: e => app.edit(e) }));
     await show(first);
     if (fresh) announce('Project reloaded.');
   } catch (e) { if (!e.reconnect && app.ctx) console.error(e); connect(e.message, 'bad'); }

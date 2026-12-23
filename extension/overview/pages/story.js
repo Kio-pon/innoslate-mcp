@@ -1,0 +1,162 @@
+// The whole path on one line: from a user need on the left to the proof that it was met on the right.
+// First every need as one row with a stop for each stage, then one need as a map you can drag, scroll and click.
+(() => {
+const { el, plainBtn, renderPaged, count } = window.OverviewUI;
+const { CHAIN, KINDS, sayStep, sayShort, rank } = window.Chain;
+const { title, short, textOf, mark, statusText, pageHead, select } = window.Kit;
+const STOPS = { needs: 'Need', requirements: 'Stakeholder requirement', system: 'System requirement', functions: 'Function', parts: 'Part', checks: 'Check', tests: 'Test', validation: 'Validation' };
+const SVG = 'http://www.w3.org/2000/svg';
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* Where a need's path stops, in one sentence. */
+function stopText(g, s) {
+  const x = s.stop;
+  if (!x) return ['Complete, from the need to the validation', 'good'];
+  if (x.state === 'failed') return [`${short(x.failed[0])} failed`, 'bad'];
+  if (x.missing.length) { const m = x.missing[0]; return [`Stops here: ${short(m)} has no ${x.kind === 'functions' ? 'function or part' : KINDS[x.kind].one}${x.missing.length > 1 ? `, and ${x.missing.length - 1} more` : ''}`, 'warn']; }
+  if (x.open.length) return [`${short(x.open[0])} has no result yet`, 'warn'];
+  return [`Stops before ${KINDS[x.kind].many}`, 'warn'];
+}
+/* The user needs an item leads back to. */
+function rootsOf(g, e) {
+  const seen = new Set([e]), out = [];
+  for (const x of seen) { if (g.kind(x) === 'needs') out.push(x); else [...g.comesFrom(x), ...g.parents(x)].forEach(y => seen.add(y)); }
+  return out;
+}
+
+/* ---------- every need, one row each ---------- */
+function all(host, app) {
+  const { g } = app.ctx, st = app.state.story ??= { filter: 'all' }, stories = g.leaves(g.lists.needs).map(g.story), broken = stories.filter(s => s.stop);
+  host.append(pageHead('Story', 'Follow each user need from left to right. The line stops where the work stops. Pick a need to see its whole story.'));
+  if (!stories.length) return void host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { textContent: 'The story starts with a user need' }), el('p', { textContent: 'Write what somebody needs, and its path to a tested and validated system will grow here.' }), el('button', { type: 'button', className: 'main', textContent: 'Add your first user need', onclick: () => app.create('needs') }))));
+  const row = s => {
+    const [words, tone] = stopText(g, s), at = s.stop ? rank(s.stop.kind) : CHAIN.length;
+    return el('button', { type: 'button', className: 'track', onclick: () => app.go('story', { item: s.need.id }), attrs: { 'data-need': String(s.need.id), 'aria-label': `${title(s.need)}. ${words}` } },
+      el('span', { className: 'track-need' }, el('span', { className: 'num', textContent: short(s.need) }), el('span', { className: 'track-text', dir: 'auto', textContent: textOf(s.need) }), el('span', { className: 'small ' + tone, textContent: words })),
+      ...s.steps.map((x, i) => el('span', { className: `stop ${x.state}${i < at ? ' run' : ''}`, title: `${STOPS[x.kind]}: ${sayStep(x)}`, attrs: { 'aria-hidden': 'true' } })));
+  };
+  const list = el('div', { className: 'tracks' }), tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Show' } });
+  const sets = [['all', 'All', stories], ['broken', 'Not complete', broken], ['done', 'Complete', stories.filter(s => !s.stop)]];
+  const draw = () => {
+    tabs.replaceChildren(...sets.map(([id, label, l]) => el('button', { type: 'button', textContent: `${label} (${l.length})`, onclick: () => { st.filter = id; draw(); }, attrs: { 'aria-pressed': String(st.filter === id) } })));
+    renderPaged(list, sets.find(x => x[0] === st.filter)[2], el('p', { className: 'quiet', textContent: st.filter === 'done' ? 'No need has reached the end yet.' : 'Nothing here.' }), row, { onAnnounce: app.announce });
+  };
+  draw();
+  host.append(el('div', { className: 'panel story-all' }, tabs, el('div', { className: 'track heads', attrs: { 'aria-hidden': 'true' } }, el('span'), ...CHAIN.map(k => el('span', { textContent: STOPS[k] }))), list));
+}
+
+/* ---------- one need as a map ---------- */
+const LIMIT = 24;
+function map(host, app, item) {
+  const { g } = app.ctx, roots = rootsOf(g, item), st = app.state.map ??= {};
+  if (!roots.length) {
+    host.append(pageHead('Story', `${title(item)} does not lead back to a user need yet.`), el('div', { className: 'panel' }, el('div', { className: 'first' }, el('p', { textContent: 'Link it to the item it comes from. Then its whole story shows here.' }), el('button', { type: 'button', className: 'main', textContent: `Link ${short(item)}`, onclick: () => app.edit(item) }), plainBtn('Show all user needs', () => app.go('story')))));
+    return;
+  }
+  const need = roots.find(r => r.id === st.root) ?? roots[0], s = g.story(need), [words, tone] = stopText(g, s), needs = g.leaves(g.lists.needs), at = needs.indexOf(need);
+  const jump = n => app.go('story', { item: n.id });
+  const which = select(needs.map(n => [n.id, title(n)]), need.id, { onchange: ev => jump(needs[ev.target.selectedIndex]), attrs: { 'aria-label': 'User need' } });
+  host.append(el('header', {}, el('div', {}, el('h1', { textContent: `The story of ${short(need)}`, tabIndex: -1 }), el('p', { className: 'lead', dir: 'auto', textContent: textOf(need) }), el('p', { className: tone, textContent: words })), el('button', { type: 'button', textContent: 'All user needs', onclick: () => app.go('story') })),
+    el('div', { className: 'map-tools' }, el('div', { className: 'map-pick' }, which), el('button', { type: 'button', textContent: 'Previous', disabled: at <= 0, onclick: () => jump(needs[at - 1]) }), el('button', { type: 'button', textContent: 'Next', disabled: at < 0 || at === needs.length - 1, onclick: () => jump(needs[at + 1]) }),
+      s.stop ? el('button', { type: 'button', id: 'to-stop', textContent: 'Go to where it stops', onclick: () => toCol(rank(s.stop.kind)) }) : null));
+
+  // columns of cards, in an order that keeps linked cards near each other
+  const cards = new Map(), place = new Map(), svg = document.createElementNS(SVG, 'svg'), canvas = el('div', { className: 'canvas' }), pan = el('div', { className: 'map', tabIndex: 0, attrs: { role: 'group', 'aria-label': 'The story from left to right. Drag, scroll or use the arrow keys.' } }, canvas);
+  svg.setAttribute('aria-hidden', 'true'); canvas.append(svg);
+  const colEls = s.steps.map((x, i) => {
+    const kids = s.columns[x.kind], mid = e => { const p = g.comesFrom(e).map(y => place.get(y.id)).filter(n => n != null); return p.length ? p.reduce((a, b) => a + b, 0) / p.length : 1e9; };
+    const order = i ? kids.map(e => [mid(e), e]).sort((a, b) => a[0] - b[0]).map(p => p[1]) : kids;
+    order.forEach((e, n) => place.set(e.id, n));
+    const shown = st.open === `${need.id}${x.kind}` ? order : order.slice(0, LIMIT);
+    const card = e => {
+      const isTest = x.kind === 'tests' || x.kind === 'validation', c = el('button', { type: 'button', className: 'card' + (e.id === item.id && item !== need ? ' here' : ''), onclick: () => app.edit(e), attrs: { 'data-id': String(e.id) } },
+        e.number ? el('span', { className: 'num', textContent: e.number }) : null, el('span', { className: 'card-name', dir: 'auto', textContent: e.name || textOf(e) }), isTest ? statusText(g.status(e)) : null, mark(e));
+      cards.set(e.id, c); return c;
+    };
+    const what = x.kind === 'functions' ? 'function' : KINDS[x.kind].one;
+    const gap = e => { const c = el('div', { className: 'card gap', attrs: { 'data-gap': String(e.id) } }, el('span', { textContent: `${short(e)} has no ${what} yet` }), el('button', { type: 'button', textContent: `Add ${what}`, onclick: () => app.create(x.kind, [e]), attrs: { 'aria-label': `Add ${what} for ${short(e)}` } })); cards.set(`gap:${x.kind}:${e.id}`, c); return c; };
+    return el('section', { className: 'col ' + x.state, attrs: { 'data-kind': x.kind, 'aria-label': KINDS[x.kind].title } },
+      el('div', { className: 'col-head' }, el('button', { type: 'button', className: 'plain', textContent: KINDS[x.kind].title, onclick: () => app.go(x.kind) }), el('p', { className: 'small quiet', textContent: x.kind === 'needs' ? 'Where it starts' : x.state === 'waiting' ? 'Comes later' : sayShort(x), title: sayStep(x) })),
+      ...x.missing.slice(0, 3).map(gap), x.missing.length > 3 ? el('p', { className: 'small warn', textContent: `${x.missing.length - 3} more have none.` }) : null,
+      ...shown.map(card), shown.length < order.length ? el('button', { type: 'button', textContent: `Show ${order.length - shown.length} more`, onclick: () => { st.open = `${need.id}${x.kind}`; app.refresh(); } }) : null);
+  });
+  canvas.append(...colEls); host.append(pan);
+  const smooth = () => calm() ? 'auto' : 'smooth';
+  const toCol = i => { const c = colEls[i]; pan.scrollTo({ left: c.offsetLeft - (pan.clientWidth - c.offsetWidth) / 2, behavior: smooth() }); (c.querySelector('.gap button') ?? c.querySelector('.card'))?.focus({ preventScroll: true }); };
+
+  // the thread
+  const inStory = new Set(cards.keys()), edges = [];
+  for (const x of s.steps) {
+    for (const e of s.columns[x.kind]) if (cards.has(e.id)) {
+      for (const y of g.comesFrom(e)) if (inStory.has(y.id)) edges.push([y.id, e.id, rank(x.kind) - rank(g.kind(y))]);
+      for (const c of g.children(e)) if (inStory.has(c.id) && g.kind(c) === x.kind) edges.push([e.id, c.id, 0]);
+    }
+    for (const e of x.missing) if (cards.has(`gap:${x.kind}:${e.id}`) && cards.has(e.id) && rank(x.kind) - rank(g.kind(e)) === 1) edges.push([e.id, `gap:${x.kind}:${e.id}`, 1, true]);
+  }
+  // A link that skips stages is left out when the same two items are already joined step by step.
+  const next = new Map(); for (const [a, b, , broken] of edges) if (!broken) next.set(a, [...(next.get(a) ?? []), b]);
+  const joined = (a, b) => { const seen = new Set(), go = (x, d) => (next.get(x) ?? []).some(y => (y === b && d > 0) || (!seen.has(y) && (seen.add(y), go(y, d + 1)))); return go(a, 0); };
+  const paths = edges.filter(([a, b, skip]) => skip < 2 || !joined(a, b)).map(([a, b, skip, broken]) => { const p = document.createElementNS(SVG, 'path'); p.setAttribute('pathLength', '1'); if (broken) p.classList.add('broken'); if (skip > 1) p.classList.add('far'); p.style.setProperty('--i', String(rank(g.kind(g.byId.get(a) ?? need)))); svg.append(p); return { a, b, p, skip }; });
+  function draw() {
+    const o = canvas.getBoundingClientRect();
+    svg.setAttribute('width', canvas.scrollWidth); svg.setAttribute('height', canvas.scrollHeight);
+    for (const { a, b, p, skip } of paths) {
+      const A = cards.get(a).getBoundingClientRect(), B = cards.get(b).getBoundingClientRect(), y1 = A.top - o.top + Math.min(22, A.height / 2), y2 = B.top - o.top + Math.min(22, B.height / 2);
+      if (!skip) { const x = A.left - o.left; p.setAttribute('d', `M${x} ${y1} h-10 V${y2} h10`); continue; }
+      const x1 = A.right - o.left, x2 = B.left - o.left, m = Math.min(60, (x2 - x1) / 2);
+      if (skip > 1) { const lane = 104 + (rank(g.kind(g.byId.get(b))) - 4) * 5;   // the free strip under the column titles
+        p.setAttribute('d', `M${x1} ${y1} h14 V${lane + 10} q0 -10 10 -10 H${x2 - 24} q10 0 10 10 V${y2 - 10} q0 10 10 10 h4`); }
+      else p.setAttribute('d', `M${x1} ${y1} C${x1 + m} ${y1} ${x2 - m} ${y2} ${x2} ${y2}`);
+    }
+  }
+  new ResizeObserver(draw).observe(canvas); draw();
+  if (app.state.mapSeen !== need.id) { app.state.mapSeen = need.id; svg.classList.add('drawing'); }
+
+  // pointing at a card lights up everything it is joined to, back to the need and on to the proof
+  function light(id) {
+    const on = new Set(id == null ? [] : [id]);
+    for (const dir of id == null ? [] : [['a', 'b'], ['b', 'a']]) { const q = [id]; for (const x of q) for (const e of paths) if (e[dir[0]] === x && !q.includes(e[dir[1]])) { q.push(e[dir[1]]); on.add(e[dir[1]]); } }
+    canvas.classList.toggle('lit', on.size > 1);
+    for (const [k, c] of cards) c.classList.toggle('on', on.has(k));
+    for (const e of paths) e.p.classList.toggle('on', on.has(e.a) && on.has(e.b));
+  }
+  const idOf = t => { const c = t.closest?.('.card'); return c ? [...cards].find(([, v]) => v === c)?.[0] : null; };
+  canvas.addEventListener('pointerover', ev => light(idOf(ev.target))); canvas.addEventListener('pointerleave', () => light(idOf(document.activeElement)));
+  canvas.addEventListener('focusin', ev => light(idOf(ev.target))); canvas.addEventListener('focusout', () => light(null));
+
+  // drag to move, with a small threshold so a click on a card stays a click
+  let from = null, moved = false;
+  pan.addEventListener('pointerdown', ev => { if (ev.pointerType === 'mouse' && ev.button === 0) { from = { x: ev.clientX, y: ev.clientY, l: pan.scrollLeft, t: pan.scrollTop }; moved = false; } });
+  pan.addEventListener('pointermove', ev => {
+    if (!from) return;
+    const dx = ev.clientX - from.x, dy = ev.clientY - from.y;
+    if (!moved && Math.hypot(dx, dy) < 6) return;
+    if (!moved) { moved = true; pan.setPointerCapture(ev.pointerId); pan.classList.add('dragging'); }
+    pan.scrollLeft = from.l - dx; pan.scrollTop = from.t - dy;
+  });
+  const drop = () => { from = null; pan.classList.remove('dragging'); };
+  pan.addEventListener('pointerup', drop); pan.addEventListener('pointercancel', drop);
+  pan.addEventListener('click', ev => { if (moved) { ev.stopPropagation(); ev.preventDefault(); moved = false; } }, true);
+  pan.addEventListener('dragstart', ev => ev.preventDefault());
+  pan.addEventListener('keydown', ev => {
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key], c = document.activeElement.closest('.card');
+    if (!step) return;
+    if (!c) { if (step[0]) { ev.preventDefault(); pan.scrollBy({ left: step[0] * 160, behavior: smooth() }); } return; }
+    ev.preventDefault();
+    const col = c.closest('.col'), inCol = x => [...x.querySelectorAll('.card')], y = c.getBoundingClientRect().top;
+    let to = null;
+    if (step[1]) to = inCol(col)[inCol(col).indexOf(c) + step[1]];
+    else for (let i = colEls.indexOf(col) + step[0]; colEls[i] && !to; i += step[0]) to = inCol(colEls[i]).sort((a, b) => Math.abs(a.getBoundingClientRect().top - y) - Math.abs(b.getBoundingClientRect().top - y))[0];
+    if (to) { (to.matches('button') ? to : to.querySelector('button')).focus({ preventScroll: true }); to.scrollIntoView({ block: 'nearest', inline: 'center', behavior: smooth() }); }
+  });
+  if (st.for === `${need.id}` && st.left) { pan.scrollLeft = st.left; } else if (item !== need) requestAnimationFrame(() => cards.get(item.id)?.scrollIntoView({ block: 'nearest', inline: 'center' }));
+  pan.addEventListener('scroll', () => { st.for = `${need.id}`; st.left = pan.scrollLeft; }, { passive: true });
+}
+
+window.Views = Object.assign(window.Views ?? {}, {
+  story(host, app, params) {
+    const id = params.item, e = id != null ? app.ctx.g.byId.get(/^new:/.test(id) ? id : Number(id)) : null;
+    e ? map(host, app, e) : all(host, app);
+  },
+});
+})();

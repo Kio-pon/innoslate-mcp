@@ -104,5 +104,8 @@ function sayStep({ kind, have, want }) {
   return want ? `${have} of ${want} ${want === 1 ? one : many} ${rest}` : 'Nothing to do here yet';
 }
 
-window.Chain = { sayStep, CHAIN, KINDS, LINKS, METHODS, linkFor, rank: k => CHAIN.indexOf(k) };
+/* The same, short enough for a column title. */
+const sayShort = ({ kind, have, want }) => `${have} of ${want} ${STEP_WORDS[kind][want === 1 ? 0 : 1].replace(/ (has|have|was|were)$/, '')} covered`;
+
+window.Chain = { sayStep, sayShort, CHAIN, KINDS, LINKS, METHODS, linkFor, rank: k => CHAIN.indexOf(k) };
 })();

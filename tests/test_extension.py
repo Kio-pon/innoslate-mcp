@@ -98,7 +98,7 @@ async def test_write_save_and_go_back(fake, innoslate):
     page = innoslate
     await page.evaluate("document.body.style.background = '#000'")
     frame, inner = await open_page(page)
-    assert await inner.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(16, 21, 24)", "follow Innoslate's dark mode"
+    assert await inner.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(21, 20, 28)", "follow Innoslate's dark mode"
     assert await frame.locator("#title").evaluate("n => n === document.activeElement")
     await frame.locator("#addreq").click()
     await frame.locator("#reqs textarea").fill("The system shall list every open alert.")
@@ -304,7 +304,7 @@ async def test_overview_empty_project_and_dark_mode(fake, innoslate):
         fake.store.E.clear()
     await innoslate.evaluate("document.body.style.background = '#000'")
     frame, inner = await open_overview(innoslate)
-    assert await inner.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(16, 21, 24)"
+    assert await inner.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(21, 20, 28)"
     assert await frame.locator("#cov-headline").inner_text() == "No user needs in this project yet."
     assert "No user needs yet" in await frame.locator('[data-stage="needs"]').inner_text()
     assert "Add your first user need" in await frame.locator("#next-list").inner_text()

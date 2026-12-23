@@ -54,7 +54,7 @@ function open(page = 'page.html') {
   const src = `${chrome.runtime.getURL(page)}?home=${encodeURIComponent(location.href)}${dark ? '#dark' : ''}`;
   cover = shadow(`<style>
     dialog { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden;
-      background: ${dark ? '#101518' : '#e9eff1'}; opacity: 1; transition: opacity .2s cubic-bezier(.23, 1, .32, 1), transform .2s cubic-bezier(.23, 1, .32, 1); }
+      background: ${dark ? '#15141c' : '#f6f5fb'}; opacity: 1; transition: opacity .2s cubic-bezier(.23, 1, .32, 1), transform .2s cubic-bezier(.23, 1, .32, 1); }
     @starting-style { dialog { opacity: 0; transform: translateY(16px); } }
     @media (prefers-reduced-motion: reduce) { dialog { transition: opacity .2s; } @starting-style { dialog { transform: none; } } }
     iframe { display: block; width: 100%; height: 100%; border: 0; }

@@ -20,9 +20,9 @@ const grow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2
 function area(value, props = {}) { const t = el('textarea', { value, rows: 2, dir: 'auto', ...props }); t.addEventListener('input', () => grow(t)); requestAnimationFrame(() => t.isConnected && grow(t)); return t; }
 
 /* Type to find an item, then pick it with the mouse or the arrow keys. */
-function picker({ label, items, onPick }) {
+function picker({ label, items, onPick, hint = 'Type a number or a word' }) {
   const id = 'p' + Math.random().toString(36).slice(2, 9);
-  const input = el('input', { type: 'text', autocomplete: 'off', placeholder: 'Type a number or a word', attrs: { role: 'combobox', 'aria-label': label, 'aria-expanded': 'false', 'aria-controls': id, 'aria-autocomplete': 'list' } });
+  const input = el('input', { type: 'text', autocomplete: 'off', placeholder: hint, attrs: { role: 'combobox', 'aria-label': label, 'aria-expanded': 'false', 'aria-controls': id, 'aria-autocomplete': 'list' } });
   const list = el('ul', { id, className: 'pick-list', hidden: true, attrs: { role: 'listbox', 'aria-label': label } });
   let found = [], active = -1;
   const close = () => { list.hidden = true; active = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); };

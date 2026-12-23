@@ -26,14 +26,14 @@ const STAGES = [
       if (!total) {
         return {
           stat: 'No user needs yet',
-          statusClass: 'warn',
+          statusClass: 'quiet',
           detail: 'Start by writing what stakeholders need from the system.',
           ratio: 0,
         };
       }
       return {
         stat: `${fmtNum(covered)} of ${fmtNum(total)} ${total === 1 ? 'need has' : 'needs have'} a requirement`,
-        statusClass: missing ? 'warn' : 'good',
+        statusClass: missing ? 'quiet' : 'good',
         detail: missing ? `${count(missing, 'need')} still missing a requirement` : 'Every user need has at least one requirement',
         ratio: covered / total,
       };
@@ -90,7 +90,7 @@ const STAGES = [
       if (!total) {
         return {
           stat: 'No requirements yet',
-          statusClass: ctx.needs.length ? 'warn' : 'quiet',
+          statusClass: 'quiet',
           detail: ctx.needs.length ? 'Write requirements linked to your user needs.' : 'Add user needs first, then derive requirements from them.',
           ratio: 0,
         };
@@ -103,7 +103,7 @@ const STAGES = [
       for (const r of ctx.failing) badIds.add(r.id);
       return {
         stat: count(total, 'requirement'),
-        statusClass: failing ? 'bad' : unlinked ? 'warn' : 'good',
+        statusClass: failing ? 'bad' : unlinked ? 'quiet' : 'good',
         detail: issues.length ? issues.join(' · ') : 'All linked and passing wording checks',
         ratio: (total - badIds.size) / total,
       };
@@ -139,7 +139,7 @@ STAGES.push(...CHAIN.slice(2).map(kind => ({
   title: KINDS[kind].title,
   assess({ g }) {
     const s = g.overall().find(s => s.kind === kind), rest = [s.failed.length ? `${count(s.failed.length, 'test')} failed` : '', s.open.length ? `${count(s.open.length, 'result')} still open` : ''].filter(Boolean).join(', ');
-    return { stat: count(g.lists[kind].length, KINDS[kind].one, KINDS[kind].many), statusClass: { done: 'good', failed: 'bad', part: 'warn', none: 'warn' }[s.state] ?? 'quiet', detail: s.state === 'waiting' ? 'The step before this one comes first' : [sayStep(s), rest].filter(Boolean).join('. '), ratio: s.want ? (s.have - (s.have === s.want && s.open.length ? .1 : 0)) / s.want : 0 };
+    return { stat: count(g.lists[kind].length, KINDS[kind].one, KINDS[kind].many), statusClass: s.state === 'failed' ? 'bad' : 'quiet', detail: s.state === 'waiting' ? 'The step before this one comes first' : [sayStep(s), rest].filter(Boolean).join('. '), ratio: s.want ? (s.have - (s.have === s.want && s.open.length ? .1 : 0)) / s.want : 0 };
   },
   nextSteps({ g }, nav) {
     const s = g.overall().find(s => s.kind === kind), first = s.missing[0];

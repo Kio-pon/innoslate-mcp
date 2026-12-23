@@ -1,8 +1,8 @@
 /* Layout, typography, and reduced-motion-safe motion for Project overview.
-   All palette tokens come from shared.css (Innoslate light & dark scheme).
+   All palette tokens come from shared.css (its own light and dark scheme, not Innoslate's).
    No pills, chips, badges, or tinted status labels. */
 
-html { scroll-padding-block-start: 16px; }
+html { scroll-padding-block-start: 76px; }
 body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 button { -webkit-tap-highlight-color: transparent; }
 h1, h2 { text-wrap: balance; }
@@ -10,7 +10,7 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; }
 .tabular { font-variant-numeric: tabular-nums; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-.skip-link { position: absolute; inset-block-start: -48px; inset-inline-start: 16px; z-index: 10; background: var(--thread); color: var(--on-thread);
+.skip-link { position: absolute; inset-block-start: -48px; inset-inline-start: 16px; z-index: 10; background: var(--fill); color: var(--on-thread);
   padding: 8px 14px; border-radius: 4px; font-weight: 600; text-decoration: none; }
 .skip-link:focus-visible { inset-block-start: 8px; }
 
@@ -23,16 +23,16 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; }
 .scope label { display: grid; gap: 4px; flex: 1 1 min(240px, 100%); max-width: 420px; min-width: 0; }
 
 .stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 16px; }
-.stage { background: var(--sheet); border: 1px solid var(--rule); border-radius: 4px; padding: 18px 20px; display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
-.stage-name { justify-self: start; border: 0; padding: 0; min-height: 28px; text-align: start; font-size: .9375rem; color: var(--thread); font-weight: 600; }
+.stage { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 18px 20px; display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.stage-name { justify-self: start; border: 0; padding: 0; min-height: 28px; text-align: start; font-size: .9375rem; background: none; color: var(--ink); font-weight: 600; }
 .stage-name:hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
 .stage-stat { font-size: 1.375rem; line-height: 1.25; letter-spacing: -0.01em; font-weight: 600; font-variant-numeric: tabular-nums; }
-.stage-bar { height: 4px; background: var(--rule); overflow: hidden; margin-top: 6px; }
+.stage-bar { height: 4px; background: var(--press); overflow: hidden; margin-top: 6px; }
 .stage-bar > span { display: block; width: 100%; height: 100%; background: var(--thread); transform-origin: left center; }
 [dir="rtl"] .stage-bar > span { transform-origin: right center; }
-.stage-bar.done > span { background: var(--good); }
 
-.panel { background: var(--sheet); border: 1px solid var(--rule); border-radius: 4px; padding: 20px 22px; display: grid; gap: 16px; min-width: 0; overflow-wrap: anywhere; }
+
+.panel { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 20px 22px; display: grid; gap: 16px; min-width: 0; overflow-wrap: anywhere; }
 .sechead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
 .cov-headline { margin-top: 4px; font-weight: 600; }
 
@@ -67,7 +67,7 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; }
 .filter-tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 6px 0; min-height: 36px;
   background: transparent; color: var(--quiet); font-weight: 600; transition: color .14s var(--out), border-color .14s var(--out); }
 @media (hover: hover) {
-  .filter-tabs button:hover { background: transparent; color: var(--thread); }
+  .filter-tabs button:hover { background: transparent; color: var(--ink); }
 }
 .filter-tabs button[aria-pressed="true"] { border-bottom-color: var(--thread); color: var(--ink); }
 .search-wrap { display: block; width: min(260px, 100%); }
