@@ -85,7 +85,7 @@ function questions(app) {
   const at = e => { const n = PRIORITY.indexOf(g.attr(e, 'Priority')); return n < 0 ? PRIORITY.length : n; }, done = e => g.attr(e, 'Status') === 'Closed';
   const all = g.lists.issues.slice().sort((a, b) => done(a) - done(b) || at(a) - at(b) || byNumber(a, b)), left = all.filter(e => !done(e)).length;
   const box = el('section', { className: 'panel', attrs: { 'aria-labelledby': 'iss-h' } },
-    el('div', { className: 'sechead' }, el('div', {}, el('h2', { id: 'iss-h', textContent: K.title }), el('p', { className: 'small quiet', textContent: all.length ? `${left} of ${count(all.length, 'question')} open` : K.what })), window.Kit.wordBtn('plus', 'Add open question', () => app.create('issues'), { id: 'add-issue' })), list);
+    el('div', { className: 'sechead' }, el('div', {}, el('h2', { id: 'iss-h', textContent: K.title }), el('p', { className: 'small quiet', textContent: all.length ? `${left} of ${count(all.length, 'question')} open` : K.what })), el('div', { className: 'head-acts' }, ...window.Kit.fileIcons(app, 'issues', () => all), window.Kit.wordBtn('plus', 'Add open question', () => app.create('issues'), { id: 'add-issue' }))), list);
   renderPaged(list, all, el('p', { textContent: `Example: ${K.example}` }), e => {
     const priority = g.attr(e, 'Priority'), status = g.attr(e, 'Status') || 'Open';
     return row({ id: e.id, text: textOf(e) === nameOf(e) ? '' : textOf(e),
@@ -97,7 +97,7 @@ function questions(app) {
 
 window.Views = Object.assign(window.Views ?? {}, { risks(host, app) {
   const { g } = app.ctx, K = KINDS.risks, st = app.state.risks ??= { cell: '', at: '4-4' };
-  host.append(window.Kit.pageHead('Risks and open questions', K.what, window.Kit.wordBtn('plus', 'Add risk', () => app.create('risks'), { className: 'main', id: 'add' })));
+  host.append(window.Kit.pageHead('Risks and open questions', K.what, ...window.Office.buttons(app, 'risks', () => all.length ? shown().map(r => r.e) : []), window.Kit.wordBtn('plus', 'Add risk', () => app.create('risks'), { className: 'main', id: 'add' })));
   const all = g.lists.risks.map(e => read(g, e)), live = all.filter(r => r.open && r.rated).sort((a, b) => b.p * b.c - a.p * a.c), unrated = all.filter(r => r.open && !r.rated), closed = all.filter(r => !r.open);
   if (!all.length) {
     host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { textContent: 'No risks yet' }), el('p', { textContent: `Example: ${K.nameExample}. ${K.example}` }), el('button', { type: 'button', className: 'main', textContent: 'Add first risk', onclick: () => app.create('risks') }))), questions(app));

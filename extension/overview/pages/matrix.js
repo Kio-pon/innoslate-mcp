@@ -18,7 +18,7 @@ function matrix(host, app, params) {
   const allRows = g.lists[rk], allCols = g.lists[ck], saved = new Map(base.map(e => [e.id, new Set(e.rels.map(r => r.targetId))]));
 
   host.append(pageHead('Traceability matrix', 'Shows what is linked to what, so you can spot the holes before a reviewer does. A dot is a link. Click a square to add or remove one.',
-    el('button', { type: 'button', textContent: 'Download CSV', disabled: !allRows.length || !allCols.length, onclick: () => save() }),
+    allRows.length && allCols.length ? window.Office.menu(copy) : null,
     window.Kit.iconBtn('open', 'Open the matrices in Innoslate', () => app.screen('matrices/traceability'), { className: 'box' })));
 
   const pick = select(PAIRS.map((p, i) => [i, `${KINDS[p[0]].title} vs. ${KINDS[p[1]].title.toLowerCase()}`]), st.pair, { id: 'pair', attrs: { 'aria-label': 'Matrix pair' } });
@@ -121,8 +121,11 @@ function matrix(host, app, params) {
   if (st.focus) { st.focus = false; box.focus({ preventScroll: true }); }
   matrix.watch?.disconnect(); matrix.watch = new ResizeObserver(() => box.isConnected ? size() : matrix.watch.disconnect()); matrix.watch.observe(box);
 
-  function save() {
-    window.Kit.download(`${R.title} vs ${C.title.toLowerCase()}.csv`, window.Kit.csv([[`${R.title} \\ ${C.title}`, 'Text', ...cols.map(title)], ...rows.map(e => { const on = new Set(e.rels.map(r => r.targetId)); return [title(e), textOf(e), ...cols.map(c => on.has(c.id) ? 'X' : '')]; })]));
+  /* A wide grid does not fit on paper. Word and PDF then list what each row is linked to, and Excel keeps the grid. */
+  function copy(format) {
+    const name = `${R.title} vs ${C.title.toLowerCase()}`, on = e => { const ids = new Set(e.rels.map(r => r.targetId)); return cols.filter(c => ids.has(c.id)); }, project = app.ctx.project, paper = ['docx', 'pdf'].includes(format);
+    if (paper && cols.length > 12) return { name, project, sections: [{ title: `${R.title} and the ${C.many} they are linked to`, head: [R.title, C.title], rows: rows.map(e => [title(e), on(e).map(title).join('\n') || 'None']) }, ...(idle => idle.length ? [{ title: `${C.title} linked to none of these`, head: [C.title], rows: idle.map(c => [title(c)]) }] : [])(cols.filter(c => !rows.some(e => on(e).includes(c))))] };
+    return { name, project, sections: [{ title: name, head: [`${R.title} \\ ${C.title}`, ...(paper ? [] : ['Text']), ...cols.map(paper ? short : title)], rows: rows.map(e => { const own = new Set(on(e)); return [title(e), ...(paper ? [] : [textOf(e)]), ...cols.map(c => own.has(c) ? 'X' : '')]; }) }] };
   }
 }
 matrix.pairs = PAIRS;

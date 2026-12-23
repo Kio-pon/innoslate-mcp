@@ -55,6 +55,8 @@ const FINDINGS = [
     (g, S) => { const less = [relId(S, 'mitigated by'), relId(S, 'resolved by')]; return g.lists.risks.filter(e => { const r = riskOf(g, e); return r.open && r.level === 'High' && !e.rels.some(l => less.includes(l.relationId)); }); }],
   ['empty', 1, n => have(n, 'requirement', 'requirements', 'no text'), 'A name alone gives nobody anything to build or test.', 'Write text', (app, e) => app.edit(e),
     g => worded(g).filter(e => e.name.trim() && !textOf(e) && !g.children(e).length)],
+  ['blank', 1, n => n === 1 ? '1 requirement was never filled in' : `${fmtNum(n)} requirements were never filled in`, 'Innoslate wrote these sentences when the document was made, and the real value is still missing. Fill it in, or delete the item in Innoslate.', 'Write text', (app, e) => app.edit(e),
+    g => worded(g).filter(g.unfilled)],
   ['source', 1, n => have(n, 'user need', 'user needs', 'no source'), 'Link each need to what somebody said or what you saw, so a reviewer can follow it back.', 'Link a source', source,
     g => g.leaves(g.lists.needs).filter(e => !g.grounded(e))],
   ['origin', 1, n => n === 1 ? '1 requirement does not say where it comes from' : `${fmtNum(n)} requirements do not say where they come from`, 'Link each one to the user need or the requirement it answers. If there is none, ask yourselves why you need it.', 'Link it', edit('links'),
@@ -136,10 +138,11 @@ function backwards(g, S) {
 
 /* Everything found, worst first: [{ id, tier, name, why, button, fix, list: [[item, note, own button]] }]. Worked out once for each state of the project. */
 const cache = new WeakMap();
+const NUMBERS = new Set(['twice', 'shared', 'parent', 'odd', 'number']);
 function find(app) {
   const { g, S } = app.ctx, was = cache.get(g);
   if (was?.wording === wording.size) return was.all;
-  const all = FINDINGS.map(f => ({ ...f, list: was && f.id !== 'wording' ? was.all.find(x => x.id === f.id).list : f.look(g, S).map(x => Array.isArray(x) ? x : [x, '']) }));
+  const all = FINDINGS.map(f => ({ ...f, list: was && f.id !== 'wording' ? was.all.find(x => x.id === f.id).list : f.look(g, S).map(x => Array.isArray(x) ? x : [x, '']).filter(([e]) => f.id === 'blank' || NUMBERS.has(f.id) || !g.unfilled(e)) }));   // a sentence nobody filled in is one problem, not five
   cache.set(g, { wording: wording.size, all });
   return all;
 }
@@ -233,7 +236,16 @@ window.Views.check = (host, app, params) => {
   st.open ??= new Set(); st.ticks ??= new Set(); st.place ??= ''; st.total = () => {}; if (params.filter) st.open.add(params.filter);
   if (st.only?.id !== params.filter) st.only = null;   // the hand-in page can ask for some items of one finding
   let groups = [];
-  const save = el('button', { type: 'button', id: 'ck-csv', textContent: 'Download list (CSV)', onclick: () => download('Things to fix.csv', csv([['How serious', 'Problem', 'Number', 'Name or text', 'Type', 'Document', 'Note', 'Suggestion'], ...groups.flatMap(f => f.list.map(([e, note, , found]) => [TIERS.find(t => t[0] === f.tier)[1], f.name(1).replace(/^1 /, ''), e.number, nameOf(e), KINDS[g.kind(e)].one, g.docOf(e) ? title(g.docOf(e)) : '', note, found?.fix?.number ?? found?.fix?.name ?? '']))])) });
+  /* One table to sort in Excel. On paper one table for each problem, with why it matters above it. */
+  const save = window.Office.menu(format => {
+    const name = 'Things to fix', project = app.ctx.project, better = found => found?.fix?.number ?? found?.fix?.name ?? '', some = groups.filter(f => f.list.length);
+    if (['docx', 'pdf'].includes(format)) return { name, project, landscape: false, sections: some.map(f => {
+      const all = f.list.map(([e, note, , found]) => [e.number, nameOf(e), String(note ?? '').replace(/\s*\n\s*/g, ' '), better(found)]), keep = [0, 1, 2, 3].filter(i => i < 2 || all.some(r => r[i]));
+      return { title: f.name(f.list.length), text: f.why, head: keep.map(i => ['Number', 'Name or text', 'Note', 'Suggestion'][i]), rows: all.map(r => keep.map(i => r[i])) };
+    }) };
+    return { name, project, sections: [{ title: name, head: ['How serious', 'Problem', 'Number', 'Name or text', 'Type', 'Document', 'Note', 'Suggestion'],
+      rows: some.flatMap(f => f.list.map(([e, note, , found]) => [TIERS.find(t => t[0] === f.tier)[1], f.name(1).replace(/^1 /, ''), e.number, nameOf(e), KINDS[g.kind(e)].one, g.docOf(e) ? title(g.docOf(e)) : '', note, better(found)])) }] };
+  });
   function draw() {
     const left = leftAlone(app), found = find(app);
     groups = found.map(f => ({ ...f, list: f.list.filter(([e]) => !left.has(keyOf(f, e))) }));

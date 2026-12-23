@@ -49,6 +49,8 @@ function build(items, schema, only = null) {
     if (!words) return kids || /^\d+(\.\d+)*\.?$/.test(e.number);
     return /^(?:[A-Z]\.)?\d+(?:\.\d+)*\.?$/.test(e.number) && (kids || words.length > 300 || /^guidance:/i.test(words) || /^\d+\.$/.test(e.number) || /<(table|ul|ol|h\d|img)\b/i.test(e.html));
   }
+  /* A sentence Innoslate wrote when the document was made, with the blank still in it: "shall Type .", "a size of no more than 0." */
+  const unfilled = e => /\bshall\b/i.test(e.html) && /(\bshall(\s+(type|value))?\s*\.?|\b(no more than|no less than|at most|at least)\s+0\s*\.?)$/i.test(e.html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;|\s+/g, ' ').trim());
   const kindOf = new Map();
   function sort(e) {
     if (kindOf.has(e.id)) return kindOf.get(e.id);
@@ -211,7 +213,7 @@ function build(items, schema, only = null) {
     return rows;
   }
 
-  return { traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
+  return { unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
 }
 
 window.Graph = { build, byNumber, numCmp, PASSED, FAILED };

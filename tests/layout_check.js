@@ -26,13 +26,18 @@
   for (let n; (n = walker.nextNode());) {
     if (!n.textContent.trim()) continue; const p = n.parentElement; if (!p || p.closest('svg, .sr-only, .skip-link, option, textarea, #print, script, style') || !p.checkVisibility({ visibilityProperty: true })) continue;
     if (p.closest('#leave, #bar, #pages, .mx, .map')) continue;   // these stay put or scroll over the rest on purpose
-    const g = document.createRange(); g.selectNodeContents(n); for (const r of g.getClientRects()) if (r.width > 3 && r.height > 3 && r.bottom > 0 && r.top < innerHeight * 3) leaves.push([r, p]);
+    // what a box cuts off is not on the screen, so only the part of a line that shows can overlap anything
+    const boxes = []; for (let b = p; b && b !== document.body; b = b.parentElement) { const s = getComputedStyle(b); if (s.overflowX !== 'visible' || s.overflowY !== 'visible') boxes.push(b.getBoundingClientRect()); }
+    const g = document.createRange(); g.selectNodeContents(n); for (const o of g.getClientRects()) {
+      const left = Math.max(o.left, ...boxes.map(b => b.left)), right = Math.min(o.right, ...boxes.map(b => b.right)), top = Math.max(o.top, ...boxes.map(b => b.top)), bottom = Math.min(o.bottom, ...boxes.map(b => b.bottom)), r = { left, right, top, bottom, width: right - left, height: bottom - top };
+      if (r.width > 3 && r.height > 3 && r.bottom > 0 && r.top < innerHeight * 3) leaves.push([r, p]);
+    }
   }
   leaves.sort((a, b) => a[0].top - b[0].top);
   for (let i = 0; i < leaves.length; i++) for (let j = i + 1; j < leaves.length && leaves[j][0].top < leaves[i][0].bottom - 4; j++) {
     const [a, p] = leaves[i], [b, q] = leaves[j]; if (p === q || p.contains(q) || q.contains(p)) continue;
     const x = Math.min(a.right, b.right) - Math.max(a.left, b.left), y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-    if (x > 3 && y > 5) { const clip = [p, q].some(e => { const c = e.closest('.clamp, .card-name, .track-text, .ts-foreign, .pick-list'); return !!c; }); if (!clip) say(`OVERLAP "${words(p)}" and "${words(q)}"`); }
+    if (x > 3 && y > 5) say(`OVERLAP "${words(p)}" and "${words(q)}"`);
   }
   // wide windows: how much of the width is used
   const view = document.getElementById('view');

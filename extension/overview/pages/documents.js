@@ -21,10 +21,10 @@ function documents(host, app) {
       const m = [...(inside.get(d) ?? [])].sort((a, b) => b[1] - a[1]), kind = m[0]?.[0];
       return row({ id: d.id, name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(d), onclick: () => app.edit(d), attrs: { 'aria-label': `Open ${title(d)}` } }), mark(d)],
         main: [el('p', { className: 'small quiet', textContent: m.length ? andList(m.map(([k, n]) => count(n, KINDS[k].one, KINDS[k].many))) : 'Empty' }), twice.has(d.number) ? el('p', { className: 'small warn', textContent: `Another document is numbered ${d.number} too` }) : null],
-        acts: [kind && window.Views[kind] ? plainBtn('Show items', () => { app.state[kind] = { filter: 'all', query: '', doc: String(d.id) }; app.go(kind); }, `Show items in ${title(d)}`) : null, window.Draft.isNew(d.id) ? null : plainBtn('Open in Innoslate', () => app.openIn(d), `Open ${title(d)} in Innoslate`)] });
+        acts: [m.length ? window.Kit.copyIcon(title(d), () => whole(app, d)) : null, kind && window.Views[kind] ? plainBtn('Show items', () => { app.state[kind] = { filter: 'all', query: '', doc: String(d.id) }; app.go(kind); }, `Show items in ${title(d)}`) : null, window.Draft.isNew(d.id) ? null : plainBtn('Open in Innoslate', () => app.openIn(d), `Open ${title(d)} in Innoslate`)] });
     }))
     : el('p', { className: 'quiet', textContent: 'No documents yet. Adding your first item in a stage creates one.' }),
-    g.lists.documents.length ? el('p', { className: 'small quiet', textContent: 'Innoslate can export Word, Excel, and ReqIF reports and keep baselines. Open a document there and look under Reports and More.' }) : null);
+    g.lists.documents.length ? el('p', { className: 'small quiet', textContent: 'Innoslate can also export ReqIF and keep baselines. Open a document there and look under Reports and More.' }) : null);
 
   /* files */
   const pick = el('input', { type: 'file', multiple: true, hidden: true, id: 'pick-file' }), say = el('div', { className: 'small', attrs: { role: 'status' } }), add = window.Kit.wordBtn('upload', 'Upload files', () => pick.click(), { className: 'main', id: 'upload' });
@@ -59,13 +59,13 @@ function documents(host, app) {
   files.ondragleave = ev => { if (!files.contains(ev.relatedTarget)) files.classList.remove('over'); };
   files.ondrop = ev => { ev.preventDefault(); files.classList.remove('over'); if (ev.dataTransfer.files.length) send(ev.dataTransfer.files); };
 
-  const line = (name, what, button, fn) => el('div', { className: 'next-row' }, el('div', { className: 'next-copy' }, el('h3', { textContent: name }), el('p', { className: 'small quiet next-note', textContent: what })), el('button', { type: 'button', textContent: button, onclick: fn }));
+  const line = (name, what, ...buttons) => el('div', { className: 'next-row' }, el('div', { className: 'next-copy' }, el('h3', { textContent: name }), el('p', { className: 'small quiet next-note', textContent: what })), el('div', { className: 'row-acts' }, ...buttons));
   const copies = el('section', { className: 'panel exports' }, el('h2', {}, window.Kit.icon('download'), 'Exports'),
     window.Draft.size() ? el('p', { className: 'small warn', textContent: 'Exports include your draft changes too.' }) : null,
-    line('Project report', 'Every stage, traceability table, test result, risk, and trade study ready to print. Pick "Save as PDF" in the print window.', 'Print or save PDF', () => print(app)),
-    line('Traceability table', 'Each user need across its requirements, functions, parts, checks, tests, and validation. Opens in Excel.', 'Download CSV', () => download('Traceability table.csv', csv(traceTable(g)))),
-    line('All items', 'Number, name, text, document, status, and links for every item in the project. Opens in Excel.', 'Download CSV', () => download('All items.csv', csv(itemTable(app.ctx)))),
-    line('JSON backup', 'Full project data from Innoslate as a backup. Uploaded files are not included.', 'Download JSON', () => download('Project copy.json', JSON.stringify({ project: app.ctx.project, made: new Date().toISOString(), items: app.ctx.items.map(({ draft, ...e }) => e) }, null, 1), 'application/json')));
+    line('Project report', 'Every stage, traceability table, test result, risk, and trade study in one document.', window.Kit.iconBtn('print', 'Print project report', () => window.Kit.printCopy(report(app)), { tip: 'Print' }), window.Kit.copyIcon('project report', () => report(app))),
+    line('Traceability table', 'Each user need across its requirements, functions, parts, checks, tests, and validation.', window.Kit.copyIcon('traceability table', () => oneTable(app, 'Traceability table', traceTable(g)))),
+    line('All items', 'Number, name, text, document, status, and links for every item in the project.', window.Kit.copyIcon('all items', () => oneTable(app, 'All items', itemTable(app.ctx)))),
+    line('JSON backup', 'Full project data from Innoslate as a backup. Uploaded files are not included.', window.Kit.iconBtn('download', 'Download JSON backup', () => download('Project copy.json', JSON.stringify({ project: app.ctx.project, made: new Date().toISOString(), items: app.ctx.items.map(({ draft, ...e }) => e) }, null, 1), 'application/json'), { tip: 'Download' })));
   host.append(el('div', { className: 'halves' }, docs, files), copies);
 }
 
@@ -73,24 +73,26 @@ const HEADS = [...CHAIN.slice(0, 7).map(k => KINDS[k].title), 'Test result', 'Va
 const traceTable = g => [HEADS, ...g.traceRows().map(r => [...CHAIN.slice(0, 7).map(k => r[k].map(title).join('; ')), r.tests.map(g.status).join('; '), r.validation.map(e => `${title(e)}: ${g.status(e)}`).join('; ')])];
 const itemTable = ({ g, S, items }) => [['Number', 'Name', 'Text', 'Stage or type', 'Class', 'Types', 'Document', 'Status', 'Links'], ...[...items].sort(window.Graph.byNumber).map(e => [e.number, e.name, textOf(e), KINDS[g.kind(e)].title, S.className(e.classId), g.labels(e).join('; '), g.docOf(e) ? title(g.docOf(e)) : '', g.attr(e, 'Status') ?? '', e.rels.map(r => { const t = g.byId.get(r.targetId); return t ? `${S.relationName(r.relationId)} ${short(t)}` : ''; }).filter(Boolean).join('; ')])];
 
-/* The report is a page of its own that only the printer sees. */
-function print(app) {
-  const { g, project } = app.ctx, table = (heads, rows) => el('table', {}, el('thead', {}, el('tr', {}, ...heads.map(h => el('th', { textContent: h })))), el('tbody', {}, ...rows.map(r => el('tr', {}, ...r.map(c => el('td', { textContent: c ?? '' }))))));
-  const names = l => l.map(short).join(', '), out = el('article', { id: 'print' }, el('h1', { textContent: project }), el('p', { textContent: `Project report, ${new Date().toLocaleDateString(undefined, { dateStyle: 'long' })}` }));
-  const part = (name, ...kids) => out.append(el('section', {}, el('h2', { textContent: name }), ...kids));
-  part('Project summary', el('ul', {}, ...g.overall().map(s => el('li', { textContent: window.Chain.sayStep(s) }))));
-  for (const k of CHAIN) if (g.lists[k].length) {
+/* The whole project in one document. */
+function report(app) {
+  const { g, project } = app.ctx, names = l => l.map(short).join(', '), sections = [{ title: 'Project summary', html: el('ul', {}, ...g.overall().map(s => el('li', { textContent: window.Chain.sayStep(s) }))).outerHTML }];
+  const part = (name, head, rows) => rows.length && sections.push({ title: name, head, rows }), sayBoth = e => textOf(e) && textOf(e) !== e.name ? `${e.name}. ${textOf(e)}` : e.name;
+  for (const k of CHAIN) {
     const test = k === 'tests' || k === 'validation';
-    part(KINDS[k].title, table(['Number', 'Text', ...(rank(k) ? ['From'] : []), ...(test ? ['Result', 'Actual result'] : [])], g.lists[k].map(e => [e.number, KINDS[k].nameExample ? `${e.name}. ${textOf(e)}` : textOf(e) || e.name, ...(rank(k) ? [names(g.comesFrom(e))] : []), ...(test ? [g.status(e), connector.plain(String(g.attr(e, 'Actual Result') ?? ''))] : [])])));
+    part(KINDS[k].title, ['Number', 'Text', ...(rank(k) ? ['From'] : []), ...(test ? ['Result', 'Actual result'] : [])], g.lists[k].map(e => [e.number, KINDS[k].nameExample ? sayBoth(e) : textOf(e) || e.name, ...(rank(k) ? [names(g.comesFrom(e))] : []), ...(test ? [g.status(e), connector.plain(String(g.attr(e, 'Actual Result') ?? ''))] : [])]));
   }
-  const rows = g.traceRows();
-  if (rows.length) part('Traceability', table(HEADS, rows.map(r => [...CHAIN.slice(0, 7).map(k => names(r[k])), r.tests.map(g.status).join(', '), names(r.validation)])));
-  if (g.lists.risks.length) part('Risks', table(['Number', 'Risk', 'Probability (%)', 'Impact (%)', 'Status'], g.lists.risks.map(e => [e.number, `${e.name}. ${textOf(e)}`, g.attr(e, 'Probability'), g.attr(e, 'Consequence'), g.attr(e, 'Status')])));
-  if (g.lists.issues.length) part('Open questions', table(['Number', 'Question', 'Status'], g.lists.issues.map(e => [e.number, `${e.name}. ${textOf(e)}`, g.attr(e, 'Status')])));
-  for (const e of g.lists.studies) part(`Trade study: ${title(e)}`, rich(e.html));
-  if (g.lists.measures.length) part('Technical measures', table(['Measure', 'Limit', 'Goal', 'Current', 'Units'], g.lists.measures.map(e => [title(e), ...['Threshold Value', 'Objective Value', 'Projected Value', 'Units'].map(p => g.attr(e, p))])));
-  document.getElementById('print')?.remove(); document.body.append(out);
-  window.print();
+  part('Traceability', HEADS, g.traceRows().map(r => [...CHAIN.slice(0, 7).map(k => names(r[k])), r.tests.map(g.status).join(', '), names(r.validation)]));
+  part('Risks', ['Number', 'Risk', 'Probability (%)', 'Impact (%)', 'Status'], g.lists.risks.map(e => [e.number, sayBoth(e), g.attr(e, 'Probability'), g.attr(e, 'Consequence'), g.attr(e, 'Status')]));
+  part('Open questions', ['Number', 'Question', 'Status'], g.lists.issues.map(e => [e.number, sayBoth(e), g.attr(e, 'Status')]));
+  for (const e of g.lists.studies) sections.push({ title: `Trade study: ${title(e)}`, html: e.html });
+  part('Technical measures', ['Measure', 'Limit', 'Goal', 'Current', 'Units'], g.lists.measures.map(e => [title(e), ...['Threshold Value', 'Objective Value', 'Projected Value', 'Units'].map(p => g.attr(e, p))]));
+  return { name: 'Project report', project, sections };
 }
+/* One document of the project with everything in it, stage by stage. */
+function whole(app, d) {
+  const { g } = app.ctx, inside = new Map(); for (const e of g.items) if (e !== d && g.docOf(e) === d && !['headings', 'documents'].includes(g.kind(e))) inside.set(g.kind(e), [...(inside.get(g.kind(e)) ?? []), e]);
+  return { name: title(d), project: app.ctx.project, sections: [...inside].sort((a, b) => b[1].length - a[1].length).map(([k, list]) => ({ title: KINDS[k].title, ...window.Office.listDoc(app, k, list.sort(window.Graph.byNumber)).sections[0] })) };
+}
+const oneTable = (app, name, [head, ...rows]) => ({ name, project: app.ctx.project, sections: [{ title: name, head, rows }] });
 window.Views = Object.assign(window.Views ?? {}, { documents });
 })();

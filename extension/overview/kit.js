@@ -1,6 +1,6 @@
 // Pieces the project pages share: item titles, the link picker, the item form, the result form and the save dialog.
 (() => {
-const { el, plainBtn, count } = window.OverviewUI;
+const { $, el, plainBtn, count } = window.OverviewUI;
 const { KINDS, LINKS } = window.Chain;
 const { byNumber } = window.Graph;
 
@@ -490,5 +490,27 @@ function download(name, body, type = 'text/csv') {
   el('a', { href: url, download: name.replace(/[\\/:*?"<>|]+/g, ' ') }).click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-window.Kit = { use: g => { graph = g; }, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, field, select, area, picker, dialog, form, several, linesOf, addRows, into, numberInside, faults, icon, iconBtn, wordBtn, record, save, commentsBox, linkGroups, relId, byNumber, TONE };
+/* A copy is described once: { name, project, sections: [{ title, text, html, head, rows, pictures: [{ src, words }] }] }. Office makes files of it, and this prints it. */
+async function printCopy(doc) {
+  const cell = (tag, t) => el(tag, { textContent: t ?? '', dir: 'auto' }), wide = doc.sections.some(s => s.head?.length > 5);
+  const out = el('article', { id: 'print', className: 'one' + (wide ? ' wide' : '') }, el('h1', { textContent: doc.name }), el('p', { textContent: `${doc.project}, ${new Date().toLocaleDateString(undefined, { dateStyle: 'long' })}` }),
+    ...doc.sections.map(s => el('section', {}, s.title && s.title !== doc.name ? el('h2', { textContent: s.title, dir: 'auto' }) : null, s.text ? el('p', { textContent: s.text }) : null, s.html ? rich(s.html) : null,
+      ...(s.pictures ?? []).map(p => el('figure', {}, el('img', { src: p.src, alt: '' }), el('figcaption', { textContent: p.words, dir: 'auto' }))),
+      s.head ? el('table', {}, el('thead', {}, el('tr', {}, ...s.head.map(h => cell('th', h)))), el('tbody', {}, ...s.rows.map(r => el('tr', {}, ...r.map(c => cell('td', c)))))) : null)));
+  await Promise.all([...out.querySelectorAll('figure img')].map(i => i.decode().catch(() => {})));
+  $('print')?.remove(); document.body.append(out); window.print();
+}
+/* The same list of file types behind an icon, for rows where the word would repeat. */
+function copyIcon(name, getDoc) {
+  const m = window.Office.menu(getDoc), b = m.querySelector('button');
+  b.className = 'icon-btn'; b.replaceChildren(icon('download')); b.dataset.tip = 'Download'; b.setAttribute('aria-label', `Download ${name}`); return m;
+}
+
+/* Both file menus of a list as icons, for lists that share a page with something bigger. */
+const fileIcons = (app, kind, shown) => window.Office.buttons(app, kind, shown).map((m, i, all) => {
+  const b = m.querySelector('button'), words = b.textContent, what = KINDS[kind].title.toLowerCase();
+  b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); b.dataset.tip = words; b.setAttribute('aria-label', `${words}: ${what}`); return m;
+});
+
+window.Kit = { FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, field, select, area, picker, dialog, form, several, linesOf, addRows, into, numberInside, faults, icon, iconBtn, wordBtn, record, save, commentsBox, linkGroups, relId, byNumber, TONE };
 })();

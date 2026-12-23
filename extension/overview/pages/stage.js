@@ -16,6 +16,7 @@ const VIEW = 'stage-view', viewed = () => { try { return localStorage.getItem(VI
 
 /* What is wrong with an item: its number and name first, then its wording. One line, and the rest on request. */
 function problems(app, e, wording) {
+  if (app.ctx.g.unfilled(e)) return el('ul', { className: 'issues' }, el('li', { className: 'line bad' }, icon('alert'), el('span', { textContent: 'Never filled in. Innoslate made this sentence, and the real value is still missing.' })));
   const found = [...(window.Naming?.of?.(app.ctx.g, e) ?? []).map(f => ({ bad: f.level === 'bad', say: f.say })), ...(wording.get(e.id) ?? []).map(f => ({ bad: true, say: f.text }))];
   if (!found.length) return null;
   const line = f => el('li', { className: 'line ' + (f.bad ? 'bad' : 'warn') }, icon('alert'), el('span', { textContent: f.say })), list = el('ul', { className: 'issues' }, line(found[0]));
@@ -77,10 +78,13 @@ function stage(kind) {
     const { g } = app.ctx, K = KINDS[kind], all = g.lists[kind], st = app.state[kind] ??= { filter: 'all', query: '', doc: 'all' }, from = FROM[kind] ?? [];
     if (params.filter) { st.filter = params.filter; delete params.filter; }
     const up = before(kind), next = NEXT[kind], src = from.length ? st.src ??= window.Linked.usual(app, kind) : null, both = src && from.some(k => g.lists[k].length);
-    const view = both ? st.view ?? viewed() ?? 'linked' : 'list', turn = v => { st.view = v; st.shown = 0; try { localStorage.setItem(VIEW, v); } catch { /* it lasts as long as the page */ } app.refresh(); document.getElementById(`view-${v}`)?.focus(); };
+    /* Work that was never linked would only show as a page of empty places, so it opens as a list and says so. */
+    const joined = both && all.some(e => window.Linked.sourcesOf(g, e, from).length), apart = both && all.length > 20 && !joined;
+    const view = both ? st.view ?? (apart ? 'list' : viewed() ?? 'linked') : 'list', turn = v => { st.view = v; st.shown = 0; try { localStorage.setItem(VIEW, v); } catch { /* it lasts as long as the page */ } app.refresh(); document.getElementById(`view-${v}`)?.focus(); };
     const open = e => g.leaves([e]).length && !g.reaches(e, g.NEXT[kind] ?? []);
     const filters = [['all', 'All', () => true],
       ...(from.length ? [['alone', 'Not linked', e => rank(kind) < 0 ? !window.Linked.sourcesOf(g, e, from).length : g.alone(e)]] : []),
+      ...(all.some(g.unfilled) ? [['blank', 'Never filled in', g.unfilled]] : []),
       ...(kind === 'needs' ? [['loose', 'No evidence', e => g.leaves([e]).length && !g.grounded(e)]] : []),
       ...(next ? [['open', kind === 'system' ? 'No function or part' : `No ${KINDS[next].one}`, open]] : []),
       ...(kind === 'requirements' || kind === 'system' ? [['unchecked', 'No check', e => g.leaves([e]).length && !g.reaches(e, g.CHECKED)]] : []),
@@ -125,10 +129,11 @@ function stage(kind) {
     search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { st.query = search.value; st.shown = 0; draw(true); }, 150); };
     if (doc) doc.onchange = () => { st.doc = doc.value; st.shown = 0; draw(true); };
     const views = both ? el('div', { className: 'views', attrs: { role: 'group', 'aria-label': 'View' } }, ...[['linked', 'Beside what they come from'], ['list', 'As a list']].map(([v, words]) => iconBtn(v, words, () => turn(v), { id: `view-${v}`, attrs: { 'aria-pressed': String(v === view) } }))) : null;
-    host.append(el('div', { className: 'bar' }, tabs, el('div', { className: 'controls-end' }, doc, all.length > 8 ? search : null, views)), list);
+    host.append(el('div', { className: 'bar' }, tabs, el('div', { className: 'controls-end' }, doc, all.length > 8 ? search : null, views)),
+      ...(apart && view === 'list' ? [el('p', { className: 'line warn' }, icon('alert'), el('span', { textContent: `${all.length === 1 ? `This ${K.one} is` : `None of the ${fmtNum(all.length)} ${K.many} is`} linked to ${andList(from.map(k => `a ${KINDS[k].one}`)).replace(' and ', ' or ').replace(/\ba (?=[aeio])/g, 'an ')} yet.` }), el('button', { type: 'button', className: 'plain', textContent: 'Link them', onclick: () => turn('linked') }))] : []), list);
     draw();
     if (K.wording) connector.check({ rows: all.map(e => ({ text: textOf(e), rationale: '1', need: '1' })) }).then(({ rows }) => {
-      wording = new Map(all.map((e, i) => [e.id, window.Kit.faults(rows[i])]));
+      wording = new Map(all.map((e, i) => [e.id, g.unfilled(e) ? [] : window.Kit.faults(rows[i])]));
       const bad = e => wording.get(e.id)?.length;
       if (!host.contains(list)) return;
       if (all.some(bad)) { filters.push(['wording', 'Wording', bad]); if (later) st.filter = 'wording'; const typing = document.activeElement?.closest?.('.write'), c = st.compose; if (!typing) draw(); else { st.compose = c; draw(); document.getElementById('cp-text')?.focus(); } } else if (later) { st.filter = 'all'; draw(); }

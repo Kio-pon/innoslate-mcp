@@ -24,7 +24,9 @@ function read() {
   d.seq = Math.max(0, Number(was?.seq) || 0, ...d.create.map(c => Number(c.key.split(':')[1]) || 0));
   if (lost) try { localStorage.setItem(place + ':unread', kept); } catch { /* nowhere to put it */ }
 }
-function change(fn) { past.push(JSON.stringify(d)); if (past.length > 100) past.shift(); fn(); store(); }
+let open = 0;   // inside a batch: one step to undo and one write, however many changes
+const remember = was => { past.push(was); if (past.length > 100) past.shift(); };
+function change(fn) { if (open) return void fn(); remember(JSON.stringify(d)); fn(); store(); }
 
 const Draft = {
   isNew, size,
@@ -35,7 +37,12 @@ const Draft = {
   undo() { if (past.length) { d = JSON.parse(past.pop()); store(); } },
   clear() { change(() => { d = structuredClone(EMPTY); }); past = []; },
   /* Several changes that belong together, undone in one step. */
-  batch(fn) { const n = past.length, before = JSON.stringify(d); fn(); past.length = n; past.push(before); },
+  batch(fn) {
+    if (open) return fn();
+    const before = JSON.stringify(d); open++;
+    try { fn(); } catch (e) { d = JSON.parse(before); throw e; } finally { open--; }
+    remember(before); store();
+  },
   add(item) {   // { classId, number, name, html, labelIds, attrs } -> its temporary id
     const key = `new:${++d.seq}`;
     change(() => d.create.push({ labelIds: [], attrs: {}, html: '', ...item, key }));

@@ -42,7 +42,7 @@ function results(g, kind) {
 function measures(host, app) {
   const { g } = app.ctx, rows = STEPS.map(s => ({ s, ...g.coverage(s[0], s[1]) }));
   host.append(pageHead('Progress and measures', 'How much is linked, how tests are going, and the numbers you track.',
-    el('button', { type: 'button', textContent: 'Download CSV', onclick: () => save() })));
+    window.Office.menu(copy)));
 
   const steps = el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('measures'), 'Stage coverage'), el('div', { className: 'rows' }, ...(rows.some(r => r.total) ? [] : [el('p', { className: 'quiet', textContent: 'Nothing to track yet. Add a user need to get started.' })]), ...rows.filter(r => r.total).map(({ s: [kind, , words, filter, pair], total, covered }) => {
     const K = KINDS[kind], left = total - covered;
@@ -53,20 +53,21 @@ function measures(host, app) {
   const tests = el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('tests'), 'Tests and validation'), results(g, 'tests'), results(g, 'validation'));
   const wording = el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('requirements'), 'Requirement wording'));
   const spots = ['requirements', 'system'].map(kind => {
-    const list = g.lists[kind], K = KINDS[kind], out = el('div', { className: 'subgroup' }, el('h3', { textContent: K.title })); wording.append(out);
-    if (!list.length) out.append(el('p', { className: 'small quiet', textContent: `No ${K.many} yet` }));
+    const every = g.lists[kind], list = every.filter(e => !g.unfilled(e)), blank = every.length - list.length, K = KINDS[kind], out = el('div', { className: 'subgroup' }, el('h3', { textContent: K.title })); wording.append(out);
+    if (!every.length) out.append(el('p', { className: 'small quiet', textContent: `No ${K.many} yet` }));
+    if (blank) out.append(el('p', { className: 'small warn' }, `${count(blank, 'was', 'were')} never filled in. `, plainBtn('Show them', () => app.go(kind, { filter: 'blank' }), `Show the ${K.many} that were never filled in`)));
     return { kind, list, K, out };
   });
   const worded = {};
   for (const { kind, list, K, out } of spots) if (list.length) connector.check({ rows: list.map(e => ({ text: textOf(e), rationale: '1', need: '1' })) }).then(({ rows: found }) => {
     const bad = found.filter(r => window.Kit.faults(r).length).length; worded[kind] = [list.length - bad, list.length];
-    out.append(el('p', {}, el('b', { className: 'tabular', textContent: `${fmtNum(list.length - bad)} of ${count(list.length, K.one, K.many)}` }), ' pass wording rules'), bar(list.length - bad, list.length), ...(bad ? [el('div', { className: 'row-actions' }, plainBtn(`Show ${fmtNum(bad)} to fix`, () => app.go(kind, { filter: 'wording' }), `Show ${bad} ${K.many} with wording issues`))] : []));
+    out.querySelector('h3').after(el('p', {}, el('b', { className: 'tabular', textContent: `${fmtNum(list.length - bad)} of ${count(list.length, K.one, K.many)}` }), ' pass wording rules'), bar(list.length - bad, list.length), ...(bad ? [el('div', { className: 'row-actions' }, plainBtn(`Show ${fmtNum(bad)} to fix`, () => app.go(kind, { filter: 'wording' }), `Show ${bad} ${K.many} with wording issues`))] : []));
   });
   const kinds = new Map(); for (const e of g.lists.system) for (const l of g.labels(e)) if (/requirement$/i.test(l)) kinds.set(l, (kinds.get(l) ?? 0) + 1);
   if (kinds.size) wording.append(el('div', { className: 'subgroup' }, el('h3', { textContent: 'System requirement types' }), el('ul', { className: 'key small tabular' }, ...[...kinds].sort((a, b) => b[1] - a[1]).map(([l, n]) => el('li', { textContent: `${l.replace(/ requirement$/i, '')} ${fmtNum(n)}` })))));
 
   const M = KINDS.measures, list = g.lists.measures, get = (e, p) => g.attr(e, p) ?? '';
-  const tracked = el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { textContent: M.title }), el('p', { className: 'quiet', textContent: M.what })), window.Kit.wordBtn('plus', 'Add measure', () => app.create('measures'), { id: 'add' })));
+  const tracked = el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { textContent: M.title }), el('p', { className: 'quiet', textContent: M.what })), el('div', { className: 'head-acts' }, ...window.Kit.fileIcons(app, 'measures', () => list), window.Kit.wordBtn('plus', 'Add measure', () => app.create('measures'), { id: 'add' }))));
   if (!list.length) tracked.append(el('p', { className: 'quiet', textContent: 'No measures yet. Example: alert time, limit 5 s, goal 2 s, current 3.4 s.' }));
   else tracked.append(el('div', { className: 'table' }, el('table', {}, el('thead', {}, el('tr', {}, ...['Measure', 'Limit', 'Goal', 'Current', 'Result'].map(t => el('th', { textContent: t, attrs: { scope: 'col' } })))), el('tbody', {}, ...list.map(e => {
     const v = ['Threshold Value', 'Objective Value', 'Projected Value'].map(p => get(e, p)), unit = get(e, 'Units'), [tone, words] = standing(...v);
@@ -75,12 +76,13 @@ function measures(host, app) {
   })))));
   host.append(steps, el('div', { className: 'halves' }, tests, wording), tracked);
 
-  function save() {
-    const out = [['Measure', 'Done', 'Out of', 'Percent'], ...rows.map(({ s, total, covered }) => [`${KINDS[s[0]].title} that ${s[2]}`, covered, total, total ? Math.round(100 * covered / total) : ''])];
-    for (const kind of ['tests', 'validation']) for (const [s] of RESULTS) out.push([`${KINDS[kind].title}: ${SAY[s] ?? s}`, g.lists[kind].filter(e => g.status(e) === s).length, g.lists[kind].length, '']);
-    for (const [k, [a, b]] of Object.entries(worded)) out.push([`${KINDS[k].title} passing wording rules`, a, b, Math.round(100 * a / b)]);
-    out.push([], ['Technical measure', 'Limit', 'Goal', 'Current', 'Units', 'Result'], ...list.map(e => { const v = ['Threshold Value', 'Objective Value', 'Projected Value'].map(p => get(e, p)); return [title(e), ...v, get(e, 'Units'), standing(...v)[1]]; }));
-    download('Progress and measures.csv', csv(out));
+  function copy() {
+    const percent = (a, b) => b ? Math.round(100 * a / b) : '', some = (title, head, list) => list.length ? [{ title, head, rows: list }] : [];
+    return { name: 'Progress and measures', project: app.ctx.project, sections: [
+      ...some('Stage coverage', ['Measure', 'Done', 'Out of', 'Percent'], rows.map(({ s, total, covered }) => [`${KINDS[s[0]].title} that ${s[2]}`, covered, total, percent(covered, total)])),
+      ...some('Tests and validation', ['Result', 'Tests', 'Validation'], RESULTS.map(([s]) => [SAY[s] ?? s, ...['tests', 'validation'].map(k => g.lists[k].filter(e => g.status(e) === s).length)])),
+      ...some('Requirement wording', ['Type', 'Pass the wording rules', 'Out of', 'Percent'], Object.entries(worded).map(([k, [a, b]]) => [KINDS[k].title, a, b, percent(a, b)])),
+      ...some('Technical measures', ['Measure', 'Limit', 'Goal', 'Current', 'Units', 'Result'], list.map(e => { const v = ['Threshold Value', 'Objective Value', 'Projected Value'].map(p => get(e, p)); return [title(e), ...v, get(e, 'Units'), standing(...v)[1]]; }))] };
   }
 }
 window.Views = Object.assign(window.Views ?? {}, { measures });

@@ -1,1 +1,27 @@
 /* Downloads, templates and the preview of an uploaded file */
+.of-pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.of-say:empty { display: none; }
+.of-menu { position: fixed; inset: auto; margin: 0; padding: 4px; min-width: 150px; border: 1px solid var(--edge); border-radius: 8px; background: var(--raised); color: var(--ink); box-shadow: 0 10px 30px var(--shade); }
+.of-menu:popover-open { display: grid; }
+.of-menu button { min-height: 38px; padding: 6px 12px; border: 0; background: none; font-weight: 400; text-align: start; }
+@media (hover: hover) { .of-menu button:hover { background: var(--hover); } }
+
+dialog.of-upload { width: min(1100px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: hidden; }
+dialog.of-upload[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+dialog.of-upload > h2 { overflow-wrap: anywhere; }
+.of-body { display: grid; gap: 14px; align-content: start; overflow-y: auto; margin: 12px -6px 0; padding: 2px 6px; scrollbar-width: thin; }
+.of-body > p:empty { display: none; }
+.of-drop { display: grid; gap: 14px; justify-items: center; padding: 44px 20px; border: 2px dashed var(--field); border-radius: 8px; text-align: center; overflow-wrap: anywhere; }
+.of-drop.over { border-color: var(--thread); background: var(--hover); }
+.of-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; align-items: start; } .of-top:empty { display: none; }
+.of-every, .of-tick { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; } .of-every { font-weight: 600; }
+.of-all { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 20px; } .of-number > p { margin-top: 3px; }
+:is(.of-every, .of-tick) input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--thread); }
+.of-rows { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.of-rows > li { display: grid; grid-template-columns: 28px 130px minmax(0, 1fr) minmax(200px, 30%); gap: 6px 16px; align-items: start; padding: 12px 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
+.of-rows > li > .of-tick { padding-top: 26px; min-width: 28px; }
+.of-rows .field > label { font-size: .875rem; font-weight: 400; color: var(--quiet); } .of-rows .field { gap: 2px; } .of-rows input[type=text] { padding: 6px 8px; }
+.of-words { display: grid; gap: 3px; } .of-text { white-space: pre-line; max-width: 75ch; }
+.of-from { display: grid; gap: 8px; } .of-to { list-style: none; margin: 3px 0 0; padding: 0; display: grid; gap: 2px; }
+.of-rows > li.off :is(.of-words > p, .of-to) { color: var(--quiet); }
+@media (max-width: 760px) { .of-rows > li { grid-template-columns: 28px minmax(0, 1fr); } .of-rows > li > .of-tick { grid-row: 1; } .of-rows > li > :nth-child(n + 3) { grid-column: 2; } }

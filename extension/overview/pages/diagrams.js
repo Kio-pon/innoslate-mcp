@@ -3,7 +3,7 @@
 (() => {
 const { el, plainBtn, count, renderPaged } = window.OverviewUI;
 const { KINDS } = window.Chain;
-const { title, short, nameOf, mark, pageHead, relId, select, field, dialog, form, download, byNumber } = window.Kit;
+const { title, short, nameOf, textOf, mark, pageHead, relId, select, field, dialog, form, download, byNumber } = window.Kit;
 const uniq = list => [...new Set(list)];
 const wordsFor = e => nameOf(e) || short(e);
 const idOf = v => /^new:/.test(v) ? v : Number(v);
@@ -444,7 +444,7 @@ function open(host, app, item, type) {
   async function show() {
     const mine = ++turn; content = null; laid = 0; percent.textContent = ''; note.textContent = '';
     for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.dataset.way === way?.key));
-    saves.hidden = !way; svgBtn.hidden = !way?.make; pngBtn.textContent = way?.make ? 'Save as PNG' : 'Save picture';
+    saves.hidden = !way; files.replaceChildren(offer());
     if (!way) return void hold.replaceChildren(el('p', { className: 'quiet dg-text', textContent: type && item.diagrams?.[type] ? 'Innoslate has this diagram but no picture of it. Open it there to see it.' : 'There is nothing to draw yet. Add something with the buttons on this page and the drawing appears here.' }));
     if (way.make) { note.textContent = way.key === 'steps' ? 'Grey line: what comes next. Blue line: what is passed on. Choices, loops and steps that run at the same time only show in Innoslate.' : 'An arrow shows which way something flows, when the functions that send or use it are linked.'; if (missing) note.textContent = 'Innoslate has no picture of this one yet, so it is drawn from the links. ' + note.textContent; return drawIt(); }
     hold.replaceChildren(el('p', { className: 'quiet', textContent: 'Loading picture...' }));
@@ -465,7 +465,13 @@ function open(host, app, item, type) {
     } catch { note.textContent = 'This picture could not be saved. Try the other format, or print the diagram in Innoslate.'; }
   };
   const btn = (text, onclick, label) => el('button', { type: 'button', textContent: text, onclick, attrs: label ? { 'aria-label': label } : undefined });
-  const svgBtn = btn('Save as SVG', save('svg')), pngBtn = btn('Save as PNG', save('png')), saves = el('div', { className: 'dg-tools' }, el('div', { className: 'dg-zoom', attrs: { role: 'group', 'aria-label': 'Zoom' } }, btn('−', () => by(1 / 1.25), 'Zoom out'), percent, btn('+', () => by(1.25), 'Zoom in'), btn('See all', fit)), pngBtn, svgBtn);
+  /* The picture on its own page, with what every box in it says. */
+  const copy = async () => {
+    const src = way.make ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(lightCopy(content, ...size)) : await picture(app, way.image, false) ?? content.src, name = isWhole ? heading(item) : title(item), boxes = isWhole ? [] : [...P.steps(item), ...P.inside(item)].filter(e => textOf(e) && textOf(e) !== e.name);
+    return { name, project: app.ctx.project, sections: [{ title: name, pictures: [{ src, words: name }] }, ...(boxes.length ? [{ title: 'What each box means', head: ['Number', 'Name', 'Text'], rows: boxes.map(e => [e.number, e.name, textOf(e)]) }] : [])] };
+  };
+  const files = el('div'), offer = () => window.Office.pick('Download', 'download', [['docx', 'Word'], ['pdf', 'PDF'], ...(way?.make ? [['png', 'PNG picture'], ['svg', 'SVG picture']] : [['png', 'Picture']])], async id => ['docx', 'pdf'].includes(id) ? window.Office.save(id, await copy()) : void await save(id)());
+  const saves = el('div', { className: 'dg-tools' }, el('div', { className: 'dg-zoom', attrs: { role: 'group', 'aria-label': 'Zoom' } }, window.Kit.iconBtn('minus', 'Zoom out', () => by(1 / 1.25)), percent, window.Kit.iconBtn('plus-in', 'Zoom in', () => by(1.25)), window.Kit.iconBtn('fit', 'See all of it', fit)), files);
   const tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Which picture' } }, ...ways.map(w => el('button', { type: 'button', textContent: w.name, onclick: () => { way = w; Object.assign(st, { way: w.key, free: false }); show(); list(); }, attrs: { 'data-way': w.key } })));
   const side = el('div', { className: 'dg-side' });
   host.append(el('div', { className: 'dg-open' }, el('div', { className: 'dg-main' }, el('div', { className: 'dg-bar' }, tabs, saves), stage, note), side));

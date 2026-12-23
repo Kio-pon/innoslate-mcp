@@ -196,12 +196,14 @@ async def test_parts_around_the_system(pages):
     assert sorted(middle)[1] == middle[1]
 
     # a picture for a report is light, whole, and a real file
+    await frame.locator(".dg-tools").get_by_role("button", name="Download").click()
     async with page.expect_download() as got:
-        await frame.get_by_role("button", name="Save as SVG").click()
+        await frame.get_by_role("button", name="SVG picture").click()
     text = (await (await got.value).path()).read_text(encoding="utf-8")
     assert "var(--" not in text and "Alert text" in text and "#ffffff" in text
+    await frame.locator(".dg-tools").get_by_role("button", name="Download").click()
     async with page.expect_download() as got:
-        await frame.get_by_role("button", name="Save as PNG").click()
+        await frame.get_by_role("button", name="PNG picture").click()
     file = await got.value
     assert file.suggested_filename == "C.3 Alert system.png"
     assert (await file.path()).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"

@@ -92,3 +92,19 @@ async def test_move_an_item_and_tick_a_label(pages):  # noqa: F811
     assert linked(page.store, item, "sourced by") == [page.ids["sr2"]]
     names = {x["id"]: x["name"] for x in page.store.schema["labels"]}
     assert {names[x] for x in page.store.E[item]["labelIds"]} == {"Functional Requirement", "Constraint"}
+
+
+async def test_a_sentence_nobody_filled_in_is_one_problem(pages):  # noqa: F811
+    def seed(store):
+        ids = samples.chain(store)
+        for n, text in (("SYS.1.7", "The electrical power shall Type ."), ("SYS.1.8", "The electrical power shall have a size of no more than 0."), ("SYS.1.9", "The horn shall make no more than 0.5 dB of noise.")):
+            ids[n] = store.add("Requirement", n, n + " size", text, links=[("decomposes", ids["sys"])])
+        return ids
+    page, f, _ = await pages(seed, "system")
+    await f.get_by_role("button", name="Never filled in (2)").click()
+    await expect(f.locator("#view")).to_contain_text("the real value is still missing")
+    await f.get_by_role("navigation", name="Project pages").get_by_role("button", name="Check the project").click()
+    await expect(f.locator("#ck-blank")).to_contain_text("2 requirements were never filled in")
+    for other in ("origin", "check", "doer"):
+        await expect(f.locator(f"#ck-{other}")).not_to_contain_text("SYS.1.7")
+        await expect(f.locator(f"#ck-{other}")).to_contain_text("SYS.1.9")

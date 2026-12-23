@@ -159,8 +159,11 @@ async def test_files_and_copies(pages, tmp_path):  # noqa: F811
     assert (tmp_path / "back.txt").read_bytes() == b"hello"
 
     async def take(name, n=0):
+        line = f.locator(".next-row").filter(has=f.get_by_role("heading", name=name))
         async with page.expect_download() as d:
-            await f.locator(".next-row").filter(has=f.get_by_role("heading", name=name)).get_by_role("button").click()
+            await line.get_by_role("button", name="Download").click()
+            if "backup" not in name:
+                await line.get_by_role("button", name="CSV").click()
         path = tmp_path / f"{n}"
         await (await d.value).save_as(path)
         return path.read_bytes().decode("utf-8-sig")
@@ -180,7 +183,7 @@ async def test_the_printed_report(pages):  # noqa: F811
         return ids
     page, f, js = await pages(fill, "documents")
     await js.evaluate("window.print = () => { window.printed = true; }")
-    await f.get_by_role("button", name="Print or save PDF").click()
+    await f.get_by_role("button", name="Print project report").click()
     html = await js.evaluate("document.getElementById('print').innerHTML")
     assert await js.evaluate("window.printed && !window.bad")
     assert "<td>Cost</td>" in html and "onclick" not in html and "<img" not in html and "script" not in html

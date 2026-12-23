@@ -33,8 +33,9 @@ def messy(store) -> dict:
 
 
 async def rows_of(page, button) -> list[list[str]]:
+    await button.click()
     async with page.expect_download() as got:
-        await button.click()
+        await button.locator("xpath=..").get_by_role("button", name="CSV").click()
     text = open(await (await got.value).path(), encoding="utf-8-sig", newline="").read()
     return list(csv.reader(io.StringIO(text)))
 
@@ -55,13 +56,13 @@ async def test_every_mistake_is_found_once(pages):  # noqa: F811
     await expect(f.locator("#ck-how")).to_contain_text("No method. Does not say what counts as a pass.")
     await expect(f.locator("#ck-copy")).to_contain_text("Same text as SR.1.2")
     await expect(f.locator("#ck-tbd")).to_contain_text("each alert for TBD days")
-    await expect(f.locator(".ck-clean summary")).to_have_text("15 other checks found nothing")
+    await expect(f.locator(".ck-clean summary")).to_have_text("16 other checks found nothing")
     # the same numbers as the pages of the stages
     for view, tab in (("needs", "No evidence (5)"), ("needs", "No stakeholder requirement (1)"), ("requirements", "No system requirement (1)"), ("system", "No function or part (3)"), ("functions", "No part (1)"), ("system", "Wording (1)")):
         await js.evaluate(OPEN, [view, {}])
         await expect(f.get_by_role("button", name=tab)).to_be_visible()
     await js.evaluate(OPEN, ["check", {}])
-    rows = await rows_of(page, f.get_by_role("button", name="Download list (CSV)"))
+    rows = await rows_of(page, f.locator("#view > header").get_by_role("button", name="Download"))
     assert rows[0] == ["How serious", "Problem", "Number", "Name or text", "Type", "Document", "Note", "Suggestion"] and len(rows) == 35
     assert rows[1][:4] == ["Fix these first", "test failed", "TC.2", "Summary against the log"]
 
@@ -149,7 +150,7 @@ async def test_a_project_with_no_mistakes(pages):  # noqa: F811
         return i
     _, f, _ = await pages(clean, "check")
     await expect(f.get_by_role("heading", name="No problems found")).to_be_visible()
-    await expect(f.get_by_role("button", name="Download list (CSV)")).to_be_hidden()
+    await expect(f.locator("#view > header").get_by_role("button", name="Download")).to_be_hidden()
 
 
 async def test_what_the_next_gate_needs(pages):  # noqa: F811
@@ -182,12 +183,13 @@ async def test_what_the_next_gate_needs(pages):  # noqa: F811
 
 async def test_copies_to_hand_in(pages):  # noqa: F811
     page, f, js = await pages(messy, "handin")
-    rows = await rows_of(page, f.get_by_role("button", name="Download CSV: Verification plan for stakeholder requirements"))
+    rows = await rows_of(page, f.get_by_role("button", name="Download Verification plan for stakeholder requirements"))
     assert rows[0] == ["Requirement", "Text", "Check", "Method", "What counts as a pass", "Test", "Status", "Result"]
     assert rows[1] == ["SR.1.1", "The system shall alert the supervisor within 5 seconds of a machine stopping.", "VR.1.1", "Test", "Pass if it arrives within 5 seconds in 10 of 10 tries.", "TC.1 Alert time after a stop", "Passed", "Longest time was 4.1 seconds."]
     assert [r[0] for r in rows[1:]] == ["SR.1.1", "SR.1.2", "SR.1.3", "SR.1.4"] and rows[4][2:] == [""] * 6
-    needs = await rows_of(page, f.get_by_role("button", name="Download CSV: Stakeholders and user needs"))
-    assert needs[:2] == [["Stakeholders"], ["Number", "Stakeholder", "About them"]] and [r[0] for r in needs if r and r[0].startswith("UN.")] == ["UN.1.1", "UN.1.2", "UN.1.3", "UN.1.4", "UN.1.4"]
+    needs = await rows_of(page, f.get_by_role("button", name="Download Stakeholders and user needs"))
+    assert needs[0] == ["Number", "User need", "Source"], "a table with nothing in it is left out"
+    assert [r[0] for r in needs if r and r[0].startswith("UN.")] == ["UN.1.1", "UN.1.2", "UN.1.3", "UN.1.4", "UN.1.4"]
     await js.evaluate("void (window.print = () => { window.printed = document.querySelector('#print').cloneNode(true); })")
     await f.get_by_role("button", name="Print Stakeholder requirements").click()
     await js.wait_for_function("window.printed")

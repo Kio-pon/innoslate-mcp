@@ -121,16 +121,11 @@ function work(app) {
 }
 
 /* ---------- copies of one deliverable ---------- */
-const save = d => { const parts = d.copy(); download(`${d.name}.csv`, csv(parts.flatMap(([name, heads, rows], i) => [...(i ? [[]] : []), ...(parts.length > 1 ? [[name]] : []), heads, ...rows]))); };
-/* Prints the tables, the drawings Innoslate keeps a picture of, and trade studies as they were written. */
-async function print(app, d) {
-  const cell = (tag, t) => el(tag, { textContent: t ?? '', dir: 'auto' }), out = el('article', { id: 'print', className: 'one' + (d.copy().some(p => p[1].length > 5) ? ' wide' : '') }, el('h1', { textContent: d.name }), el('p', { textContent: `${app.ctx.project}, ${new Date().toLocaleDateString(undefined, { dateStyle: 'long' })}` }));
+/* The tables, the drawings Innoslate keeps a picture of, and trade studies as they were written. */
+async function asCopy(app, d) {
   if (d.pics?.length) app.announce('Getting the diagrams from Innoslate.');
-  const drawings = await Promise.all((d.pics ?? []).map(async ([e, key]) => { const src = await connector.picture(key).catch(() => null); return src && el('figure', {}, el('img', { src, alt: '' }), el('figcaption', { textContent: title(e), dir: 'auto' })); }));
-  await Promise.all(drawings.filter(Boolean).map(f => f.firstChild.decode().catch(() => {})));
-  out.append(...drawings.filter(Boolean), ...d.copy().filter(p => p[2].length).flatMap(([name, heads, rows, studies]) => [el('section', {}, name === d.name ? null : el('h2', { textContent: name }), el('table', {}, el('thead', {}, el('tr', {}, ...heads.map(h => cell('th', h)))), el('tbody', {}, ...rows.map(r => el('tr', {}, ...r.map(c => cell('td', c))))))),
-    ...(studies ?? []).filter(e => e.html).map(e => el('section', {}, el('h2', { textContent: title(e), dir: 'auto' }), rich(e.html)))]));
-  $('print')?.remove(); document.body.append(out); window.print();
+  const pictures = (await Promise.all((d.pics ?? []).map(async ([e, key]) => { const src = await connector.picture(key).catch(() => null); return src && { src, words: title(e) }; }))).filter(Boolean);
+  return { name: d.name, project: app.ctx.project, sections: [...(pictures.length ? [{ title: 'Diagrams', pictures }] : []), ...d.copy().filter(p => p[2].length).flatMap(([name, head, rows, studies]) => [{ title: name, head, rows }, ...(studies ?? []).filter(e => e.html).map(e => ({ title: title(e), html: e.html }))])] };
 }
 
 /* ---------- the page ---------- */
@@ -143,8 +138,8 @@ function line(app, d) {
     main: [el('h3', {}, `${d.id} ${d.name}`), el('p', { className: 'quiet hi-what', textContent: d.what })],
     side: [el('p', { className: 'status ' + tone, textContent: words }), d.have.length ? el('p', { className: 'hi-have' }, ...d.have.map(([text, view]) => el('button', { type: 'button', className: 'ref', textContent: text, onclick: () => app.go(view) }))) : null,
       d.gaps.length ? el('ul', { className: 'hi-gaps' }, ...d.gaps.map(x => el('li', {}, el('span', { textContent: x.text + '.' }), ' ', plainBtn(x.button, x.go, `${x.button}: ${x.text}`)))) : null, d.self ? el('p', { className: 'small quiet hi-what', textContent: d.self }) : null],
-    acts: [d.open ? el('button', { type: 'button', textContent: d.open[0], onclick: () => app.go(d.open[1]) }) : null, copies && d.own == null ? el('button', { type: 'button', textContent: 'Print', onclick: () => print(app, d), attrs: { 'aria-label': `Print ${d.name}` } }) : null,
-      copies ? el('button', { type: 'button', textContent: d.own || 'Download CSV', onclick: () => save(d), attrs: { 'aria-label': `${d.own || 'Download CSV'}: ${d.name}` } }) : null] });
+    acts: [d.open ? window.Kit.iconBtn(d.open[1], `${d.open[0]} for ${d.name}`, () => app.go(d.open[1]), { tip: d.open[0] }) : null, copies && d.own == null ? window.Kit.iconBtn('print', `Print ${d.name}`, async () => window.Kit.printCopy(await asCopy(app, d)), { tip: 'Print' }) : null,
+      copies ? window.Kit.copyIcon(d.own ? d.own.replace(/^Download /, '') : d.name, () => asCopy(app, d)) : null] });
   box.classList.add('hi', d.state);
   return box;
 }
