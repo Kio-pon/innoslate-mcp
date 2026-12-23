@@ -1,0 +1,90 @@
+// Runs inside Innoslate: adds the button, shows our page over the project, and makes the requests that page asks for.
+// Both pieces sit in shadow roots, so Innoslate's styles and ours cannot affect each other.
+const inProject = () => /^\/[^/]+\/p\/\d+/.test(location.pathname);
+function shadow(html) {
+  const host = document.createElement('div');
+  host.attachShadow({ mode: 'open' }).innerHTML = html;
+  return host;
+}
+
+const entry = shadow(`<style>
+  :host { display: flex; align-items: center; margin: 0 10px; }
+  :host(.loose) { position: fixed; right: 20px; bottom: 20px; margin: 0; z-index: 2147483000; }
+  button { padding: 7px 14px; border: 0; border-radius: 4px; background: #fff; color: #0a5a86; white-space: nowrap; cursor: pointer;
+    font: 600 14px/1.4 Ubuntu, Calibri, "Noto Sans", sans-serif; }
+  button:hover { background: #dcebf3; }
+  button:focus-visible { outline: 3px solid #5aa9d6; outline-offset: 2px; }
+  :host(.loose) button { padding: 11px 18px; background: #0a5a86; color: #fff; box-shadow: 0 3px 14px #0a2a3a66; }
+</style><button type="button">Write requirements</button>`);
+const entryBtn = entry.shadowRoot.querySelector('button');
+entryBtn.onpointerdown = () => { if (!cover && inProject()) prefetchChanges(); };
+entryBtn.onclick = open;
+
+// Innoslate redraws its top bar as you move around, so the button is put back whenever it goes missing.
+function place() {
+  if (!inProject()) return entry.remove();
+  const icons = innerWidth >= 1150 && document.getElementById('navbar-switch-projects')?.closest('ul');   // narrower, it would cover the menu
+  entry.classList.toggle('loose', !icons);
+  if (icons ? icons.firstChild !== entry : entry.parentNode !== document.body) (icons || document.body).prepend(entry);
+}
+place(); setInterval(place, 1000);
+
+let cover = null, prefetched = null;
+function isDark() {
+  const [r, g, b, a = 1] = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).map(Number);
+  return a > 0 && r * .3 + g * .6 + b * .1 < 100;
+}
+function prefetchChanges() {
+  if (prefetched && Date.now() - prefetched.at < 2000) return;
+  const m = location.pathname.match(/^\/([^/]+)\/p\/(\d+)/);
+  if (!m) return;
+  const url = `${location.origin}/api/v4/o/${m[1]}/p/${m[2]}/entities/changes?limit=1&offset=0`;
+  prefetched = { url, at: Date.now(), promise: request({ url }) };
+}
+function open() {
+  if (cover || !inProject()) return;
+  prefetchChanges();
+  const dark = isDark();
+  const src = `${chrome.runtime.getURL('page.html')}?home=${encodeURIComponent(location.href)}${dark ? '#dark' : ''}`;
+  cover = shadow(`<style>
+    dialog { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden;
+      background: ${dark ? '#101518' : '#e9eff1'}; opacity: 1; transition: opacity .2s cubic-bezier(.23, 1, .32, 1), transform .2s cubic-bezier(.23, 1, .32, 1); }
+    @starting-style { dialog { opacity: 0; transform: translateY(16px); } }
+    @media (prefers-reduced-motion: reduce) { dialog { transition: opacity .2s; } @starting-style { dialog { transform: none; } } }
+    iframe { display: block; width: 100%; height: 100%; border: 0; }
+  </style><dialog aria-label="Write requirements"><iframe title="Write requirements" src="${src}"></iframe></dialog>`);
+  document.documentElement.append(cover);
+  const dialog = cover.shadowRoot.querySelector('dialog');
+  dialog.oncancel = e => e.preventDefault();   // Escape must not throw away what is being typed
+  dialog.showModal();
+  dialog.querySelector('iframe').focus();
+}
+function close() { cover?.remove(); cover = null; prefetched = null; entry.shadowRoot.querySelector('button').focus(); }
+
+async function request({ method = 'GET', url, body }) {
+  if (!url.startsWith(location.origin + '/api/v4/')) return { status: 0, text: 'not an Innoslate address' };
+  try {
+    const r = await fetch(url, { method, credentials: 'same-origin', headers: { Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }) }, body });
+    return { status: r.status, text: await r.text() };
+  } catch (e) { return { status: 0, text: String(e) }; }
+}
+async function requests(list) {
+  const out = new Array(list.length); let next = 0;
+  const runOne = item => {
+    if ((!item.method || item.method === 'GET') && prefetched && prefetched.url === item.url && Date.now() - prefetched.at < 5000) {
+      const p = prefetched.promise; prefetched = null; return p;
+    }
+    return request(item);
+  };
+  await Promise.all(Array.from({ length: Math.min(24, list.length) }, async () => { while (next < list.length) { const i = next++; out[i] = await runOne(list[i]); } }));
+  return out;
+}
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (message === 'open') open();
+  else if (message === 'where') reply(location.href);
+  else if (message.requests) { requests(message.requests).then(reply); return true; }
+  else if ('leave' in message) {   // after a save, land on the saved document so the new items are on screen
+    reply(true);
+    if (message.leave?.startsWith(location.origin + '/')) location.assign(message.leave); else close();
+  }
+});

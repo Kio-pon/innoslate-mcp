@@ -188,6 +188,27 @@ Set these in the environment or in `~/.innoslate-mcp/.env`:
 - Linux without a desktop: save credentials and set `INNOSLATE_HEADLESS=1`.
 - A write refused with "one-way relationship": open an issue with the plan. The server always sends both sides, so this is a bug.
 
+## Guided page (demo)
+
+A local web page for writing Stakeholder Requirements without an AI client. You type user needs and requirements into a form, and the page numbers them, links each requirement to its need and points out wording to fix. It shows a preview before it saves anything into your Innoslate project. You can also download the list as a Word file.
+
+```bash
+innoslate-demo --practice   # built-in practice copy, nothing reaches Innoslate (needs the full repository)
+innoslate-demo              # your real project: a browser window opens and you log in there
+```
+
+The page opens at `http://127.0.0.1:8790/` and only your own computer can reach it. You log in on Innoslate's own page. Use a blank test project the first time.
+
+## Browser extension (demo)
+
+The same page, opened from a "Write requirements" button inside Innoslate. It covers the project while you write, saves with the login you already have, and "Back to Innoslate" takes you to the saved document. There is no Python, no second login and no server.
+
+```bash
+python extension/build.py   # writes extension/dist
+```
+
+In Chrome, Edge or Brave open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick `extension/dist`. Reload any Innoslate tab that was already open. Use a blank test project the first time.
+
 ## Development
 
 ```bash

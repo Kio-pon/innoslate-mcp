@@ -42,7 +42,7 @@ class DirectSession:
         assert self.cookie
 
     async def request(self, project, method, url, body=None, form=None, retries=0):
-        data, headers = None, {"Accept": "application/json", "Cookie": self.cookie}
+        data, headers = None, {"Accept": "application/json", "Cookie": self.cookie, "Referer": url}
         if body is not None:
             data, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
         if form is not None:

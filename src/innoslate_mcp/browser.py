@@ -19,6 +19,7 @@ import base64
 import json
 import logging
 import mimetypes
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -76,8 +77,11 @@ def install_chromium() -> None:
     import subprocess
     import sys
     log.warning("Chromium is missing, installing it once with playwright (about 150 MB)...")
+    # Without this, Playwright deletes builds it thinks are unused, which breaks other
+    # projects that share PLAYWRIGHT_BROWSERS_PATH.
+    env = {**os.environ, "PLAYWRIGHT_SKIP_BROWSER_GC": "1"}
     r = subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"],
-                       stdout=sys.stderr, stderr=sys.stderr, stdin=subprocess.DEVNULL)
+                       stdout=sys.stderr, stderr=sys.stderr, stdin=subprocess.DEVNULL, env=env)
     if r.returncode != 0:
         raise InnoslateError("Could not install Chromium. Run this once by hand: python -m playwright install chromium")
 
@@ -112,7 +116,7 @@ class BrowserSession:
 
     def __init__(self) -> None:
         self._pw = None
-        self._browser = None      # only in attach mode
+        self._browser = None      # attach mode and fresh mode
         self._context = None
         self._api_pages: dict[str, Any] = {}
         self._lock = asyncio.Lock()
@@ -140,14 +144,21 @@ class BrowserSession:
             hl = config.headless() if headless is None else headless
             kw = dict(headless=hl, accept_downloads=True, viewport={"width": 1400, "height": 900},
                       args=["--disable-blink-features=AutomationControlled"])
+            fresh = config.fresh_browser()
+
+            async def launch() -> Any:
+                if not fresh:
+                    return await self._pw.chromium.launch_persistent_context(str(config.profile_dir()), **kw)
+                self._browser = await self._pw.chromium.launch(headless=hl, args=kw["args"])
+                return await self._browser.new_context(accept_downloads=True, viewport=kw["viewport"])
             try:
-                self._context = await self._pw.chromium.launch_persistent_context(str(config.profile_dir()), **kw)
+                self._context = await launch()
             except Exception as e:
                 if "Executable doesn't exist" not in str(e) and "playwright install" not in str(e):
                     raise
                 await asyncio.to_thread(install_chromium)
-                self._context = await self._pw.chromium.launch_persistent_context(str(config.profile_dir()), **kw)
-            self.mode = "owned profile, " + ("headless" if hl else "headed window")
+                self._context = await launch()
+            self.mode = ("fresh browser, " if fresh else "owned profile, ") + ("headless" if hl else "headed window")
         self._context.on("close", lambda *_: self._forget())
         return self._context
 
@@ -244,10 +255,11 @@ class BrowserSession:
     # -------------------------------------------------------------------- login
     async def is_logged_in(self, project: Project) -> tuple[bool, int]:
         """Probe the API with the browser's cookie jar, without touching any tab. A tab may be
-        in the middle of a login on another origin (SSO) and must not be navigated away."""
+        in the middle of a login on another origin (SSO) and must not be navigated away.
+        Innoslate answers 403 to any API call without a Referer, even when logged in."""
         ctx = await self._ensure_context()
         try:
-            r = await ctx.request.get(f"{project.papi}/schema", headers={"Accept": "application/json"},
+            r = await ctx.request.get(f"{project.papi}/schema", headers={"Accept": "application/json", "Referer": project.home_url},
                                       max_redirects=0, timeout=20000)
             return r.ok, r.status
         except Exception:
@@ -269,7 +281,7 @@ class BrowserSession:
             if creds and not tried_form:
                 tried_form = await self._fill_login_form(page, creds)
             await asyncio.sleep(2)
-            if not self.running:
+            if not self.running or not self._context.pages:
                 return {"logged_in": False, "status": 0, "how": "the browser window was closed. Call innoslate_login again."}
             ok, last_status = await self.is_logged_in(project)
             if ok:

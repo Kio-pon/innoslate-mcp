@@ -147,6 +147,18 @@ class Store:
                           "created": 1_780_100_000_000, "description": "<p>Avoid 'should'.</p>"}]
         self.login_style = "single"   # or "two-step", or "sso" (login form on another origin)
         self.qc_runs = 0
+        self.changes: list[dict] = []   # newest first, one row per saved entity
+        self.gets: list[str] = []
+        self.allocate_method = "POST"  # Innoslate 4.15 and later; "GET" for older servers
+
+    def allocate(self, n: int) -> list[dict]:
+        with self.lock:
+            out = []
+            for _ in range(n):
+                self.next_id += 1
+                self.allocated.add(self.next_id)
+                out.append({"id": self.next_id, "globalId": f"I_{secrets.token_hex(6).upper()}"})
+            return out
 
     # ------------------------------------------------------------ search
     def search(self, query: str) -> list[dict]:
@@ -204,7 +216,8 @@ class Store:
                     if other is None and stored is not None and any(
                             r["relationId"] == INV.get(rel) and r["targetId"] == eid for r in stored["rels"]):
                         return 400, {"message": "Cannot remove a one-way relationship. Include the target."}
-            now = int(time.time() * 1000)
+            now = max(int(time.time() * 1000), self.changes[0]["date"] + 1 if self.changes else 0)
+            self.changes[:0] = [{"id": e["id"], "username": user, "date": now, "type": "UPDATE" if e["id"] in self.E else "CREATE"} for e in payload]
             for e in payload:
                 e = copy.deepcopy(e)
                 prev = self.E.get(e["id"])
@@ -336,6 +349,9 @@ def make_handler(store: Store):
             if path.startswith("/api/"):
                 if not self._session():
                     return self._send(401, {"message": "Unauthorized"})
+                if not self.headers.get("Referer"):      # the real service does this
+                    return self._send(403, {"title": "Referer/Origin header mismatch", "message": "Request has been denied"})
+                store.gets.append(path)
                 return self._api_get(path, q)
             m = re.match(rf"^/{ORG}/p/{PID}(/.*)?$", path)
             if m:
@@ -365,6 +381,9 @@ def make_handler(store: Store):
                     for e in store.E.values():
                         c[str(e["classId"])] = c.get(str(e["classId"]), 0) + 1
                     return self._send(200, c)
+                if path == f"{p}/entities/changes":
+                    a = int(q.get("offset", 0))
+                    return self._send(200, store.changes[a:a + int(q.get("limit", 100))])
                 if path == f"{p}/comments":
                     return self._send(200, store.comments)
                 if path == f"{p}/users":
@@ -383,13 +402,9 @@ def make_handler(store: Store):
                     e = store.E.get(int(m.group(1)))
                     return self._send(200, [e]) if e else self._send(404, {"message": "no such entity"})
                 if path == f"{o}/allocate_ids":
-                    n = int(q.get("count", 1))
-                    out = []
-                    for _ in range(n):
-                        store.next_id += 1
-                        store.allocated.add(store.next_id)
-                        out.append({"id": store.next_id, "globalId": f"I_{secrets.token_hex(6).upper()}"})
-                    return self._send(200, out)
+                    if store.allocate_method != "GET":
+                        return self._send(405, {"message": "Use POST"})
+                    return self._send(200, store.allocate(int(q.get("count", 1))))
                 m = re.match(rf"^{o}/files/([^/]+)$", path)
                 if m:
                     f = store.files.get(unquote(m.group(1)))
@@ -442,6 +457,10 @@ def make_handler(store: Store):
                                             "size": len(data.rstrip(b"\r\n")), "data": data.rstrip(b"\r\n")}
                         return self._send(200, [{"key": key}])
                 return self._send(400, {"message": "no upload_file field"})
+            if u.path == f"{o}/allocate_ids":
+                if store.allocate_method != "POST":
+                    return self._send(405, {"message": "Use GET"})
+                return self._send(200, store.allocate(int(q.get("count", 1))))
             if u.path == f"{o}/p/{PID}/qc":
                 return self._send(200, {"checked": store.quality(int(q["doc"]))})
             return self._send(404, {"message": "unknown"})

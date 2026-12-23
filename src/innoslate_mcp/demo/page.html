@@ -1,0 +1,1390 @@
+<!doctype html>
+<html lang="en" id="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stakeholder requirements</title>
+<style nonce="__NONCE__">
+:root {
+  --ground: #e9eff1; --sheet: #fff; --ink: #12272f; --quiet: #4d636c; --rule: #c3d0d5;
+  --thread: #0a5a86; --thread-deep: #07415f; --good: #17693d; --warn: #855000; --bad: #ac2318;
+  --field: #7d929b; --hover: #dcebf3; --on-thread: #fff;
+  --gutter: 112px; --out: cubic-bezier(.23, 1, .32, 1);
+  color-scheme: light;
+  font: 16px/1.5 Seravek, "Gill Sans Nova", Ubuntu, Calibri, "Noto Sans", sans-serif;
+}
+/* The extension opens page.html#dark when Innoslate itself is dark, so the colours are right from the first frame. */
+:root:target {
+  --ground: #101518; --sheet: #1c2529; --ink: #e6eef1; --quiet: #a5b6bd; --rule: #39484f;
+  --thread: #6db9e6; --thread-deep: #9ad0f0; --good: #72cf98; --warn: #e5b365; --bad: #ff9c8f;
+  --field: #82969e; --hover: #22353f; --on-thread: #06212e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-block: 16px 130px; }   /* keeps a focused field clear of the fixed bar */
+[hidden] { display: none !important; }
+body { margin: 0; font: inherit; background: var(--ground); color: var(--ink); }
+h1, h2, p { margin: 0; }
+h1 { font-size: 1.75rem; line-height: 1.2; font-weight: 600; text-wrap: balance; }
+h2 { font-size: 1.125rem; font-weight: 600; }
+button, input, select, textarea { font: inherit; color: inherit; }
+input, select, textarea { width: 100%; background: var(--sheet); border: 1px solid var(--field); border-radius: 4px; padding: 8px 10px; }
+select { padding-right: 4px; }
+textarea { resize: none; min-height: 2.6em; overflow: hidden; }
+:focus-visible { outline: 3px solid var(--thread); outline-offset: 2px; }
+h1:focus, h2:focus { outline: none; }
+button { cursor: pointer; transition: transform .12s var(--out); border-radius: 4px; padding: 9px 16px; min-height: 42px; border: 1px solid var(--thread); background: transparent; color: var(--thread); font-weight: 600; }
+button:active { transform: scale(.97); }
+@media (hover: hover) { button:hover { background: var(--hover); } button.main:hover { background: var(--thread-deep); } }
+button.main { background: var(--thread); color: var(--on-thread); }
+button:disabled { opacity: .5; cursor: default; transform: none; }
+button.plain { border-color: transparent; padding: 4px 6px; min-height: 32px; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
+.quiet { color: var(--quiet); } .good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+.small { font-size: .9375rem; }
+
+#connect { max-width: 620px; margin: 12vh auto 0; padding: 0 20px; display: grid; gap: 18px; }
+#connect :is(form, #address) { display: grid; gap: 10px; margin-top: 8px; }
+#connect .main { justify-self: start; }
+
+header { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: end; gap: 6px 24px; padding: 24px 28px 18px; max-width: 1360px; margin: auto; }
+header div { flex: 1 1 320px; }
+#practice { position: relative; z-index: 2; background: #5b3700; color: #fff; padding: 8px 28px; }
+#board { position: relative; max-width: 1360px; margin: auto; padding: 0 28px 120px; display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 2fr); column-gap: var(--gutter); align-items: start; }
+#threads { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 1; }
+.colhead { display: grid; gap: 8px; margin-bottom: 14px; }
+.colhead label { display: grid; gap: 4px; }
+.item, dialog { overflow-wrap: anywhere; }
+.item { background: var(--sheet); border: 1px solid var(--rule); padding: 14px 16px; margin-bottom: 12px; contain: layout style; }
+.vlist { position: relative; }
+.vlist > .item { position: absolute; left: 0; right: 0; margin-bottom: 0; }
+.need { border-radius: 4px 14px 14px 4px; }
+.req { border-radius: 14px 4px 4px 14px; }
+.item .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 32px; }
+.num { font-weight: 600; font-variant-numeric: tabular-nums; }
+.item > p, .item > textarea { margin-top: 4px; max-width: 75ch; }
+.item > textarea { max-width: none; }
+.fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px; margin-top: 10px; }
+.fields label:first-child { grid-column: 1 / -1; }
+.fields label { display: grid; gap: 3px; font-size: .9375rem; color: var(--quiet); }
+.fields :is(input, select) { color: var(--ink); font-size: 1rem; }
+.notes { list-style: none; margin: 8px 0 0; padding: 0; font-size: .9375rem; }
+#bar { position: fixed; inset: auto 0 0; z-index: 2; background: var(--sheet); border-top: 1px solid var(--rule); }
+#bar > div { max-width: 1360px; margin: auto; padding: 12px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+#bar p { flex: 1 1 260px; }
+dialog { width: min(680px, calc(100vw - 32px)); max-height: 84vh; border: 0; border-radius: 8px; padding: 24px; color: var(--ink); box-shadow: 0 18px 60px #0a2a3a59;
+  opacity: 0; transition: opacity .15s var(--out), transform .15s var(--out), overlay .15s allow-discrete, display .15s allow-discrete; }
+dialog[open] { opacity: 1; transition-duration: .22s; }
+@starting-style { dialog[open] { opacity: 0; } }
+dialog::backdrop { background: #12272f80; }
+dialog .list { margin: 14px 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
+dialog .list li { display: grid; grid-template-columns: 76px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--rule); content-visibility: auto; contain-intrinsic-size: auto 38px; }
+dialog .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+dialog a { color: var(--thread); font-weight: 600; }
+#leave { position: relative; z-index: 2; background: var(--sheet); border-bottom: 1px solid var(--rule); padding: 8px 28px; }
+#views { display: none; position: relative; z-index: 2; }
+@media (max-width: 900px) {
+  #views { display: flex; gap: 20px; padding: 0 16px; margin-bottom: 18px; border-bottom: 1px solid var(--rule); }
+  #views button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 8px 0; color: var(--quiet); }
+  #views button[aria-pressed=true] { border-color: var(--thread); color: var(--ink); }
+  body[data-view=needs] #sreqs, body[data-view=reqs] #sneeds { display: none; }
+  .colhead h2 { display: none; }
+  #board { grid-template-columns: minmax(0, 1fr); row-gap: 28px; padding-inline: 16px; }
+  #threads { display: none; }
+  header, #leave, #bar > div { padding-inline: 16px; }
+}
+@media (max-width: 560px) {
+  h1 { font-size: 1.375rem; }
+  header { padding-block: 16px 12px; flex-wrap: nowrap; align-items: start; }
+  header div { flex-basis: 0; }
+  header button { padding: 6px 10px; min-height: 36px; flex: none; }
+  .item { padding: 10px 12px; }
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  #bar > div { gap: 8px; padding-block: 8px; }
+  #bar p { flex-basis: 100%; }
+  #bar div > button { flex: 1; padding-inline: 8px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog { transform: translateY(8px) scale(.98); }
+  dialog[open] { transform: none; }
+  @starting-style { dialog[open] { transform: translateY(8px) scale(.98); } }
+}
+</style>
+</head>
+<body>
+<p id="practice" hidden>Practice copy. Nothing you do here reaches the real Innoslate.</p>
+
+<div id="leave" hidden><button type="button" id="back">Back to Innoslate</button></div>
+
+<main id="connect">
+  <h1>Write your stakeholder requirements</h1>
+  <p>Type them here. The page does the numbering and linking, then saves everything into your Innoslate project.</p>
+  <form id="cform">
+    <div id="address">
+    <label for="url">Innoslate project address</label>
+    <input id="url" name="url" type="url" required autocomplete="off" placeholder="https://cloud.innoslate.com/your-org/p/1234/dashboard">
+    <p class="quiet small">Open your project in Innoslate and copy its address from the browser.</p>
+    </div>
+    <button class="main" id="go">Connect</button>
+  </form>
+  <p id="cmsg" role="status"></p>
+</main>
+
+<div id="work" hidden>
+  <header>
+    <div><h1 id="title" tabindex="-1">Stakeholder requirements</h1><p class="quiet" id="proj"></p></div>
+    <button type="button" id="reload">Reload project</button>
+  </header>
+  <nav id="views" aria-label="Lists"><button type="button" id="vneeds"></button><button type="button" id="vreqs"></button></nav>
+  <main id="board">
+    <canvas id="threads" aria-hidden="true"></canvas>
+    <section id="sneeds" aria-labelledby="hn">
+      <div class="colhead"><h2 id="hn">User needs</h2><label class="small quiet">Document<select id="undoc"></select></label></div>
+      <div id="needs"></div>
+      <button type="button" id="addneed">Add a user need</button>
+    </section>
+    <section id="sreqs" aria-labelledby="hr">
+      <div class="colhead"><h2 id="hr">Requirements</h2><label class="small quiet">Document<select id="srdoc"></select></label></div>
+      <div id="reqs"></div>
+      <button type="button" id="addreq">Add a requirement</button>
+    </section>
+  </main>
+  <div id="bar"><div>
+    <p><span id="tally" role="status"></span> <button type="button" class="plain" id="undo" hidden></button></p>
+    <button type="button" id="word">Download Word file</button>
+    <button type="button" class="main" id="preview">Preview and save</button>
+  </div></div>
+</div>
+<dialog id="dlg" aria-labelledby="dtitle"></dialog>
+
+<script nonce="__NONCE__">
+const TOKEN = '__TOKEN__', PRACTICE = '__PRACTICE__';
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props);
+  if (kids.length) n.append(...kids.filter(k => k != null));
+  return n;
+};
+const count = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
+const button = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, onclick, className });
+let P = null, url = '', draft = { needs: [], rows: [] }, un = 'new', sr = 'new', findings = {}, seq = 1;
+let savedNeedNumbers = new Map();
+let needCounts = new Map();
+let needOptionIndex = new Map();
+let needTemplate = null, kindTemplate = null;
+const mountedSelects = new Set();
+const shownFindings = new Map();
+
+/* The page talks to the local server. The browser extension sets window.connector to do the same work itself. */
+async function call(name, body) {
+  if (window.connector) {
+    try { return await connector[name](body); } catch (e) { if (e.reconnect) showConnect(e.message, 'bad'); throw e; }
+  }
+  let r;
+  try {
+    r = await fetch('/api/' + name, { method: body ? 'POST' : 'GET', headers: { 'X-Demo-Token': TOKEN, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  } catch { throw new Error('The page lost its local server. Start innoslate-demo again, then reload this page.'); }
+  if (r.ok) return name === 'word' ? r.blob() : r.json();
+  const j = await r.json().catch(() => ({}));
+  if (j.reconnect) showConnect(j.error, 'bad');
+  throw Object.assign(new Error(j.error || 'The local server answered with error ' + r.status + '. Try again.'), j);
+}
+
+/* ---------- connect ---------- */
+function showConnect(msg, cls = '') {
+  $('work').hidden = true; $('connect').hidden = false; $('go').disabled = false;
+  $('cmsg').textContent = msg; $('cmsg').className = cls;
+}
+$('cform').onsubmit = async ev => {
+  ev.preventDefault(); $('go').disabled = true;
+  if (window.connector) return openTab();
+  url = $('url').value.trim();
+  try {
+    await call('connect', { url });
+    $('cmsg').className = ''; $('cmsg').textContent = PRACTICE ? 'Opening the practice project.' : 'A browser window is opening. Log in to Innoslate there and leave it open.';
+    waitLogin();
+  } catch (e) { showConnect(e.message, 'bad'); }
+};
+async function openTab() {
+  $('cmsg').className = ''; $('cmsg').textContent = 'Reading your project.';
+  try { url = await connector.address(); await loadProject(true); $('title').focus(); } catch (e) { showConnect(e.message, 'bad'); }
+}
+async function waitLogin() {
+  try {
+    const s = await call('status');
+    if (s.state === 'waiting') return setTimeout(waitLogin, 1000);
+    if (s.state !== 'ready') return showConnect(s.message, 'bad');
+    $('cmsg').textContent = 'Logged in. Reading your project.';
+    await loadProject(true);
+    $('title').focus();
+  } catch (e) { showConnect(e.message, 'bad'); }
+}
+
+/* ---------- project and draft ---------- */
+const store = () => 'innoslate-guided:' + url;
+let keepTimer = null, keepDirty = false;
+function flushKeep() {
+  if (!keepDirty) return;
+  keepDirty = false;
+  if (keepTimer) { clearTimeout(keepTimer); keepTimer = null; }
+  try { localStorage.setItem(store(), JSON.stringify({ draft, un, sr, seq })); } catch {}
+}
+function keep(immediate) {
+  keepDirty = true;
+  if (immediate) return flushKeep();
+  if (!keepTimer) keepTimer = setTimeout(flushKeep, 250);
+}
+window.addEventListener('pagehide', flushKeep);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushKeep(); });
+
+function applyProject(viewData, first) {
+  P = viewData;
+  savedNeedNumbers = new Map();
+  for (const d of P.needs.docs) for (const n of d.items) savedNeedNumbers.set(String(n.id), n.number);
+  kindTemplate = el('select', {}, ...P.kinds.map(k => new Option(k.replace(/ Requirement$/, ''), k)));
+  if (first) {
+    un = P.needs.docs.at(-1)?.id ?? 'new'; sr = 'new';   // a first test should not land in someone's finished document
+    try { const s = JSON.parse(localStorage.getItem(store())); if (s) ({ draft, un, sr, seq } = s); } catch {}
+    still = true; viewTab(P.needs.docs.length || draft.needs.length ? 'reqs' : 'needs');
+  }
+  if (!doc(P.needs, un)) un = 'new';
+  if (!doc(P.requirements, sr)) sr = 'new';
+  draft.rows = draft.rows.filter(written);   // empty cards from last time would only get in the way
+  draft.needs = draft.needs.filter(written);
+  $('connect').hidden = true; $('work').hidden = false; $('undo').hidden = true;
+  $('proj').textContent = P.project;
+  render(); check();
+}
+async function loadProject(first, fresh) {
+  applyProject(await call('project', { fresh }), first);
+}
+const newRow = () => ({ key: 'r' + seq++, text: '', kind: P.kinds.find(k => k.startsWith('Functional')) || P.kinds[0], need: '', rationale: '' });
+const doc = (g, id) => g.docs.find(d => d.id === id);
+const written = x => !!(x.text.trim() || x.rationale?.trim());
+/* Blank rows are not saved, so they get no number. */
+function numbered(list, g, id) {
+  const d = doc(g, id), prefix = (d ? d.number : g.new_number) + '.'; let n = d ? d.next : 1;
+  return list.map(x => ({ ...x, ref: x, number: written(x) ? prefix + n++ : '' }));
+}
+function draftNumberOf(list, g, id, targetKey, fallback) {
+  const d = doc(g, id), prefix = (d ? d.number : g.new_number) + '.'; let n = d ? d.next : 1;
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i], num = written(x) ? prefix + n++ : '';
+    if (x.key === targetKey) return num || fallback;
+  }
+  return fallback;
+}
+const allNeeds = () => [...(doc(P.needs, un)?.items ?? []).map(n => ({ ...n, key: String(n.id) })), ...numbered(draft.needs, P.needs, un)];
+const allReqs = () => [
+  ...(doc(P.requirements, sr)?.items ?? []).map(r => ({ ...r, key: 's' + r.id, from: r.from.map(String) })),
+  ...numbered(draft.rows, P.requirements, sr).map(r => ({ ...r, from: r.need ? [r.need] : [] }))];
+const form = () => ({ needs: draft.needs, rows: numbered(draft.rows, P.requirements, sr).map(({ ref, ...r }) => r), un_doc: un, sr_doc: sr });
+
+function viewTab(name) { document.body.dataset.view = name; for (const v of ['needs', 'reqs']) $('v' + v).setAttribute('aria-pressed', v === name); }
+const view = viewTab;
+$('vneeds').onclick = () => viewTab('needs'); $('vreqs').onclick = () => viewTab('reqs');
+$('reload').onclick = async ev => { ev.target.disabled = true; try { await loadProject(false, true); } catch (e) { fail(e); } ev.target.disabled = false; };
+
+/* ---------- auto-grow textarea without Blink's field-sizing:content layout cliff ---------- */
+function fitTextarea(ta, force) {
+  if (!ta) return false;
+  const len = ta.value.length, prevLen = ta._len ?? -1;
+  ta._len = len;
+  if (!force && len >= prevLen) {
+    // Fast grow-only check: zero style writes on 95%+ of keystrokes!
+    if (ta.scrollHeight <= ta.clientHeight + 1) return false;
+    ta.style.height = ta.scrollHeight + 'px';
+    return true;
+  }
+  const prev = ta.style.height;
+  ta.style.height = 'auto';
+  const next = Math.max(ta.scrollHeight, 44) + 'px';
+  ta.style.height = next;
+  return prev !== next;
+}
+
+/* ---------- VirtualList: renders only visible cards (+ overscan) when > 40 items ---------- */
+const V_THRESHOLD = 40, V_GAP = 12, V_OVERSCAN = 360;
+class VirtualList {
+  constructor(container, { estSaved, estDraft, renderItem, emptyText, onUnmount }) {
+    this.el = container;
+    this.estSaved = estSaved;
+    this.estDraft = estDraft;
+    this.renderItem = renderItem;
+    this.emptyText = emptyText;
+    this.onUnmount = onUnmount;
+    this.items = [];
+    this.keyToIdx = new Map();
+    this.virtual = false;
+    this.heights = new Float64Array(0);
+    this.offsets = new Float64Array(0);
+    this.measured = new Uint8Array(0);
+    this.totalHeight = 0;
+    this.mounted = new Map(); // idx -> HTMLElement
+    this.pinnedIdx = -1;
+    this.tailPinnedIdx = -1;
+    this.docTop = 0;
+  }
+
+  refreshDocTop() {
+    this.docTop = this.el.getBoundingClientRect().top + window.scrollY;
+  }
+
+  setItems(items, deferSync) {
+    for (const node of this.mounted.values()) this.onUnmount?.(node);
+    this.mounted.clear();
+    this.pinnedIdx = -1;
+    this.items = items;
+    this.keyToIdx = new Map();
+    const len = items.length;
+    for (let i = 0; i < len; i++) this.keyToIdx.set(items[i].key, i);
+
+    if (!len) {
+      this.virtual = false;
+      this.el.classList.remove('vlist');
+      this.el.style.height = '';
+      this.el.replaceChildren(el('p', { className: 'quiet item empty-msg', textContent: this.emptyText }));
+      return;
+    }
+
+    this.virtual = len > V_THRESHOLD;
+    if (!this.virtual) {
+      this.el.classList.remove('vlist');
+      this.el.style.height = '';
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < len; i++) {
+        const node = this.renderItem(items[i], i);
+        this.mounted.set(i, node);
+        frag.append(node);
+      }
+      this.el.replaceChildren(frag);
+      for (const node of this.mounted.values()) {
+        const ta = node.querySelector('textarea');
+        if (ta && ta.value) fitTextarea(ta, true);
+      }
+      return;
+    }
+
+    this.el.classList.add('vlist');
+    this.el.replaceChildren();
+    this.heights = new Float64Array(len);
+    this.offsets = new Float64Array(len);
+    this.measured = new Uint8Array(len);
+    let y = 0;
+    for (let i = 0; i < len; i++) {
+      const h = items[i].ref ? this.estDraft : this.estSaved;
+      this.offsets[i] = y;
+      this.heights[i] = h;
+      y += h + V_GAP;
+    }
+    this.totalHeight = y;
+    this.el.style.height = y + 'px';
+    this.tailPinnedIdx = items[len - 1]?.ref ? len - 1 : -1;
+    if (!deferSync) {
+      this.refreshDocTop();
+      const added = this.syncMount(window.scrollY, window.innerHeight);
+      this.remeasureMounted(added);
+    }
+  }
+
+  appendItem(item) {
+    const idx = this.items.length;
+    this.items.push(item);
+    this.keyToIdx.set(item.key, idx);
+    if (this.el.firstElementChild?.classList.contains('empty-msg')) this.el.firstElementChild.remove();
+
+    if (!this.virtual && this.items.length > V_THRESHOLD) {
+      this.setItems(this.items);
+      return idx;
+    }
+    if (!this.virtual) {
+      const node = this.renderItem(item, idx);
+      this.mounted.set(idx, node);
+      this.el.append(node);
+      const ta = node.querySelector('textarea');
+      if (ta && ta.value) fitTextarea(ta);
+      return idx;
+    }
+    // Grow typed arrays by 1 (or power-of-2 capacity? len <= few thousand so copy is <0.01ms)
+    const len = this.items.length;
+    const nh = new Float64Array(len), no = new Float64Array(len), nm = new Uint8Array(len);
+    nh.set(this.heights); no.set(this.offsets); nm.set(this.measured);
+    const h = item.ref ? this.estDraft : this.estSaved;
+    no[idx] = this.totalHeight;
+    nh[idx] = h;
+    this.heights = nh; this.offsets = no; this.measured = nm;
+    this.totalHeight += h + V_GAP;
+    this.el.style.height = this.totalHeight + 'px';
+    this.tailPinnedIdx = item.ref ? idx : -1;
+    this.pinnedIdx = idx;
+    this.mountIndex(idx);
+    this.remeasureMounted([idx]);
+    return idx;
+  }
+
+  removeAt(idx) {
+    if (idx < 0 || idx >= this.items.length) return;
+    if (!this.virtual) {
+      const node = this.mounted.get(idx);
+      if (node) { this.onUnmount?.(node); node.remove(); }
+      this.items.splice(idx, 1);
+      // Rebuild mounted & keyToIdx maps cleanly for <= 40 items
+      const nextMounted = new Map();
+      this.keyToIdx.clear();
+      for (let i = 0; i < this.items.length; i++) {
+        this.keyToIdx.set(this.items[i].key, i);
+        const old = this.mounted.get(i < idx ? i : i + 1);
+        if (old) nextMounted.set(i, old);
+      }
+      this.mounted = nextMounted;
+      if (!this.items.length) this.el.append(el('p', { className: 'quiet item empty-msg', textContent: this.emptyText }));
+      return;
+    }
+    this.items.splice(idx, 1);
+    this.setItems(this.items);
+  }
+
+  insertAt(idx, item) {
+    if (!this.virtual && this.items.length + 1 <= V_THRESHOLD) {
+      if (this.el.firstElementChild?.classList.contains('empty-msg')) this.el.firstElementChild.remove();
+      this.items.splice(idx, 0, item);
+      const node = this.renderItem(item, idx);
+      this.el.insertBefore(node, this.el.children[idx] || null);
+      const nextMounted = new Map();
+      this.keyToIdx.clear();
+      for (let i = 0; i < this.items.length; i++) {
+        this.keyToIdx.set(this.items[i].key, i);
+        nextMounted.set(i, i === idx ? node : this.mounted.get(i < idx ? i : i - 1));
+      }
+      this.mounted = nextMounted;
+      const ta = node.querySelector('textarea');
+      if (ta && ta.value) fitTextarea(ta);
+      return;
+    }
+    this.items.splice(idx, 0, item);
+    this.setItems(this.items);
+  }
+
+  findStart(y) {
+    let lo = 0, hi = this.items.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (this.offsets[mid] + this.heights[mid] + V_GAP < y) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+
+  mountIndex(i, frag) {
+    if (this.mounted.has(i)) return false;
+    const node = this.renderItem(this.items[i], i);
+    node.style.top = this.offsets[i] + 'px';
+    this.mounted.set(i, node);
+    if (frag) frag.append(node); else this.el.append(node);
+    return true;
+  }
+
+  syncMount(scrollY, vh) {
+    if (!this.virtual || !this.items.length) return [];
+    const rectTop = this.docTop - scrollY;
+    const topVis = -rectTop - V_OVERSCAN;
+    const botVis = -rectTop + vh + V_OVERSCAN;
+    const len = this.items.length;
+    let start = botVis < 0 ? 0 : (topVis > this.totalHeight ? len : this.findStart(Math.max(0, topVis)));
+    let end = start;
+    while (end < len && this.offsets[end] <= botVis) end++;
+
+    const want = new Set();
+    for (let i = start; i < end; i++) want.add(i);
+    if (this.pinnedIdx >= 0 && this.pinnedIdx < len) want.add(this.pinnedIdx);
+    if (this.tailPinnedIdx >= 0 && this.tailPinnedIdx < len) want.add(this.tailPinnedIdx);
+
+    for (const [i, node] of this.mounted) {
+      if (!want.has(i)) {
+        this.onUnmount?.(node);
+        node.remove();
+        this.mounted.delete(i);
+      }
+    }
+    const added = [], frag = document.createDocumentFragment();
+    for (const i of want) if (this.mountIndex(i, frag)) added.push(i);
+    if (added.length) this.el.append(frag);
+    return added;
+  }
+
+  fitAddedTextareas(indices) {
+    for (let k = 0; k < indices.length; k++) {
+      const node = this.mounted.get(indices[k]);
+      if (!node || !node.classList.contains('draft')) continue;
+      const ta = node.querySelector('textarea');
+      if (ta && ta.value) fitTextarea(ta, true);
+    }
+  }
+
+  sync() {
+    if (!this.virtual || !this.items.length) return;
+    const added = this.syncMount(window.scrollY, window.innerHeight);
+    if (added.length) {
+      this.fitAddedTextareas(added);
+      this.remeasureMounted(added);
+    }
+  }
+
+  readHeights(indices) {
+    if (!this.virtual || !indices.length) return -1;
+    let earliest = this.items.length, changed = false;
+    for (let k = 0; k < indices.length; k++) {
+      const i = indices[k], node = this.mounted.get(i);
+      if (!node) continue;
+      const h = node.offsetHeight;
+      if (h > 0 && (Math.abs(h - this.heights[i]) > 0.5 || !this.measured[i])) {
+        this.heights[i] = h;
+        this.measured[i] = 1;
+        if (i < earliest) earliest = i;
+        changed = true;
+      }
+    }
+    return changed ? earliest : -1;
+  }
+
+  applyHeights(earliest) {
+    if (earliest < 0) return;
+    let y = earliest > 0 ? this.offsets[earliest - 1] + this.heights[earliest - 1] + V_GAP : 0;
+    for (let i = earliest; i < this.items.length; i++) {
+      this.offsets[i] = y;
+      const node = this.mounted.get(i);
+      if (node) node.style.top = y + 'px';
+      y += this.heights[i] + V_GAP;
+    }
+    if (Math.abs(y - this.totalHeight) > 0.5) {
+      this.totalHeight = y;
+      this.el.style.height = y + 'px';
+    }
+    layoutDirty = true;
+    schedulePaint();
+  }
+
+  remeasureMounted(indices) {
+    const earliest = this.readHeights(indices);
+    if (earliest >= 0) this.applyHeights(earliest);
+  }
+
+  remeasureKey(key) {
+    const i = this.keyToIdx.get(key);
+    if (i != null && this.virtual) this.remeasureMounted([i]);
+    else if (i != null) { layoutDirty = true; schedulePaint(); }
+  }
+
+  revealKey(key) {
+    const i = this.keyToIdx.get(key);
+    if (i == null) return;
+    if (!this.virtual) {
+      this.mounted.get(i)?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    this.pinnedIdx = i;
+    if (!this.mounted.has(i)) { this.mountIndex(i); this.remeasureMounted([i]); }
+    const targetTop = this.el.getBoundingClientRect().top + window.scrollY + this.offsets[i];
+    const vh = window.innerHeight;
+    if (targetTop < window.scrollY + 20 || targetTop + this.heights[i] > window.scrollY + vh - 130) {
+      window.scrollTo(0, Math.max(0, targetTop - Math.floor(vh * 0.25)));
+    }
+    this.sync();
+  }
+
+  resetMeasurements() {
+    if (!this.virtual) return;
+    this.measured.fill(0);
+    this.remeasureMounted([...this.mounted.keys()]);
+  }
+
+  getBoxRelToBoard(key, containerOffsetTop) {
+    const i = this.keyToIdx.get(key);
+    if (i == null) return null;
+    if (this.virtual) return { top: containerOffsetTop + this.offsets[i], height: this.heights[i] };
+    const node = this.mounted.get(i);
+    return node ? { top: node.offsetTop, height: node.offsetHeight } : null;
+  }
+}
+
+/* ---------- <select> option template (only mounted draft cards exist in DOM!) ---------- */
+function formatNeedOption(n) {
+  const empty = !n.text.trim();
+  return { disabled: empty, text: empty ? 'New user need, nothing written yet' : n.number + '  ' + (n.text.length > 90 ? n.text.slice(0, 87) + '…' : n.text) };
+}
+function applyOption(o, info) {
+  if (!o) return;
+  if (o.disabled !== info.disabled) o.disabled = info.disabled;
+  if (o.text !== info.text) o.text = info.text;
+}
+function buildNeedTemplate(needs) {
+  needTemplate = document.createElement('select');
+  needTemplate.append(new Option('Pick a user need', ''));
+  needOptionIndex = new Map();
+  for (let i = 0; i < needs.length; i++) {
+    const n = needs[i], info = formatNeedOption(n);
+    const o = new Option(info.text, n.key);
+    o.disabled = info.disabled;
+    needTemplate.append(o);
+    needOptionIndex.set(n.key, i + 1);
+  }
+}
+function updateNeedOptionEverywhere(n) {
+  const idx = needOptionIndex.get(n.key);
+  if (idx == null || !needTemplate) return;
+  const info = formatNeedOption(n);
+  applyOption(needTemplate.options[idx], info);
+  for (const sel of mountedSelects) applyOption(sel.options[idx], info);
+}
+
+/* ---------- incremental counts & numbering ---------- */
+function setNeedCountEl(key, c) {
+  const s = $('c-' + key);
+  if (!s) return;
+  const txt = c ? count(c, 'requirement') : 'No requirement yet';
+  const cls = 'small ' + (c ? 'quiet' : 'warn');
+  if (s.textContent !== txt) s.textContent = txt;
+  if (s.className !== cls) s.className = cls;
+}
+function bumpNeedCount(key, delta) {
+  if (!key || !delta) return;
+  const next = Math.max(0, (needCounts.get(key) || 0) + delta);
+  needCounts.set(key, next);
+  setNeedCountEl(key, next);
+}
+function updateViewCounts() {
+  const nTotal = (doc(P.needs, un)?.items.length ?? 0) + draft.needs.length;
+  let rTotal = doc(P.requirements, sr)?.items.length ?? 0;
+  for (let i = 0; i < draft.rows.length; i++) if (written(draft.rows[i])) rTotal++;
+  const vn = 'User needs (' + nTotal + ')', vr = 'Requirements (' + rTotal + ')';
+  if ($('vneeds').textContent !== vn) $('vneeds').textContent = vn;
+  if ($('vreqs').textContent !== vr) $('vreqs').textContent = vr;
+}
+function updateDraftNeedNumbers() {
+  const d = doc(P.needs, un), prefix = (d ? d.number : P.needs.new_number) + '.'; let n = d ? d.next : 1;
+  const savedLen = d?.items.length ?? 0;
+  for (let i = 0; i < draft.needs.length; i++) {
+    const item = draft.needs[i], num = written(item) ? prefix + n++ : '', label = num || 'New user need';
+    if (needsList.items[savedLen + i]) needsList.items[savedLen + i].number = num;
+    const elNum = $('m-' + item.key);
+    const changed = !elNum || elNum.textContent !== label;
+    if (elNum && elNum.textContent !== label) elNum.textContent = label;
+    if (changed) updateNeedOptionEverywhere({ ...item, number: num });
+  }
+}
+function updateDraftReqNumbers() {
+  const d = doc(P.requirements, sr), prefix = (d ? d.number : P.requirements.new_number) + '.'; let n = d ? d.next : 1;
+  const savedLen = d?.items.length ?? 0;
+  for (let i = 0; i < draft.rows.length; i++) {
+    const item = draft.rows[i], num = written(item) ? prefix + n++ : '', label = num || 'New requirement';
+    if (reqsList.items[savedLen + i]) reqsList.items[savedLen + i].number = num;
+    const elNum = $('m-' + item.key);
+    if (elNum && elNum.textContent !== label) elNum.textContent = label;
+  }
+}
+
+/* ---------- cards ---------- */
+function renderCardFindings(r, ul, ta) {
+  const list = findings[r.key] || [];
+  const sig = list.length ? list.map(f => f.level + ':' + f.text).join('\n') : '';
+  shownFindings.set(r.key, sig);
+  ul.replaceChildren(...list.map(f => el('li', { className: f.level === 'error' ? 'bad' : 'warn', textContent: (f.level === 'error' ? 'Fix: ' : 'Check: ') + f.text })));
+  ta.setAttribute('aria-invalid', toFix(r));
+}
+function card(x, kind, list, addButton) {
+  const box = document.createElement('div');
+  box.className = 'item ' + kind + (x.ref ? ' draft' : '');
+  box.id = 'i-' + x.key;
+  const top = document.createElement('div');
+  top.className = 'top';
+  const num = document.createElement('span');
+  num.className = 'num';
+  num.id = 'm-' + x.key;
+  num.textContent = x.number || (x.ref ? (kind === 'need' ? 'New user need' : 'New requirement') : '');
+  top.append(num);
+  if (x.ref) top.append(button('Remove', () => remove(list, x.ref, addButton), 'plain'));
+  box.append(top);
+  if (!x.ref) {
+    const p = document.createElement('p');
+    p.dir = 'auto';
+    p.textContent = x.text;
+    box.append(p);
+  }
+  return box;
+}
+function needCard(n) {
+  const box = card(n, 'need', draft.needs, $('addneed'));
+  if (n.ref) {
+    const t = el('textarea', { id: 't-' + n.key, value: n.ref.text, rows: 2, placeholder: 'Supervisors need to know when a machine stops.', dir: 'auto' });
+    t.setAttribute('aria-labelledby', 'm-' + n.key);
+    t.oninput = () => {
+      const wasWritten = written(n.ref);
+      n.ref.text = t.value;
+      const isWritten = written(n.ref);
+      if (fitTextarea(t)) needsList.remeasureKey(n.key);
+      keep();
+      if (wasWritten !== isWritten) { updateDraftNeedNumbers(); tally(); }
+      const num = draftNumberOf(draft.needs, P.needs, un, n.key, '');
+      updateNeedOptionEverywhere({ ...n.ref, number: num });
+    };
+    box.append(t);
+  }
+  const c = needCounts.get(n.key) || 0;
+  const p = document.createElement('p');
+  p.className = 'small ' + (c ? 'quiet' : 'warn');
+  p.id = 'c-' + n.key;
+  p.textContent = c ? count(c, 'requirement') : 'No requirement yet';
+  box.append(p);
+  return box;
+}
+function savedSource(r) {
+  const p = document.createElement('p');
+  let out = '';
+  for (let i = 0; i < r.from.length; i++) {
+    const num = savedNeedNumbers.get(r.from[i]);
+    if (num) out = out ? out + ', ' + num : num;
+  }
+  if (out) { p.className = 'small quiet'; p.textContent = 'Saved in Innoslate. Comes from ' + out + '.'; }
+  else { p.className = 'small warn'; p.textContent = 'Saved in Innoslate, but not linked to a user need.'; }
+  return p;
+}
+function reqCard(r) {
+  const box = card(r, 'req', draft.rows, $('addreq'));
+  box.dataset.key = r.key;
+  if (!r.ref) { box.append(savedSource(r)); return box; }
+  const need = needTemplate.cloneNode(true);
+  need.id = 'n-' + r.key;
+  need.value = r.ref.need;
+  mountedSelects.add(need);
+  need.onchange = () => {
+    const prev = r.ref.need, next = need.value;
+    if (prev === next) return;
+    r.ref.need = next;
+    const item = reqsList.items[reqsList.keyToIdx.get(r.key)];
+    if (item) item.from = next ? [next] : [];
+    keep(true);
+    if (r.ref.text.trim()) { bumpNeedCount(prev, -1); bumpNeedCount(next, 1); }
+    rebuildLinks();
+    check();
+  };
+  const kind = kindTemplate.cloneNode(true);
+  kind.value = r.ref.kind;
+  kind.onchange = () => { r.ref.kind = kind.value; keep(true); };
+  const why = el('input', { value: r.ref.rationale, placeholder: 'Agreed in the interview on 12 January', dir: 'auto' });
+  why.oninput = () => {
+    const wasWritten = written(r.ref);
+    r.ref.rationale = why.value;
+    const isWritten = written(r.ref);
+    keep();
+    if (wasWritten !== isWritten) { updateDraftReqNumbers(); updateViewCounts(); tally(); }
+    later();
+  };
+  const text = el('textarea', { id: 't-' + r.key, value: r.ref.text, rows: 2, placeholder: 'The system shall …', dir: 'auto' });
+  text.setAttribute('aria-labelledby', 'm-' + r.key);
+  text.oninput = () => {
+    const wasWritten = written(r.ref), hadText = !!r.ref.text.trim();
+    r.ref.text = text.value;
+    const isWritten = written(r.ref), hasText = !!r.ref.text.trim();
+    if (fitTextarea(text)) reqsList.remeasureKey(r.key);
+    keep();
+    if (wasWritten !== isWritten) { updateDraftReqNumbers(); updateViewCounts(); }
+    if (hadText !== hasText) {
+      if (r.ref.need) bumpNeedCount(r.ref.need, hasText ? 1 : -1);
+      tally();
+    }
+    later();
+  };
+  const ul = el('ul', { className: 'notes', id: 'f-' + r.key });
+  for (const field of [text, need]) field.setAttribute('aria-describedby', 'f-' + r.key);
+  box.append(text, el('div', { className: 'fields' }, el('label', {}, 'Comes from', need), el('label', {}, 'Type', kind), el('label', {}, 'Rationale', why)), ul);
+  renderCardFindings(r, ul, text);
+  return box;
+}
+
+const needsList = new VirtualList($('needs'), {
+  estSaved: 112, estDraft: 162, renderItem: needCard,
+  emptyText: 'No user needs yet. Every requirement has to come from one, so add the first here.',
+});
+const reqsList = new VirtualList($('reqs'), {
+  estSaved: 112, estDraft: 256, renderItem: reqCard,
+  emptyText: 'No requirements here yet. You can add one now, or save your user needs first.',
+  onUnmount(node) {
+    const sel = node.querySelector('select[id^="n-"]');
+    if (sel) mountedSelects.delete(sel);
+  },
+});
+
+/* ---------- add & remove ---------- */
+function add(list, item) {
+  list.push(item);
+  $('undo').hidden = true;
+  keep(true);
+  if (list === draft.needs) {
+    const wrapped = { ...item, ref: item, number: '' };
+    if (needTemplate) {
+      const idx = needTemplate.options.length;
+      const info = formatNeedOption(wrapped);
+      const o = new Option(info.text, item.key); o.disabled = info.disabled;
+      needTemplate.append(o);
+      needOptionIndex.set(item.key, idx);
+      for (const sel of mountedSelects) sel.append(o.cloneNode(true));
+    }
+    needCounts.set(item.key, 0);
+    needsList.appendItem(wrapped);
+    updateDraftNeedNumbers();
+    needsList.revealKey(item.key);
+  } else {
+    reqsList.appendItem({ ...item, ref: item, number: '', from: [] });
+    updateDraftReqNumbers();
+    reqsList.revealKey(item.key);
+  }
+    updateViewCounts();
+    tally();
+    layoutDirty = true;
+    schedulePaint();
+    $('t-' + item.key)?.focus();
+}
+$('addneed').onclick = () => add(draft.needs, { key: 'n' + seq++, text: '' });
+$('addreq').onclick = () => add(draft.rows, newRow());
+
+function remove(list, item, addButton) {
+  const at = list.indexOf(item);
+  if (at < 0) return;
+  const isNeed = list === draft.needs;
+  const linked = isNeed ? draft.rows.filter(r => r.need === item.key) : [];
+  const hadText = !isNeed && !!item.text.trim(), prevNeed = !isNeed ? item.need : '';
+  const listIdx = (isNeed ? (doc(P.needs, un)?.items.length ?? 0) : (doc(P.requirements, sr)?.items.length ?? 0)) + at;
+  list.splice(at, 1);
+  for (const r of linked) {
+    r.need = '';
+    const rItem = reqsList.items[reqsList.keyToIdx.get(r.key)];
+    if (rItem) rItem.from = [];
+    const sel = $('n-' + r.key);
+    if (sel) sel.value = '';
+  }
+  if (isNeed) {
+    needsList.removeAt(listIdx);
+    needCounts.delete(item.key);
+    const idx = needOptionIndex.get(item.key);
+    if (idx != null && needTemplate) {
+      needTemplate.remove(idx);
+      for (const sel of mountedSelects) sel.remove(idx);
+      needOptionIndex.clear();
+      for (let i = 1; i < needTemplate.options.length; i++) needOptionIndex.set(needTemplate.options[i].value, i);
+    }
+    updateDraftNeedNumbers();
+  } else {
+    reqsList.removeAt(listIdx);
+    shownFindings.delete(item.key);
+    if (hadText && prevNeed) bumpNeedCount(prevNeed, -1);
+    updateDraftReqNumbers();
+  }
+  keep(true);
+  updateViewCounts();
+  tally();
+  rebuildLinks();
+  check();
+  $('undo').hidden = !written(item);
+  $('undo').textContent = 'Undo remove';
+  $('undo').onclick = () => {
+    list.splice(at, 0, item);
+    for (const r of linked) r.need = item.key;
+    $('undo').hidden = true;
+    keep(true);
+    if (isNeed) {
+      const needs = allNeeds();
+      buildNeedTemplate(needs);
+      for (const sel of mountedSelects) { const v = sel.value; sel.replaceChildren(...needTemplate.cloneNode(true).options); sel.value = v; }
+      let c = 0;
+      for (const r of linked) {
+        const rItem = reqsList.items[reqsList.keyToIdx.get(r.key)];
+        if (rItem) rItem.from = [item.key];
+        const sel = $('n-' + r.key);
+        if (sel) sel.value = item.key;
+        if (r.text.trim()) c++;
+      }
+      needCounts.set(item.key, c);
+      needsList.insertAt(listIdx, { ...item, ref: item, number: '' });
+      updateDraftNeedNumbers();
+      needsList.revealKey(item.key);
+    } else {
+      reqsList.insertAt(listIdx, { ...item, ref: item, number: '', from: item.need ? [item.need] : [] });
+      if (item.text.trim() && item.need) bumpNeedCount(item.need, 1);
+      updateDraftReqNumbers();
+      reqsList.revealKey(item.key);
+    }
+    updateViewCounts();
+    tally();
+    rebuildLinks();
+    check();
+    viewTab(isNeed ? 'needs' : 'reqs');
+    $('t-' + item.key)?.focus();
+  };
+  ($('undo').hidden ? addButton : $('undo')).focus();
+}
+
+/* ---------- drawing the page ---------- */
+function docPicker(sel, group, value, set, newName) {
+  sel.replaceChildren(...group.docs.map(d => new Option(d.number + '  ' + d.name, d.id)), new Option('New: ' + group.new_number + '  ' + newName, 'new'));
+  sel.value = value;
+  sel.onchange = () => { set(sel.value === 'new' ? 'new' : Number(sel.value)); still = true; $('undo').hidden = true; keep(true); render(); check(); };
+}
+function pickNeedsDoc(id) {
+  un = id;
+  const there = new Set(allNeeds().map(n => n.key));
+  draft.rows.forEach(r => { if (!there.has(r.need)) r.need = ''; });
+}
+
+/* Delegated hover/focus highlight on #reqs */
+let hoverKey = null, focusKey = null;
+function syncLit() {
+  const next = hoverKey || focusKey;
+  if (next === litKey) return;
+  litKey = next;
+  schedulePaint();
+}
+$('reqs').addEventListener('pointerover', e => {
+  const cardEl = e.target.closest?.('.req');
+  const k = cardEl?.dataset.key || null;
+  if (k !== hoverKey) { hoverKey = k; syncLit(); }
+});
+$('reqs').addEventListener('pointerleave', () => { if (hoverKey) { hoverKey = null; syncLit(); } });
+$('reqs').addEventListener('focusin', e => {
+  const cardEl = e.target.closest?.('.req');
+  const k = cardEl?.dataset.key || null;
+  if (k !== focusKey) { focusKey = k; syncLit(); }
+  if (k != null) reqsList.pinnedIdx = reqsList.keyToIdx.get(k) ?? -1;
+});
+$('reqs').addEventListener('focusout', e => {
+  if (!e.relatedTarget || !$('reqs').contains(e.relatedTarget)) { if (focusKey) { focusKey = null; syncLit(); } }
+});
+$('needs').addEventListener('focusin', e => {
+  const cardEl = e.target.closest?.('.need');
+  const k = cardEl?.id?.slice(2) || null;
+  if (k != null) needsList.pinnedIdx = needsList.keyToIdx.get(k) ?? -1;
+});
+
+function computeNeedCounts(reqs) {
+  needCounts = new Map();
+  for (let i = 0; i < reqs.length; i++) {
+    const r = reqs[i];
+    if (!r.text.trim()) continue;
+    for (let j = 0; j < r.from.length; j++) {
+      const k = r.from[j];
+      needCounts.set(k, (needCounts.get(k) || 0) + 1);
+    }
+  }
+}
+
+function render() {
+  docPicker($('undoc'), P.needs, un, pickNeedsDoc, 'User Needs Document');
+  docPicker($('srdoc'), P.requirements, sr, id => sr = id, 'Stakeholder Requirements Document');
+  mountedSelects.clear();
+  shownFindings.clear();
+  const needs = allNeeds(), reqs = allReqs();
+  computeNeedCounts(reqs);
+  buildNeedTemplate(needs);
+  needsList.setItems(needs, true);
+  reqsList.setItems(reqs, true);
+  // Batched read + mount + measure for both virtual lists (1 layout pass instead of 4!)
+  const sy = window.scrollY, vh = window.innerHeight;
+  needsList.refreshDocTop();
+  reqsList.refreshDocTop();
+  boardDocTop = $('board').getBoundingClientRect().top + sy;
+  syncBothLists(sy, vh);
+  updateViewCounts();
+  tally();
+  rebuildLinks(reqs);
+}
+function syncBothLists(sy, vh) {
+  const nAdded = needsList.syncMount(sy, vh);
+  const rAdded = reqsList.syncMount(sy, vh);
+  if (nAdded.length) needsList.fitAddedTextareas(nAdded);
+  if (rAdded.length) reqsList.fitAddedTextareas(rAdded);
+  const nEarly = nAdded.length ? needsList.readHeights(nAdded) : -1;
+  const rEarly = rAdded.length ? reqsList.readHeights(rAdded) : -1;
+  if (nEarly >= 0) needsList.applyHeights(nEarly);
+  if (rEarly >= 0) reqsList.applyHeights(rEarly);
+}
+
+/* ---------- the lines between needs and requirements (O(1) virtual coords + viewport-culled HiDPI canvas) ---------- */
+let still = false;         // true while loading: only links the student makes are animated
+let litKey = null;
+let linkData = [];         // { id, needKey, reqKey, isDraft, slot, total, y1Rel, y2Rel }
+let knownLinkIds = new Set();
+const freshLinks = new Map();   // id -> startTime (ms)
+let layoutDirty = true, paintRaf = 0, scrollRaf = 0;
+let cachedX1 = 0, cachedX2 = 0, cachedThreadColor = '', cachedDpr = 0, cachedW = 0, cachedH = 0;
+let boardDocTop = 0, boardHeight = 0;
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+
+function rebuildLinks(reqs = reqsList.items) {
+  const byNeed = new Map();
+  for (let i = 0; i < reqs.length; i++) {
+    const r = reqs[i];
+    for (let j = 0; j < r.from.length; j++) {
+      const k = r.from[j];
+      if (!needsList.keyToIdx.has(k)) continue;
+      let arr = byNeed.get(k);
+      if (!arr) byNeed.set(k, arr = []);
+      arr.push(r);
+    }
+  }
+  const nextLinks = [], nextIds = new Set(), now = performance.now();
+  for (const [k, list] of byNeed) {
+    const total = list.length;
+    for (let i = 0; i < total; i++) {
+      const r = list[i];
+      if (!reqsList.keyToIdx.has(r.key)) continue;
+      const id = k + '>' + r.key;
+      nextIds.add(id);
+      if (!still && !knownLinkIds.has(id) && !reduceMotion.matches) freshLinks.set(id, now);
+      nextLinks.push({ id, needKey: k, reqKey: r.key, isDraft: !!r.ref, slot: i + 1, total: total + 1, y1Rel: 0, y2Rel: 0 });
+    }
+  }
+  for (const id of freshLinks.keys()) if (!nextIds.has(id)) freshLinks.delete(id);
+  knownLinkIds = nextIds;
+  linkData = nextLinks;
+  still = false;
+  layoutDirty = true;
+  schedulePaint();
+}
+
+function measureLinkLayout() {
+  layoutDirty = false;
+  if (window.innerWidth <= 900) return;
+  const board = $('board'), sneeds = $('sneeds'), sreqs = $('sreqs');
+  if (!board || !sneeds || !sreqs) return;
+  const sy = window.scrollY;
+  const br = board.getBoundingClientRect();
+  boardDocTop = br.top + sy;
+  boardHeight = br.height;
+  needsList.docTop = $('needs').getBoundingClientRect().top + sy;
+  reqsList.docTop = $('reqs').getBoundingClientRect().top + sy;
+  if (!linkData.length) return;
+  cachedX1 = sneeds.getBoundingClientRect().right;
+  cachedX2 = sreqs.getBoundingClientRect().left;
+  const needsTop = $('needs').offsetTop, reqsTop = $('reqs').offsetTop;
+  // Pure typed-array arithmetic when virtualized (ZERO DOM reads for 1,000+ cards!)
+  for (let i = 0; i < linkData.length; i++) {
+    const l = linkData[i];
+    const nb = needsList.getBoxRelToBoard(l.needKey, needsTop);
+    const rb = reqsList.getBoxRelToBoard(l.reqKey, reqsTop);
+    if (!nb || !rb) { l.y1Rel = -1e9; l.y2Rel = -1e9; continue; }
+    l.y1Rel = nb.top + nb.height * l.slot / l.total;
+    l.y2Rel = rb.top + 30;
+  }
+}
+
+const solveT = u => u <= 0 ? 0 : u >= 1 ? 1 : 0.5 - Math.cos((Math.acos(1 - 2 * u) + Math.PI) / 3);
+function blossom(p0, p1, p2, p3, a, b, c) {
+  const q0 = p0 + a * (p1 - p0), q1 = p1 + a * (p2 - p1), q2 = p2 + a * (p3 - p2);
+  const r0 = q0 + b * (q1 - q0), r1 = q1 + b * (q2 - q1);
+  return r0 + c * (r1 - r0);
+}
+function addCurve(ctx, x1, y1, m, x2, y2, visTop, visBot) {
+  const dy = y2 - y1;
+  if (Math.abs(dy) <= (visBot - visTop) * 1.5) {
+    ctx.moveTo(x1, y1);
+    ctx.bezierCurveTo(m, y1, m, y2, x2, y2);
+    return;
+  }
+  const uA = (visTop - 20 - y1) / dy, uB = (visBot + 20 - y1) / dy;
+  const t0 = solveT(Math.min(uA, uB)), t1 = solveT(Math.max(uA, uB));
+  if (t1 <= t0) return;
+  const q0x = blossom(x1, m, m, x2, t0, t0, t0), q0y = blossom(y1, y1, y2, y2, t0, t0, t0);
+  const q1x = blossom(x1, m, m, x2, t0, t0, t1), q1y = blossom(y1, y1, y2, y2, t0, t0, t1);
+  const q2x = blossom(x1, m, m, x2, t0, t1, t1), q2y = blossom(y1, y1, y2, y2, t0, t1, t1);
+  const q3x = blossom(x1, m, m, x2, t1, t1, t1), q3y = blossom(y1, y1, y2, y2, t1, t1, t1);
+  ctx.moveTo(q0x, q0y);
+  ctx.bezierCurveTo(q1x, q1y, q2x, q2y, q3x, q3y);
+}
+
+function paintThreads() {
+  paintRaf = 0;
+  const canvas = $('threads');
+  if (!canvas || !P) return;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  if (vw <= 900 || $('work').hidden) return;
+  if (layoutDirty) measureLinkLayout();
+
+  const dpr = window.devicePixelRatio || 1;
+  if (cachedW !== vw || cachedH !== vh || cachedDpr !== dpr) {
+    cachedW = vw; cachedH = vh; cachedDpr = dpr;
+    canvas.width = Math.round(vw * dpr);
+    canvas.height = Math.round(vh * dpr);
+    cachedThreadColor = getComputedStyle(document.documentElement).getPropertyValue('--thread').trim() || '#0a5a86';
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, vw, vh);
+  if (!linkData.length) return;
+
+  const boardTop = boardDocTop - window.scrollY;
+  const clipTop = Math.max(0, boardTop), clipBot = Math.min(vh, boardTop + boardHeight);
+  if (clipBot <= clipTop) return;
+
+  const x1 = cachedX1, x2 = cachedX2, m = (x1 + x2) * 0.5;
+  if (x2 <= x1) return;
+
+  const color = cachedThreadColor || (cachedThreadColor = getComputedStyle(document.documentElement).getPropertyValue('--thread').trim() || '#0a5a86');
+  const visTop = clipTop - 10, visBot = clipBot + 10;
+  const now = freshLinks.size ? performance.now() : 0;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, clipTop, vw, clipBot - clipTop);
+  ctx.clip();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+
+  const solid = [], dashed = [], special = [];
+  for (let i = 0; i < linkData.length; i++) {
+    const l = linkData[i];
+    const y1 = boardTop + l.y1Rel, y2 = boardTop + l.y2Rel;
+    if ((y1 < visTop && y2 < visTop) || (y1 > visBot && y2 > visBot)) continue;
+    if (l.reqKey === litKey || freshLinks.has(l.id)) special.push(l, y1, y2);
+    else if (l.isDraft) dashed.push(y1, y2);
+    else solid.push(y1, y2);
+  }
+
+  if (solid.length) {
+    ctx.lineWidth = 2;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    for (let i = 0; i < solid.length; i += 2) addCurve(ctx, x1, solid[i], m, x2, solid[i + 1], visTop, visBot);
+    ctx.stroke();
+    ctx.beginPath();
+    for (let i = 0; i < solid.length; i += 2) {
+      const y1 = solid[i], y2 = solid[i + 1];
+      if (y1 >= visTop && y1 <= visBot) { ctx.moveTo(x1 + 4, y1); ctx.arc(x1, y1, 4, 0, Math.PI * 2); }
+      if (y2 >= visTop && y2 <= visBot) { ctx.moveTo(x2 + 4, y2); ctx.arc(x2, y2, 4, 0, Math.PI * 2); }
+    }
+    ctx.fill();
+  }
+
+  if (dashed.length) {
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    for (let i = 0; i < dashed.length; i += 2) addCurve(ctx, x1, dashed[i], m, x2, dashed[i + 1], visTop, visBot);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    for (let i = 0; i < dashed.length; i += 2) {
+      const y1 = dashed[i], y2 = dashed[i + 1];
+      if (y1 >= visTop && y1 <= visBot) { ctx.moveTo(x1 + 4, y1); ctx.arc(x1, y1, 4, 0, Math.PI * 2); }
+      if (y2 >= visTop && y2 <= visBot) { ctx.moveTo(x2 + 4, y2); ctx.arc(x2, y2, 4, 0, Math.PI * 2); }
+    }
+    ctx.fill();
+  }
+
+  for (let i = 0; i < special.length; i += 3) {
+    const l = special[i], y1 = special[i + 1], y2 = special[i + 2];
+    const start = freshLinks.get(l.id);
+    let p = 1;
+    if (start != null) {
+      p = Math.min(1, (now - start) / 280);
+      if (p >= 1) freshLinks.delete(l.id);
+    }
+    ctx.save();
+    if (p < 1) {
+      const minY = Math.max(visTop, Math.min(y1, y2) - 8), maxY = Math.min(visBot, Math.max(y1, y2) + 8);
+      ctx.beginPath();
+      ctx.rect(x1 - 8, minY, (x2 - x1 + 16) * easeOut(p), maxY - minY);
+      ctx.clip();
+    }
+    ctx.lineWidth = l.reqKey === litKey ? 4 : 2;
+    ctx.setLineDash(l.isDraft ? [6, 5] : []);
+    ctx.beginPath();
+    addCurve(ctx, x1, y1, m, x2, y2, visTop, visBot);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    if (y1 >= visTop && y1 <= visBot) { ctx.moveTo(x1 + 4, y1); ctx.arc(x1, y1, 4, 0, Math.PI * 2); }
+    if (y2 >= visTop && y2 <= visBot) { ctx.moveTo(x2 + 4, y2); ctx.arc(x2, y2, 4, 0, Math.PI * 2); }
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  if (freshLinks.size) schedulePaint();
+}
+
+function schedulePaint() {
+  if (!paintRaf) paintRaf = requestAnimationFrame(paintThreads);
+}
+function onScrollFrame() {
+  scrollRaf = 0;
+  if (!P) return;
+  syncBothLists(window.scrollY, window.innerHeight);
+  if (linkData.length) paintThreads();
+}
+function threads() { layoutDirty = true; paintThreads(); }
+function light(key, on) {
+  const next = on ? key : (litKey === key ? null : litKey);
+  if (next === litKey) return;
+  litKey = next;
+  schedulePaint();
+}
+let lastWinW = window.innerWidth;
+window.addEventListener('scroll', () => { if (P && !scrollRaf) scrollRaf = requestAnimationFrame(onScrollFrame); }, { passive: true });
+window.addEventListener('resize', () => {
+  if (!P) return;
+  const wChanged = window.innerWidth !== lastWinW;
+  lastWinW = window.innerWidth;
+  if (wChanged) { needsList.resetMeasurements(); reqsList.resetMeasurements(); }
+  needsList.sync(); reqsList.sync();
+  layoutDirty = true; cachedW = 0; schedulePaint();
+}, { passive: true });
+new ResizeObserver(() => { if (P) { layoutDirty = true; schedulePaint(); } }).observe($('board'));
+
+/* ---------- checks ---------- */
+let timer; const later = () => { clearTimeout(timer); timer = setTimeout(check, 500); };
+const toFix = r => (findings[r.key] || []).some(f => f.level === 'error');
+async function check(preForm) {
+  const rows = draft.rows.slice();
+  if (!rows.length) { findings = {}; tally(); return; }
+  try {
+    const j = await call('check', preForm || form());
+    findings = {};
+    for (let i = 0; i < rows.length; i++) findings[rows[i].key] = j.rows[i];
+    showFindings(); tally();
+  } catch (e) { say(e.message, 'bad'); }
+}
+function showFindings() {
+  let heightChanged = false;
+  for (let i = 0; i < draft.rows.length; i++) {
+    const r = draft.rows[i], ul = $('f-' + r.key);
+    if (!ul) continue;   // off-screen unmounted card renders findings immediately when mounted
+    const list = findings[r.key] || [];
+    const sig = list.length ? list.map(f => f.level + ':' + f.text).join('\n') : '';
+    if (shownFindings.get(r.key) === sig) continue;
+    shownFindings.set(r.key, sig);
+    ul.replaceChildren(...list.map(f => el('li', { className: f.level === 'error' ? 'bad' : 'warn', textContent: (f.level === 'error' ? 'Fix: ' : 'Check: ') + f.text })));
+    $('t-' + r.key)?.setAttribute('aria-invalid', toFix(r));
+    reqsList.remeasureKey(r.key);
+    heightChanged = true;
+  }
+  if (heightChanged) { layoutDirty = true; schedulePaint(); }
+}
+function say(text, cls = '') { const t = $('tally'); if (t.textContent !== text) t.textContent = text; if (t.className !== cls) t.className = cls; }
+function tally() {
+  let rCount = 0, nCount = 0, fix = 0;
+  for (let i = 0; i < draft.rows.length; i++) {
+    const r = draft.rows[i];
+    if (r.text.trim()) { rCount++; if (toFix(r)) fix++; }
+  }
+  for (let i = 0; i < draft.needs.length; i++) if (written(draft.needs[i])) nCount++;
+  const parts = [nCount && count(nCount, 'new user need'), rCount && count(rCount, 'new requirement') + (fix ? ', ' + fix + ' to fix' : '')].filter(Boolean);
+  say(parts.join(' and ') || 'Nothing new yet');
+}
+
+/* ---------- word, preview, save ---------- */
+const dlg = $('dlg'); let saving = false, lastSaved = null;
+dlg.oncancel = ev => { if (saving) ev.preventDefault(); };
+function dialog(title, ...kids) {
+  const h = el('h2', { id: 'dtitle', textContent: title, tabIndex: -1 });
+  dlg.replaceChildren(h, ...kids.filter(k => k != null)); if (!dlg.open) dlg.showModal();
+  h.focus();   // not the Save button, where a second Enter would save unread
+}
+const closer = (text = 'Close') => button(text, () => dlg.close());
+const bullets = list => el('ul', {}, ...list.map(x => el('li', { textContent: typeof x === 'string' ? x : JSON.stringify(x) })));
+function fail(e, note) {
+  if (e.reconnect) return dlg.close();
+  dialog(e.message, e.details && bullets(e.details), note && el('p', { textContent: note }), el('div', { className: 'acts' }, closer()));
+}
+$('word').onclick = async () => {
+  try {
+    const b = await call('word', { needs: allNeeds().map(({ ref, ...n }) => n), rows: allReqs().map(({ ref, ...r }) => r), project: P.project });
+    const a = el('a', { href: URL.createObjectURL(b), download: 'Stakeholder-Requirements.docx' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) { fail(e); }
+};
+/* Points at the first thing that would stop a save, instead of letting the save fail. */
+function gap() {
+  const stop = (list, key, fieldId, message) => {
+    viewTab(list);
+    (list === 'needs' ? needsList : reqsList).revealKey(key);
+    say(message, 'bad');
+    $(fieldId)?.focus();
+    return true;
+  };
+  if (!draft.needs.length && !draft.rows.length) { say('Nothing to save yet. Add a user need or a requirement first.', 'bad'); return true; }
+  const n = draft.needs.find(n => !written(n)), r = draft.rows.find(r => !(r.text.trim() && r.need));
+  if (n) return stop('needs', n.key, 't-' + n.key, 'Write the new user need, or remove it.');
+  if (!r) return false;
+  if (!written(r)) return stop('reqs', r.key, 't-' + r.key, 'Write the new requirement, or remove it.');
+  const name = draftNumberOf(draft.rows, P.requirements, sr, r.key, 'New requirement');
+  return r.text.trim() ? stop('reqs', r.key, 'n-' + r.key, name + ' needs a user need before you can save.') : stop('reqs', r.key, 't-' + r.key, name + ' has a rationale but no text.');
+}
+$('preview').onclick = async ev => {
+  if (gap()) return;
+  flushKeep();
+  const b = ev.target; b.disabled = true; b.textContent = 'Checking the project';
+  let show;
+  try {
+    const f = form();
+    const [, v] = await Promise.all([check(f), call('preview', f)]);
+    show = () => showPreview(v);
+  } catch (e) { show = () => fail(e); }
+  b.textContent = 'Preview and save'; b.disabled = false; b.focus();
+  show();
+};
+function showPreview(v) {
+  const bad = draft.rows.filter(r => r.text.trim() && toFix(r)).length, rows = draft.rows.length;
+  const [what, group, id, name] = rows ? ['Requirements', P.requirements, sr, 'Stakeholder Requirements Document'] : ['User needs', P.needs, un, 'User Needs Document'], d = doc(group, id);
+  const go = button('Save to Innoslate', () => save(v.token, go, back), 'main'), back = closer('Keep editing');
+  const ul = el('ul', { className: 'list' });
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < v.items.length; i++) {
+    const it = v.items[i];
+    frag.append(el('li', {}, el('span', { className: 'num', textContent: it.number }), el('span', { dir: 'auto', textContent: it.name })));
+  }
+  ul.append(frag);
+  dialog('This will be added to ' + P.project,
+    el('p', { textContent: what + ' go into ' + (d ? d.number + ' ' + d.name : 'a new document, ' + group.new_number + ' ' + name) + '.' }),
+    bad ? el('p', { className: 'bad', textContent: count(bad, 'requirement') + ' still marked "Fix". You can save now and correct that in Innoslate later.' }) : null,
+    ul,
+    el('p', { className: 'quiet', textContent: (rows ? 'Each requirement will be linked to its user need. ' : '') + 'Nothing is deleted.' }),
+    ...v.warnings.map(w => el('p', { className: 'warn', textContent: w })),
+    el('div', { className: 'acts' }, go, back));
+}
+const openLink = href => window.connector ? button('Back to Innoslate', () => { flushKeep(); connector.leave(href); }, 'main')
+  : el('a', { href, target: '_blank', rel: 'noreferrer', textContent: 'Open in Innoslate' });
+async function save(token, go, back) {
+  saving = go.disabled = back.disabled = true; go.textContent = 'Saving';
+  try {
+    const s = await call('save', { ...form(), confirm: token });
+    const made = key => s.items.find(i => i.key === key)?.id;
+    sr = made('sr-doc') ?? sr; un = made('un-doc') ?? un;
+    draft = { needs: [], rows: [] }; findings = {}; keep(true); lastSaved = s.open;
+    dialog(s.ok ? 'Saved ' + [['need-', 'user need'], ['req-', 'requirement']].map(([k, one]) => [s.items.filter(i => i.key.startsWith(k)).length, one]).filter(([n]) => n).map(x => count(...x)).join(' and ') : 'Saved, but some items need a look',
+      el('p', { className: s.ok ? 'good' : 'bad', textContent: s.ok ? 'The copy in Innoslate matches what you typed.' : 'Innoslate stored something different from what you typed:' }),
+      s.ok ? null : bullets(s.problems),
+      el('div', { className: 'acts' }, PRACTICE ? null : openLink(s.open), closer(window.connector ? 'Write more' : 'Done')));
+    const cached = window.connector?.cachedView?.();
+    if (cached) applyProject(cached, false);
+    else await loadProject(false);
+  } catch (e) {
+    await loadProject(false).catch(() => {});
+    fail(e, e.stale || e.details ? null : 'Some items may already be in Innoslate. Look at the list before you save again.');
+  }
+  saving = false;
+}
+/* Drafts stay in the browser, but nobody should leave thinking they are already in Innoslate. */
+$('back').onclick = () => {
+  flushKeep();
+  const n = [...draft.needs, ...draft.rows].filter(written).length, leave = () => connector.leave(lastSaved);
+  if (!n) return leave();
+  dialog(n === 1 ? '1 item is not in Innoslate yet' : n + ' items are not in Innoslate yet',
+    el('p', { textContent: 'They will stay here as a draft, and you can save them next time.' }),
+    el('div', { className: 'acts' }, closer('Keep writing'), button('Go back without saving', leave)));
+};
+if (window.connector) {
+  $('leave').hidden = false; $('address').hidden = $('word').hidden = true; $('url').required = false; $('go').textContent = 'Try again';
+  openTab();
+}
+if (PRACTICE) { $('practice').hidden = false; $('url').value = PRACTICE; }
+</script>
+</body>
+</html>

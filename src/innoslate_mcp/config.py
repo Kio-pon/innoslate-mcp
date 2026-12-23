@@ -76,6 +76,12 @@ def headless() -> bool:
     return setting("INNOSLATE_HEADLESS", "").lower() in ("1", "true", "yes")
 
 
+def fresh_browser() -> bool:
+    """Start with an empty browser instead of the saved profile. The real Innoslate sometimes
+    renders blank in a saved profile, and its login does not survive a restart anyway."""
+    return setting("INNOSLATE_FRESH_BROWSER", "0") in ("1", "true", "yes")
+
+
 def cdp_url() -> str:
     return setting("INNOSLATE_CDP_URL", "")
 

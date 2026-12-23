@@ -7,7 +7,7 @@ Endpoints (relative to the Innoslate host), proven on cloud.innoslate.com:
     GET  /api/v4/o/{org}/entities?projectId=&query=&limit=&offset=
     GET  /api/v4/o/{org}/entities/{id}
     GET  /api/v4/o/{org}/p/{pid}/comments | users | entities/changes
-    GET  /api/v4/o/{org}/allocate_ids?type=entity&count=N
+    POST /api/v4/o/{org}/allocate_ids?type=entity&count=N   (GET before Innoslate 4.15)
     POST /api/v4/o/{org}/entities                        array of full entity objects
     POST /api/v4/o/{org}/p/{pid}/files                   multipart field upload_file
 """
@@ -140,7 +140,15 @@ class InnoslateAPI:
     async def allocate_ids(self, count: int) -> list[dict]:
         if count <= 0:
             return []
-        r = await self._get(f"{self.p.api}/allocate_ids?type=entity&count={count}")
+        # Innoslate 4.15 (Dec 2026) moved this to POST and deprecated GET. Older servers only know GET.
+        # Reserving ids changes nothing in the project, so trying the second method is safe.
+        url = f"{self.p.api}/allocate_ids?type=entity&count={count}"
+        resp = await self.s.request(self.p, "POST", url, retries=0)
+        if resp.status in (400, 404, 405, 415):
+            resp = await self.s.request(self.p, "GET", url)
+        if not resp.ok:
+            raise InnoslateError(f"allocate_ids -> HTTP {resp.status}: {resp.text[:300]}")
+        r = resp.json()
         if not isinstance(r, list) or len(r) < count:
             raise InnoslateError(f"allocate_ids returned {r!r:.200}")
         return r
