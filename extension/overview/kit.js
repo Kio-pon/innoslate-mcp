@@ -308,7 +308,7 @@ function several(app, kind, parent = null) {
   };
   d.append(el('h2', { textContent: parent ? `Add several inside ${title(parent)}` : `Add several ${K.many}` }),
     el('p', { className: 'quiet', textContent: named ? 'Write one on each line: the name, a colon, then what it is. You can also paste two columns from a spreadsheet.' : 'Write one on each line, or paste a column from a spreadsheet.' }),
-    field(`${K.many[0].toUpperCase()}${K.many.slice(1)}`, text), ...(docPick ? [field('Document', docPick)] : []), say, list,
+    el('div', { className: 'several-body' }, ...(docPick ? [field('Document', docPick)] : []), field(`${K.many[0].toUpperCase()}${K.many.slice(1)}`, text), say, list),
     el('div', { className: 'acts' }, add, el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() })));
   d.showModal(); text.focus();
 }
