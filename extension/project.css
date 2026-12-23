@@ -18,7 +18,7 @@ button.skip-link:not(:focus-visible) { min-height: 0; }
 #view:focus { outline: none; }
 #view > header { padding-inline: 0; padding-block-end: 0; }
 .sechead .head-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-@container page (min-width: 1000px) { #view > header:has(.head-acts) > div:first-child { min-width: 26rem; } }
+@container page (min-width: 1000px) { #view > header:has(.head-acts) > div:first-child { min-width: 24rem; } #view > header > .head-acts { margin-inline-start: auto; gap: 8px; } }
 #view > header .head-acts { flex: 0 1 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; max-width: 100%; }
 #view > * { min-width: 0; }
 .lead { max-width: 72ch; margin-top: 4px; }

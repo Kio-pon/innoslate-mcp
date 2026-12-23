@@ -203,20 +203,21 @@ The page opens at `http://127.0.0.1:8790/` and only your own computer can reach 
 
 A "Project overview" button in Innoslate's top bar opens a page over the project you are in. It uses the login you already have, so there is no Python, no second login and no server. It covers a whole student project, from the first user need to validation:
 
-- What to hand in lists the course deliverables gate by gate, what is still missing from each, and prints or exports one at a time. Check the project finds duplicate numbers, missing links, empty items and unclear wording.
-- One page for each stage: user needs, stakeholder requirements, system requirements, functions, parts, verification plan, tests and validation, plus evidence and scenarios. Add, edit and link items there, one at a time or by pasting a list.
-- Write requirements is the guided page above, for writing many at once. It is in the list of pages.
+- What to hand in lists the course deliverables gate by gate and what is still missing from each. Check the project finds missing links, empty items and unclear wording, and suggests a free number or a better name for items that clash.
+- One page for each stage: user needs, stakeholder requirements, system requirements, functions, parts, verification plan, tests and validation, plus evidence and scenarios. Each item stands beside the ones it comes from, with a line between them. Write new ones there, one at a time or by pasting a list.
+- Every kind has a Word and an Excel template. Fill one in and upload it: the page shows what it read and what each row links to, and adds nothing until you confirm.
+- Lists, tables, diagrams and hand-in items download as Word, PDF, Excel or CSV.
 - Story shows every need as one line and marks where it stops. Open a need to see it as a map.
 - The traceability matrix links two stages when you click a cell.
 - Diagrams shows the pictures Innoslate keeps and draws a diagram from the links where there is none.
-- Progress and measures, trade studies (Pugh matrix and weighted scores), risks and open questions.
-- Files to upload, tables for Excel, a report to print, and a list of every item of any class.
+- Progress and measures, trade studies (Pugh matrix and weighted scores, and studies written in Innoslate), risks and open questions.
+- Files to upload, a project report, and a list of every item of any class.
 
 Changes stay on your computer until you press "Preview and save". After a save, every item is read back from Innoslate and compared with what you wrote.
 
 A project that holds the work of several teams can be shown one part at a time. Pick the part at the top of the list of pages.
 
-Some things are left to Innoslate: deleting items, drawing diagrams by hand, baselines, Word or ReqIF reports, charts and simulations. The page "Innoslate screens" says where each one is and opens it.
+Some things are left to Innoslate: deleting items, drawing diagrams by hand, baselines, ReqIF reports, charts and simulations. The page "Innoslate screens" says where each one is and opens it.
 
 ```bash
 python extension/build.py   # writes extension/dist
@@ -224,7 +225,7 @@ python extension/build.py   # writes extension/dist
 
 In Chrome, Edge or Brave open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick `extension/dist`. After an update, press the reload arrow on the extension there, then reload any Innoslate tab that was already open. Use a blank test project the first time.
 
-The code is in `extension/overview/`: `chain.js` names the stages and links, `graph.js` works out what is covered, `draft.js` holds unsaved changes, `kit.js` has the shared form and save window, and `pages/` has one file for each page.
+The code is in `extension/overview/`: `chain.js` names the stages and links, `graph.js` works out what is covered, `draft.js` holds unsaved changes, `kit.js` has the shared form and save window, `naming.js` has the rules for numbers and names, `office.js` reads and writes files, and `pages/` has one file for each page. The icons are from Lucide. The libraries and fonts in `extension/vendor/` come with their licences.
 
 ## Development
 

@@ -506,10 +506,10 @@ function copyIcon(name, getDoc) {
   b.className = 'icon-btn'; b.replaceChildren(icon('download')); b.dataset.tip = 'Download'; b.setAttribute('aria-label', `Download ${name}`); return m;
 }
 
-/* Both file menus of a list as icons, for lists that share a page with something bigger. */
-const fileIcons = (app, kind, shown) => window.Office.buttons(app, kind, shown).map((m, i, all) => {
+/* Both file menus of a list as icons. A list that shares its page with something bigger says which list it means. */
+const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.buttons(app, kind, shown).map((m, i, all) => {
   const b = m.querySelector('button'), words = b.textContent, what = KINDS[kind].title.toLowerCase();
-  b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); b.dataset.tip = words; b.setAttribute('aria-label', `${words}: ${what}`); return m;
+  b.className = 'icon-btn' + (top ? ' box' : ''); b.replaceChildren(b.querySelector('svg')); b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
 window.Kit = { FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, field, select, area, picker, dialog, form, several, linesOf, addRows, into, numberInside, faults, icon, iconBtn, wordBtn, record, save, commentsBox, linkGroups, relId, byNumber, TONE };

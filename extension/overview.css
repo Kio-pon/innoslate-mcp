@@ -97,3 +97,6 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; }
   .stepper li.part::before { background: linear-gradient(var(--thread) 50%, var(--rule) 50%); }
   .stepper li::after { top: 12px; }
 }
+
+/* the longest pair of stages still fits a small phone */
+@container page (max-width: 660px) { #view:has(#mx) select { font-size: .875rem; } }

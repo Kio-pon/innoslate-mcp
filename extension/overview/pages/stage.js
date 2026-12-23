@@ -99,7 +99,7 @@ function stage(kind) {
       home && !['notes', 'scenarios'].includes(kind) ? wordBtn('back', KINDS[home].title, () => app.go(home)) : null,
       drawn ? iconBtn('diagrams', 'Diagrams', () => app.go('diagrams'), { className: 'box' }) : null,
       isTest(kind) ? iconBtn('open', 'Open Test Center in Innoslate', () => app.screen('test-center'), { className: 'box' }) : null,
-      ...(window.Office?.buttons?.(app, kind, () => shown()) ?? []),
+      ...window.Kit.fileIcons(app, kind, () => shown(), { top: true }),
       wordBtn('several', 'Add several', () => window.Kit.several(app, kind)),
       wordBtn('plus', `Add ${K.one}`, () => both && view === 'linked' ? window.Linked.write(app, kind, null, st) : app.create(kind), { className: 'main', id: 'add' })));
 
