@@ -139,7 +139,7 @@ STAGES.push(...CHAIN.slice(2).map(kind => ({
   title: KINDS[kind].title,
   assess({ g }) {
     const s = g.overall().find(s => s.kind === kind), rest = [s.failed.length ? `${count(s.failed.length, 'test')} failed` : '', s.open.length ? `${count(s.open.length, 'result')} still open` : ''].filter(Boolean).join(', ');
-    return { stat: count(g.lists[kind].length, KINDS[kind].one, KINDS[kind].many), statusClass: s.state === 'failed' ? 'bad' : 'quiet', detail: s.state === 'waiting' ? 'The step before this one comes first' : [sayStep(s), rest].filter(Boolean).join('. '), ratio: s.want ? (s.have - (s.have === s.want && s.open.length ? .1 : 0)) / s.want : 0 };
+    return { stat: count(g.lists[kind].length, KINDS[kind].one, KINDS[kind].many), statusClass: s.state === 'failed' ? 'bad' : 'quiet', detail: s.state === 'waiting' ? (g.lists[kind].length ? 'Not linked to the step before yet' : 'The step before this one comes first') : [sayStep(s), rest].filter(Boolean).join('. '), ratio: s.want ? (s.have - (s.have === s.want && s.open.length ? .1 : 0)) / s.want : 0 };
   },
   nextSteps({ g }, nav) {
     const s = g.overall().find(s => s.kind === kind), first = s.missing[0];
