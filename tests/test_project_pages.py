@@ -252,6 +252,17 @@ async def test_a_requirement_under_another_follows_it(pages):  # noqa: F811
     await expect(f.locator(f"[data-id='{new['id']}']")).to_be_visible()
 
 
+async def test_innoslate_screens_open_the_right_place(pages):  # noqa: F811
+    page, f, js = await pages(samples.chain, "screens")
+    org, pid = re.search(r"/([^/]+)/p/(\d+)", page.url).groups()
+    await f.get_by_role("button", name="Open Innoslate: Branch the project").click()
+    await page.wait_for_url(f"**/{org}/version-control/{pid}")
+    await page.goto(page.url.replace(f"version-control/{pid}", f"p/{pid}/dashboard"))
+    page, f, js = await pages.again("screens")
+    await f.get_by_role("button", name="Open Innoslate: Save a baseline").click()
+    await page.wait_for_url(f"**/{org}/p/{pid}/documents")
+
+
 async def test_every_page_fits_and_opens_fast(pages):  # noqa: F811
     page, f, js = await pages(samples.big, "overview")
     names = await js.evaluate("[...document.querySelectorAll('[data-page]')].map(b => b.dataset.page)")

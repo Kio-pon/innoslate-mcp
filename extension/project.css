@@ -6,7 +6,7 @@
 #find input { min-height: 38px; }
 button.skip-link:not(:focus-visible) { min-height: 0; }
 
-.shell { display: grid; grid-template-columns: clamp(292px, 15vw, 340px) minmax(0, 1fr); align-items: start; }
+.shell { display: grid; grid-template-columns: clamp(304px, 15vw, 340px) minmax(0, 1fr); align-items: start; }
 #page { container: page / inline-size; min-width: 0; padding-block-end: 40px; }
 .has-bar #page { padding-block-end: 120px; }
 .shell header { max-width: none; margin: 0; }
