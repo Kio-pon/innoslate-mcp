@@ -2,7 +2,7 @@
 (() => {
 const { el, plainBtn, count, fmtNum, renderPaged } = window.OverviewUI;
 const { CHAIN, KINDS, rank, sayStep } = window.Chain;
-const { title, short, textOf, pageHead } = window.Kit;
+const { title, short, textOf, nameOf, pageHead, row: itemRow, day } = window.Kit;
 
 /* What a stage still needs, in two or three words. */
 function left(s, n) {
@@ -40,18 +40,26 @@ const MOST = 3;
 const row = (s, first) => el('li', { className: 'next-row' }, el('div', { className: 'next-copy' }, el('p', { dir: 'auto', textContent: s.title }), s.note ? el('p', { className: 'small quiet next-note clamp', dir: 'auto', textContent: s.note }) : null), el('button', { type: 'button', className: first ? 'main' : '', textContent: s.button, onclick: s.go }));
 
 function comments(app) {
-  const { g } = app.ctx, open = app.ctx.comments.filter(c => !c.resolved && g.byId.has(c.entityId)).sort((a, b) => b.date - a.date), list = el('div', { className: 'rows' });
+  const { g } = app.ctx, seen = new Set(g.shown.map(e => e.id)), open = app.ctx.comments.filter(c => !c.resolved && seen.has(c.entityId)).sort((a, b) => b.date - a.date), list = el('div', { className: 'rows' });
   if (!open.length) return null;
   renderPaged(list, open, null, c => {
     const e = g.byId.get(c.entityId);
-    return el('article', { className: 'row' }, el('div', { className: 'row-top' }, el('p', { className: 'small quiet', textContent: `${c.by} on ${short(e)}, ${new Date(c.date).toLocaleDateString()}` }), el('div', { className: 'row-actions' }, plainBtn('Reply', () => app.edit(e, { focus: 'comments' }), `Reply to comment on ${title(e)}`))), el('p', { className: 'row-text', dir: 'auto', textContent: c.text }));
+    return itemRow({ main: [el('p', { className: 'small quiet', textContent: `${c.by} on ${short(e)}, ${day(c.date)}` }), el('p', { className: 'row-text', dir: 'auto', textContent: c.text })], acts: [plainBtn('Reply', () => app.edit(e, { focus: 'comments' }), `Reply to comment on ${title(e)}`)] });
   }, { pageSize: 5, onAnnounce: app.announce });
   return el('section', { className: 'panel', id: 'comments' }, el('h2', { textContent: `Open comments (${fmtNum(open.length)})` }), list);
 }
 
+/* What the team changed last, so nobody has to ask who is working on what. */
+function recent(app) {
+  const list = app.ctx.g.shown.filter(e => e.modified && !e.draft).sort((a, b) => b.modified - a.modified).slice(0, 6);
+  if (!list.length) return null;
+  return el('section', { className: 'panel', id: 'recent' }, el('div', { className: 'sechead' }, el('h2', { textContent: 'Changed last' }), plainBtn('Show all', () => { app.state.all = { kind: 'all', query: '', order: 'changed', who: '', label: '' }; app.go('all'); }, 'Show all items, newest change first')),
+    el('div', { className: 'rows' }, ...list.map(e => itemRow({ name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.edit(e) })], main: [el('p', { className: 'small quiet', textContent: `${day(e.modified)}${e.modifiedBy ? `, by ${e.modifiedBy}` : ''}` })] }))));
+}
+
 function overview(host, app) {
   const { g, project } = app.ctx, reload = el('button', { type: 'button', id: 'reload', textContent: 'Reload project', onclick: async () => { reload.disabled = true; await app.load(true); } });
-  host.append(pageHead('Project overview', project, reload));
+  host.append(pageHead('Project overview', app.focus ? `${project}, only ${title(app.focus)}` : project, reload));
   if (!CHAIN.some(k => g.lists[k].length)) return void host.append(...window.Views.guide.first(app));
 
   const needs = g.leaves(g.lists.needs), done = needs.filter(n => !g.story(n).stop).length;
@@ -61,7 +69,7 @@ function overview(host, app) {
   const draw = () => list.replaceChildren(...(steps.length ? steps.map((s, i) => row(s, !i)) : [row({ title: 'Every user need is linked, tested, and validated.', note: 'Open Documents and files when you are ready to export your report.', button: 'Open documents', go: () => app.go('documents') }, true)]));
   if (!g.lists.needs.length) steps.unshift({ title: 'Add first user need', note: 'Every requirement links back to a user need.', button: 'Add user need', go: () => app.create('needs') });
   draw();
-  host.append(el('section', { className: 'panel' }, el('h2', { textContent: 'What to do next' }), list), ...[comments(app)].filter(Boolean));
+  host.append(el('section', { className: 'panel' }, el('h2', { textContent: 'What to do next' }), list), el('div', { className: 'halves' }, ...[comments(app), recent(app)].filter(Boolean)));
 
   const worded = ['requirements', 'system'].flatMap(k => g.lists[k]);
   if (steps.length < MOST && worded.length) connector.check({ rows: worded.map(e => ({ text: textOf(e), rationale: '1', need: '1' })) }).then(({ rows }) => {

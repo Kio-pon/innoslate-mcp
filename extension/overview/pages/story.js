@@ -3,7 +3,7 @@
 (() => {
 const { el, plainBtn, renderPaged, count } = window.OverviewUI;
 const { CHAIN, KINDS, sayStep, sayShort, rank } = window.Chain;
-const { title, short, textOf, mark, statusText, pageHead, select } = window.Kit;
+const { title, short, nameOf, textOf, mark, statusText, pageHead, select } = window.Kit;
 const STOPS = { needs: 'Need', requirements: 'Stakeholder requirement', system: 'System requirement', functions: 'Function', parts: 'Part', checks: 'Check', tests: 'Test', validation: 'Validation' };
 const SVG = 'http://www.w3.org/2000/svg';
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -70,7 +70,7 @@ function map(host, app, item) {
     const shown = st.open === `${need.id}${x.kind}` ? order : order.slice(0, LIMIT);
     const card = e => {
       const isTest = x.kind === 'tests' || x.kind === 'validation', c = el('button', { type: 'button', className: 'card' + (e.id === item.id && item !== need ? ' here' : ''), onclick: () => app.edit(e), attrs: { 'data-id': String(e.id) } },
-        e.number ? el('span', { className: 'num', textContent: e.number }) : null, el('span', { className: 'card-name', dir: 'auto', textContent: e.name || textOf(e) }), isTest ? statusText(g.status(e)) : null, mark(e));
+        e.number ? el('span', { className: 'num', textContent: e.number }) : null, el('span', { className: 'card-name', dir: 'auto', textContent: nameOf(e) || textOf(e) }), isTest ? statusText(g.status(e)) : null, mark(e));
       cards.set(e.id, c); return c;
     };
     const what = x.kind === 'functions' ? 'function' : KINDS[x.kind].one;

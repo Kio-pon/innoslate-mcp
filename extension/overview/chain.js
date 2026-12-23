@@ -36,7 +36,8 @@ const KINDS = {
 
   connections: { title: 'Connections', one: 'connection', many: 'connections', cls: 'Conduit', prefix: 'CN', what: 'A cable, network, or pipe connecting two parts.', ask: 'What passes through this connection?', example: 'Vibration readings over Wi-Fi.', nameExample: 'Sensor to controller', fields: ['Capacity', 'Units', 'Latency'], labels: ['Interface', 'Cable', 'Network', 'Wireless', 'Pipe'] },
   flows: { title: 'Inputs and outputs', one: 'input or output', many: 'inputs and outputs', cls: 'Input/Output', prefix: 'IO', what: 'Data, signals, or material moving between functions.', ask: 'What passes between functions?', example: 'Vibration reading, one sample per second.', nameExample: 'Vibration reading', fields: ['Size', 'Units'], labels: ['Analog', 'Digital', 'Physical', 'Verbal'] },
-  notes: { title: 'Source notes', one: 'note', many: 'notes', cls: 'Statement', prefix: 'EX', doc: { label: 'Notes Document', link: 'sourced by', name: 'Interview and Source Notes' }, what: 'Quotes from interviews or source docs, before you turn them into user needs.', ask: 'What did the source say?', example: '"I only find out a machine stopped when I walk past it."' },
+  notes: { title: 'Evidence and notes', one: 'note', many: 'notes', cls: 'Statement', prefix: 'EX', doc: { label: 'Notes Document', link: 'sourced by', name: 'Interview and Source Notes' }, what: 'What people said and what you saw: interview extracts, meeting minutes and other text that is not a requirement. User needs link back to these.', ask: 'What did the source say?', example: '"I only find out a machine stopped when I walk past it."' },
+  scenarios: { title: 'Scenarios', one: 'scenario', many: 'scenarios', cls: 'Action', prefix: 'SC', what: 'What happens, step by step, when somebody uses the system. Write the good day and the bad ones.', ask: 'What happens, and who is there?', example: 'A machine stops at night. The sensor notices, the supervisor gets an alert and confirms it.', nameExample: 'Machine stops at night', newLabels: ['Use Case'] },
   risks: { title: 'Risks', one: 'risk', many: 'risks', cls: 'Risk', prefix: 'R', what: 'What could go wrong, how likely it is, and how hard it would hit.', ask: 'What could go wrong, and why?', example: 'Factory Wi-Fi drops and delays machine stop alerts.', nameExample: 'Delayed alerts on Wi-Fi drop', fields: ['Probability', 'Consequence', 'Consequence Description', 'Status'], labels: ['Technical', 'Schedule', 'Cost', 'Other'] },
   issues: { title: 'Open questions', one: 'open question', many: 'open questions', cls: 'Issue', prefix: 'ISS', what: 'Things you still need to find out or decide, including anything marked TBD.', ask: 'What do you still need to find out or decide?', example: 'How long are alerts kept?', nameExample: 'Alert history length', fields: ['Priority', 'Status'] },
   studies: { title: 'Trade studies', one: 'trade study', many: 'trade studies', cls: 'Artifact', prefix: 'TS', what: 'Weigh your options side by side before picking one.', newLabels: ['Trade Study'] },
@@ -53,6 +54,9 @@ const LINKS = [
   ['needs', 'notes', 'traced from', 'From'],
   ['requirements', 'needs', 'traced from', 'From'],
   ['system', 'requirements', 'traced from', 'From'],
+  ['system', 'system', 'traced from', 'From'],
+  ['scenarios', 'requirements', 'traced from', 'From'],
+  ['scenarios', 'needs', 'traced from', 'From'],
   ['functions', 'system', 'satisfies', 'Covers'],
   ['functions', 'requirements', 'satisfies', 'Covers'],
   ['parts', 'functions', 'performs', 'Performs'],
@@ -78,12 +82,18 @@ const LINKS = [
   ['issues', 'system', 'caused by', 'About'],
   ['issues', 'functions', 'caused by', 'About'],
   ['issues', 'parts', 'caused by', 'About'],
+  ['risks', 'studies', 'references', 'Found in'],
+  ['parts', 'studies', 'references', 'Chosen in'],
+  ['documents', 'files', 'related to', 'Extracts from'],
   ['decisions', 'studies', 'result of', 'Based on'],
+  ['decisions', 'issues', 'result of', 'Settles'],
   ['decisions', 'system', 'traced from', 'Answers'],
   ['decisions', 'requirements', 'traced from', 'Answers'],
   ['decisions', 'parts', 'enabled by', 'Selects'],
   ['measures', 'system', 'specifies', 'Measures'],
   ['measures', 'requirements', 'specifies', 'Measures'],
+  /* A part of something bigger of the same kind. */
+  ...[['requirements', 'Part of'], ['system', 'Part of'], ['functions', 'Step of'], ['parts', 'Inside'], ['scenarios', 'Step of']].map(([k, word]) => [k, k, 'decomposes', word]),
   ...['tests', 'validation', 'checks', 'needs', 'requirements', 'system', 'functions', 'parts', 'risks'].map(k => ['files', k, 'referenced by', 'Evidence for']),
 ];
 const linkFor = (from, to) => LINKS.find(l => l[0] === from && l[1] === to);

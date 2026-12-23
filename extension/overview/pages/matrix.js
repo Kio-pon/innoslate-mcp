@@ -2,11 +2,11 @@
 (() => {
 const { el, count, fmtNum } = window.OverviewUI;
 const { KINDS, linkFor } = window.Chain;
-const { title, short, textOf, select, pageHead, relId } = window.Kit;
+const { title, short, nameOf, textOf, select, pageHead, relId } = window.Kit;
 
 /* Rows come from the later stage, so each row reads "this comes from that". */
 const PAIRS = [['requirements', 'needs'], ['system', 'requirements'], ['functions', 'system'], ['parts', 'functions'], ['parts', 'system'], ['checks', 'system'], ['checks', 'requirements'], ['tests', 'checks'], ['validation', 'needs'], ['risks', 'system'], ['risks', 'parts'], ['measures', 'system']];
-const W = 40, H = 40, HEAD = 112, SIDE = 300;   // size of a square and of the two heading strips
+const NARROW = 40, WIDE = 88, H = 40, HEAD = 112;   // width of a column at least and at most, height of a row and of the heading strip
 
 /* Every relation between two items, as seen from the row. */
 const between = (row, col) => row.rels.filter(r => r.targetId === col.id).map(r => r.relationId);
@@ -53,14 +53,14 @@ function matrix(host, app, params) {
   const none = el('p', { className: 'quiet', textContent: 'Nothing matches those filters.' });
   panel.append(say, box, none);
   const at = (node, x, y) => { node.style.transform = `translate(${x}px, ${y}px)`; return node; };
-  let side = SIDE;
+  let side = 300, W = NARROW;   // the strip with the row names, and the width of a column: both take what the window gives
   function draw() {
     const x = box.scrollLeft, y = box.scrollTop, c0 = Math.max(0, Math.floor(x / W) - 2), c1 = Math.min(cols.length, Math.ceil((x + box.clientWidth) / W) + 2), r0 = Math.max(0, Math.floor(y / H) - 2), r1 = Math.min(rows.length, Math.ceil((y + box.clientHeight) / H) + 2);
     const [ar, ac] = st.at, out = [];
     for (let r = r0; r < r1; r++) {
       const e = rows[r], line = el('div', { className: 'mx-row' + (r === ar ? ' at' : ''), attrs: { role: 'row', 'aria-rowindex': r + 2 } });
       at(line, 0, HEAD + r * H);
-      line.append(el('button', { type: 'button', className: 'mx-side' + (looseRows.has(e) ? ' loose' : ''), tabIndex: -1, title: title(e), onclick: () => app.edit(e), attrs: { role: 'rowheader' } }, el('span', { className: 'num', textContent: e.number || '' }), el('span', { className: 'mx-name', dir: 'auto', textContent: ' ' + (e.name || textOf(e)) })));
+      line.append(el('button', { type: 'button', className: 'mx-side' + (looseRows.has(e) ? ' loose' : ''), tabIndex: -1, title: title(e), onclick: () => app.edit(e), attrs: { role: 'rowheader' } }, el('span', { className: 'num', textContent: e.number || '' }), el('span', { className: 'mx-name', dir: 'auto', textContent: ' ' + nameOf(e) })));
       const now = new Set(e.rels.map(l => l.targetId)), was = saved.get(e.id);
       for (let c = c0; c < c1; c++) {
         const t = cols[c], on = now.has(t.id), before = was?.has(t.id) ?? false;
@@ -76,8 +76,10 @@ function matrix(host, app, params) {
   }
   const tell = () => { const e = rows[st.at[0]], t = cols[st.at[1]]; if (!e || !t || !st.used) return void say.replaceChildren('Hover, use arrow keys, or tap a cell to see what it links.'); const on = between(e, t).length; say.replaceChildren(el('b', { textContent: title(e) }), ` ${on ? (reads === 'From' ? 'comes from' : reads.toLowerCase()) : 'is not linked to'} `, el('b', { textContent: title(t) }), on ? '. Select to unlink.' : '. Select to link.'); };
   function size() {
-    side = box.clientWidth < 620 ? 128 : SIDE;
     const some = rows.length && cols.length; box.hidden = say.hidden = !some; none.hidden = !!some; if (!some) return;
+    const full = box.clientWidth, least = full < 620 ? 128 : Math.min(300 + Math.max(0, full - 1100) * .2, 560);
+    W = Math.max(NARROW, Math.min(WIDE, Math.floor((full - least) / cols.length))); side = full < 620 ? least : Math.max(least, Math.min(1100, full - cols.length * W));
+    box.style.setProperty('--mx-w', W + 'px');
     wide.style.width = side + cols.length * W + 'px'; wide.style.height = HEAD + rows.length * H + 'px'; box.style.setProperty('--rows', rows.length + .5); box.style.setProperty('--mx-side', side + 'px');
     box.setAttribute('aria-rowcount', rows.length + 1); box.setAttribute('aria-colcount', cols.length + 1);
     st.at = [Math.min(st.at[0], rows.length - 1), Math.min(st.at[1], cols.length - 1)];

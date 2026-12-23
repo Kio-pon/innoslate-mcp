@@ -215,7 +215,8 @@ async def test_any_class_and_comments(pages):  # noqa: F811
 async def test_every_page_fits_and_opens_fast(pages):  # noqa: F811
     page, f, js = await pages(samples.big, "overview")
     names = await js.evaluate("[...document.querySelectorAll('[data-page]')].map(b => b.dataset.page)")
-    assert len(names) == 17
+    assert "write" in names and len(names) == 22
+    names.remove("write")   # that one leaves for the writing page
     for width in (1360, 800, 390):
         await page.set_viewport_size({"width": width, "height": 860})
         for name in names:

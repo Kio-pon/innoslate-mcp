@@ -78,6 +78,14 @@ async function upload({ url, name, type, data }) {
     return { status: r.status, text: await r.text() };
   } catch (e) { return { status: 0, text: String(e) }; }
 }
+async function picture(url) {
+  if (!url.startsWith(location.origin + '/api/v4/')) return null;
+  try {
+    const r = await fetch(url, { credentials: 'same-origin' }), blob = r.ok ? await r.blob() : null;
+    if (!blob || !/^image\//.test(blob.type) || blob.size > 8e6) return null;
+    return await new Promise(done => { const f = new FileReader(); f.onload = () => done(f.result); f.onerror = () => done(null); f.readAsDataURL(blob); });
+  } catch { return null; }
+}
 async function requests(list) {
   const out = new Array(list.length); let next = 0;
   const runOne = item => {
@@ -98,6 +106,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     if (frame) frame.title = message.title;
     reply(true);
   } else if (message.requests) { requests(message.requests).then(reply); return true; }
+  else if (message.picture) { picture(message.picture).then(reply); return true; }
   else if (message.upload) { upload(message.upload).then(reply); return true; }
   else if (message.download) {   // Innoslate only gives a file to its own pages, so the link is pressed here
     const { url, name } = message.download, mine = url.startsWith(location.origin + '/api/v4/');

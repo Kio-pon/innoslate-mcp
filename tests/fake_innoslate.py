@@ -476,6 +476,10 @@ def make_handler(store: Store):
                         return self._send(404, {})
                     return self._send(200, f.get("data", b""), f.get("mime") or "application/octet-stream",
                                       {"Content-Disposition": f'attachment; filename="{f["name"]}"'})
+                m = re.match(rf"^{o}/files/([^/]+)/serve$", path)
+                if m:
+                    f = store.files.get(unquote(m.group(1)))
+                    return self._send(200, f["data"], f["mime"]) if f and f.get("data") else self._send(404, {})
                 m = re.match(rf"^{o}/files/([^/]+)$", path)
                 if m:
                     f = store.files.get(unquote(m.group(1)))

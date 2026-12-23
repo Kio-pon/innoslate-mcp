@@ -79,7 +79,7 @@ window.Study = { encode, decode, totals, verdict, sensitivity };
 /* ---------- comparisons being worked on. Kept in the browser, like the draft, until they are added or thrown away ---------- */
 const { $, el, plainBtn, count, renderPaged } = window.OverviewUI;
 const { KINDS } = window.Chain;
-const { title, short, textOf, mark, field, area, select, pageHead, linked, linkLine, openBtn, editBtn, linkGroups } = window.Kit;
+const { title, short, textOf, nameOf, row: itemRow, mark, field, area, select, pageHead, linked, linkLine, openBtn, editBtn, linkGroups } = window.Kit;
 const place = app => 'project-studies:' + app.ctx.home;
 /* Only comparisons in the shape this version works with; one kept by another version is left out instead of breaking the page. */
 const whole = w => w?.s && Array.isArray(w.other) && [w.s.options, w.s.criteria, w.s.scores].every(Array.isArray) && w.s.scores.length === w.s.criteria.length && w.other.length === w.s.criteria.length && [...w.s.scores, ...w.other].every(r => Array.isArray(r) && r.length === w.s.options.length);
@@ -196,25 +196,22 @@ function waiting(app, key, words) {
 }
 function studyRow(app, e) {
   const { g } = app.ctx, s = decode(e.html), t = s && totals(s), key = String(e.id), compare = () => app.go('studies', { item: key });
-  return el('article', { className: 'row', attrs: { 'data-id': key } },
-    el('div', { className: 'row-top' }, el('div', { className: 'row-id' }, openBtn(app, e, s ? compare : undefined), mark(e)),
-      el('div', { className: 'row-actions' }, s ? plainBtn('Edit comparison', compare, `Edit comparison in ${title(e)}`) : plainBtn('Edit text', () => app.edit(e), `Edit text of ${title(e)}`), plainBtn('Add decision', () => decide(app, e, s), `Add decision for ${title(e)}`),
-        s ? plainBtn('Details', () => app.edit(e), `View details, links, and comments for ${title(e)}`) : null, Draft.isNew(e.id) ? null : plainBtn('Open in Innoslate', () => app.openIn(e), `Open ${title(e)} in Innoslate`))),
-    ...(s ? [s.question === e.name ? null : el('p', { className: 'row-text', dir: 'auto', textContent: s.question }), el('p', { className: 'status ' + (!t.complete ? 'warn' : t.leaders.length > 1 ? 'quiet' : 'good'), textContent: verdict(s, t) }),
+  return itemRow({ id: key, name: [openBtn(app, e, s ? compare : undefined), mark(e)],
+    acts: [s ? plainBtn('Edit comparison', compare, `Edit comparison in ${title(e)}`) : plainBtn('Edit text', () => app.edit(e), `Edit text of ${title(e)}`), plainBtn('Add decision', () => decide(app, e, s), `Add decision for ${title(e)}`),
+        s ? plainBtn('Details', () => app.edit(e), `View details, links, and comments for ${title(e)}`) : null, Draft.isNew(e.id) ? null : plainBtn('Open in Innoslate', () => app.openIn(e), `Open ${title(e)} in Innoslate`)],
+    main: [...(s ? [s.question === e.name ? null : el('p', { className: 'row-text', dir: 'auto', textContent: s.question }), el('p', { className: 'status ' + (!t.complete ? 'warn' : t.leaders.length > 1 ? 'quiet' : 'good'), textContent: verdict(s, t) }),
       el('p', { className: 'small quiet', textContent: `${METHODS[s.method].name}, ${count(s.criteria.length, 'criterion', 'criteria')}. Options: ${s.options.map((_, i) => `${called(s, i)} (${t.each[i].done ? show(s, t.each[i]) : 'incomplete'})`).join(', ')}` })]
       : [textOf(e) ? el('p', { className: 'row-text ts-foreign', dir: 'auto', textContent: textOf(e) }) : null, el('p', { className: 'small quiet', textContent: textOf(e) ? 'This editor cannot read a comparison table in this study. Edit it as text.' : 'Nothing written yet.' })]),
-    works(app)[key] ? waiting(app, key, 'You have changes in this comparison that are not in your draft yet.') : null,
-    linkLine(app, 'Decided in', g.lists.decisions.filter(d => linked(app, d, 'result of').includes(e)), 'No decision linked yet'));
+    works(app)[key] ? waiting(app, key, 'You have changes in this comparison that are not in your draft yet.') : null],
+    side: [linkLine(app, 'Decided in', g.lists.decisions.filter(d => linked(app, d, 'result of').includes(e)), 'No decision linked yet')] });
 }
 function decisionRow(app, e) {
   const { g } = app.ctx, why = connector.plain(String(g.attr(e, 'Justification') ?? ''));
   // the links come from the registry in chain.js, so this row and the form always ask for the same ones
   const lines = linkGroups('decisions').map(x => ({ ...x, list: linked(app, e, x.rel).filter(y => x.kinds.includes(g.kind(y))) })), used = lines.some(x => !x.kinds.includes('studies') && x.list.length);
-  return el('article', { className: 'row', attrs: { 'data-id': String(e.id) } },
-    el('div', { className: 'row-top' }, el('div', { className: 'row-id' }, openBtn(app, e), mark(e)), el('div', { className: 'row-actions' }, editBtn(app, e))),
-    textOf(e) && textOf(e) !== e.name ? el('p', { className: 'row-text', dir: 'auto', textContent: textOf(e) }) : null,
-    why ? el('p', { className: 'row-text', dir: 'auto' }, el('span', { className: 'quiet', textContent: 'Reason: ' }), why) : el('p', { className: 'small warn', textContent: 'No reason written yet' }),
-    ...lines.map(x => linkLine(app, x.word, x.list)), used ? null : el('p', { className: 'small warn', textContent: 'Not linked to a requirement or part yet' }));
+  return itemRow({ id: e.id, name: [openBtn(app, e), mark(e)], acts: [editBtn(app, e)], text: textOf(e) === nameOf(e) ? '' : textOf(e),
+    main: [why ? el('p', { className: 'row-text', dir: 'auto' }, el('span', { className: 'quiet', textContent: 'Reason: ' }), why) : el('p', { className: 'small warn', textContent: 'No reason written yet' })],
+    side: [...lines.map(x => linkLine(app, x.word, x.list)), used ? null : el('p', { className: 'small warn', textContent: 'Not linked to a requirement or part yet' })] });
 }
 
 window.Views.studies = (host, app, params) => {

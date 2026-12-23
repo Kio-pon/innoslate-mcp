@@ -44,23 +44,36 @@ const app = {
   load: fresh => load(fresh),
 };
 
+/* Many projects hold more than one piece of work, each with its own user needs document. The student can look at one of them at a time. */
+const focusKey = () => 'project-focus:' + home;
+const pieces = g => g.lists.documents.filter(d => g.lists.needs.some(n => g.docOf(n) === d));
+function focused(g, items, schema) {
+  let id = null; try { id = localStorage.getItem(focusKey()); } catch { /* private window */ }
+  const all = pieces(g), doc = all.length > 1 ? all.find(d => String(d.id) === id) : null;
+  app.pieces = all; app.focus = doc ?? null;
+  return doc ? window.Graph.build(items, schema, g.around(doc)) : g;
+}
+app.look = id => { try { id ? localStorage.setItem(focusKey(), id) : localStorage.removeItem(focusKey()); } catch { /* it lasts as long as the page */ } app.refresh(); announce(app.focus ? `Showing ${window.Kit.title(app.focus)}.` : 'Showing the whole project.'); };
+
 function rebuild() {
   const m = app.model, items = Draft.apply(m.items);
-  app.ctx = { base: m.items, items, S: m.schema, comments: m.comments, project: m.project, home, g: window.Graph.build(items, m.schema) };
+  app.ctx = { base: m.items, items, S: m.schema, comments: m.comments, project: m.project, home, g: focused(window.Graph.build(items, m.schema), items, m.schema) };
+  window.Kit.use(app.ctx.g);
 }
 
 /* ---------- the list of pages ---------- */
 const GROUPS = [
-  ['', [['overview', 'Overview'], ['story', 'Story'], ['write', 'Write requirements'], ['guide', 'How it works']]],
+  ['', [['overview', 'Overview'], ['story', 'Story'], ['handin', 'What to hand in'], ['check', 'Check the project'], ['write', 'Write requirements'], ['guide', 'How it works']]],
   ['Project stages', CHAIN.map(k => [k, KINDS[k].title])],
-  ['Across the project', [['matrix', 'Traceability matrix'], ['measures', 'Progress and measures']]],
+  ['Across the project', [['matrix', 'Traceability matrix'], ['diagrams', 'Diagrams'], ['measures', 'Progress and measures']]],
   ['Decisions and risks', [['studies', 'Trade studies'], ['risks', 'Risks and open questions']]],
-  ['Files and exports', [['documents', 'Documents and files'], ['all', 'All items']]],
+  ['Files and exports', [['documents', 'Documents and files'], ['all', 'All items'], ['screens', 'Innoslate screens']]],
 ];
 const STATE_WORDS = { done: 'done', part: 'in progress', none: 'not started', waiting: 'not started', failed: 'a test failed' };
 function pages() {
   const { g } = app.ctx, steps = new Map(g.overall().map(s => [s.kind, s]));
-  $('pages').replaceChildren(...GROUPS.map(([name, list]) => el('div', { className: name === GROUPS[1][0] ? 'thread' : '' }, name ? el('h2', { textContent: name }) : null, el('ul', {}, ...list.map(([id, label]) => {
+  const pick = app.pieces.length > 1 ? window.Kit.select([['', 'Whole project'], ...app.pieces.map(d => [d.id, window.Kit.title(d)])], app.focus?.id ?? '', { id: 'look', onchange: ev => app.look(ev.target.value) }) : null;
+  $('pages').replaceChildren(...(pick ? [el('div', { className: 'look' }, el('label', { htmlFor: 'look', textContent: 'Show' }), pick)] : []), ...GROUPS.map(([name, list]) => el('div', { className: name === GROUPS[1][0] ? 'thread' : '' }, name ? el('h2', { textContent: name }) : null, el('ul', {}, ...list.map(([id, label]) => {
     const s = steps.get(id), b = el('button', { type: 'button', onclick: () => { menu(false); id === 'write' ? app.openWrite() : app.go(id); }, attrs: { 'data-page': id, 'aria-current': id === view ? 'page' : undefined } }, el('span', { textContent: label }), s ? el('span', { className: 'n', textContent: String(g.lists[id].length) }) : null);
     if (id !== view) b.removeAttribute('aria-current');
     if (s) { b.title = sayStep(s); b.append(el('span', { className: 'sr-only', textContent: `, ${STATE_WORDS[s.state]}` })); }

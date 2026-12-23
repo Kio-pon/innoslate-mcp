@@ -173,7 +173,9 @@ function nextIndex(number, numbers) {
 }
 /* What is kept of an item. Everything else is fetched again right before a save. */
 const slim = e => ({ id: e.id, classId: e.classId, number: e.number ?? '', name: e.name ?? '', html: e.description ?? '', labelIds: e.labelIds ?? [], attrs: e.attrs ?? {},
-  rels: (e.rels ?? []).map(r => ({ relationId: r.relationId, targetId: r.targetId })), created: e.created, modified: e.modified, modifiedBy: e.modifiedBy, version: e.version });
+  rels: (e.rels ?? []).map(r => ({ relationId: r.relationId, targetId: r.targetId })), created: e.created, modified: e.modified, modifiedBy: e.modifiedBy, version: e.version,
+  /* The diagrams Innoslate has drawn of this item, by type: the key of the picture it keeps of each. */
+  diagrams: Object.fromEntries(Object.entries(e.diagrams ?? {}).map(([type, d]) => [type, { image: d?.imageId ?? null, modified: d?.modified ?? null }])) });
 const FIRST = ['Artifact', 'Statement', 'Action', 'Asset'];   // nearly every project has these, so their first page is asked for together with the schema
 const classQuery = name => /\W/.test(name) ? `class:"${name}"` : `class:${name}`;
 
@@ -250,7 +252,7 @@ async function changes(limit) {   // newest first
   const [r] = await send([{ url: `${at.papi}/entities/changes?limit=${limit}&offset=0` }]);
   try { const list = JSON.parse(r.text); return r.status === 200 && Array.isArray(list) ? list : null; } catch { return null; }
 }
-const LAYOUT = 2;   // raise this whenever what remember() keeps changes shape
+const LAYOUT = 3;   // raise this whenever what remember() keeps changes shape
 async function current(fresh) {
   const pending = changes(1);   // asked before reading, so a change made during the read is noticed next time
   if (!known) try { known = JSON.parse(sessionStorage.getItem('project')); } catch { /* read it */ }
@@ -545,6 +547,8 @@ window.connector = {
     return [].concat(JSON.parse(r.text))[0].key;
   },
   fileInfo: async keys => { const rows = keys.length ? await send(keys.map(k => ({ url: `${at.api}/files/${encodeURIComponent(k)}` }))) : []; return new Map(keys.map((k, i) => [k, one(rows[i])]).filter(([, f]) => f)); },
+  /* A picture from Innoslate as a data: address, or null when there is none. Innoslate only serves it to its own pages. */
+  async picture(key, dark) { return (await tell({ picture: `${at.api}/files/${encodeURIComponent(key)}/serve${dark ? '?theme=dark' : ''}` })) ?? null; },
   async download(key, name) { if (!(await tell({ download: { url: `${at.api}/files/${encodeURIComponent(key)}/download`, name } }))) throw problem('The extension updated. Reload it in chrome://extensions, reload Innoslate, and download again.'); },
   async check(form) {
     const seen = new Map(), src = form.rows, out = new Array(src.length);

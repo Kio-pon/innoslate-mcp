@@ -2,7 +2,7 @@
 (() => {
 const { el, plainBtn, count, fmtNum } = window.OverviewUI;
 const { CHAIN, KINDS, rank } = window.Chain;
-const { title, short, textOf, mark, pageHead, refs, csv, download, relId, andList } = window.Kit;
+const { title, short, nameOf, textOf, mark, pageHead, row, rich, refs, csv, download, relId, andList } = window.Kit;
 
 const known = new Map();   // file key -> what Innoslate says about it, for as long as the page is open
 const sizeOf = n => n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : n >= 1e3 ? `${Math.round(n / 1e3)} KB` : `${n} bytes`;
@@ -15,12 +15,13 @@ function documents(host, app) {
   host.append(pageHead('Documents and files', 'Your project documents, uploaded files, and copies to export.'));
 
   const main = d => [...(inside.get(d) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0], place = d => { const i = rank(main(d)); return i < 0 ? CHAIN.length : i; };
+  const numbers = g.lists.documents.map(d => d.number).filter(Boolean), twice = new Set(numbers.filter((n, i) => numbers.indexOf(n) !== i));
   const docs = el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: 'Documents' })), g.lists.documents.length
     ? el('div', { className: 'rows' }, ...[...g.lists.documents].sort((a, b) => place(a) - place(b)).map(d => {
       const m = [...(inside.get(d) ?? [])].sort((a, b) => b[1] - a[1]), kind = m[0]?.[0];
-      return el('article', { className: 'row' }, el('div', { className: 'row-top' }, el('div', { className: 'row-id' }, el('button', { type: 'button', className: 'open', textContent: title(d), onclick: () => app.edit(d), attrs: { 'aria-label': `Open ${title(d)}` } }), mark(d)),
-        el('div', { className: 'row-actions' }, kind && window.Views[kind] ? plainBtn('Show items', () => { app.state[kind] = { filter: 'all', query: '', doc: String(d.id) }; app.go(kind); }, `Show items in ${title(d)}`) : null, window.Draft.isNew(d.id) ? null : plainBtn('Open in Innoslate', () => app.openIn(d), `Open ${title(d)} in Innoslate`))),
-      el('p', { className: 'small quiet', textContent: m.length ? andList(m.map(([k, n]) => count(n, KINDS[k].one, KINDS[k].many))) : 'Empty' }));
+      return row({ id: d.id, name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(d), onclick: () => app.edit(d), attrs: { 'aria-label': `Open ${title(d)}` } }), mark(d)],
+        main: [el('p', { className: 'small quiet', textContent: m.length ? andList(m.map(([k, n]) => count(n, KINDS[k].one, KINDS[k].many))) : 'Empty' }), twice.has(d.number) ? el('p', { className: 'small warn', textContent: `Another document is numbered ${d.number} too` }) : null],
+        acts: [kind && window.Views[kind] ? plainBtn('Show items', () => { app.state[kind] = { filter: 'all', query: '', doc: String(d.id) }; app.go(kind); }, `Show items in ${title(d)}`) : null, window.Draft.isNew(d.id) ? null : plainBtn('Open in Innoslate', () => app.openIn(d), `Open ${title(d)} in Innoslate`)] });
     }))
     : el('p', { className: 'quiet', textContent: 'No documents yet. Adding your first item in a stage creates one.' }),
     g.lists.documents.length ? el('p', { className: 'small quiet', textContent: 'Innoslate can export Word, Excel, and ReqIF reports and keep baselines. Open a document there and look under Reports and More.' }) : null);
@@ -31,11 +32,9 @@ function documents(host, app) {
   const list = el('div', { className: 'rows' }), all = g.lists.files; files.append(list);
   const draw = () => list.replaceChildren(...all.map(e => {
     const key = e.attrs[fileProp], f = key && known.get(key), name = f?.name && f.name !== e.name ? f.name : '';
-    return el('article', { className: 'row' }, el('div', { className: 'row-top' }, el('div', { className: 'row-id' }, el('button', { type: 'button', className: 'open', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), mark(e)),
-      el('div', { className: 'row-actions' }, key ? plainBtn('Download', () => connector.download(key, f?.name ?? e.name).catch(x => say.replaceChildren(el('p', { className: 'bad', textContent: connector.saying(x) }))), `Download ${f?.name ?? title(e)}`) : el('span', { className: 'small quiet', textContent: 'No file attached' }), plainBtn(key ? 'Replace file' : 'Attach file', () => { const one = el('input', { type: 'file' }); one.onchange = () => one.files[0] && send([one.files[0]], e); one.click(); }, `${key ? 'Replace' : 'Attach'} file for ${title(e)}`))),
-      name || f?.size ? el('p', { className: 'small quiet', textContent: [name, f?.size ? sizeOf(f.size) : ''].filter(Boolean).join(', ') }) : null,
-      textOf(e) ? el('p', { className: 'row-text', dir: 'auto', textContent: textOf(e) }) : null,
-      refs(app, 'Evidence for', e.rels.filter(r => r.relationId === relId(S, 'referenced by')).map(r => g.byId.get(r.targetId)).filter(Boolean)));
+    return row({ id: e.id, name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), mark(e)], text: textOf(e) === nameOf(e) ? '' : textOf(e),
+      main: [name || f?.size ? el('p', { className: 'small quiet', textContent: [name, f?.size ? sizeOf(f.size) : ''].filter(Boolean).join(', ') }) : null, refs(app, 'Evidence for', e.rels.filter(r => r.relationId === relId(S, 'referenced by')).map(r => g.byId.get(r.targetId)).filter(Boolean))],
+      acts: [key ? plainBtn('Download', () => connector.download(key, f?.name ?? nameOf(e)).catch(x => say.replaceChildren(el('p', { className: 'bad', textContent: connector.saying(x) }))), `Download ${f?.name ?? title(e)}`) : el('span', { className: 'small quiet', textContent: 'No file attached' }), plainBtn(key ? 'Replace file' : 'Attach file', () => { const one = el('input', { type: 'file' }); one.onchange = () => one.files[0] && send([one.files[0]], e); one.click(); }, `${key ? 'Replace' : 'Attach'} file for ${title(e)}`)] });
   }), ...(all.length ? [] : [el('p', { className: 'quiet', textContent: 'No files yet.' })]));
   draw();
   const missing = all.map(e => e.attrs[fileProp]).filter(k => k && !known.has(k));
@@ -61,13 +60,13 @@ function documents(host, app) {
   files.ondrop = ev => { ev.preventDefault(); files.classList.remove('over'); if (ev.dataTransfer.files.length) send(ev.dataTransfer.files); };
 
   const line = (name, what, button, fn) => el('div', { className: 'next-row' }, el('div', { className: 'next-copy' }, el('h3', { textContent: name }), el('p', { className: 'small quiet next-note', textContent: what })), el('button', { type: 'button', textContent: button, onclick: fn }));
-  const copies = el('section', { className: 'panel' }, el('h2', { textContent: 'Exports' }),
+  const copies = el('section', { className: 'panel exports' }, el('h2', { textContent: 'Exports' }),
     window.Draft.size() ? el('p', { className: 'small warn', textContent: 'Exports include your draft changes too.' }) : null,
     line('Project report', 'Every stage, traceability table, test result, risk, and trade study ready to print. Pick "Save as PDF" in the print window.', 'Print or save PDF', () => print(app)),
     line('Traceability table', 'Each user need across its requirements, functions, parts, checks, tests, and validation. Opens in Excel.', 'Download CSV', () => download('Traceability table.csv', csv(traceTable(g)))),
     line('All items', 'Number, name, text, document, status, and links for every item in the project. Opens in Excel.', 'Download CSV', () => download('All items.csv', csv(itemTable(app.ctx)))),
     line('JSON backup', 'Full project data from Innoslate as a backup. Uploaded files are not included.', 'Download JSON', () => download('Project copy.json', JSON.stringify({ project: app.ctx.project, made: new Date().toISOString(), items: app.ctx.items.map(({ draft, ...e }) => e) }, null, 1), 'application/json')));
-  host.append(docs, files, copies);
+  host.append(el('div', { className: 'halves' }, docs, files), copies);
 }
 
 const HEADS = [...CHAIN.slice(0, 7).map(k => KINDS[k].title), 'Test result', 'Validation'];
@@ -88,16 +87,10 @@ function print(app) {
   if (rows.length) part('Traceability', table(HEADS, rows.map(r => [...CHAIN.slice(0, 7).map(k => names(r[k])), r.tests.map(g.status).join(', '), names(r.validation)])));
   if (g.lists.risks.length) part('Risks', table(['Number', 'Risk', 'Probability (%)', 'Impact (%)', 'Status'], g.lists.risks.map(e => [e.number, `${e.name}. ${textOf(e)}`, g.attr(e, 'Probability'), g.attr(e, 'Consequence'), g.attr(e, 'Status')])));
   if (g.lists.issues.length) part('Open questions', table(['Number', 'Question', 'Status'], g.lists.issues.map(e => [e.number, `${e.name}. ${textOf(e)}`, g.attr(e, 'Status')])));
-  for (const e of g.lists.studies) { const body = el('div'); body.innerHTML = clean(e.html); part(`Trade study: ${title(e)}`, body); }
+  for (const e of g.lists.studies) part(`Trade study: ${title(e)}`, rich(e.html));
   if (g.lists.measures.length) part('Technical measures', table(['Measure', 'Limit', 'Goal', 'Current', 'Units'], g.lists.measures.map(e => [title(e), ...['Threshold Value', 'Objective Value', 'Projected Value', 'Units'].map(p => g.attr(e, p))])));
   document.getElementById('print')?.remove(); document.body.append(out);
   window.print();
-}
-/* Tables and text from a study, and nothing that could run or load. */
-function clean(html) {
-  const d = new DOMParser().parseFromString(html ?? '', 'text/html'), ok = new Set(['TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'P', 'UL', 'OL', 'LI', 'B', 'STRONG', 'I', 'EM', 'BR', 'H1', 'H2', 'H3', 'H4', 'CAPTION', 'SUP', 'SUB']);
-  for (const n of [...d.body.querySelectorAll('*')]) { if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|SVG|TEMPLATE)$/i.test(n.tagName)) { n.remove(); continue; } if (!ok.has(n.tagName)) { n.replaceWith(...n.childNodes); continue; } for (const a of [...n.attributes]) if (!/^(colspan|rowspan)$/.test(a.name)) n.removeAttribute(a.name); }
-  return d.body.innerHTML;
 }
 window.Views = Object.assign(window.Views ?? {}, { documents });
 })();

@@ -1,9 +1,11 @@
 /* Layout, typography, and reduced-motion-safe motion for Project overview.
+   Pages fill the window whatever its width or zoom. What a panel looks like depends on the panel's own width, not on the window's. Only running text keeps a line length.
    All palette tokens come from shared.css (its own light and dark scheme, not Innoslate's).
    No pills, chips, badges, or tinted status labels. */
 
 html { scroll-padding-block-start: 76px; }
-body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+html { font-size: clamp(16px, 13.6px + .16vw, 19px); }   /* a little larger where the window is very wide, 16 px up to 1500 */
+body { font-size: 1rem; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 button { -webkit-tap-highlight-color: transparent; }
 h1, h2 { text-wrap: balance; }
 h3 { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; }
@@ -18,7 +20,8 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; }
 .stage-bar > span { display: block; width: 100%; height: 100%; background: var(--thread); transform-origin: left center; }
 [dir="rtl"] .stage-bar > span { transform-origin: right center; }
 
-.panel { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 20px 22px; display: grid; gap: 16px; min-width: 0; overflow-wrap: anywhere; }
+.panel { container: panel / inline-size; background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 20px 22px; display: grid; gap: 16px; align-content: start; min-width: 0; overflow-wrap: anywhere; }
+.panel:focus-within { position: relative; z-index: 1; }   /* a list that opens inside it lies over the panel below */
 .sechead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
 
 .next-list { list-style: none; margin: 0; padding: 0; display: grid; }
@@ -31,13 +34,23 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; }
 .subgroup:first-child { padding-top: 0; border-top: 0; }
 .subhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
 
-.rows { display: grid; }
-.row { padding: 12px 0; border-top: 1px solid var(--rule); display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 28px; }
+.rows > :not(.row) { grid-column: 1 / -1; }
+.row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; row-gap: 4px; align-items: start; padding: 12px 0; border-top: 1px solid var(--rule); min-width: 0; overflow-wrap: anywhere; }
 .row:first-child { border-top: 0; padding-top: 4px; }
-.row-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.row-main, .row-side { display: grid; gap: 4px; align-content: start; justify-items: start; min-width: 0; }
+.row-side { grid-area: 2 / 1 / auto / -1; }
 .row-id { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
-.row-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; max-width: 100%; }
-.row-text { max-width: 72ch; line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
+.row-actions { grid-area: 1 / 2; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: end; gap: 4px 12px; min-width: 0; max-width: 100%; }
+.row-text { max-width: 78ch; line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
+@container panel (min-width: 1080px) {
+  .rows:has(> .row > .row-side) { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) auto; }
+  .rows:has(> .row > .row-side) .row-side { grid-area: 1 / 2; } .rows:has(> .row > .row-side) .row-actions { grid-area: 1 / 3; }
+}
+@container panel (max-width: 640px) {
+  .rows { grid-template-columns: minmax(0, 1fr); }
+  .row-actions, .row-side { grid-area: auto; justify-content: start; }
+}
 
 .issues { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; font-size: .9375rem; line-height: 1.45; }
 
@@ -55,6 +68,13 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; }
 @media (prefers-reduced-motion: no-preference) { .stage-bar > span { transition: transform .28s var(--out); } }
 @media (max-width: 900px) { .panel { padding: 16px; } }
 
+/* Next steps stand side by side where there is room for three. */
+@container panel (min-width: 1000px) {
+  .next-list { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 36px; }
+  .next-list li { border-top: 0; padding: 0; flex-direction: column; justify-content: space-between; align-items: start; }
+  .next-list li > .next-copy { flex: 0 1 auto; }
+}
+
 /* ---------- the path on the overview: the thread runs as far as the work does ---------- */
 .stepper { list-style: none; margin: 0; padding: 4px 0 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
 .stepper li { position: relative; display: grid; grid-template-rows: 2.5em auto auto; align-content: start; justify-items: start; gap: 2px; padding: 30px 12px 0 0; min-width: 0; }
@@ -64,9 +84,9 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; }
 .stepper li.done::after { border-color: var(--thread); background: var(--thread); }
 .stepper li.part::after { border-color: var(--thread); background: linear-gradient(90deg, var(--thread) 50%, var(--sheet) 50%); }
 .stepper li.failed::after { border-color: var(--bad); background: var(--bad); }
-.stepper .open { font-size: .9375rem; line-height: 1.25; min-height: 0; align-self: start; }
+.stepper .open { font-size: .9375rem; line-height: 1.25; min-height: 24px; align-self: start; }
 .step-n { font-size: 1.375rem; line-height: 1.2; font-weight: 600; }
-@media (max-width: 1080px) {
+@container panel (max-width: 760px) {
   .stepper { grid-template-columns: minmax(0, 1fr); }
   .stepper li { grid-template: auto / minmax(0, 1fr) 3.5em 8.5em; align-items: baseline; justify-items: stretch; padding: 9px 0 9px 32px; }
   .stepper .step-n { font-size: 1rem; text-align: end; padding-inline-end: 16px; }

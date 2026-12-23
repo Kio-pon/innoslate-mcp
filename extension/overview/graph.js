@@ -5,17 +5,26 @@ const numCmp = new Intl.Collator('en', { numeric: true }).compare;
 const byNumber = (a, b) => (!a.number - !b.number) || numCmp(a.number, b.number) || numCmp(a.name, b.name);   // items without a number come last
 const PASSED = 'Passed', FAILED = 'Failed';
 
-function build(items, schema) {
+/* What a number, or the name of a document, says about the items. Students and imported files number things in many ways. */
+const NUMBERED = [['needs', 'UN'], ['requirements', 'SR'], ['checks', 'VR'], ['scenarios', 'SC', 'UC'], ['notes', 'EX', 'SD'], ['system', 'SYS', 'SSR', 'SUB', 'FR', 'TR']];
+const NAMED = [['checks', /verification/i], ['needs', /user needs?\b/i], ['requirements', /stakeholders?.? req/i], ['scenarios', /scenario|use case/i], ['notes', /extract|notes|minutes|interview/i], ['system', /requirement/i]];
+
+/* only: the ids to list when the student looks at one part of the project. Links are still followed through all of it. */
+function build(items, schema, only = null) {
   const byId = new Map(items.map(e => [e.id, e])), S = schema;
   const id = name => { try { return S.relation(name).id; } catch { return null; } };
-  const REL = { parent: id('decomposes'), child: id('decomposed by'), source: id('sourced by'), inside: id('source of'), references: id('references'), traced: id('traced from') };
+  const REL = { parent: id('decomposes'), child: id('decomposed by'), source: id('sourced by'), inside: id('source of'), references: id('references'), met: id('satisfied by'), traced: id('traced from'), led: id('traced to') };
   const is = (e, cls) => S.family(e.classId).some(c => S.className(c) === cls);
   const to = (e, rel) => e.rels.filter(r => r.relationId === rel).map(r => byId.get(r.targetId)).filter(Boolean);
   const labels = e => e.labelIds.map(l => S.labelNames.get(l)).filter(Boolean);
   const isSuite = e => labels(e).includes('Test Suite');
+  const starts = (e, ...prefixes) => prefixes.some(p => new RegExp(`^${p}(?![a-z])`, 'i').test(e?.number ?? ''));
 
   const parents = e => to(e, REL.parent).filter(p => p.id !== e.id && is(e, 'Statement') === is(p, 'Statement'));
   const children = e => to(e, REL.child).filter(c => c.id !== e.id).sort(byNumber);
+  /* A subsystem requirement is traced from a system requirement: the same stage, one level down. */
+  const same = (e, rel) => to(e, rel).filter(x => x.id !== e.id && kindOf.get(x.id) === kindOf.get(e.id));
+  const up = e => [...same(e, REL.parent), ...same(e, REL.traced)], down = e => [...same(e, REL.child), ...same(e, REL.led)];
   /* The document an item is in, its own or the one its parent is in. */
   const docs = new Map();
   function docOf(e, seen = new Set()) {
@@ -28,42 +37,46 @@ function build(items, schema) {
     return d;
   }
 
-  const starts = (e, ...prefixes) => prefixes.some(p => new RegExp(`^${p}(?![a-z])`, 'i').test(e?.number ?? ''));
+  const said = x => NUMBERED.find(([, ...p]) => starts(x, ...p))?.[0];
+  const holds = d => d ? said(d) ?? NAMED.find(([, re]) => re.test(d.name))?.[0] : undefined;
+  const kindOf = new Map();
   function sort(e) {
-    const doc = docOf(e);
+    if (kindOf.has(e.id)) return kindOf.get(e.id);
+    kindOf.set(e.id, 'other');   // so that two items inside each other cannot go round forever
+    const k = place(e); kindOf.set(e.id, k); return k;
+  }
+  function place(e) {
+    const doc = docOf(e), own = labels(e);
     if (is(e, 'Test Case')) return starts(e, 'VAL') || /validation/i.test(doc?.name ?? '') || to(e, REL.traced).some(n => is(n, 'Statement') && !is(n, 'Requirement')) ? 'validation' : 'tests';
     if (is(e, 'Task')) return 'other';
-    if (is(e, 'Action')) return 'functions';
+    if (is(e, 'Action')) return own.includes('Use Case') || said(e) === 'scenarios' || holds(doc) === 'scenarios' || (!starts(e, 'F', 'ACT') && parents(e).some(p => sort(p) === 'scenarios')) ? 'scenarios' : 'functions';
     if (is(e, 'Port')) return 'other';
     if (is(e, 'Asset')) return 'parts';
     if (is(e, 'Connection') || is(e, 'Conduit')) return 'connections';
     if (is(e, 'Input/Output')) return 'flows';
     if (is(e, 'Requirement')) {
-      for (const x of [e, doc]) {
-        if (starts(x, 'UN')) return 'needs';
-        if (starts(x, 'SR')) return 'requirements';
-        if (starts(x, 'VR')) return 'checks';
-        if (starts(x, 'EX')) return 'notes';
-        if (starts(x, 'SYS', 'SSR', 'SUB', 'FR')) return 'system';
-      }
-      return labels(e).includes('Verification Requirement') ? 'checks' : 'system';
+      const k = said(e) ?? holds(doc);
+      if (k) return k;
+      if (own.includes('Verification Requirement')) return 'checks';
+      // text that came in with an imported file: a requirement only when it reads like one or is linked like one
+      return doc && !/\bshall\b/i.test(e.html) && !e.rels.some(r => r.relationId === REL.traced || r.relationId === REL.met) ? 'notes' : 'system';
     }
-    if (is(e, 'Statement')) return starts(e, 'UN') || starts(doc, 'UN') || labels(e).includes('User Need') ? 'needs' : 'notes';
+    if (is(e, 'Statement')) { const k = said(e) ?? holds(doc); return own.includes('User Need') || k === 'needs' ? 'needs' : k === 'scenarios' ? k : 'notes'; }
     if (is(e, 'Decision')) return 'decisions';
     if (is(e, 'Risk')) return 'risks';
     if (is(e, 'Issue')) return 'issues';
     if (is(e, 'Characteristic')) return 'measures';
     if (is(e, 'Artifact')) {
-      const own = labels(e);
       if (own.includes('Trade Study')) return 'studies';
       if (isSuite(e) || own.some(l => / Document$/.test(l)) || e.rels.some(r => r.relationId === REL.inside)) return 'documents';
-      return starts(e, 'TS') ? 'studies' : 'files';
+      return starts(e, 'TS') || /trade ?study/i.test(e.name) ? 'studies' : 'files';
     }
     return 'other';
   }
 
-  const kindOf = new Map(items.map(e => [e.id, sort(e)])), lists = Object.fromEntries(Object.keys(KINDS).map(k => [k, []]));
-  for (const e of items) lists[kindOf.get(e.id)].push(e);
+  for (const e of items) sort(e);
+  const lists = Object.fromEntries(Object.keys(KINDS).map(k => [k, []]));
+  for (const e of items) if (!only || only.has(e.id)) lists[kindOf.get(e.id)].push(e);
   for (const k in lists) lists[k].sort(byNumber);
 
   /* A link between two stages, whatever its name. The item in the later stage is the one that follows. */
@@ -85,12 +98,31 @@ function build(items, schema) {
     if (line.has(e.id)) return line.get(e.id);
     const k = kindOf.get(e.id), out = new Set([e]);
     const walk = (x, next) => { for (const y of next(x)) if (kindOf.get(y.id) === k && !out.has(y)) { out.add(y); walk(y, next); } };
-    walk(e, parents); walk(e, children);
+    walk(e, up); walk(e, down);
     line.set(e.id, [...out]);
     return line.get(e.id);
   }
   const reaches = (e, kinds) => family(e).some(x => (after.get(x.id) ?? []).some(y => kinds.includes(kindOf.get(y.id))));
   const leaves = list => list.filter(e => !children(e).some(c => kindOf.get(c.id) === kindOf.get(e.id)));
+
+  /* Nothing before it: neither the item nor anything it is a part of comes from an earlier stage. */
+  const alone = (e, seen = new Set()) => !seen.has(e.id) && !!seen.add(e.id) && !(before.get(e.id) ?? []).length && up(e).every(p => alone(p, seen));
+  /* A user need stands on something somebody said or that was seen: a note or a file it is linked to. */
+  const grounded = e => family(e).some(x => x.rels.some(r => ['notes', 'files'].includes(kindOf.get(r.targetId))));
+  /* Everything that belongs to one user needs document: its needs, all that follows from them, and what stands beside those. */
+  function around(doc) {
+    const out = new Set(), queue = [], add = e => { if (e && !out.has(e.id)) { out.add(e.id); queue.push(e); } };
+    const held = new Map(); for (const e of items) { const d = docOf(e); if (d && d !== e) push(held, d.id, e); }
+    add(doc);
+    for (const e of queue) {
+      const k = kindOf.get(e.id);
+      if (k === 'documents') { (held.get(e.id) ?? []).forEach(add); to(e, id('related to')).forEach(add); continue; }
+      add(docOf(e));
+      if (rank(k) >= 0) { (after.get(e.id) ?? []).forEach(add); up(e).forEach(add); down(e).forEach(add); }
+      for (const r of e.rels) { const t = byId.get(r.targetId); if (t && rank(kindOf.get(t.id)) < 0 && kindOf.get(t.id) !== 'documents' && (rank(k) >= 0 || kindOf.get(t.id) !== 'notes')) add(t); }
+    }
+    return out;
+  }
 
   const attr = (e, name) => { const p = S.property(name, e.classId); return p == null ? undefined : e.attrs[p]; };
   const status = e => attr(e, 'Status') || 'Not Run';
@@ -168,7 +200,7 @@ function build(items, schema) {
     return rows;
   }
 
-  return { traceRows, items, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
+  return { traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
 }
 
 window.Graph = { build, byNumber, numCmp, PASSED, FAILED };
