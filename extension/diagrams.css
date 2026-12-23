@@ -1,1 +1,48 @@
-/* Diagrams */
+/* Diagrams page. Colours come from shared.css. */
+#view[data-view=diagrams], #view[data-view=diagrams] > header { max-width: none; }
+.dg-text { max-width: 75ch; }
+
+/* ---------- the list ---------- */
+.dg-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 24px 20px; }
+.dg-cards > .more-row, .dg-could > .more-row { grid-column: 1 / -1; }
+.dg-card { position: relative; display: grid; grid-template-rows: auto auto 1fr; gap: 4px; align-content: start; min-width: 0; }
+.dg-card .open::after { content: ''; position: absolute; inset: 0; border-radius: 6px; }
+.dg-card .open:focus-visible { outline: none; } .dg-card .open:focus-visible::after { outline: 3px solid var(--thread); outline-offset: 2px; }
+.dg-card .open:active { transform: none; }
+.dg-shot { aspect-ratio: 16 / 10; padding: 10px; margin-bottom: 4px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--rule); border-radius: 6px; background: var(--well); }
+.dg-shot > * { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
+.dg-shot > p { height: auto; text-align: center; }
+@media (hover: hover) { .dg-card:hover .dg-shot { border-color: var(--thread); } }
+.dg-could { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); column-gap: 28px; align-items: start; }
+.dg-could .row, .dg-could .row:first-child { align-self: stretch; align-content: start; border-top: 1px solid var(--rule); padding: 10px 0; }
+.dg-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 24px 40px; }
+.dg-way { display: grid; grid-template-rows: auto 1fr auto; gap: 8px; justify-items: start; } .dg-way p { max-width: 62ch; }
+.dg-ask > * + * { margin-top: 14px; } .dg-ask > .bad:empty { display: none; }
+
+/* ---------- one diagram ---------- */
+.dg-open { display: grid; gap: 24px; align-items: start; }
+.dg-main { display: grid; gap: 10px; min-width: 0; }
+.dg-bar, .dg-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.dg-bar { justify-content: space-between; column-gap: 24px; }
+.dg-bar .filter-tabs button { text-align: start; }
+.dg-tools button { min-height: 36px; padding: 5px 12px; }
+.dg-zoom { display: flex; align-items: center; gap: 4px; margin-inline-end: 6px; } .dg-zoom output { min-width: 3.4em; text-align: center; } .dg-zoom button { min-width: 38px; }
+.dg-stage { height: max(340px, calc(100dvh - 270px)); overflow: auto; scrollbar-gutter: stable; border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); cursor: grab; scrollbar-width: thin; }
+.dg-stage.dragging { cursor: grabbing; user-select: none; }
+.dg-hold { display: grid; place-content: safe center; width: max-content; min-width: 100%; min-height: 100%; padding: 15px; }
+.dg-hold > svg, .dg-hold > img { display: block; max-width: none; } .dg-hold > p { max-width: min(60ch, 70vw); }
+.dg-stage svg text { user-select: none; }
+.dg-hit { cursor: pointer; }
+.dragging .dg-hit { cursor: grabbing; }
+@media (hover: hover) { .dg-stage .dg-hit:hover > rect:only-of-type { stroke: var(--thread); } }
+.dg-hit.on > rect { stroke: var(--thread); stroke-width: 3; } path.on { stroke-width: 3; }
+.dg-side { display: grid; gap: 24px; min-width: 0; overflow-wrap: anywhere; }
+.dg-side section { display: grid; gap: 6px; }
+.dg-side :is(ul, ol) { margin: 0; padding: 0; list-style: none; }
+.dg-side li { display: grid; justify-items: start; gap: 2px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.dg-side li .plain { padding: 2px 0; min-height: 28px; } .dg-side .ref { min-height: 28px; }
+.dg-adds { display: flex; flex-wrap: wrap; gap: 10px; } .dg-adds > :is(div, p) { flex: 1 0 100%; display: grid; justify-items: start; gap: 6px; }
+@container page (min-width: 900px) {
+  .dg-open { grid-template-columns: minmax(0, 1fr) clamp(300px, 26%, 520px); gap: 28px; }
+  .dg-main { position: sticky; top: 74px; }
+}

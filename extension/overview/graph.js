@@ -21,7 +21,9 @@ function build(items, schema, only = null) {
   const starts = (e, ...prefixes) => prefixes.some(p => new RegExp(`^${p}(?![a-z])`, 'i').test(e?.number ?? ''));
 
   const parents = e => to(e, REL.parent).filter(p => p.id !== e.id && is(e, 'Statement') === is(p, 'Statement'));
-  const children = e => to(e, REL.child).filter(c => c.id !== e.id).sort(byNumber);
+  /* Steps follow the diagram in Innoslate. Everything else follows its number. */
+  const places = new Map(), placeOf = (e, c) => { if (!places.has(e.id)) places.set(e.id, new Map(e.steps.map((id, i) => [id, i]))); return places.get(e.id).get(c.gid) ?? 1e9; };
+  const children = e => to(e, REL.child).filter(c => c.id !== e.id).sort((a, b) => (e.steps?.length ? placeOf(e, a) - placeOf(e, b) : 0) || byNumber(a, b));
   /* A subsystem requirement is traced from a system requirement: the same stage, one level down. */
   const same = (e, rel) => to(e, rel).filter(x => x.id !== e.id && kindOf.get(x.id) === kindOf.get(e.id));
   const up = e => [...same(e, REL.parent), ...same(e, REL.traced)], down = e => [...same(e, REL.child), ...same(e, REL.led)];

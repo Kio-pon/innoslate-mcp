@@ -13,7 +13,7 @@ const announce = msg => { $('ov-status').textContent = msg; };
 /* What every page gets. ctx: { base: items as saved, items: with the unsaved changes, g: graph, S: schema, comments, project } */
 const app = {
   ctx: null, state: {}, kit: window.Kit, announce,
-  go(to, p = {}) { view = to; params = p; const q = new URLSearchParams(location.search); for (const k of ['view', 'item', 'filter']) q.delete(k); if (to !== 'overview') q.set('view', to); for (const [k, v] of Object.entries(p)) if (v != null) q.set(k, v); history.pushState({ view, params }, '', `?${q}${location.hash}`); show(true); },
+  go(to, p = {}) { view = to; params = p; const q = new URLSearchParams(location.search); for (const k of ['view', 'item', 'filter', 'type']) q.delete(k); if (to !== 'overview') q.set('view', to); for (const [k, v] of Object.entries(p)) if (v != null) q.set(k, v); history.pushState({ view, params }, '', `?${q}${location.hash}`); show(true); },
   refresh() { rebuild(); show(false); },
   async reload(fresh) { app.model = await connector.model({ fresh }); app.refresh(); },
   edit(item, more) { window.Kit.form(app, { kind: app.ctx.g.kind(item), item, ...more }); },

@@ -172,7 +172,13 @@ function nextIndex(number, numbers) {
   return max + 1;
 }
 /* What is kept of an item. Everything else is fetched again right before a save. */
-const slim = e => ({ id: e.id, classId: e.classId, number: e.number ?? '', name: e.name ?? '', html: e.description ?? '', labelIds: e.labelIds ?? [], attrs: e.attrs ?? {},
+/* The order of the steps inside an action, as its diagram in Innoslate has them. A choice comes before what follows from it. */
+function stepsOf(first) {
+  const out = [], walk = n => { for (; n; n = n.successor) { if (n.entityGlobalId) out.push(n.entityGlobalId); Object.values(n.branches ?? {}).forEach(walk); } };
+  walk(first);
+  return out;
+}
+const slim = e => ({ id: e.id, ...(e.controlStep && { gid: e.globalId, steps: stepsOf(e.controlStep) }), classId: e.classId, number: e.number ?? '', name: e.name ?? '', html: e.description ?? '', labelIds: e.labelIds ?? [], attrs: e.attrs ?? {},
   rels: (e.rels ?? []).map(r => ({ relationId: r.relationId, targetId: r.targetId })), created: e.created, modified: e.modified, modifiedBy: e.modifiedBy, version: e.version,
   /* The diagrams Innoslate has drawn of this item, by type: the key of the picture it keeps of each. */
   diagrams: Object.fromEntries(Object.entries(e.diagrams ?? {}).map(([type, d]) => [type, { image: d?.imageId ?? null, modified: d?.modified ?? null }])) });
@@ -252,7 +258,7 @@ async function changes(limit) {   // newest first
   const [r] = await send([{ url: `${at.papi}/entities/changes?limit=${limit}&offset=0` }]);
   try { const list = JSON.parse(r.text); return r.status === 200 && Array.isArray(list) ? list : null; } catch { return null; }
 }
-const LAYOUT = 3;   // raise this whenever what remember() keeps changes shape
+const LAYOUT = 4;   // raise this whenever what remember() keeps changes shape
 async function current(fresh) {
   const pending = changes(1);   // asked before reading, so a change made during the read is noticed next time
   if (!known) try { known = JSON.parse(sessionStorage.getItem('project')); } catch { /* read it */ }

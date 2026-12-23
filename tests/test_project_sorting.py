@@ -37,6 +37,20 @@ async def test_items_are_sorted_by_what_they_are(pages):  # noqa: F811
     await expect(f.locator(f"[data-id='{page.ids['said']}']")).to_contain_text("We walked along line 2")
 
 
+async def test_steps_follow_the_diagram_in_innoslate(pages):  # noqa: F811
+    def fill(store):
+        i, a = imported(store), store.add
+        i["ask"], i["yes"] = a("Action", "", "Ask the supervisor", links=[("decomposes", i["story"])]), a("Action", "", "Call for help", links=[("decomposes", i["story"])])
+        node = lambda k, then=None, **branch: {"entityGlobalId": store.E[i[k]]["globalId"], "successor": then, "branches": branch or None}  # noqa: E731
+        store.E[i["story"]]["controlStep"] = {"entityGlobalId": None, "successor": node("ask", node("step"), yes=node("yes"), no=None), "branches": None}
+        for k in ("ask", "yes", "step"):
+            store.E[i[k]]["controlStep"] = {"entityGlobalId": None, "successor": None}
+        return i
+    page, f, js = await pages(fill, "scenarios")
+    names = await js.evaluate("id => connector.model().then(m => { const g = Graph.build(m.items, m.schema); return g.children(g.byId.get(id)).map(e => e.name); })", page.ids["story"])
+    assert names == ["Ask the supervisor", "Call for help", "Confirm the alert"]
+
+
 async def test_look_at_one_part_of_the_project(pages):  # noqa: F811
     page, f, js = await pages(imported, "needs")
     rows, count = f.locator("#view [data-id]"), lambda n: f.locator(f"[data-page={n}] .n")  # noqa: E731
