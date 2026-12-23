@@ -537,7 +537,7 @@ window.connector = {
     return [].concat(JSON.parse(r.text))[0].key;
   },
   fileInfo: async keys => { const rows = keys.length ? await send(keys.map(k => ({ url: `${at.api}/files/${encodeURIComponent(k)}` }))) : []; return new Map(keys.map((k, i) => [k, one(rows[i])]).filter(([, f]) => f)); },
-  fileUrl: key => `${at.api}/files/${encodeURIComponent(key)}/download`,
+  async download(key, name) { if (!(await tell({ download: { url: `${at.api}/files/${encodeURIComponent(key)}/download`, name } }))) throw problem('The extension was updated. Reload it in chrome://extensions, reload Innoslate, then download again.'); },
   async check(form) {
     const seen = new Map(), src = form.rows, out = new Array(src.length);
     for (let i = 0; i < src.length; i++) {

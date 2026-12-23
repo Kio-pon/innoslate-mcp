@@ -4,6 +4,9 @@ const { el, plainBtn, count } = window.OverviewUI;
 const { KINDS, LINKS } = window.Chain;
 const { byNumber } = window.Graph;
 
+/* An item in a list of links: its text, or its name when the text is long, such as the table in a trade study. */
+const inShort = e => { const t = textOf(e); return e.name && t.length > 200 ? e.name : t || e.name; };
+
 const texts = new WeakMap();
 const textOf = e => { let t = texts.get(e); if (t === undefined) texts.set(e, t = connector.plain(e.html)); return t; };
 const title = e => [e.number, e.name].filter(Boolean).join(' ') || 'Untitled item';
@@ -86,7 +89,7 @@ function linkGroups(kind) {
   return out;
 }
 function form(app, { kind, item = null, links = [], preset = {}, focus }) {
-  const { g, S } = app.ctx, K = KINDS[kind], classId = item?.classId ?? S.classId(K.cls), isNew = !item;
+  const { g, S } = app.ctx, classId = item?.classId ?? preset.classId ?? S.classId(KINDS[kind].cls), isNew = !item, K = preset.classId ? { ...KINDS[kind], one: S.className(classId).toLowerCase(), nameExample: 'Something short' } : KINDS[kind];
   const d = dialog('sheet', isNew ? `New ${K.one}` : title(item)), body = el('div', { className: 'sheet-body' }), was = item ?? { number: '', name: '', html: '', labelIds: [], attrs: {}, ...preset };
   const err = el('p', { className: 'bad', attrs: { role: 'alert' } });
   let dirty = false; const touched = () => { dirty = true; err.textContent = ''; };
@@ -107,14 +110,15 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
   const groups = linkGroups(kind).map(x => ({ ...x, id: relId(S, x.rel) })).filter(x => x.id);
   const filed = new Set(['sourced by', 'references'].map(n => relId(S, n)));
   function drawLinks() {
-    const row = (e, words, off) => el('li', {}, el('span', { dir: 'auto' }, el('b', { textContent: short(e) }), ' ' + (textOf(e) || e.name)), words ? el('span', { className: 'small quiet', textContent: words }) : null, plainBtn('Remove', () => { off(); touched(); drawLinks(); }, `Remove the link to ${short(e)}`));
+    const row = (e, words, off) => el('li', {}, el('span', { dir: 'auto' }, el('b', { textContent: short(e) }), ' ' + inShort(e)), words ? el('span', { className: 'small quiet', textContent: words }) : null, plainBtn('Remove', () => { off(); touched(); drawLinks(); }, `Remove the link to ${short(e)}`));
     const mine = groups.map(x => {
       const have = [...existing.filter(l => l.rel === x.id && x.kinds.includes(g.kind(l.e)) && !dropped.has(l)).map(l => row(l.e, '', () => dropped.add(l))), ...chosen.filter(l => l.rel === x.id).map(l => row(g.byId.get(l.to), '', () => chosen.splice(chosen.indexOf(l), 1)))];
       const optional = x !== groups[0] || kind === 'needs';
+      if (optional && !have.length && !x.kinds.some(k => g.lists[k].length)) return null;   // nothing to pick yet
       return el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: x.word + (optional ? ' (optional)' : '') }), have.length ? el('ul', { className: 'linked' }, ...have) : null,
         picker({ label: `${x.word}: find ${x.kinds.map(k => KINDS[k].one).join(' or ')}`, items: () => x.kinds.flatMap(k => g.lists[k]).filter(e => e !== item && !chosen.some(l => l.rel === x.id && l.to === e.id) && !existing.some(l => l.rel === x.id && l.to === e.id && !dropped.has(l))), onPick: e => { chosen.push({ rel: x.id, to: e.id }); touched(); drawLinks(); linkBox.querySelector(`[aria-label^="${x.word}:"]`)?.focus(); } }));
     });
-    linkBox.replaceChildren(...mine);
+    linkBox.replaceChildren(...mine.filter(Boolean)); linkBox.hidden = !linkBox.childElementCount;
   }
   // every other link, both ways, with Innoslate's own names
   const restBox = el('div', { className: 'links' });
@@ -160,7 +164,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
     ...fields,
     el('details', {}, el('summary', { textContent: 'More' }), field('Number', number), ...more.map(x => field(x.p.name, x.input)), el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox)),
   );
-  if (item && !Draft.isNew(item.id)) body.append(app.kit.commentsBox(app, item));
+  if (item && !Draft.isNew(item.id)) { const box = app.kit.commentsBox(app, item); body.append(box); if (focus === 'comments') requestAnimationFrame(() => { box.scrollIntoView({ block: 'start' }); box.querySelector('textarea').focus({ preventScroll: true }); }); }
 
   const discard = el('div', { className: 'discard', hidden: true }, el('span', { textContent: 'Throw away what you typed here?' }), el('button', { type: 'button', textContent: 'Throw away', onclick: () => d.close() }), plainBtn('Keep writing', () => { discard.hidden = true; }));
   const leave = () => { if (dirty) { discard.hidden = false; discard.querySelector('button').focus(); } else d.close(); };
@@ -285,5 +289,25 @@ async function save(app) {
   await show();
 }
 
-window.Kit = { textOf, title, short, ownName, mark, statusText, field, select, area, picker, dialog, form, record, save, commentsBox, linkGroups, relId, byNumber, TONE };
+const andList = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
+
+function pageHead(name, what, ...actions) {
+  return el('header', {}, el('div', {}, el('h1', { textContent: name, tabIndex: -1 }), el('p', { className: 'quiet lead', textContent: what })), ...actions.filter(Boolean));
+}
+
+/* Numbers of linked items that open when pressed. */
+function refs(app, word, list, none) {
+  if (!list.length) return none ? el('p', { className: 'small warn', textContent: none }) : null;
+  const shown = list.slice(0, 6);
+  return el('p', { className: 'small refs' }, el('span', { className: 'quiet', textContent: word + ' ' }), ...shown.flatMap((e, i) => [i ? ', ' : null, el('button', { type: 'button', className: 'ref', title: textOf(e) || e.name, textContent: short(e), onclick: () => app.edit(e) })]), list.length > 6 ? ` and ${list.length - 6} more` : null);
+}
+
+/* A file made in the page. Excel runs a cell that starts with = + - or @ as a formula, so those get a quote in front. */
+const csv = rows => '\ufeff' + rows.map(r => r.map(v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s; }).join(',')).join('\r\n');
+function download(name, body, type = 'text/csv') {
+  const url = URL.createObjectURL(new Blob([body], { type: type + ';charset=utf-8' }));
+  el('a', { href: url, download: name.replace(/[\\/:*?"<>|]+/g, ' ') }).click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+window.Kit = { pageHead, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, field, select, area, picker, dialog, form, record, save, commentsBox, linkGroups, relId, byNumber, TONE };
 })();

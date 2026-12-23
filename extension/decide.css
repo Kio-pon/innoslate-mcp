@@ -1,1 +1,88 @@
 /* Trade studies, risks and open questions. Colours come from shared.css. */
+.panel > .rows:empty { display: none; }
+
+/* ---------- comparing options ---------- */
+.ts-names { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; align-items: start; }
+.choices.ts-methods { margin: 0; gap: 10px 32px; }
+.choices.ts-methods label { flex: 1 1 300px; align-items: start; }
+.ts-methods input { flex: none; margin-top: 3px; }
+.ts-methods label > span { display: grid; gap: 2px; max-width: 58ch; }
+.ts-scroll { overflow-x: auto; overscroll-behavior-x: contain; margin-inline: -5px; padding-block: 5px; }   /* the 5px leave room for the focus ring */
+.ts-grid { width: 100%; border-collapse: separate; border-spacing: 0; }
+.ts-grid :is(th, td) { padding: 8px 6px; text-align: start; vertical-align: top; font-weight: 400; border-bottom: 1px solid var(--rule); min-width: 122px; }
+.ts-grid thead :is(th, td) { font-weight: 600; border-bottom: 2px solid var(--field); }
+.ts-grid :is(th, td):first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--sheet); min-width: 180px; padding-inline-start: 5px; }
+.ts-grid .ts-weight { min-width: 76px; width: 76px; }
+.ts-grid .ts-cut { min-width: 78px; width: 78px; padding-inline: 0 5px; text-align: end; } .ts-cut button { white-space: nowrap; }
+.ts-grid tbody td > .quiet { display: block; padding: 9px 0; }
+.ts-grid textarea { font-weight: 600; min-height: 42px; padding-inline: 8px; }
+.ts-grid textarea::placeholder { font-weight: 400; }
+.ts-grid select { padding-inline: 8px 2px; min-height: 42px; font-weight: 600; }
+.ts-grid select option { color: var(--ink); }
+.ts-grid select.open-score { font-weight: 400; color: var(--quiet); border-style: dashed; }
+.ts-grid input[aria-invalid=true] { border-color: var(--bad); }
+.ts-grid thead .plain, .ts-grid .ts-cut .plain { margin-inline: -6px; }
+.ts-base { display: flex; align-items: center; gap: 6px; min-height: 32px; font-weight: 400; cursor: pointer; }
+.ts-base input { width: 16px; height: 16px; accent-color: var(--thread); }
+.ts-grid tfoot :is(th, td) { border-bottom: 0; padding-block: 5px; font-variant-numeric: tabular-nums; }
+.ts-grid tfoot tr:first-child > * { border-top: 2px solid var(--field); padding-top: 10px; }
+.ts-grid tfoot b { font-weight: 400; }
+.ts-grid tfoot tr:last-child :is(th, b) { font-weight: 600; }
+.ts-grid tfoot tr:last-child b { font-size: 1.375rem; line-height: 1.2; margin-inline-end: 8px; }
+/* The option in front is the one column with a line above it, from its name down to its total. */
+.ts-grid thead th { box-shadow: inset 0 0 0 var(--sheet); }
+.ts-grid thead th.lead { box-shadow: inset 0 3px 0 var(--good); }
+.ts-adds { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.ts-say { display: grid; gap: 4px; }
+.ts-result { font-weight: 600; font-size: 1.125rem; line-height: 1.4; text-wrap: pretty; }
+.ts-foreign { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---------- risk matrix ---------- */
+.rk-top { grid-template-columns: minmax(0, 640px) minmax(220px, 1fr); gap: 28px; align-items: start; }
+.rk-matrix { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 3px; }
+.rk-matrix th { font-weight: 400; font-size: .875rem; line-height: 1.25; color: var(--quiet); font-variant-numeric: tabular-nums; padding: 2px; }
+.rk-matrix tr:first-child > .rk-up { width: 26px; } .rk-matrix tr:first-child > .rk-up + th { width: 84px; } .rk-matrix th[scope=row] { text-align: end; padding-inline-end: 6px; }
+.rk-matrix .rk-up span { writing-mode: vertical-rl; transform: rotate(180deg); }
+.rk-matrix :is(.rk-up, .rk-along) { font-weight: 600; color: var(--ink); font-size: .9375rem; }
+.rk-matrix td:has(button) { height: 88px; padding: 0; }
+.rk-cell { display: flex; flex-direction: column; justify-content: space-between; align-items: start; gap: 4px; width: 100%; height: 100%; padding: 6px 8px; border: 1px solid transparent; border-radius: 3px; color: var(--ink); text-align: start; font-size: .9375rem; line-height: 1.25; overflow-wrap: anywhere; }
+.rk-cell:active { transform: none; }
+.rk-cell.low { background: color-mix(in srgb, var(--good) 13%, var(--sheet)); }
+.rk-cell.medium { background: color-mix(in srgb, var(--warn) 17%, var(--sheet)); }
+.rk-cell.high { background: color-mix(in srgb, var(--bad) 21%, var(--sheet)); }
+@media (hover: hover) { .rk-cell:hover { border-color: var(--field); } }
+.rk-cell[aria-pressed=true] { border-color: var(--thread); box-shadow: 0 0 0 2px var(--thread); }
+.rk-nums { display: grid; font-variant-numeric: tabular-nums; }
+.rk-more, .rk-word { font-size: .8125rem; font-weight: 400; white-space: nowrap; }
+.rk-side { display: grid; gap: 14px; }
+.rk-count { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.rk-count li { display: flex; align-items: baseline; gap: 8px; }
+.rk-count b { font-size: 1.375rem; line-height: 1.3; min-width: 1.6em; text-align: end; }
+
+@media (max-width: 1180px) { .rk-top { grid-template-columns: minmax(0, 1fr); } .rk-count { display: flex; gap: 24px; } .rk-count b { min-width: 0; } }
+/* Narrow windows: one block for each criterion, with the options under it. */
+@media (max-width: 700px) {
+  .ts-names { grid-template-columns: minmax(0, 1fr); }
+  .ts-scroll { overflow: visible; margin: 0; padding: 0; }
+  .ts-grid, .ts-grid :is(thead, tbody, tfoot, tr, th, td) { display: block; min-width: 0; width: auto; }
+  .ts-grid :is(th, td), .ts-grid thead :is(th, td) { border: 0; padding: 3px 0; }
+  .ts-grid :is(th, td):first-child { position: static; min-width: 0; padding-inline-start: 0; }
+  .ts-grid td.ts-cut { width: auto; text-align: start; }
+  .ts-grid tr { padding: 12px 0; border-top: 1px solid var(--rule); }
+  .ts-grid thead tr { border-top: 0; padding-top: 0; }
+  .ts-grid thead tr > :first-child, .ts-grid thead .ts-weight, .ts-grid td.ts-cut:empty { display: none; }
+  .ts-grid thead th { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; } .ts-grid thead th > .pick, .ts-grid thead th > textarea { flex: 1 0 100%; }
+  .ts-grid thead th.lead { box-shadow: none; }
+  .ts-grid td[data-o] { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 10px; align-items: center; }
+  .ts-grid td[data-o]::before { content: attr(data-option); overflow-wrap: anywhere; }
+  .ts-grid td.ts-weight { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 10px; align-items: center; width: auto; }
+  .ts-grid td.ts-weight::before { content: 'Weight'; color: var(--quiet); }
+  .ts-grid tfoot tr:first-child > * { border-top: 0; padding-top: 3px; }
+  .ts-grid tfoot tr:first-child { border-top: 2px solid var(--field); }
+  .ts-grid tfoot th { font-weight: 600; }
+  .rk-matrix { border-spacing: 2px; } .rk-matrix th { font-size: .75rem; } .rk-matrix th[scope=row] { padding: 0 2px 0 0; } .rk-matrix tr:first-child > .rk-up { width: 20px; } .rk-matrix tr:first-child > .rk-up + th { width: 38px; }
+  #rk-h { scroll-margin-top: 48px; }   /* the bar at the top is two lines high here */
+  .rk-top { padding-inline: 10px; } .rk-side { padding-inline: 6px; }
+  .rk-matrix td:has(button) { height: 76px; }
+  .rk-cell { padding: 3px; font-size: .8125rem; } .rk-more, .rk-word { font-size: .75rem; }
+}

@@ -66,7 +66,8 @@ function renderScope(P) {
   scope.srDoc = fill($('f-sr'), P.requirements.docs, scope.srDoc);
 }
 async function overview(entering) {
-  const { P, g } = app.ctx;
+  const { P, g } = app.ctx, first = !CHAIN.some(k => g.lists[k].length);
+  if (first) { $('scope').hidden = true; $('widgets').replaceChildren(...VIEWS.guide.first(app)); return; }
   if (wordingFor !== app.ctx) { const at = app.ctx; wordingMap = await computeWording(P, f => connector.check(f)); if (at !== app.ctx) return; wordingFor = at; }
   renderScope(P);
   const ctx = { ...analyzeProject(P, wordingMap, scope), g }, mount = $('widgets');
@@ -81,7 +82,7 @@ async function overview(entering) {
 
 /* ---------- the list of pages ---------- */
 const GROUPS = [
-  ['', [['overview', 'Overview'], ['story', 'Story']]],
+  ['', [['overview', 'Overview'], ['story', 'Story'], ['guide', 'How it works']]],
   ['From need to proof', CHAIN.map(k => [k, KINDS[k].title])],
   ['Look across', [['matrix', 'Traceability matrix'], ['measures', 'Progress and measures']]],
   ['Decide', [['studies', 'Trade studies'], ['risks', 'Risks and open questions']]],

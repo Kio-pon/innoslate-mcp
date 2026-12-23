@@ -79,11 +79,12 @@ const LINKS = [
   ['issues', 'functions', 'caused by', 'About'],
   ['issues', 'parts', 'caused by', 'About'],
   ['decisions', 'studies', 'result of', 'Based on'],
-  ['decisions', 'system', 'enables', 'Leads to'],
-  ['decisions', 'requirements', 'enables', 'Leads to'],
-  ['decisions', 'parts', 'enables', 'Picks'],
+  ['decisions', 'system', 'traced from', 'Answers'],
+  ['decisions', 'requirements', 'traced from', 'Answers'],
+  ['decisions', 'parts', 'enabled by', 'Picks'],
   ['measures', 'system', 'specifies', 'Measures'],
   ['measures', 'requirements', 'specifies', 'Measures'],
+  ...['tests', 'validation', 'checks', 'needs', 'requirements', 'system', 'functions', 'parts', 'risks'].map(k => ['files', k, 'referenced by', 'Evidence for']),
 ];
 const linkFor = (from, to) => LINKS.find(l => l[0] === from && l[1] === to);
 

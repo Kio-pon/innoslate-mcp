@@ -1,0 +1,259 @@
+"""The project pages, used the way a student uses them, against the fake Innoslate with its full schema."""
+from __future__ import annotations
+
+import csv
+import json
+import re
+from pathlib import Path
+
+import samples
+from playwright.async_api import expect
+from project_pages import pages, save  # noqa: F401
+
+FITS = "document.documentElement.scrollWidth <= innerWidth"
+
+
+def by_number(store):
+    return {e["number"]: e for e in store.E.values()}
+
+
+def linked(store, a, rel, b):
+    return any(r["relationId"] == store.rel[rel] and r["targetId"] == b for r in store.E[a]["rels"])
+
+
+async def test_add_an_item_from_the_one_it_answers(pages):  # noqa: F811
+    page, f, _ = await pages(samples.chain, "requirements")
+    posts = len(page.store.posts)
+    await f.locator(f"[data-id='{page.ids['r3']}']").get_by_role("button", name="Add a system requirement for SR.1.3").click()
+    sheet = f.locator("dialog.sheet")
+    await expect(sheet).to_contain_text("The system shall record who confirmed each alert.")
+    await sheet.get_by_role("button", name="Add system requirement").click()
+    await expect(sheet.get_by_role("alert")).to_have_text("Write the text first.")
+    await sheet.get_by_label("What shall the system do").fill("The system shall store the user name with each confirmation.")
+    await sheet.get_by_role("button", name="Add system requirement").click()
+    await expect(f.locator("#bar")).to_contain_text("2 changes not in Innoslate yet")
+    assert len(page.store.posts) == posts, "nothing is written before the save"
+    await page.reload()   # the draft outlives the page
+    _, f, _ = await pages.again("system")
+    await expect(f.locator("#view")).to_contain_text("New, not saved yet")
+    await save(f)
+    s, new = page.store, by_number(page.store)["SYS.1.4"]
+    assert "store the user name" in new["description"] and new["name"]
+    assert linked(s, new["id"], "traced from", page.ids["r3"]) and linked(s, page.ids["r3"], "traced to", new["id"])
+    assert linked(s, new["id"], "sourced by", page.ids["sys"]) and linked(s, page.ids["sys"], "source of", new["id"])
+    await expect(f.locator("#bar")).to_be_hidden()
+
+
+async def test_edit_unlink_undo_and_a_teammate_in_between(pages):  # noqa: F811
+    page, f, _ = await pages(samples.chain, "functions")
+    s, f1 = page.store, page.ids["f1"]
+    await f.get_by_role("button", name="Open F.1 Detect a machine stop").click()
+    sheet = f.locator("dialog.sheet")
+    await sheet.get_by_label("Name", exact=True).fill("Notice a machine stop")
+    await sheet.get_by_role("button", name="Remove").first.click()
+    await sheet.get_by_role("button", name="Keep changes").click()
+    await expect(f.locator(f"[data-id='{f1}']")).to_contain_text("Changed, not saved yet")
+    await f.get_by_role("button", name="Undo last").click()
+    await expect(f.locator(f"[data-id='{f1}']")).to_contain_text("F.1 Detect a machine stop")
+    await expect(f.locator("#bar")).to_be_hidden()
+
+    await f.get_by_role("button", name="Open F.1 Detect a machine stop").click()
+    await sheet.get_by_label("Name", exact=True).fill("Notice a machine stop")
+    await sheet.get_by_role("button", name="Remove").first.click()
+    await sheet.get_by_role("button", name="Keep changes").click()
+    await f.locator("#save").click()
+    await expect(f.locator("dialog[open]")).to_contain_text('Name: "Detect a machine stop" becomes "Notice a machine stop"')
+    await expect(f.get_by_role("button", name="Save to Innoslate")).to_be_enabled()
+    s.E[f1]["description"], s.E[f1]["version"] = "<p>Words from a teammate.</p>", s.E[f1]["version"] + 1
+    await f.get_by_role("button", name="Save to Innoslate").click()
+    await expect(f.locator("dialog[open]")).to_contain_text("Somebody changed the project while you were working")
+    assert s.E[f1]["name"] == "Detect a machine stop"
+    await f.get_by_role("button", name="Save to Innoslate").click()
+    await f.get_by_role("heading", name="Saved", exact=True).wait_for()
+    assert s.E[f1]["name"] == "Notice a machine stop" and "teammate" in s.E[f1]["description"]
+    assert not linked(s, f1, "satisfies", page.ids["s1"]) and not linked(s, page.ids["s1"], "satisfied by", f1)
+
+
+async def test_matrix_links_with_mouse_and_keyboard(pages):  # noqa: F811
+    page, f, _ = await pages(samples.chain, "matrix")
+    s, i, grid = page.store, page.ids, f.locator("#mx")
+    await expect(f.locator("#view")).to_contain_text("3 of 4 user needs have a stakeholder requirement.")
+    await f.get_by_role("gridcell", name="SR.1.1, UN.1.4, not linked").click()
+    await expect(f.get_by_role("gridcell", name="SR.1.1, UN.1.4, linked")).to_be_visible()
+    await expect(f.locator("#view")).to_contain_text("4 of 4 user needs have a stakeholder requirement.")
+    await expect(grid).to_be_focused()
+    await page.keyboard.press("ArrowDown")
+    await page.keyboard.press("Home")
+    await page.keyboard.press("ArrowRight")
+    await expect(f.locator("#msay")).to_have_text("SR.1.2 Weekly downtime summary comes from UN.1.2 Weekly summary. Press to remove the link.")
+    await page.keyboard.press("Enter")
+    await expect(f.locator("#bar")).to_contain_text("2 changes")
+    await save(f)
+    assert linked(s, i["r1"], "traced from", i["n4"]) and linked(s, i["n4"], "traced to", i["r1"])
+    assert not linked(s, i["r2"], "traced from", i["n2"]) and not linked(s, i["n2"], "traced to", i["r2"])
+    await f.get_by_role("button", name="Stakeholder requirements with no link (1)").click()
+    assert await f.get_by_role("rowheader").count() == 1
+
+
+async def test_story_shows_where_a_need_stops(pages):  # noqa: F811
+    _, f, js = await pages(samples.chain, "story")
+    rows = f.locator("button.track")
+    await expect(rows.nth(0)).to_contain_text("Complete, from the need to the validation")
+    await expect(rows.nth(1)).to_contain_text("TC.2 failed")
+    await expect(rows.nth(2)).to_contain_text("Stops here: SR.1.3 has no system requirement")
+    await rows.nth(2).click()
+    await expect(f.locator("h1:visible")).to_have_text("The story of UN.1.3")
+    await f.get_by_role("button", name="Add system requirement").click()
+    await expect(f.locator("dialog.sheet")).to_contain_text("SR.1.3")
+    await f.locator("dialog.sheet").get_by_role("button", name="Close").click()
+    await js.evaluate("history.back()")
+    await expect(f.locator("h1:visible")).to_have_text("Story")
+
+
+async def test_record_a_result(pages):  # noqa: F811
+    page, f, _ = await pages(samples.chain, "tests")
+    await f.get_by_role("button", name="Record the result of TC.2").click()
+    box = f.locator("dialog[open]")
+    await box.get_by_label("Passed").check()
+    await box.get_by_label("What did happen?").fill("")
+    await box.get_by_role("button", name="Keep result").click()
+    await expect(box.get_by_role("alert")).to_contain_text("Write what happened")
+    await box.get_by_label("What did happen?").fill("The summary and the log agree.")
+    await box.get_by_role("button", name="Keep result").click()
+    await save(f)
+    assert {"Passed", "The summary and the log agree."} <= set(map(str, page.store.E[page.ids["t2"]]["attrs"].values()))
+    await f.locator("[data-page=measures]").click()
+    await expect(f.locator("#view")).to_contain_text("2 of 2 tests passed")
+
+
+async def test_measures_say_where_each_number_stands(pages):  # noqa: F811
+    _, f, _ = await pages(samples.chain, "measures")
+    await expect(f.get_by_role("row", name="M.1 Alert time")).to_contain_text("Within the limit, short of the goal")   # lower is better
+    await expect(f.get_by_role("row", name="M.2 Battery life")).to_contain_text("Misses the limit")   # higher is better
+    await expect(f.locator("#view")).to_contain_text("1 of 4 user needs were tried with users")
+    await f.get_by_role("button", name="Show the 1 stakeholder requirements that do not have a system requirement").click()
+    await expect(f.locator("article")).to_have_count(1)
+    await expect(f.locator("article")).to_contain_text("SR.1.3")
+
+
+async def test_files_and_copies(pages, tmp_path):  # noqa: F811
+    def fill(store):
+        ids = samples.chain(store)
+        ids["odd"] = store.add("Statement", "UN.1.5", '=HYPERLINK("http://x")', "Line one, with \"quotes\".")
+        return ids
+    page, f, _ = await pages(fill, "documents")
+    await f.locator("#pick-file").set_input_files([{"name": "Factory visit.txt", "mimeType": "text/plain", "buffer": b"hello"}, {"name": "sensor.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1"}])
+    await expect(f.locator(".drop")).to_contain_text("2 files uploaded. Save your changes to keep them in the project.")
+    await f.get_by_role("button", name="Open ART.1 Factory visit").click()
+    sheet = f.locator("dialog.sheet")
+    await sheet.get_by_role("combobox", name="Evidence for: find").fill("TC.1")
+    await page.keyboard.press("Enter")
+    await sheet.get_by_role("button", name="Add file").or_(sheet.get_by_role("button", name="Keep changes")).click()
+    await save(f)
+    s, art = page.store, by_number(page.store)["ART.1"]
+    key = next(v for v in art["attrs"].values() if v in s.files)
+    assert s.files[key]["name"] == "Factory visit.txt" and linked(s, page.ids["t1"], "references", art["id"])
+    async with page.expect_download() as d:
+        await f.get_by_role("button", name="Download Factory visit.txt").click()
+    await (await d.value).save_as(tmp_path / "back.txt")
+    assert (tmp_path / "back.txt").read_bytes() == b"hello"
+
+    async def take(name, n=0):
+        async with page.expect_download() as d:
+            await f.locator(".next-row").filter(has=f.get_by_role("heading", name=name)).get_by_role("button").click()
+        path = tmp_path / f"{n}"
+        await (await d.value).save_as(path)
+        return path.read_bytes().decode("utf-8-sig")
+    table = list(csv.reader((await take("Traceability table")).splitlines()))
+    first = next(r for r in table if r[0].startswith("UN.1.1 ") and "SYS.1.1" in r[2])
+    assert first[1].startswith("SR.1.1") and first[3].startswith("F.1") and first[6].startswith("TC.1") and first[7] == "Passed" and first[8].endswith("Passed")
+    items = {r[0]: r for r in csv.reader((await take("All items")).splitlines())}
+    assert items["UN.1.5"][1].startswith("'=HYPERLINK") and items["UN.1.5"][2] == 'Line one, with "quotes".'
+    assert len(json.loads(await take("Full copy"))["items"]) == len(s.E)
+
+
+async def test_the_printed_report(pages):  # noqa: F811
+    def fill(store):
+        ids = samples.chain(store)
+        ids["ts"] = store.add("Artifact", "TS.3", "Sensor", labels=["Trade Study"])
+        store.E[ids["ts"]]["description"] = '<p onclick="x()">Which one?</p><script>window.bad = 1</script><img src=x onerror="window.bad = 1"><table><tr><td>Cost</td></tr></table>'
+        return ids
+    page, f, js = await pages(fill, "documents")
+    await js.evaluate("window.print = () => { window.printed = true; }")
+    await f.get_by_role("button", name="Print or save as PDF").click()
+    html = await js.evaluate("document.getElementById('print').innerHTML")
+    assert await js.evaluate("window.printed && !window.bad")
+    assert "<td>Cost</td>" in html and "onclick" not in html and "<img" not in html and "script" not in html
+    assert "The system shall alert the supervisor within 5 seconds" in html and "Late alerts when Wi-Fi drops" in html
+    await page.emulate_media(media="print")
+    assert await js.evaluate("getComputedStyle(document.getElementById('work')).display") == "none"
+
+
+async def test_any_class_and_comments(pages):  # noqa: F811
+    def fill(store):
+        ids = samples.chain(store)
+        store.comments = [{"id": 700, "entityId": ids["r1"], "resolved": False, "createdBy": "teacher", "created": 1_780_000_000_000, "description": "<p>Where does 5 seconds come from?</p>"}]
+        return ids
+    page, f, _ = await pages(fill, "all")
+    await f.locator("#addclass").select_option(label="Physical")
+    sheet = f.locator("dialog.sheet")
+    await sheet.get_by_label("Name", exact=True).fill("Hall 2")
+    await sheet.get_by_role("button", name="Add physical").click()
+    await save(f)
+    assert any(e["name"] == "Hall 2" and e["classId"] == page.store.class_id["Physical"] for e in page.store.E.values())
+    await f.locator("[data-page=overview]").click()
+    await f.get_by_role("button", name="Answer the comment on SR.1.1").click()
+    await expect(sheet.get_by_label("New comment")).to_be_focused()
+    await page.keyboard.type("From the interview.")
+    await sheet.get_by_role("button", name="Post comment").click()
+    await expect(sheet).to_contain_text("From the interview.")
+    await sheet.get_by_role("button", name="Mark as resolved").first.click()
+    await expect(sheet).to_contain_text("resolved")
+    assert page.store.comments[0]["resolved"]
+
+
+async def test_every_page_fits_and_opens_fast(pages):  # noqa: F811
+    page, f, js = await pages(samples.big, "overview")
+    names = await js.evaluate("[...document.querySelectorAll('[data-page]')].map(b => b.dataset.page)")
+    assert len(names) == 17
+    for width in (1360, 800, 390):
+        await page.set_viewport_size({"width": width, "height": 860})
+        for name in names:
+            ms = await js.evaluate("n => { const t = performance.now(); document.querySelector(`[data-page=${n}]`).click(); document.body.offsetHeight; return performance.now() - t; }", name)
+            assert await js.evaluate(FITS), f"{name} is wider than {width}"
+            assert ms < 700, f"{name} took {ms:.0f} ms"
+    await js.evaluate("document.querySelector('[data-page=matrix]').click()")
+    assert await f.get_by_role("gridcell").count() < 900   # 983 by 200, and only the squares in view exist
+
+
+async def test_an_empty_project_teaches_the_path(pages):  # noqa: F811
+    page, f, js = await pages(samples.empty, "overview")
+    await expect(f.locator("#widgets")).to_contain_text("This project is empty. Start with one user need.")
+    await expect(f.locator(".path li")).to_have_count(8)
+    # every link the pages offer is one Innoslate's schema has
+    assert await js.evaluate("""connector.model().then(({ schema: S }) => Chain.LINKS.filter(([a, b, r]) =>
+        !S.allowed(S.classId(Chain.KINDS[a].cls), S.classId(Chain.KINDS[b].cls)).includes(S.relation(r).id)))""") == []
+    await f.locator("#start").click()
+    await f.locator("dialog.sheet").get_by_label("What do they need?").fill("Nurses need to see which bed is free.")
+    await f.locator("dialog.sheet").get_by_role("button", name="Add user need").click()
+    await save(f)
+    need = by_number(page.store)["UN.1.1"]
+    assert linked(page.store, need["id"], "sourced by", by_number(page.store)["UN.1"]["id"])
+
+
+def luminance(c):
+    v = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    v = [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in v]
+    return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]
+
+
+def test_colours_can_be_read_in_both_themes():
+    css = (Path(__file__).parent.parent / "src/innoslate_mcp/demo/page.html").read_text(encoding="utf-8")
+    for block in re.findall(r":root(?::target)? \{(.*?)\n\}", css, re.S)[:2]:
+        c = dict(re.findall(r"--([\w-]+): (#[0-9a-f]{6});", block))
+        for back in ("ground", "side", "sheet", "raised", "well", "control", "hover"):
+            for ink, need in (("ink", 7), ("quiet", 4.5), ("thread", 4.5), ("good", 4.5), ("warn", 4.5), ("bad", 4.5), ("field", 3)):
+                a, b = sorted((luminance(c[ink]), luminance(c[back])), reverse=True)
+                assert (a + .05) / (b + .05) >= need, f"{ink} on {back}"
+        a, b = sorted((luminance(c["on-thread"]), luminance(c["fill"])), reverse=True)
+        assert (a + .05) / (b + .05) >= 4.5

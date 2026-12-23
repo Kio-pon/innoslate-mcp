@@ -2,7 +2,7 @@
 (() => {
 const { CHAIN, KINDS, rank } = window.Chain;
 const numCmp = new Intl.Collator('en', { numeric: true }).compare;
-const byNumber = (a, b) => numCmp(a.number || '~', b.number || '~') || numCmp(a.name, b.name);
+const byNumber = (a, b) => (!a.number - !b.number) || numCmp(a.number, b.number) || numCmp(a.name, b.name);   // items without a number come last
 const PASSED = 'Passed', FAILED = 'Failed';
 
 function build(items, schema) {
@@ -154,7 +154,21 @@ function build(items, schema) {
     ? isSuite(d) && /validation/i.test(d.name) === (kind === 'validation')
     : !isSuite(d) && (starts(d, KINDS[kind].prefix) || lists[kind].some(e => docOf(e) === d))));
 
-  return { items, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, isSuite, is, follows, comesFrom, reaches, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
+  /* The whole path as a table: one row for each system requirement, or for the last item reached when the path stops earlier. */
+  function traceRows() {
+    const rows = [], uniq = l => [...new Set(l)].sort(byNumber), of = (list, kind) => uniq(list.filter(Boolean).flatMap(e => follows(e, kind)));
+    const add = (need, req, sys) => {
+      const functions = of([sys ?? req], 'functions'), checks = of([sys, ...(sys ? [] : [req])], 'checks');
+      rows.push({ needs: need ? [need] : [], requirements: req ? [req] : [], system: sys ? [sys] : [], functions, parts: of([sys, ...functions], 'parts'), checks, tests: uniq([...of(checks, 'tests'), ...of([sys ?? req], 'tests')]), validation: of([need], 'validation') });
+    };
+    const down = (need, req) => { const next = follows(req, 'system'); next.length ? next.forEach(s => add(need, req, s)) : add(need, req, null); };
+    for (const n of leaves(lists.needs)) { const next = follows(n, 'requirements'); next.length ? next.forEach(r => down(n, r)) : add(n, null, null); }
+    for (const r of leaves(lists.requirements)) if (!comesFrom(r, 'needs').length) down(null, r);
+    for (const s of leaves(lists.system)) if (!comesFrom(s, 'requirements').length) add(null, null, s);
+    return rows;
+  }
+
+  return { traceRows, items, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
 }
 
 window.Graph = { build, byNumber, numCmp, PASSED, FAILED };

@@ -36,6 +36,8 @@ def chain(store) -> dict:
         i[k] = a("Test Case", f"TC.{n}", name, "Follow the check.", attrs={"Set Up": "One machine and a stopwatch.", "Expected Result": "As the check says.", "Actual Result": got, "Status": st}, links=[("references", i["suite"]), ("verifies", i[chk])])
     i["u1"] = a("Test Case", "VAL.1", "One shift with two supervisors", "Two supervisors use it for one shift.", attrs={"Expected Result": "They stop walking the floor to check.", "Actual Result": "Both said the alerts were enough.", "Status": "Passed"}, links=[("references", i["users"]), ("traced from", i["n1"])])
     i["risk"] = a("Risk", "R.1", "Late alerts when Wi-Fi drops", "The Wi-Fi drops on the factory floor, so alerts arrive late.", ["Technical"], {"Probability": 60, "Consequence": 80, "Status": "Open", "Consequence Description": "Supervisors stop trusting the alerts."}, [("caused by", i["p1"])])
+    i["m1"] = a("Measure", "M.1", "Alert time", "Time from a machine stop to the alert.", ["TPM"], {"Threshold Value": "5", "Objective Value": "2", "Projected Value": "3.4", "Units": "s"}, [("specifies", i["s1"])])
+    i["m2"] = a("Measure", "M.2", "Battery life", "Time a sensor runs on one charge.", attrs={"Threshold Value": "30", "Objective Value": "60", "Projected Value": "21", "Units": "days"})
     i["issue"] = a("Issue", "ISS.1", "Alert history length", "How long are alerts kept?", attrs={"Status": "Open", "Priority": "Moderate"}, links=[("caused by", i["r3"])])
     return i
 

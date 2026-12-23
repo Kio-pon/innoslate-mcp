@@ -54,7 +54,7 @@ function open(page = 'page.html') {
   const src = `${chrome.runtime.getURL(page)}?home=${encodeURIComponent(location.href)}${dark ? '#dark' : ''}`;
   cover = shadow(`<style>
     dialog { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden;
-      background: ${dark ? '#15141c' : '#f6f5fb'}; opacity: 1; transition: opacity .2s cubic-bezier(.23, 1, .32, 1), transform .2s cubic-bezier(.23, 1, .32, 1); }
+      background: ${dark ? '#161513' : '#f7f5f3'}; opacity: 1; transition: opacity .2s cubic-bezier(.23, 1, .32, 1), transform .2s cubic-bezier(.23, 1, .32, 1); }
     @starting-style { dialog { opacity: 0; transform: translateY(16px); } }
     @media (prefers-reduced-motion: reduce) { dialog { transition: opacity .2s; } @starting-style { dialog { transform: none; } } }
     iframe { display: block; width: 100%; height: 100%; border: 0; }
@@ -104,6 +104,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     reply(true);
   } else if (message.requests) { requests(message.requests).then(reply); return true; }
   else if (message.upload) { upload(message.upload).then(reply); return true; }
+  else if (message.download) {   // Innoslate only gives a file to its own pages, so the link is pressed here
+    const { url, name } = message.download, mine = url.startsWith(location.origin + '/api/v4/');
+    if (mine) Object.assign(document.createElement('a'), { href: url, download: name }).click();
+    reply(mine);
+  }
   else if ('leave' in message) {   // after a save, land on the saved document so the new items are on screen
     reply(true);
     if (message.leave?.startsWith(location.origin + '/')) location.assign(message.leave); else close();

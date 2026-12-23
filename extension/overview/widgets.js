@@ -255,5 +255,22 @@ const coverageWidget = {
   },
 };
 
-window.OverviewWidgets = [stagesWidget, nextStepsWidget, missingWidget, coverageWidget];
+/* ---------- comments from teachers and teammates ---------- */
+const commentsWidget = {
+  id: 'comments',
+  render(host, ctx, app) {
+    const open = app.ctx.comments.filter(c => !c.resolved && ctx.g.byId.has(c.entityId)).sort((a, b) => b.date - a.date);
+    host.hidden = !open.length;
+    if (host.hidden) return;
+    const list = el('div', { className: 'rows' });
+    renderPaged(list, open, null, c => {
+      const e = ctx.g.byId.get(c.entityId);
+      return el('article', { className: 'row' }, el('div', { className: 'row-top' }, el('p', { className: 'small quiet', textContent: `${c.by} on ${window.Kit.short(e)}, ${new Date(c.date).toLocaleDateString()}` }),
+        el('div', { className: 'row-actions' }, plainBtn('Answer', () => app.edit(e, { focus: 'comments' }), `Answer the comment on ${window.Kit.title(e)}`))), el('p', { className: 'row-text', dir: 'auto', textContent: c.text }));
+    }, { pageSize: 5, onAnnounce: app.announce });
+    host.append(el('div', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: 'Comments to answer' }), el('p', { className: 'small quiet tabular', textContent: count(open.length, 'open comment') })), list));
+  },
+};
+
+window.OverviewWidgets = [stagesWidget, nextStepsWidget, commentsWidget, missingWidget, coverageWidget];
 })();

@@ -98,7 +98,7 @@ async def test_write_save_and_go_back(fake, innoslate):
     page = innoslate
     await page.evaluate("document.body.style.background = '#000'")
     frame, inner = await open_page(page)
-    assert await inner.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(21, 20, 28)", "follow Innoslate's dark mode"
+    assert await inner.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(22, 21, 19)", "follow Innoslate's dark mode"
     assert await frame.locator("#title").evaluate("n => n === document.activeElement")
     await frame.locator("#addreq").click()
     await frame.locator("#reqs textarea").fill("The system shall list every open alert.")
@@ -304,11 +304,10 @@ async def test_overview_empty_project_and_dark_mode(fake, innoslate):
         fake.store.E.clear()
     await innoslate.evaluate("document.body.style.background = '#000'")
     frame, inner = await open_overview(innoslate)
-    assert await inner.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(21, 20, 28)"
-    assert await frame.locator("#cov-headline").inner_text() == "No user needs in this project yet."
-    assert "No user needs yet" in await frame.locator('[data-stage="needs"]').inner_text()
-    assert "Add your first user need" in await frame.locator("#next-list").inner_text()
-    await frame.locator("#next-list button", has_text="Write user needs").click()
+    assert await inner.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(22, 21, 19)"
+    await frame.get_by_role("heading", name="This project is empty. Start with one user need.").wait_for()
+    await frame.locator("[data-page=needs]").click()
+    await frame.get_by_role("button", name="Write several at once").click()
     write_frame = innoslate.frame_locator("iframe[title='Write requirements']")
     await write_frame.locator("#needs textarea").wait_for()
     assert not fake.store.posts and not innoslate.errors
