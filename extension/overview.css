@@ -84,7 +84,7 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; }
 .stepper li.done::after { border-color: var(--thread); background: var(--thread); }
 .stepper li.part::after { border-color: var(--thread); background: linear-gradient(90deg, var(--thread) 50%, var(--sheet) 50%); }
 .stepper li.failed::after { border-color: var(--bad); background: var(--bad); }
-.stepper .open { font-size: .9375rem; line-height: 1.25; min-height: 24px; align-self: start; }
+.stepper .open { font-size: .9375rem; line-height: 1.25; min-height: 26px; align-self: start; }
 .step-n { font-size: 1.375rem; line-height: 1.2; font-weight: 600; }
 @container panel (max-width: 1000px) { .stepper .open { font-size: .8125rem; } .stepper li { padding-inline-end: 6px; } }
 @container panel (max-width: 800px) {
