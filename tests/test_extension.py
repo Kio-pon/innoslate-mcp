@@ -235,6 +235,21 @@ async def open_overview(page):
     return frame, next(f for f in page.frames if f.url.startswith("chrome-extension://"))
 
 
+async def test_a_copy_kept_by_an_older_version_is_not_used(fake, innoslate):
+    _, inner = await open_overview(innoslate)
+    await inner.evaluate("""async () => {
+        await connector.project({});
+        await new Promise(done => setTimeout(done, 100));
+        const { home, newest, schema } = JSON.parse(sessionStorage.getItem('project'));
+        const old = JSON.stringify({ home, newest, schema, view: { project: 'Old', requirements: { docs: [] }, needs: { docs: [] }, kinds: [] } });
+        addEventListener('pagehide', () => sessionStorage.setItem('project', old));
+    }""")
+    before = full_reads(fake.store)
+    await inner.evaluate("location.reload()")
+    await innoslate.frame_locator("iframe[title='Project overview']").locator("#work").wait_for()
+    assert full_reads(fake.store) == before + 1
+
+
 async def test_overview_counts_missing_and_navigation(fake, innoslate):
     from fake_innoslate import INV, _ent
 

@@ -244,11 +244,13 @@ async function changes(limit) {   // newest first
   const [r] = await send([{ url: `${at.papi}/entities/changes?limit=${limit}&offset=0` }]);
   try { const list = JSON.parse(r.text); return r.status === 200 && Array.isArray(list) ? list : null; } catch { return null; }
 }
+const LAYOUT = 2;   // raise this whenever what remember() keeps changes shape
 async function current(fresh) {
   const pending = changes(1);   // asked before reading, so a change made during the read is noticed next time
   if (!known) try { known = JSON.parse(sessionStorage.getItem('project')); } catch { /* read it */ }
+  if (known?.layout !== LAYOUT) known = null;   // a copy kept by another version of the extension: read the project again
   const list = await pending, newest = list && (list[0]?.date ?? 0);
-  if (fresh || newest === null || known?.home !== at.home || known.newest !== newest) remember({ home: at.home, newest, ...await read() });
+  if (fresh || newest === null || known?.home !== at.home || known.newest !== newest) remember({ layout: LAYOUT, home: at.home, newest, ...await read() });
   return known;
 }
 const seenViews = new WeakMap();
