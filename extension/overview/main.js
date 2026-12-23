@@ -50,12 +50,15 @@ const app = {
 
 /* Many projects hold more than one piece of work, each with its own user needs document. The student can look at one of them at a time. */
 const focusKey = () => 'project-focus:' + home;
+const REST = { id: 'rest', number: '', name: 'Items linked to none of these' };
 const pieces = g => g.lists.documents.filter(d => g.lists.needs.some(n => g.docOf(n) === d));
 function focused(g, items, schema) {
   let id = null; try { id = localStorage.getItem(focusKey()); } catch { /* private window */ }
-  const all = pieces(g), doc = all.length > 1 ? all.find(d => String(d.id) === id) : null;
+  const docs = pieces(g), all = docs.length > 1 ? [...docs, REST] : [], doc = all.find(d => String(d.id) === id);
   app.pieces = all; app.focus = doc ?? null;
-  return doc ? window.Graph.build(items, schema, g.around(doc)) : g;
+  if (!doc) return g;
+  const near = new Set(doc === REST ? docs.flatMap(d => [...g.around(d)]) : g.around(doc));
+  return window.Graph.build(items, schema, new Set(items.filter(e => e.draft || near.has(e.id) === (doc !== REST)).map(e => e.id)));   // what is in draft always shows
 }
 app.look = id => { try { id ? localStorage.setItem(focusKey(), id) : localStorage.removeItem(focusKey()); } catch { /* it lasts as long as the page */ } app.refresh(); announce(app.focus ? `Showing ${window.Kit.title(app.focus)}.` : 'Showing the whole project.'); };
 

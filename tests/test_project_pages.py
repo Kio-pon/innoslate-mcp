@@ -238,6 +238,20 @@ async def test_add_several_and_a_new_kind_of_document(pages):  # noqa: F811
     await expect(f.locator(f"[data-id='{n['SSR.1.1']['id']}']")).to_be_visible()
 
 
+async def test_a_requirement_under_another_follows_it(pages):  # noqa: F811
+    page, f, js = await pages(samples.chain, "system")
+    sheet, over = f.locator("dialog.sheet[open]"), page.ids["s1"]
+    await f.locator(f"[data-id='{over}']").get_by_role("button", name="Edit").first.click()
+    await sheet.get_by_role("button", name="Add requirement under it").click()
+    await sheet.locator("textarea").first.fill("The sensor shall take 100 readings each second.")
+    await sheet.get_by_role("button", name="Add system requirement", exact=True).click()
+    await save(f)
+    new = by_number(page.store)["SYS.1.1.1"]
+    assert linked(page.store, new["id"], "decomposes", over)
+    assert [r["relationId"] for r in new["rels"]] == [page.store.rel["decomposes"]]   # not in the document a second time
+    await expect(f.locator(f"[data-id='{new['id']}']")).to_be_visible()
+
+
 async def test_every_page_fits_and_opens_fast(pages):  # noqa: F811
     page, f, js = await pages(samples.big, "overview")
     names = await js.evaluate("[...document.querySelectorAll('[data-page]')].map(b => b.dataset.page)")

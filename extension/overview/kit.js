@@ -121,8 +121,9 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
 
   // where it goes
   let docPick = null;
-  const docs = isNew && K.doc ? g.docsFor(kind) : [];
-  if (isNew && K.doc) {
+  const under = isNew && links.some(l => l.rel === g.REL.parent);   // it follows the item it is inside, so it gets no document of its own
+  const docs = isNew && K.doc && !under ? g.docsFor(kind) : [];
+  if (isNew && K.doc && !under) {
     docPick = select([...docs.map(x => [x.id, title(x)]), ...app.newDocs(kind)], into(app, kind, docs, links));
     docPick.onchange = () => { number.value = app.numberIn(kind, docPick.value); };
   }
@@ -136,7 +137,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
       moveField = field('Document', moveTo);
     } else moveField = el('p', { className: 'small quiet', textContent: `In ${title(g.docOf(item))}, because the item it belongs to is there.` });
   }
-  const number = el('input', { type: 'text', value: isNew ? app.numberIn(kind, docPick?.value) : was.number });
+  const number = el('input', { type: 'text', value: was.number || (!isNew ? '' : under ? numberInside(g, g.byId.get(links.find(l => l.rel === g.REL.parent).to)) : app.numberIn(kind, docPick?.value)) });
   const name = el('input', { type: 'text', dir: 'auto', value: was.name, maxLength: 200 });
 
   // what it is linked to
@@ -205,7 +206,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
   /* What answers this item, and the ways to add the next one. */
   if (item && (window.Chain.rank(kind) >= 0 || INSIDE[kind])) {
     const next = window.Chain.CHAIN.filter(k => k !== kind && window.Chain.linkFor(k, kind)), then = fn => () => { if (dirty) keep(false); else d.close(); if (!d.open) fn(app.ctx.g.byId.get(item.id) ?? item); };
-    const step = INSIDE[kind] ? el('button', { type: 'button', textContent: INSIDE[kind], onclick: then(e => form(app, { kind, links: [{ rel: S.relation('decomposes').id, to: e.id }], preset: { number: e.number ? `${e.number}.${g.children(e).length + 1}` : '' } })) }) : null;
+    const step = INSIDE[kind] ? el('button', { type: 'button', textContent: INSIDE[kind], onclick: then(e => form(app, { kind, links: [{ rel: S.relation('decomposes').id, to: e.id }] })) }) : null;
     if (next.length || step) body.append(el('div', { className: 'answers' }, el('span', { className: 'flabel', textContent: 'Next stage' }), refs(app, '', g.follows(item)) ?? el('p', { className: 'small quiet', textContent: 'None yet.' }), el('div', {}, ...next.map(k => el('button', { type: 'button', textContent: `Add ${KINDS[k].one}`, onclick: then(e => app.create(k, [e])) })), step)));
   }
   if (item && !Draft.isNew(item.id)) { const box = app.kit.commentsBox(app, item); body.append(box); if (focus === 'comments') requestAnimationFrame(() => { box.scrollIntoView({ block: 'start' }); box.querySelector('textarea').focus({ preventScroll: true }); }); }
@@ -225,7 +226,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
     Draft.batch(() => {
       if (isNew) {
         id = Draft.add({ classId, number: number.value.trim(), name: called, html: connector.toHtml(words), labelIds: labels, attrs });
-        if (K.doc) Draft.link(id, relId(S, K.doc.link), app.ensureDoc(kind, docPick.value), S.back(relId(S, K.doc.link)), true);
+        if (docPick) Draft.link(id, relId(S, K.doc.link), app.ensureDoc(kind, docPick.value), S.back(relId(S, K.doc.link)), true);
       } else {
         const set = {};
         if (number.value.trim() !== was.number) set.number = number.value.trim();
@@ -265,6 +266,8 @@ function into(app, kind, docs, links = []) {
   return (docs.find(d => near.includes(d)) ?? docs.findLast(d => seen.has(d)) ?? docs.at(-1))?.id ?? 'new';
 }
 
+const numberInside = (g, e) => e.number ? `${e.number}.${1 + Math.max(0, ...g.children(e).map(c => Number(/(\d+)$/.exec(c.number)?.[1] ?? 0)))}` : '';
+
 /* Many items from pasted lines: one line each, or two columns from a spreadsheet. */
 function several(app, kind, parent = null) {
   const K = KINDS[kind], { g, S } = app.ctx, classId = S.classId(K.cls), d = dialog('several', `Add several ${K.many}`), named = !!K.nameExample;
@@ -284,7 +287,7 @@ function several(app, kind, parent = null) {
     return again;
   };
   const numbers = () => {
-    const first = parent ? (parent.number ? `${parent.number}.${1 + Math.max(0, ...g.children(parent).map(c => Number(/(\d+)$/.exec(c.number)?.[1] ?? 0)))}` : '') : app.numberIn(kind, docPick?.value), m = /^(.*?)(\d+)$/.exec(first);
+    const first = parent ? numberInside(g, parent) : app.numberIn(kind, docPick?.value), m = /^(.*?)(\d+)$/.exec(first);
     return rows.map((_, i) => m ? m[1] + (Number(m[2]) + i) : '');
   };
   function draw() {

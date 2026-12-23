@@ -59,7 +59,7 @@ function recent(app) {
 
 function overview(host, app) {
   const { g, project } = app.ctx, reload = el('button', { type: 'button', id: 'reload', textContent: 'Reload project', onclick: async () => { reload.disabled = true; await app.load(true); } });
-  host.append(pageHead('Project overview', app.focus ? `${project}, only ${title(app.focus)}` : project, reload));
+  host.append(pageHead('Project overview', !app.focus ? project : app.focus.id === 'rest' ? `${project}, items linked to no user needs document` : `${project}, only ${title(app.focus)}`, reload));
   if (!CHAIN.some(k => g.lists[k].length)) return void host.append(...window.Views.guide.first(app));
 
   const needs = g.leaves(g.lists.needs), done = needs.filter(n => !g.story(n).stop).length;
