@@ -209,7 +209,7 @@ Two pages that open inside Innoslate, over the project you are in. They use the 
 
 - One page for each stage: user needs, stakeholder requirements, system requirements, functions, parts, verification plan, tests and validation. Add, edit and link items there.
 - Story shows every need as one line and marks where it stops. Open a need to see it as a map.
-- The traceability matrix links two stages when you press a square.
+- The traceability matrix links two stages when you click a cell.
 - Progress and measures, trade studies (Pugh matrix and weighted scores), risks and open questions.
 - Files to upload, tables for Excel, a report to print, and a list of every item of any class.
 
