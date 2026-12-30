@@ -99,7 +99,7 @@ const LINKS = [
 ];
 /* The same links from their other end, asked on the form of a requirement too: whichever of the two is made second closes the gap. */
 const ASKED = [
-  ['requirements', 'scenarios', 'satisfied by', 'Called on in'],
+  ['requirements', 'scenarios', 'satisfied by', 'Used in'],
   ...['parts', 'functions', 'connections'].map(k => ['system', k, 'satisfied by', 'Met by']),
   ...['studies', 'files'].map(k => ['system', k, 'sourced by', 'Number from']),
 ];

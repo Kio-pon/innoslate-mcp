@@ -59,6 +59,8 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   /* ACT.1 is everything the system and its surroundings do, with one block for each scenario. Where ACT.2 stands beside it, ACT.1 is a function like any other. */
   const only1 = pre => !items.some(e => new RegExp(`^${pre}\\.([2-9]|[1-9]\\d+)$`, 'i').test(e.number)), tree = { ACT: only1('ACT'), AST: only1('AST') };
   const isTop = e => tree.ACT && /^ACT\.1$/i.test(e.number) && is(e, 'Action'), isSystem = e => tree.AST && /^AST\.1$/i.test(e.number) && is(e, 'Asset');
+  /* A context diagram is an asset in Innoslate, but it is a drawing with parts on it and not a part of the system. */
+  const isFrame = e => is(e, 'Asset') && starts(e, 'OCD');
   /* What new scenarios and parts go under, when the project has it: the top-level action and the system itself. */
   const rootOf = kind => items.find({ scenarios: isTop, parts: isSystem }[kind] ?? (() => false));
   /* A scenario numbered or labelled by the standard. What is inside it are steps, not smaller scenarios. */
@@ -94,7 +96,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
     if (is(e, 'Task')) return 'other';
     if (is(e, 'Action')) return own.includes('Scenario') || own.includes('Use Case') || said(e) === 'scenarios' || holds(doc) === 'scenarios' || (!starts(e, 'F', 'ACT') && parents(e).some(p => sort(p) === 'scenarios' && !byStandard(p))) ? 'scenarios' : 'functions';
     if (is(e, 'Port')) return 'other';
-    if (is(e, 'Asset')) return 'parts';
+    if (is(e, 'Asset')) return isFrame(e) ? 'other' : 'parts';
     if (is(e, 'Connection') || is(e, 'Conduit')) return 'connections';
     if (is(e, 'Input/Output')) return 'flows';
     if (is(e, 'Requirement')) {
@@ -283,7 +285,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
     return rows;
   }
 
-  return { byStandard, isTop, isSystem, isOutside, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
+  return { byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
 }
 
 window.Graph = { build, byNumber, numCmp, PASSED, FAILED };

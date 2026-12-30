@@ -101,7 +101,7 @@ function questions(app) {
 window.Views = Object.assign(window.Views ?? {}, { risks(host, app) {
   const { g } = app.ctx, K = KINDS.risks, st = app.state.risks ??= { cell: '', at: '4-4' };
   window.Jira.load(app);
-  host.append(window.Kit.pageHead('Risks and open questions', K.what, ...window.Kit.fileIcons(app, 'risks', () => all.length ? shown().map(r => r.e) : [], { top: true }), window.Kit.wordBtn('plus', 'Add risk', () => app.create('risks'), { className: 'main', id: 'add' })));
+  host.append(window.Kit.pageHead('Risks and open questions', K.what, ...window.Kit.fileIcons(app, 'risks', () => all.length ? shown().map(r => r.e) : [], { top: true }), window.Kit.wordBtn('plus', 'Add risk', () => app.create('risks'), { className: g.lists.risks.length ? 'main' : '', id: 'add' })));
   const all = g.lists.risks.map(e => read(g, e)), live = all.filter(r => r.open && r.rated).sort((a, b) => b.p * b.c - a.p * a.c), unrated = all.filter(r => r.open && !r.rated), closed = all.filter(r => !r.open);
   if (!all.length) {
     host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { textContent: 'No risks yet' }), el('p', { textContent: `Example: ${K.nameExample}. ${K.example}` }), el('button', { type: 'button', className: 'main', textContent: 'Add first risk', onclick: () => app.create('risks') }))), questions(app));

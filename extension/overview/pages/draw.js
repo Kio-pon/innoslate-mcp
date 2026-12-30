@@ -30,7 +30,7 @@ const memory = new Map();   // how each drawing was left: zoom and shapes
 let dropped = null, held = null, last = null;   // the steps to undo, as long as nothing else has changed the draft
 
 /* A context diagram has the system on it. The one of things as they are today has no system yet: everybody on it stands inside the frame, or Innoslate would not draw the lines between them. */
-const isFrame = e => /^OCD\b/i.test(e.number), NOTE = PALETTE.parts[2], FRAME = [['part', 'System', 's', 'The system you are making'], ['outside', 'Outside', 'c', 'A person or thing around the system'], NOTE], TODAY = [['there', 'Person or thing', 's', 'Somebody or something that is there today'], NOTE];
+const NOTE = PALETTE.parts[2], FRAME = [['part', 'System', 's', 'The system you are making'], ['outside', 'Outside', 'c', 'A person or thing around the system'], NOTE], TODAY = [['there', 'Person or thing', 's', 'Somebody or something that is there today'], NOTE];
 
 function draw(host, app, params) {
   const { S } = app.ctx, home = `drawing:${params.item}:${params.type}`, seen = memory.get(home) ?? { look: 'lml' }; memory.set(home, seen);
@@ -46,12 +46,12 @@ function draw(host, app, params) {
   else if (from.notes.length) message = ['alert', from.notes.join(' ')];
 
   /* ---------- the page ---------- */
-  const top = e(params.item), kind = now.kind, title = top.name || top.number, what = { action: 'Action diagram', parts: !isFrame(item) && M.right(now, 'inside', params.item).filter(i => e(i)?.cls === 'Asset').length > 1 ? 'Input and output diagram' : 'Context diagram', usecase: 'Use case diagram' }[kind];
+  const top = e(params.item), kind = now.kind, title = top.name || top.number, what = { action: 'Action diagram', parts: !g.isFrame(item) && M.right(now, 'inside', params.item).filter(i => e(i)?.cls === 'Asset').length > 1 ? 'Input and output diagram' : 'Context diagram', usecase: 'Use case diagram' }[kind];
   const isTop = kind === 'action' && g.isTop(item), file = el('input', { type: 'file', accept: '.drawio,.xml', hidden: true, onchange: async () => { const f = file.files[0]; file.value = ''; if (f) bring(await f.text(), f.name); } });
   const copies = window.Office.pick('Download', 'download', [['png', 'Picture (PNG)'], ['svg', 'Sharp picture (SVG)'], ['drawio', 'draw.io file'], ['docx', 'Word'], ['pdf', 'PDF']], id => copy(id));
   const head = pageHead(title, `${what} of ${top.number || top.name}. Each box is an item in Innoslate, and each line is a link.`, wordBtn('back', 'All diagrams', () => app.go('diagrams')), copies, wordBtn('upload', 'Open draw.io file', () => file.click()), file);
   const news = el('div', { className: 'dw-news', attrs: { role: 'status' } });
-  const frame = kind === 'parts' && isFrame(item), system = frame && items.find(g.isSystem), today = frame && /\bas[- ]is\b/i.test(item.name) && !M.right(was, 'inside', params.item).some(i => { const x = g.byId.get(i); return x && !g.isOutside(x); });
+  const frame = kind === 'parts' && g.isFrame(item), system = frame && items.find(g.isSystem), today = frame && /\bas[- ]is\b/i.test(item.name) && !M.right(was, 'inside', params.item).some(i => { const x = g.byId.get(i); return x && !g.isOutside(x); });
   const tools_ = isTop ? TOP : today ? TODAY : frame ? FRAME : PALETTE[kind], palette = el('div', { className: 'dw-palette', attrs: { role: 'group', 'aria-label': 'Shapes to add' } }), hold = el('div', { className: 'dw-hold' }), stage = el('div', { className: 'dw-stage', tabIndex: 0, attrs: { role: 'group', 'aria-label': 'Drawing. Press Tab to go to the first box.' } }, hold), side = el('aside', { className: 'dw-side', attrs: { 'aria-label': 'What is picked' } });
   const undoB = iconBtn('undo', 'Undo', () => go(-1), { tip: 'Undo (Ctrl+Z)' }), redoB = iconBtn('undo', 'Redo', () => go(1), { tip: 'Redo (Ctrl+Y)', className: 'dw-redo' }), much = el('output', { textContent: '100%' });
   const tidyB = wordBtn('swap', 'Arrange', () => { const keep = Object.keys(now.pos).length; if (!keep) return say('The boxes are already in order.'); commit({ ...now, pos: {} }, 'Arranged'); fit(); }, { attrs: { 'data-tip': 'Put every box back in its own place' } }), dropB = wordBtn('close', 'Drop my drawing', dropAll, { attrs: { 'data-tip': 'Take what you drew here out of the draft' } });
@@ -368,7 +368,7 @@ const drawnYet = (g, e) => !!(e.drawing || Object.keys(e.diagrams ?? {}).length 
 /* What can be drawn, by the same rule as the pages: each kind opens when the project has what it starts from. list: what it can be a drawing of. says, from: what is missing, and where to get it. */
 function kinds(app) {
   const { g, S, items } = app.ctx, F = window.Flow, all = F.all() || window.View.get() === 'instructor', ready = (...ids) => all || ids.some(id => app.has[id]) || F.ready(app.has, ids[0]), told = ready('scenarios', 'functions'), is = (e, cls) => S.className(e.classId) === cls;
-  const acts = items.filter(e => is(e, 'Action')).sort(window.Kit.byNumber), assets = items.filter(e => is(e, 'Asset')).sort(window.Kit.byNumber), frames = assets.filter(isFrame), scenes = g.lists.scenarios.filter(e => !g.isTop(e)), own = assets.filter(a => !isFrame(a) && !g.isOutside(a));
+  const acts = items.filter(e => is(e, 'Action')).sort(window.Kit.byNumber), assets = items.filter(e => is(e, 'Asset')).sort(window.Kit.byNumber), frames = assets.filter(g.isFrame), scenes = g.lists.scenarios.filter(e => !g.isTop(e)), own = assets.filter(a => !g.isFrame(a) && !g.isOutside(a));
   return [
     { id: 'steps', name: 'Action diagram', what: 'What happens in a scenario, step by step, and what passes from one step to the next.', type: 'action', of: 'Scenario or function', fresh: 'New scenario', list: [...scenes, ...acts.filter(a => !scenes.includes(a))], open: told, says: 'a user need', from: 'needs' },
     { id: 'context', name: 'Context diagram', what: 'The system, the people and things around it, and what passes between them.', type: 'parts', of: 'Diagram', fresh: 'New context diagram', list: frames, open: ready('diagrams'), says: 'a user need', from: 'needs' },
@@ -403,8 +403,8 @@ function start(app, first) {
 }
 /* The drawing the course asks for next, for Home: the context diagrams first, then the steps of each scenario. */
 function wanted(app) {
-  const { g } = app.ctx, all = kinds(app), out = {}, [steps, context] = all, near = g.lists.parts.filter(e => isFrame(e) || /\bcontext\b/i.test(e.name)), begun = near.filter(e => drawnYet(g, e)), empty = context.list.find(e => !drawnYet(g, e));
-  if (context.open && (!begun.length || (begun.length === 1 && isFrame(begun[0])))) { const later = begun.length === 1;
+  const { g } = app.ctx, all = kinds(app), out = {}, [steps, context] = all, near = [...context.list, ...g.lists.parts.filter(e => /\bcontext\b/i.test(e.name))], begun = near.filter(e => drawnYet(g, e)), empty = context.list.find(e => !drawnYet(g, e));
+  if (context.open && (!begun.length || (begun.length === 1 && g.isFrame(begun[0])))) { const later = begun.length === 1;
     out.context = { title: later ? 'Draw the context diagram with your system in it' : 'Draw the context diagram as things are today', note: later ? 'The same people and things, with your system added, and what passes between them.' : 'The people and things around the problem, before your system exists, and what passes between them.', button: 'Draw diagram', go: () => empty ? app.go('draw', { item: empty.id, type: 'parts' }) : start(app, 'context') }; }
   const scene = steps.open && g.lists.scenarios.find(e => !g.isTop(e) && !e.drawing && !g.children(e).length && !Object.keys(e.diagrams ?? {}).length && !g.parents(e).some(p => g.lists.scenarios.includes(p) && !g.isTop(p)));
   if (scene) out.steps = { title: `Draw the steps of ${window.Kit.title(scene)}`, note: 'Who does what, in which order, and what can go another way.', button: 'Draw steps', go: () => app.go('draw', { item: scene.id, type: 'action' }) };

@@ -31,14 +31,14 @@ function standing(limit, goal, now) {
 function bar(have, want) { const fill = el('span'); fill.style.transform = `scaleX(${want ? have / want : 0})`; return el('div', { className: 'stage-bar', attrs: { 'aria-hidden': 'true' } }, fill); }
 
 function results(g, kind) {
-  const { tally, strip, source, SAY } = window.Rounds, list = g.leaves(g.lists[kind]), parts = tally(list.map(e => g.result(e).status)), K = KINDS[kind], from = source(g, list);
+  const { tally, strip, source, say } = window.Rounds, list = g.leaves(g.lists[kind]), parts = tally(list.map(e => g.result(e).status)), K = KINDS[kind], from = source(g, list);
   return el('div', { className: 'subgroup' }, el('div', { className: 'subhead' }, el('h3', { textContent: K.title }), el('p', { className: 'small quiet tabular', textContent: list.length ? `${fmtNum(parts.find(p => p[0] === 'Passed')?.[2] ?? 0)} of ${count(list.length, K.one, K.many)} passed` : `No ${K.many} yet` })),
-    ...(list.length ? [strip(parts), el('ul', { className: 'key small tabular' }, ...parts.map(([s, tone, k]) => el('li', { className: 'key-' + tone }, `${SAY[s] ?? s} ${fmtNum(k)}`))), from ? el('p', { className: 'small quiet', textContent: from }) : null] : []));
+    ...(list.length ? [strip(parts), el('ul', { className: 'key small tabular' }, ...parts.map(([s, tone, k]) => el('li', { className: 'key-' + tone }, `${say(s)} ${fmtNum(k)}`))), from ? el('p', { className: 'small quiet', textContent: from }) : null] : []));
 }
 
 function measures(host, app) {
   const { g } = app.ctx, rows = STEPS.map(s => ({ s, ...g.coverage(s[0], s[1]) }));
-  host.append(pageHead('Progress and measures', 'How much is linked, how tests are going, and the numbers you track.',
+  host.append(pageHead('In numbers', 'How much is linked, how tests are going, and the numbers you track.',
     window.Office.menu(copy)));
 
   const steps = el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('measures'), 'Stage coverage'), el('div', { className: 'rows' }, ...(rows.some(r => r.total) ? [] : [el('p', { className: 'quiet', textContent: 'Nothing to track yet. Add a user need to get started.' })]), ...rows.filter(r => r.total).map(({ s: [kind, , words, filter, pair], total, covered }) => {
@@ -75,9 +75,9 @@ function measures(host, app) {
 
   function copy() {
     const tested = ['tests', 'validation'].map(k => g.leaves(g.lists[k])), percent = (a, b) => b ? Math.round(100 * a / b) : '', some = (title, head, list) => list.length ? [{ title, head, rows: list }] : [];
-    return { name: 'Progress and measures', project: app.ctx.project, sections: [
+    return { name: 'In numbers', project: app.ctx.project, sections: [
       ...some('Stage coverage', ['Measure', 'Done', 'Out of', 'Percent'], rows.map(({ s, total, covered }) => [`${KINDS[s[0]].title} that ${s[2]}`, covered, total, percent(covered, total)])),
-      { title: 'Tests and validation', text: window.Rounds.source(g, tested.flat()), head: ['Result', 'Tests', 'Validation'], rows: window.Rounds.RESULTS.map(([s]) => [window.Rounds.SAY[s] ?? s, ...tested.map(l => l.filter(e => g.result(e).status === s).length)]) },
+      { title: 'Tests and validation', text: window.Rounds.source(g, tested.flat()), head: ['Result', 'Tests', 'Validation'], rows: window.Rounds.RESULTS.map(([s]) => [window.Rounds.say(s), ...tested.map(l => l.filter(e => g.result(e).status === s).length)]) },
       ...some('Requirement wording', ['Type', 'Pass the wording rules', 'Out of', 'Percent'], Object.entries(worded).map(([k, [a, b]]) => [KINDS[k].title, a, b, percent(a, b)])),
       ...some('Technical measures', ['Measure', 'Limit', 'Goal', 'Current', 'Units', 'Result'], list.map(e => { const v = ['Threshold Value', 'Objective Value', 'Projected Value'].map(p => get(e, p)); return [title(e), ...v, get(e, 'Units'), standing(...v)[1]]; }))] };
   }

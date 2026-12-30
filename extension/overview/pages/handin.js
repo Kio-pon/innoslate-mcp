@@ -180,10 +180,13 @@ function line(app, d) {
   return box;
 }
 
+const counted = list => list.filter(d => d.state !== 'own'), ready = list => counted(list).filter(d => d.state === 'done').length;
+/* The gate the team is working towards: the first one with something missing. */
+const nextGate = all => ([...all].find(([, l]) => ready(l) < counted(l).length) ?? [4])[0];
 window.Views.handin = (host, app) => {
-  const all = new Map(work(app)), st = app.state.handin ??= {}, counted = list => list.filter(d => d.state !== 'own'), ready = list => counted(list).filter(d => d.state === 'done').length;
+  const all = new Map(work(app)), st = app.state.handin ??= {};
   if (!st.gate) { try { st.gate = Number(localStorage.getItem(kept(app))); } catch { /* private window */ } }
-  if (!all.has(st.gate)) st.gate = ([...all].find(([, l]) => ready(l) < counted(l).length) ?? [4])[0];
+  if (!all.has(st.gate)) st.gate = nextGate(all);
   const [, week, about] = GATES.find(x => x[0] === st.gate), list = all.get(st.gate), n = ready(list), own = list.length - counted(list).length;
   const pick = gate => { st.gate = gate; try { localStorage.setItem(kept(app), gate); } catch { /* it lasts as long as the page */ } app.refresh(); app.announce(`Showing gate ${gate}.`); };
   const gates = el('ol', { className: 'hi-gates' }, ...GATES.map(([gate, w, name]) => {
@@ -197,5 +200,7 @@ window.Views.handin = (host, app) => {
     el('section', { className: 'panel', attrs: { 'aria-labelledby': 'hi-h' } }, el('div', { className: 'hi-top' }, el('div', {}, el('h2', { id: 'hi-h', textContent: `Gate ${st.gate}: ${about[0].toLowerCase()}${about.slice(1)}` }),
       el('p', { className: 'quiet', textContent: `Week ${week}, with a mock review the week before. ${n} of ${counted(list).length} ready${own ? `, and ${fmtNum(own)} that you have to check yourself` : ''}.` }), el('p', { className: 'small quiet' }, 'Ready means this page found nothing missing. For mistakes, open ', el('button', { type: 'button', className: 'ref', textContent: 'Check the project', onclick: () => app.go('check') }), `.${window.Draft.size() ? ' Copies include your draft changes too.' : ''}`)), window.Kit.wordBtn('download', 'One file for this gate', () => askGate(app, st.gate, about, list), { id: 'gate-file' })), el('div', { className: 'rows hi-rows' }, ...list.map(d => line(app, d)))));
 };
-window.Handin = { work };
+/* For Home: { gate, week, about, ready, of, left: the deliverables that are not ready }. */
+function next(app) { const all = new Map(work(app)), [gate, week, about] = GATES.find(x => x[0] === nextGate(all)), list = counted(all.get(gate)); return { gate, week, about, ready: ready(list), of: list.length, left: list.filter(d => d.state !== 'done') }; }
+window.Handin = { work, next };
 })();

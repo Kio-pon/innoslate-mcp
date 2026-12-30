@@ -23,9 +23,10 @@ const short = e => e.number || nameOf(e) || 'Untitled item';
 /* The name only when it says something the text does not. */
 const ownName = e => { const t = textOf(e).toLowerCase(), n = e.name.trim(); return n && !t.startsWith(n.toLowerCase()) && !t.includes(n.toLowerCase().slice(0, 40)) ? n : ''; };
 const MARKS = { new: 'Draft (new)', changed: 'Draft (edited)', linked: 'Draft (link changed)' };
-const mark = e => e.draft ? el('span', { className: 'small warn', textContent: MARKS[e.draft] }) : null;
-const TONE = { Passed: 'good', Failed: 'bad', Blocked: 'warn', 'In Progress': 'warn', 'Not Run': 'quiet' };
-const statusText = s => el('span', { className: 'status ' + (TONE[s] ?? 'quiet'), textContent: s });
+const mark = e => e.draft ? el('span', { className: 'small quiet', textContent: MARKS[e.draft] }) : null;
+/* How a test went: [colour, words, colour of its share in a bar]. The one place that says so. */
+const STATUS = { Passed: ['good', 'Passed', 'good'], Failed: ['bad', 'Failed', 'bad'], Blocked: ['warn', 'Blocked', 'warn'], 'In Progress': ['quiet', 'In progress', 'part'], 'Not Run': ['quiet', 'Not run', 'none'] };
+const statusText = s => { const [tone, words] = STATUS[s] ?? ['quiet', s]; return el('span', { className: 'status ' + tone, textContent: words }); };
 const field = (label, input, hint) => { const id = input.id ||= 'f' + Math.random().toString(36).slice(2, 9); return el('div', { className: 'field' }, el('label', { htmlFor: id, textContent: label }), input, hint ? el('p', { className: 'small quiet', id: id + '-h', textContent: hint }) : null); };
 const select = (choices, value, props = {}) => { const s = el('select', props, ...choices.map(c => new Option(c[1], c[0]))); s.value = String(value ?? ''); if (s.selectedIndex < 0) s.selectedIndex = 0; return s; };
 const grow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
@@ -82,6 +83,13 @@ function picker({ label, items, onPick, pages, hint = 'Type a number or word' })
   return el('div', { className: 'pick' }, input, list);
 }
 
+/* What was just added: clear of the draft bar, also when it is far down a long list, and tinted once so the eye finds it. again: the form is open for the next one, so nothing is tinted behind it. */
+function arrive(app, id, again) {
+  const view = $('view'), at = () => view.querySelector(`[data-id="${CSS.escape(id)}"]`); let n, more;
+  while (!(n = at()) && (more = view.querySelector('.tbody > .more-row button'))) more.click();
+  const st = app.state[view.dataset.view]; if (!n && st && view.querySelector('.lk-end')) { st.shown = 1e6; app.refresh(); n = at(); }   // beside each other, the cards further down are not drawn yet
+  n?.scrollIntoView({ block: 'nearest' }); if (!again) n?.classList.add('arrived');
+}
 function dialog(className, label) {
   const d = el('dialog', { className, attrs: { 'aria-label': label } });
   d.addEventListener('close', () => {
@@ -130,7 +138,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   const { g, S } = app.ctx, classId = item?.classId ?? preset.classId ?? S.classId(KINDS[kind].cls), isNew = !item, K = preset.classId ? { ...KINDS[kind], one: S.className(classId).toLowerCase(), nameExample: 'Short title' } : KINDS[kind];
   const d = dialog('sheet', isNew ? `New ${K.one}` : title(item)), body = el('div', { className: 'sheet-body' }), was = item ?? { number: '', name: '', html: '', labelIds: [], attrs: {}, ...preset };
   const err = el('p', { className: 'bad', attrs: { role: 'alert' } });
-  let dirty = false, typed = false; const touched = () => { dirty = true; err.textContent = ''; };
+  let dirty = false, typed = false; const touched = () => { dirty = true; err.textContent = ''; d.querySelector('[aria-invalid]')?.removeAttribute('aria-invalid'); };
 
   // where it goes
   let place = null;   // the document a new item goes in
@@ -157,7 +165,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   function drawLinks() {
     const row = (e, words, off) => el('li', {}, el('span', { dir: 'auto' }, el('b', { textContent: short(e) }), ' ' + inShort(e)), words ? el('span', { className: 'small quiet', textContent: words }) : null, plainBtn('Remove', () => { off(); touched(); drawLinks(); }, `Remove link to ${short(e)}`));
     const mine = groups.map(x => {
-      const have = [...existing.filter(l => l.rel === x.id && x.kinds.includes(g.kind(l.e)) && !dropped.has(l)).map(l => row(l.e, '', () => dropped.add(l))), ...chosen.filter(l => l.rel === x.id).map(l => row(g.byId.get(l.to), '', () => chosen.splice(chosen.indexOf(l), 1)))];
+      const have = [...existing.filter(l => l.rel === x.id && x.kinds.includes(g.kind(l.e)) && !dropped.has(l)).map(l => row(l.e, '', () => dropped.add(l))), ...chosen.filter(l => l.rel === x.id && x.kinds.includes(g.kind(g.byId.get(l.to)))).map(l => row(g.byId.get(l.to), '', () => chosen.splice(chosen.indexOf(l), 1)))];
       const optional = x !== groups[0] || kind === 'needs';
       if (optional && !have.length && !x.kinds.some(k => g.lists[k].length)) return null;   // nothing to pick yet
       return el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: x.word + (optional ? ' (optional)' : '') }), have.length ? el('ul', { className: 'linked' }, ...have) : null,
@@ -176,7 +184,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   // every other link, both ways, with Innoslate's own names
   const restBox = el('div', { className: 'links' });
   function drawRest() {
-    const rest = existing.filter(l => !groups.some(x => x.id === l.rel && x.kinds.includes(g.kind(l.e))) && !filed.has(l.rel) && l.rel !== g.REL.inside && !homes.some(h => h.rel === l.rel && h.e === l.e) && !dropped.has(l)), extra = chosen.filter(l => !groups.some(x => x.id === l.rel));
+    const rest = existing.filter(l => !groups.some(x => x.id === l.rel && x.kinds.includes(g.kind(l.e))) && !filed.has(l.rel) && l.rel !== g.REL.inside && !homes.some(h => h.rel === l.rel && h.e === l.e) && !dropped.has(l)), extra = chosen.filter(l => !groups.some(x => x.id === l.rel && x.kinds.includes(g.kind(g.byId.get(l.to)))));
     const row = (e, rel, off) => el('li', {}, el('span', { className: 'small quiet', textContent: S.relationName(rel) }), el('span', { dir: 'auto' }, el('b', { textContent: short(e) }), ' ' + nameOf(e)), plainBtn('Remove', () => { off(); touched(); drawRest(); }, `Remove link ${S.relationName(rel)} ${short(e)}`));
     const words = select([['', 'Select link type'], ...S.relationsFrom(classId).map(r => [r.id, r.name])], '', { attrs: { 'aria-label': 'Link type' } });
     restBox.replaceChildren(rest.length + extra.length ? el('ul', { className: 'linked' }, ...rest.map(l => row(l.e, l.rel, () => dropped.add(l))), ...extra.map(l => row(g.byId.get(l.to), l.rel, () => chosen.splice(chosen.indexOf(l), 1)))) : el('p', { className: 'small quiet', textContent: 'No other links.' }),
@@ -239,7 +247,8 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     if (Draft.fresh()) app.refresh(); renumber();
     const words = text.value.trim(), called = name.value.trim() || connector.shortName(words);
     if (!called) { err.textContent = `Write ${K.nameExample ? 'a name' : 'the text'} first.`; (K.nameExample ? name : text).focus(); return; }
-    if ([...props, ...more].some(x => x.input.validity && !x.input.validity.valid)) { err.textContent = 'One of those numbers is outside its allowed range.'; return; }
+    const off = [...props, ...more].map(x => [FIELD_WORDS[x.p.name] ?? x.p.name, x.input.querySelector('input') ?? x.input]).find(([, i]) => !i.validity.valid);
+    if (off) { const [called, i] = off; err.textContent = `${called} must be ${i.validity.badInput ? 'a number' : i.max ? `between ${i.min} and ${i.max}` : `${i.min} or more`}.`; i.closest('details')?.setAttribute('open', ''); i.setAttribute('aria-invalid', 'true'); i.focus(); return; }
     const unnamed = [chosen.some(l => l.rel === g.REL.parent) ? null : place, moveTo].find(x => x && !x.ask()); if (unnamed) { err.textContent = unnamed.wrong; return; }
     const attrs = Object.fromEntries([...props, ...more].filter(x => x.changed() || (isNew && x.read() != null && x.read() !== '')).map(x => [x.p.id, x.read()]));
     const labels = labelsNow(), relabelled = labels.length !== was.labelIds.length || labels.some(l => !was.labelIds.includes(l));
@@ -264,7 +273,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
       for (const l of dropped) Draft.unlink(item.id, l.rel, l.to, S.back(l.rel));
       for (const l of chosen) Draft.link(id, l.rel, l.to, S.back(l.rel));
     });
-    dirty = false; d.close(); app.refresh();
+    dirty = false; d.close(); app.refresh(); if (isNew) arrive(app, id, again);
     app.announce(isNew ? `Added ${number.value} to draft.` : 'Saved to draft.');
     if (again) form(app, { kind, links, doc: home });
   }
@@ -308,7 +317,7 @@ function icon(name, className = '') {
 const tip = el('div', { id: 'tip', popover: 'manual', attrs: { role: 'tooltip' } });
 let tipFor = null, tipTimer, tipSeen = 0;
 function showTip(b) {
-  if (!b.isConnected || !b.dataset.tip) return;
+  if (!b.isConnected || !b.dataset.tip || b.querySelector(':scope > span')?.offsetWidth) return;   // a button that shows its words needs no label
   tipFor = b; tip.textContent = b.dataset.tip; if (!tip.isConnected) document.body.append(tip);
   if (tip.matches(':popover-open')) tip.hidePopover(); tip.showPopover();
   const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, below = r.bottom + 6 + h < innerHeight;
@@ -401,7 +410,7 @@ function several(app, kind, parent = null, { doc = null, name: called, source, h
     add.disabled = !rows.length; add.textContent = rows.length ? `Add ${count(rows.length, K.one, K.many)}` : 'Add to draft';
   }
   let timer; text.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 120); });
-  add.onclick = () => { clearTimeout(timer); draw(); if (!rows.length || place && !place.ask()) return; addRows(app, { kind, rows, place, parent }); d.close(); app.refresh(); app.announce(`Added ${count(rows.length, K.one, K.many)} to draft.`); };
+  add.onclick = () => { clearTimeout(timer); draw(); if (!rows.length || place && !place.ask()) return; const { ids } = addRows(app, { kind, rows, place, parent }); d.close(); app.refresh(); arrive(app, ids[0]); app.announce(`Added ${count(rows.length, K.one, K.many)} to draft.`); };
   d.append(el('h2', { dir: 'auto', textContent: head ?? (parent ? `Add several inside ${title(parent)}` : `Add several ${K.many}`) }),
     el('p', { className: 'quiet', textContent: what ?? (named ? 'Write one on each line: the name, a colon, then what it is. You can also paste columns from a spreadsheet.' : 'Write one on each line, or paste columns from a spreadsheet.') + (FROM.length ? ` A column with numbers such as ${g.lists[FROM[0]].find(e => e.number)?.number ?? 'UN.1.1'} says where each one comes from.` : '') }),
     el('div', { className: 'several-body' }, ...(forAll ? [el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Come from' }), forAll)] : []), ...(place ? [el('div', { className: 'hm-pick' }, ...place.nodes, el('div', { className: 'hm-split-at' }, split, sum))] : []), field(`${K.many[0].toUpperCase()}${K.many.slice(1)}`, text), say, list),
@@ -479,7 +488,7 @@ async function arrived(app) {
   return done && { ids };
 }
 async function save(app) {
-  const d = dialog('wide', 'Preview and save'), head = el('h2', { textContent: 'Check your changes before saving', tabIndex: -1 }), say = el('p', { attrs: { role: 'status' } }), bad = el('ul', { className: 'issues bad' }), list = el('ul', { className: 'list' }), then = el('p', { hidden: true }), parted = el('div', { className: 'parted' });
+  const d = dialog('wide', 'Preview and save'), head = el('h2', { textContent: 'Check your changes before saving', tabIndex: -1 }), say = el('p', { attrs: { role: 'status' } }), bad = el('ul', { className: 'issues bad' }), list = el('ul', { className: 'list' }), then = el('p', { hidden: true, id: 'save-next' }), parted = el('div', { className: 'parted' });
   const go = el('button', { type: 'button', className: 'main', textContent: 'Save to Innoslate' }), back = el('button', { type: 'button', textContent: 'Keep editing', onclick: () => d.close() });
   d.append(head, say, then, bad, parted, list, el('div', { className: 'acts' }, go, back));
   /* refused: set once Innoslate did not let this account add a type. From then on the window saves what can do without it, and shows what waits. */
@@ -489,12 +498,14 @@ async function save(app) {
   const close = (words, cls, text) => { head.textContent = words; say.className = cls; say.textContent = text; list.replaceChildren(); parted.replaceChildren(); bad.replaceChildren(); then.hidden = go.hidden = true; back.textContent = 'Done'; back.className = 'main'; };
   const finish = async (ids, edits, problems = []) => {
     try { await app.reload(); Draft.rebase(app.ctx.base); } catch { app.refresh(); }   // it is saved, also when the project cannot be read again right now
-    const ok = !problems.length; close(ok ? 'Saved' : 'Saved with differences', ok ? 'good' : 'bad', ok ? 'Saved to Innoslate. Every change arrived.' : 'A few things came back different from Innoslate. Check them there:');
+    const ok = !problems.length, rows = ok && (refused || !Draft.size()) ? [...list.children] : []; close(ok ? 'Saved' : 'Saved with differences', ok ? 'good' : 'bad', ok ? 'Saved to Innoslate. Every change arrived.' : 'A few things came back different from Innoslate. Check them there:');
+    if (ok) { head.className = 'with-icon'; head.replaceChildren(icon('done'), 'Saved'); } list.replaceChildren(...rows);   // the list stays: it says what was saved, and the window keeps its size
     bad.replaceChildren(...problems.map(t => el('li', { textContent: t })));
     /* A change does not close the comment that asked for it, and whoever wrote it cannot see that it is done. */
     const asked = ok && edits.map(id => app.ctx.g.byId.get(id)).find(e => e && app.ctx.comments.some(c => c.entityId === e.id && !c.resolved));
     const next = ok && window.NextSteps(app)[0], onward = refused ? `What needs the ${types()} type is still in your draft. Save it when the project owner has added the type.` : asked ? `The comment on ${asked.number || title(asked)} is still open. When this change answers it, press Resolve under the comment.` : next ? `Next: ${next.title}.` : '';
     then.textContent = onward; then.hidden = !onward;
+    if (next && !asked && !refused) back.after(el('button', { type: 'button', textContent: next.button, onclick: () => { d.close(); next.go(); }, attrs: { 'aria-describedby': then.id } }));
     window.Jira.offer(app, Object.values(ids), back);
   };
   const show = async () => {
@@ -543,7 +554,7 @@ const andList = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} a
 const PAGE_ICON = { changes: 'turn', report: 'file', welcome: 'overview', check: 'check-page', jira: 'link', comments: 'comment', review: 'eye', gaps: 'alert', docs: 'file' };
 let pageIcon = '';
 function pageHead(name, what, ...actions) {
-  return el('header', {}, el('div', {}, el('h1', { tabIndex: -1 }, pageIcon ? icon(pageIcon) : null, name), el('p', { className: 'quiet lead', textContent: what })), actions.some(Boolean) ? el('div', { className: 'head-acts' }, ...actions.filter(Boolean)) : null);
+  return el('header', {}, el('div', {}, el('h1', { tabIndex: -1 }, pageIcon ? icon(pageIcon) : null, name), what ? el('p', { className: 'quiet lead', textContent: what }) : null), actions.some(Boolean) ? el('div', { className: 'head-acts' }, ...actions.filter(Boolean)) : null);
 }
 
 /* One item in a list: what it is, what it is joined to, what can be done with it. Side by side on a wide page, one under the other on a narrow one. */
@@ -586,11 +597,13 @@ function copyIcon(name, getDoc) {
   b.className = 'icon-btn'; b.replaceChildren(icon('download')); b.dataset.tip = 'Download'; b.setAttribute('aria-label', `Download ${name}`); return m;
 }
 
-/* Both file menus of a list as icons. A list that shares its page with something bigger says which list it means. */
+/* A button at the top of a page: with its words where there is room for them, an icon where there is not (project.css). */
+const headBtn = (name, text, onclick, words = text) => wordBtn(name, text, onclick, { className: 'roomy', attrs: { 'aria-label': words, 'data-tip': words } });
+/* Both file menus of a list, as such buttons at the top of a page and as icons elsewhere. A list that shares its page with something bigger says which list it means. */
 const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.buttons(app, kind, shown).map((m, i, all) => {
   const b = m.querySelector('button'), words = b.textContent, what = KINDS[kind].title.toLowerCase();
-  b.className = 'icon-btn' + (top ? ' box' : ''); b.replaceChildren(b.querySelector('svg')); b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
+  if (top) b.classList.add('roomy'); else { b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); } b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, record, save, commentsBox, linkGroups, relId, byNumber, TONE };
+window.Kit = { FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
 })();

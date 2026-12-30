@@ -42,12 +42,12 @@ const leave = app => { Welcome.end(app); app.go(window.View.home()); };
 const next = (app, step) => { if (step === 'jira' && !lacksJira(app)) return leave(app); app.state.welcome.step = step; app.go('welcome'); };
 
 const facts = app => [
-  ['needs', 'The list on the left is your project', Object.values(app.has).some(Boolean) ? 'Everything your team has made is already there. Grey steps open as you go.' : 'Two steps are open now. The grey ones open as you go.'],
+  ['needs', 'The list of pages is your project', Object.values(app.has).some(Boolean) ? 'Everything your team has made is already there. Grey steps open as you go.' : 'Two steps are open now. The grey ones open as you go.'],
   window.View.get() === 'instructor' ? ['overview', 'Review shows what needs you', 'Comments that came back, late tickets, and what changed since you last looked.'] : ['overview', 'Home tells you what to do next', 'Come back to it whenever you are not sure.'],
   ['save', 'Nothing is saved until you say so', 'Your changes wait on this computer until you press "Preview and save". After that your team sees them in Innoslate.'],
 ];
 function how(app) {
-  const pick = (role, words, main) => el('button', { type: 'button', className: main ? 'main' : '', textContent: words, onclick: () => { window.View.set(role); next(app, 'jira'); } }), start = () => el('button', { type: 'button', className: 'main', id: 'welcome-start', textContent: jira(app)?.use ? 'Start' : 'Next: pick your Jira project', onclick: () => next(app, 'jira') });
+  const pick = (role, words, main) => el('button', { type: 'button', className: main ? 'main' : '', textContent: words, onclick: () => { window.View.set(role); next(app, 'jira'); } }), start = () => el('button', { type: 'button', className: 'main', id: 'welcome-start', textContent: jira(app)?.use ? 'Start' : 'Pick Jira project', onclick: () => next(app, 'jira') });
   return [pageHead('Welcome to your project dashboard', 'It takes your project from what people need to proof that it works, one step at a time. Everything is kept in Innoslate.'),
     el('section', { className: 'panel' }, el('ul', { className: 'welcome-facts' }, ...facts(app).map(([pic, name, words]) => el('li', {}, icon(pic), el('div', {}, el('h2', { textContent: name }), el('p', { textContent: words })))))),
     window.View.byJira ? el('div', {}, start()) : el('section', { className: 'panel', attrs: { 'aria-labelledby': 'wl-h' } }, el('h2', { id: 'wl-h', textContent: 'How will you use it?' }),

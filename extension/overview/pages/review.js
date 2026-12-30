@@ -39,14 +39,15 @@ const View = {
   pages: () => View.get() === 'instructor' ? [['review', 'Review']] : [],
   what(app) {
     if (!View.byJira) {
-      const pick = select([['student', 'Student'], ['instructor', 'Instructor']], View.get(), { id: 'view-as', onchange: () => { View.set(pick.value); app.go(View.home()); } });
-      return el('div', { className: 'look view-as' }, el('label', { htmlFor: 'view-as', textContent: 'View' }), pick);
+      const pick = select([['student', 'Student'], ['instructor', 'Instructor']], View.get(), { id: 'view-as', onchange: () => { View.set(pick.value); app.go(View.home()); }, attrs: { 'aria-label': 'View' } });
+      return el('div', { className: 'view-as' }, pick);
     }
     const say = textContent => el('p', { className: 'small quiet', textContent });
     if (!jira.connected) return el('div', { className: 'look view-as' }, say('You are not signed in to Jira.'), plainBtn('Sign in with Jira', () => { without = false; app.lock(); }));
     if (['other', 'hidden'].includes(role)) return el('div', { className: 'look view-as' }, say('Student view, because your Jira account does not show a Habib address.'), plainBtn('Use another account', () => window.Jira.signOut(app).catch(e => app.announce(connector.saying(e)))));
-    return el('div', { className: 'look view-as' }, say({ instructor: 'Review view, because your Jira account has a staff address.', coach: `Review view, because you are ${here?.role === 'Owner' ? 'the Owner' : 'a Reviewer'} of this project in Innoslate.` }[decide(role, here)]
-      ?? (here?.role === 'Owner' ? 'Student view, because nobody else works in this project yet. If you coach a team, add them in Innoslate as Collaborators.' : 'Student view')));
+    const why = { instructor: 'Review view, because your Jira account has a staff address.', coach: `Review view, because you are ${here?.role === 'Owner' ? 'the Owner' : 'a Reviewer'} of this project in Innoslate.` }[decide(role, here)]
+      ?? (here?.role === 'Owner' ? 'Student view, because nobody else works in this project yet. If you coach a team, add them in Innoslate as Collaborators.' : null);
+    return el('div', { className: why ? 'look view-as' : 'view-as' }, say(why ?? 'Student view'));   // the short one fits in the bar at the top
   },
 };
 View.ready = View.check();

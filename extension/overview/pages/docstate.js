@@ -3,7 +3,7 @@
 (() => {
 const { el, plainBtn, count, fmtNum } = window.OverviewUI;
 const { KINDS } = window.Chain;
-const { title, short, textOf, pageHead, icon, iconBtn, refs, byNumber } = window.Kit;
+const { title, nameOf, short, textOf, pageHead, icon, iconBtn, refs, byNumber } = window.Kit;
 
 /* The documents of the course: [id, usual name, gate, the items it holds, one, many]. Checks and requirements are told apart by level, so a second document of a kind gets a line of its own. */
 const is = (kind, level) => (g, e) => g.kind(e) === kind && (!level || (kind === 'checks' ? g.comesFrom(e).some(r => g.levelOf(r) === level) : g.levelOf(e) === level));
@@ -66,11 +66,12 @@ window.Views = Object.assign(window.Views ?? {}, { docs(host, app) {
   const save = window.Office.menu(() => ({ name: 'Document check', project, sections: [{ title: 'Document check', head: HEAD, rows: all.map(x => [x.doc ? title(x.doc) : x.name, there(x)[1], passes(x)[1] + (x.quality?.fail.length ? `. Did not pass: ${x.quality.fail.map(short).join(', ')}` : ''), RIGHT[1]]) }] }));
   const cell = (label, ...kids) => el('td', { attrs: { 'data-label': label } }, ...kids.filter(Boolean));
   const row = x => el('tr', { attrs: { 'data-doc': x.id } },
-    el('th', { scope: 'row', dir: 'auto' }, x.doc ? el('button', { type: 'button', className: 'open', textContent: title(x.doc), onclick: () => app.edit(x.doc), attrs: { 'aria-label': `Open ${title(x.doc)}` } }) : el('span', { className: 'quiet', textContent: x.name })),
+    el('th', { scope: 'row', dir: 'auto' }, x.doc ? el('button', { type: 'button', className: 'open', textContent: title(x.doc), onclick: () => app.edit(x.doc), attrs: { 'aria-label': `Open ${title(x.doc)}` } }) : el('span', { className: 'quiet', textContent: x.name }),
+      x.doc && nameOf(x.doc) !== x.name ? el('p', { className: 'small quiet dc-as', textContent: x.name }) : null),   // one document can stand for two of the course's
     cell(HEAD[1], say(there(x))), cell(HEAD[2], say(passes(x)), x.quality ? refs(app, 'Did not pass:', x.quality.fail) : null), cell(HEAD[3], say(RIGHT)),
     el('td', { className: 'gp-act' }, x.doc && !window.Draft.isNew(x.doc.id) ? iconBtn('open', `Open ${title(x.doc)} in Innoslate`, () => app.openIn(x.doc), { tip: 'Open in Innoslate' }) : null));
   const have = all.filter(x => x.doc && there(x)[0] === 'good').length;
-  host.append(pageHead('Document check', 'Three questions for every document of the course.', save),
+  host.append(pageHead('Documents', 'Three questions for every document of the course.', save),
     el('section', { className: 'panel', attrs: { 'aria-labelledby': 'dc-h' } }, el('div', {}, el('h2', { id: 'dc-h', textContent: `${fmtNum(have)} of ${count(all.length, 'document')} written` }),
       el('p', { className: 'quiet ck-why', textContent: 'The first two answers come from Innoslate. To run its quality check, open a document there, press More, then Quality Check. The third one takes a person who read it, and there is no place to write that down yet.' })),
     el('table', { className: 'gp-docs' }, el('thead', {}, el('tr', {}, ...HEAD.map(h => el('th', { scope: 'col', textContent: h })), el('td'))), el('tbody', {}, ...all.map(row)))));

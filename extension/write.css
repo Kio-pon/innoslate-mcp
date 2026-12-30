@@ -5,6 +5,7 @@
 .grp { position: relative; display: grid; grid-template-columns: minmax(252px, 5fr) clamp(44px, 7cqi, 112px) minmax(0, 9fr); align-items: start; }
 .grp > .wires { position: relative; z-index: 0; align-self: stretch; contain: size; width: 100%; height: auto; overflow: visible; pointer-events: none; }
 .wires path { fill: none; stroke: var(--thread); stroke-width: 2; opacity: .6; } .wires circle { fill: var(--thread); }
+@media (prefers-reduced-motion: no-preference) { .wires path.drawn { stroke-dasharray: 1; animation: drawn .3s var(--out) backwards; } @keyframes drawn { from { stroke-dashoffset: 1; } } }
 .wires path.gap { stroke: var(--warn); stroke-dasharray: 5 6; } .wires circle.gap { fill: var(--warn); }
 .grp.on .wires path { opacity: 1; stroke-width: 2.5; }
 .src { position: sticky; top: calc(var(--top) + 12px); min-width: 0; } .src:empty { position: static; }
@@ -23,7 +24,7 @@
 .small-btn { width: 28px; height: 28px; } @media (pointer: coarse) { .small-btn { width: 44px; height: 44px; } }
 .it.brief { display: block; width: 100%; min-height: 40px; padding: 8px 16px; font-weight: 400; color: var(--quiet); text-align: start; background: none; border-style: dashed; }
 .it.brief:hover { color: var(--ink); } .it.brief .num { color: var(--thread); }
-.slot { display: grid; place-items: center; width: 100%; min-height: 52px; border: 1px dashed var(--field); border-radius: 14px 6px 6px 14px; background: none; color: var(--quiet); }
+.slot { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 400; width: 100%; min-height: 52px; border: 1px dashed var(--field); border-radius: 14px 6px 6px 14px; background: none; color: var(--quiet); }
 @media (hover: hover) { .slot:hover { border-color: var(--thread); color: var(--thread); background: var(--hover); } }
 .lk .heads { align-items: center; margin-bottom: 2px; }
 .lk-head { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 42px; } .lk-head > .ic { color: var(--quiet); } .lk-head :is(h2, .open) { font-size: 1.125rem; font-weight: 600; } .lk-head select { width: auto; min-width: 0; font-weight: 600; }
@@ -32,6 +33,11 @@
 
 @container page (max-width: 1000px) { .lk-head > .ic { display: none; } .lk-head { gap: 4px; } .lk-head select { font-size: .9375rem; } }
 .lk-head select { flex: 0 1 auto; padding-inline: 8px 2px; }
+
+:is(.it-acts, .td-acts) .with-icon { min-height: 36px; padding: 4px 12px; font-size: .9375rem; white-space: nowrap; }
+@container page (max-width: 760px) { .it-top:has(.with-icon) { flex-wrap: wrap; } }
+
+:is(.slot, .it.brief):active { transform: none; }   /* as wide as the page: shrinking it would move everything */
 
 /* writing a new one */
 .it.write { border-color: var(--thread); gap: 8px; padding: 10px 16px 14px; } .it.write .it-acts { margin: -4px -8px 0 auto; }
@@ -42,8 +48,8 @@
 @container page (max-width: 760px) {
   .grp { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 8px; } .grp > .wires, .grp > span, .src:empty { display: none; } .src { position: static; }
   .grp:not(.heads, .loose) > .its { margin-inline-start: 11px; padding-inline-start: 15px; border-inline-start: 2px solid var(--thread); }
-  .grp:not(.heads):has(.slot) > .its { border-inline-start: 2px dashed var(--warn); }
-  .grp.heads { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; } .src-card, .it, .slot { border-radius: 8px; }
+  .grp:not(.heads):has(.slot[data-line]) > .its { border-inline-start: 2px dashed var(--warn); }
+  .grp.heads { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; } .lk-head :is(h2, .open) { font-size: .9375rem; } .src-card, .it, .slot { border-radius: 8px; }
 }
 
 /* ---------- picking what something comes from ---------- */

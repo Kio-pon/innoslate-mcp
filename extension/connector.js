@@ -340,11 +340,13 @@ const TBD_RE = /\btbd\b/;
 const findingCache = new Map();
 
 function shortName(v) {
-  const w = text(v).replace(/^(the\s+)?(system|product|solution)\s+shall\s+/i, '').replace(/\.+$/, '').split(/\s+/), cut = w.length > 8;
+  const w = text(v).replace(/^(the\s+)?(system|product|solution)\s+shall\s+/i, '').replace(/^(.{3,}?[.!?]["”’)]?)\s+\p{Lu}.*$/su, '$1').replace(/\.+$/, '').split(/\s+/), cut = w.length > 8;
   w.length = Math.min(w.length, 8);
   if (cut && w.length > 1 && /^\d[\d.,]*%?$/.test(w.at(-1))) w.pop();   // "within 1" without its unit says less than nothing
   while (w.length > 1 && DANGLING.has(w.at(-1).toLowerCase().replace(/^[,;]+|[,;]+$/g, ''))) w.pop();
-  const s = w.join(' ').replace(/[,;]+$/, '').slice(0, 120);
+  let s = w.join(' ').replace(/[,;]+$/, '').slice(0, 120);
+  if (s.split('"').length % 2 === 0) s = s.replace(/"(?=[^"]*$)/, '');   // a quote that was cut off, or closed after the last word kept
+  if (s.includes('“') !== s.includes('”')) s = s.replace(/[“”]/, '');
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 function singleFindings(t, hasRationale) {
@@ -368,7 +370,7 @@ function singleFindings(t, hasRationale) {
   if (!hasRationale) {
     if (DIGIT_RE.test(t)) {
       UNIT_RE.lastIndex = 0;
-      for (let m; (m = UNIT_RE.exec(t));) add('warning', `"${m[0]}" has no source; cite it in the rationale or use TBD`);
+      for (let m; (m = UNIT_RE.exec(t));) add('warning', `Say under "Why?" where "${m[0]}" comes from. If nobody knows yet, write TBD.`);
     }
     if (low.includes('tbd') && TBD_RE.test(low)) add('warning', 'TBD has no rationale; track it with an open question');
   }

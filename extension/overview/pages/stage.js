@@ -3,13 +3,13 @@
 (() => {
 const { el, plainBtn, count, renderPaged, fmtNum } = window.OverviewUI;
 const { CHAIN, KINDS, fromOf, linkFor, rank } = window.Chain;
-const { title, short, textOf, nameOf, ownName, mark, pageHead, refs, andList, linkGroups, relId, byNumber, icon, iconBtn, wordBtn, select } = window.Kit;
+const { title, short, textOf, nameOf, ownName, mark, pageHead, refs, andList, linkGroups, relId, byNumber, icon, iconBtn, wordBtn, headBtn, select } = window.Kit;
 
 /* The stage a new item here answers, and the one that answers it, by the links in the registry. */
 const before = kind => CHAIN.filter(k => k !== kind && (rank(kind) < 0 || rank(k) < rank(kind)) && linkFor(kind, k));
 const NEXT = { needs: 'requirements', requirements: 'system', system: 'functions', functions: 'parts', checks: 'tests' };
 const linkedBy = (app, e, { rel, kinds }) => { const { g, S } = app.ctx, id = relId(S, rel); return [...new Set(e.rels.filter(r => r.relationId === id).map(r => g.byId.get(r.targetId)).filter(x => x && kinds.includes(g.kind(x))))].sort(byNumber); };
-/* Kinds that sit beside a stage: a page of their own, opened from that stage. */
+/* Kinds that sit beside a stage. Notes and scenarios have a line of their own in the list, the others are a tab of that stage (flow.js). */
 const BESIDE = { needs: 'notes', requirements: 'scenarios', functions: 'flows', parts: 'connections' };
 const isTest = kind => kind === 'tests' || kind === 'validation';
 const VIEW = 'stage-view', viewed = () => { try { return localStorage.getItem(VIEW); } catch { return null; } };
@@ -42,7 +42,7 @@ function about(app, kind, e, wording) {
     status: isTest(kind) && leaf ? window.Rounds.text(g, e) : null, notes: problems(app, e, wording), to,
     next: to.length ? el('div', { className: 'it-foot' }, el('span', { className: 'line lead-to' }, icon('next'), el('span', { className: 'sr-only', textContent: 'Leads to ' })), ...to) : null,
     acts: [
-      isTest(kind) ? iconBtn('record', `Record result for ${title(e)}`, () => app.record(e), { tip: 'Record result' }) : null,
+      isTest(kind) ? wordBtn('record', 'Record result', () => app.record(e), { attrs: { 'aria-label': `Record result for ${title(e)}` } }) : null,
       ['functions', 'scenarios', 'parts'].includes(kind) && saved && (g.children(e).length || Object.keys(e.diagrams ?? {}).length) ? iconBtn('diagrams', `Open diagram for ${title(e)}`, () => app.go('diagrams', { item: e.id }), { tip: 'Diagram' }) : null,
       side ? null : iconBtn('story', `View story of ${title(e)}`, () => app.go('story', { item: e.id }), { tip: 'Story' }),
       fromOf(g, kind) ? iconBtn('link', `Change what ${title(e)} comes from`, () => window.Linked.chooseSources(app, e), { tip: 'Change what it comes from' }) : null,
@@ -81,6 +81,16 @@ function listed(app, kind, hits, wording) {
   box.append(rows); return box;
 }
 
+/* The one line that says what is missing on this page, with the way to do it. Home asks the same nextSteps, so the two never disagree. other: what the page itself found, which comes first. */
+function nextHere(app, kind, other) {
+  const { g } = app.ctx, blank = g.lists[kind].find(g.unfilled), s = g.overall().find(x => x.kind === kind), lacks = s?.missing[0], path = window.Flow.PATH.map(p => p[0]);
+  const K = KINDS[kind], add = (t, ...on) => ({ title: t, button: `Add ${K.one}`, go: () => app.create(kind, on) });
+  const step = (s?.failed.length ? null : other) ?? window.NextSteps(app, kind)[0] ?? (!g.lists[kind].length ? add(`Add first ${K.one}`) : blank ? { title: `Fill in ${title(blank)}`, button: 'Fill it in', go: () => app.edit(blank) } : lacks ? add(`Add a ${K.one} for ${title(lacks)}`, lacks) : null);
+  if (!step && s?.open.length) return el('p', { className: 'next-here quiet', id: 'next-here', textContent: 'Reading results' });   // the rounds are not read yet
+  const after = path[path.indexOf(window.Flow.homeOf(kind)) + 1], way = step ?? (after ? { button: KINDS[after].title, go: () => app.go(after) } : { button: 'What to hand in', go: () => app.go('handin') });
+  return el('p', { className: 'next-here', id: 'next-here' }, el('span', { dir: 'auto' }, el('b', { textContent: step ? 'Next here: ' : 'Nothing missing here. ' }), step ? `${step.title.replace(/\.$/, '')}.` : 'Next:'), ' ', el('button', { type: 'button', className: 'plain', textContent: way.button, onclick: way.go }));
+}
+
 function stage(kind) {
   return (host, app, params) => {
     const { g } = app.ctx, K = KINDS[kind], all = g.lists[kind], st = app.state[kind] ??= { filter: 'all', query: '', doc: 'all' }, from = fromOf(g, kind) ?? [];
@@ -99,25 +109,24 @@ function stage(kind) {
       ...(kind === 'requirements' || kind === 'system' ? [['unchecked', 'No check', e => g.leaves([e]).length && !g.reaches(e, g.CHECKED)]] : []),
       ...(isTest(kind) ? [['waiting', 'Not run', e => shows(e) === 'Not Run'], ['held', 'Blocked or in progress', e => !['Passed', 'Failed', 'Not Run', ''].includes(shows(e))], ['failed', 'Failed', e => shows(e) === 'Failed'], ['passed', 'Passed', e => shows(e) === 'Passed'], ['again', 'Not run since the last round', e => leaf(e) && !!g.result(e).round]] : []),
       ...(all.some(e => e.draft) ? [['draft', 'In draft', e => e.draft]] : [])].filter(f => !(kind === 'needs' && f[0] === 'alone'));
-    const side = BESIDE[kind], home = Object.keys(BESIDE).find(k => BESIDE[k] === kind), drawn = ['functions', 'scenarios', 'parts', 'connections'].includes(kind);
+    const drawn = ['functions', 'scenarios', 'parts', 'connections'].includes(kind);
+    const bare = !all.length && !(both && view === 'linked');   // then the button in the middle of the page is the one to press
     const later = st.filter === 'wording';   // that filter is known once the wording has been checked
     if (!later && st.filter !== 'gaps' && !filters.some(f => f[0] === st.filter)) st.filter = 'all';
 
     const shut = app.shut(kind); if (shut) return void host.append(pageHead(K.title, K.what), closed(app, kind, shut));
 
     host.append(pageHead(K.title, K.what,
-      side && !['notes', 'scenarios'].includes(side) ? wordBtn(side, `${KINDS[side].title} (${fmtNum(g.lists[side].length)})`, () => app.go(side)) : null,
-      home && !['notes', 'scenarios'].includes(kind) ? wordBtn('back', KINDS[home].title, () => app.go(home)) : null,
-      drawn ? iconBtn('diagrams', 'Diagrams', () => app.go('diagrams'), { className: 'box' }) : null,
-      isTest(kind) ? iconBtn('open', 'Open Test Center in Innoslate', () => app.screen('test-center'), { className: 'box' }) : null,
+      drawn ? headBtn('diagrams', 'Diagrams', () => app.go('diagrams')) : null,
+      isTest(kind) ? headBtn('open', 'Test Center', () => app.screen('test-center'), 'Open Test Center in Innoslate') : null,
       ...window.Kit.fileIcons(app, kind, () => shown(), { top: true }),
       wordBtn('several', 'Add several', () => window.Kit.several(app, kind)),
-      wordBtn('plus', `Add ${K.one}`, () => both && view === 'linked' ? window.Linked.write(app, kind, null, st) : app.create(kind), { className: 'main', id: 'add' })));
+      wordBtn('plus', `Add ${K.one}`, () => both && view === 'linked' ? window.Linked.write(app, kind, null, st) : app.create(kind), { className: bare ? '' : 'main', id: 'add' })));
 
-    if (!all.length && !(both && view === 'linked')) {
-      const prev = up.at(-1) ?? null, ready = !up.length || up.some(k => g.lists[k].length);
+    if (bare) {
+      const prev = up.at(-1) ?? null, ready = kind === 'connections' ? g.lists.parts.length > 1 : !up.length || up.some(k => g.lists[k].length);
       host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, icon(kind), el('h2', { textContent: `No ${K.many} yet` }),
-        el('p', { textContent: ready ? `Example: ${K.nameExample ? K.nameExample + '. ' : ''}${K.example}` : `Add ${andList(up.map(k => KINDS[k].many)).replace(' and ', ' or ')} first, so each ${K.one} has something to link back to.` }),
+        el('p', { textContent: ready ? `Example: ${K.nameExample ? K.nameExample + '. ' : ''}${K.example}` : kind === 'connections' ? 'Add two parts first, so there is something to connect.' : `Add ${andList(up.map(k => KINDS[k].many)).replace(' and ', ' or ')} first, so each ${K.one} has something to link back to.` }),
         ready ? wordBtn('plus', `Add first ${K.one}`, () => app.create(kind), { className: 'main' }) : el('button', { type: 'button', className: 'main', textContent: `Go to ${KINDS[prev].title.toLowerCase()}`, onclick: () => app.go(prev) }))));
       return;
     }
@@ -128,7 +137,7 @@ function stage(kind) {
     const doc = docs.length > 1 ? select([['all', 'All documents'], ...docs.map(d => [d.id, title(d)])], st.doc, { attrs: { 'aria-label': 'Document' } }) : null;
     let wording = new Map(), hits = all; const shown = () => hits, gaps = both && view === 'linked' ? window.Linked.gapCount(app, kind, src) : 0;
     const draw = told => {
-      const button = (id, label, n) => el('button', { type: 'button', textContent: `${label} (${fmtNum(n)})`, onclick: () => { st.filter = id; st.shown = 0; draw(true); }, attrs: { 'aria-pressed': String(st.filter === id) } });
+      const button = (id, label, n) => el('button', { type: 'button', textContent: `${label} (${fmtNum(n)})`, onclick: () => { st.filter = id; st.shown = 0; draw(true); tabs.querySelector('[aria-pressed=true]').focus(); }, attrs: { 'aria-pressed': String(st.filter === id) } });
       tabs.replaceChildren(...filters.map(([id, label, test]) => [id, label, all.filter(test).length]).filter(([id, , n]) => n || id === 'all' || id === st.filter).map(f => button(...f)));
       if (gaps || st.filter === 'gaps') tabs.children[0].after(button('gaps', `${KINDS[src].title} with none`, gaps));
       const test = (filters.find(f => f[0] === st.filter) ?? filters[0])[2], words = st.query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -140,15 +149,15 @@ function stage(kind) {
     search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { st.query = search.value; st.shown = 0; draw(true); }, 150); };
     if (doc) doc.onchange = () => { st.doc = doc.value; st.shown = 0; draw(true); };
     const views = both ? el('div', { className: 'views', attrs: { role: 'group', 'aria-label': 'View' } }, ...[['linked', 'Beside what they come from'], ['list', 'As a list']].map(([v, words]) => iconBtn(v, words, () => turn(v), { id: `view-${v}`, attrs: { 'aria-pressed': String(v === view) } }))) : null;
-    host.append(...(isTest(kind) ? window.Rounds.section(app, kind) : []), el('div', { className: 'bar' }, tabs, el('div', { className: 'controls-end' }, doc, all.length > 8 ? search : null, views)),
-      ...(from.length && !both ? [el('p', { className: 'line warn' }, icon('alert'), el('span', { textContent: kind === 'needs' ? 'No notes yet. Write down what people told you first, then each user need can point back to it.' : `No ${andList(from.map(k => KINDS[k].many)).replace(' and ', ' or ')} yet, so ${all.length === 1 ? `this ${K.one} has` : `these ${K.many} have`} nothing to come from.` }), el('button', { type: 'button', className: 'plain', textContent: `Add ${KINDS[src].one}`, onclick: () => app.create(src) }))] : []),
-      ...(apart && view === 'list' ? [el('p', { className: 'line warn' }, icon('alert'), el('span', { textContent: `${all.length === 1 ? `This ${K.one} is` : `None of the ${fmtNum(all.length)} ${K.many} is`} linked to ${andList(from.map(k => `a ${KINDS[k].one}`)).replace(' and ', ' or ').replace(/\ba (?=[aeio])/g, 'an ')} yet.` }), el('button', { type: 'button', className: 'plain', textContent: 'Link them', onclick: () => turn('linked') }))] : []), list);
+    const lone = from.length && !both && kind !== 'needs' ? { title: `Add ${andList(from.map(k => KINDS[k].many)).replace(' and ', ' or ')}, so ${all.length === 1 ? `this ${K.one} has` : `these ${K.many} have`} something to come from`, button: `Add ${KINDS[src].one}`, go: () => app.create(src) } : null;
+    const loose = apart && view === 'list' ? { title: `None of the ${fmtNum(all.length)} ${K.many} is linked to ${andList(from.map(k => `a ${KINDS[k].one}`)).replace(' and ', ' or ').replace(/\ba (?=[aeio])/g, 'an ')} yet`, button: 'Link them', go: () => turn('linked') } : null;
+    host.append(nextHere(app, kind, lone ?? loose), ...(isTest(kind) ? window.Rounds.section(app, kind) : []), el('div', { className: 'bar' }, tabs, el('div', { className: 'controls-end' }, doc, all.length > 8 ? search : null, views)), list);
     draw();
     if (K.wording) connector.check({ rows: all.map(e => ({ text: textOf(e), rationale: '1', need: '1' })) }).then(({ rows }) => {
       wording = new Map(all.map((e, i) => [e.id, g.unfilled(e) ? [] : window.Kit.faults(rows[i])]));
       const bad = e => wording.get(e.id)?.length;
       if (!host.contains(list)) return;
-      if (all.some(bad)) { filters.push(['wording', 'Wording', bad]); if (later) st.filter = 'wording'; const typing = document.activeElement?.closest?.('.write'), c = st.compose; if (!typing) draw(); else { st.compose = c; draw(); document.getElementById('cp-text')?.focus(); } } else if (later) { st.filter = 'all'; draw(); }
+      if (all.some(bad)) { filters.push(['wording', 'Wording', bad]); if (later) st.filter = 'wording'; const typing = document.activeElement?.closest?.('.write'), c = st.compose; if (!typing) { const id = list.querySelector('.arrived')?.dataset.id; draw(); if (id) window.Kit.arrive(app, id); } else { st.compose = c; draw(); document.getElementById('cp-text')?.focus(); } } else if (later) { st.filter = 'all'; draw(); }
     });
   };
 }

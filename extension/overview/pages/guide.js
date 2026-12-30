@@ -1,4 +1,4 @@
-// How it works: one idea followed through all eight stages. Also what an empty project shows first.
+// Help: one idea followed through all eight stages. Also what an empty project shows first.
 (() => {
 const { el, plainBtn } = window.OverviewUI;
 const { CHAIN, KINDS } = window.Chain;
@@ -21,14 +21,14 @@ function path(app) {
 }
 const know = () => el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('info'), 'How this tool works'), el('dl', { className: 'know' }, ...[
   ['Changes stay in a local draft', 'New items and edits stay on your computer until you choose "Preview and save". You see every change first, and after saving, each item is read back from Innoslate to make sure it matched.'],
-  ['Every item links to the stage before it', 'Requirements link to user needs, functions cover requirements, and tests prove checks. Each page flags missing links, and Story shows the full line.'],
+  ['Every item links to the stage before it', 'Requirements link to user needs, functions cover requirements, and tests prove checks. Each page flags missing links, and How it links shows the full line.'],
   ['Verification vs. validation', 'Verification tests if the system meets its requirements. Validation asks real users if it actually solved their problem.'],
-  ['Quick search', 'Press Ctrl+K and type a number or word to jump straight to any item.'],
+  ['Quick search', 'Press Ctrl+K and type a number or word to open any item or page.'],
   ['Delete items in Innoslate', 'Deleting in Innoslate cannot be undone, so this tool opens the item there instead.'],
 ].flatMap(([a, b]) => [el('dt', { textContent: a }), el('dd', { textContent: b })])));
 
 function guide(host, app) {
-  host.append(pageHead('How it works', 'One project runs from a user need to validation. Here is one example across all eight stages.', plainBtn('Show the welcome page', () => app.go('welcome'))), el('section', { className: 'panel' }, path(app)), know());
+  host.append(pageHead('Help', 'One project runs from a user need to validation. Here is one example across all eight stages.', plainBtn('Show the welcome page', () => app.go('welcome'))), el('section', { className: 'panel' }, path(app)), know());
 }
 /* What the overview shows while the project has nothing in it. */
 guide.first = app => [

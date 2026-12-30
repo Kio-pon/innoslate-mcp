@@ -3,10 +3,10 @@
 (() => {
 const { el, plainBtn, count, fmtNum } = window.OverviewUI;
 const { KINDS } = window.Chain;
-const { title, short, nameOf, day, statusText, andList, wordBtn, select, field } = window.Kit;
+const { title, short, nameOf, day, statusText, andList, wordBtn, select, field, STATUS } = window.Kit;
 
-const RESULTS = [['Passed', 'good'], ['Failed', 'bad'], ['Blocked', 'warn'], ['In Progress', 'part'], ['Not Run', 'none']];
-const SAY = { 'In Progress': 'In progress', 'Not Run': 'Not run' }, say = s => SAY[s] ?? s, ran = s => !!s && s !== 'Not Run', TESTS = ['tests', 'validation'];
+const RESULTS = Object.entries(STATUS).map(([s, [, , tone]]) => [s, tone]);
+const say = s => STATUS[s]?.[1] ?? s, ran = s => !!s && s !== 'Not Run', TESTS = ['tests', 'validation'];
 /* How many of each result: [status, colour, number], without the ones nobody has. */
 const tally = all => [...RESULTS, ...[...new Set(all)].filter(s => !RESULTS.some(r => r[0] === s)).map(s => [s, 'part'])].map(([s, tone]) => [s, tone, all.filter(x => x === s).length]).filter(p => p[2]);
 const strip = parts => el('div', { className: 'strip', attrs: { 'aria-hidden': 'true' } }, ...parts.map(([s, tone, n]) => { const x = el('span', { className: 'fill-' + tone, title: `${say(s)}: ${n}` }); x.style.flexGrow = n; return x; }));
@@ -92,7 +92,7 @@ const named = one => list => { const few = list.length > MOST + 1 ? list.slice(0
 const buttons = app => named(e => el('button', { type: 'button', className: 'ref', textContent: short(e), title: nameOf(e), onclick: () => app.edit(e) }));
 
 /* The result of a test, with the round it comes from when it was not run since. */
-const text = (g, e) => { const s = statusText(g.result(e).status); s.textContent = g.sayResult(e); return s; };
+const text = (g, e) => { const s = statusText(g.result(e).status); s.textContent += g.inRound(e); return s; };
 /* What to say about tests that neither passed nor failed. One that is blocked or in progress was run, so "not run" would be wrong. */
 const waits = (g, tests) => tests.some(e => g.result(e).status !== 'Not Run') ? 'not passed yet' : `not run ${st.closed ? 'in the live plan' : 'yet'}`;
 /* " in Round 2" when all of these results come from rounds, short enough for the line under a stage. */
@@ -174,5 +174,5 @@ function tables(app, tests, kind) {
 }
 const sections = (...x) => tables(...x).map(([name, head, rows, , words]) => ({ title: name, text: words, head, rows }));
 
-window.Rounds = { RESULTS, SAY, tally, strip, isRound, earlier: app => { open(app); return earlier; }, asOf: date => newest(st.list.filter(r => r.date <= date)), unsure, waits, read, ready, text, where, source, section, had, tries, last, tables, sections, HEADS, TITLE };
+window.Rounds = { RESULTS, say, tally, strip, isRound, earlier: app => { open(app); return earlier; }, asOf: date => newest(st.list.filter(r => r.date <= date)), unsure, waits, read, ready, text, where, source, section, had, tries, last, tables, sections, HEADS, TITLE };
 })();

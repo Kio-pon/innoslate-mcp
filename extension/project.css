@@ -2,14 +2,15 @@
    The thread is the one decoration: it joins the stages in the list of pages and runs through the story. */
 [hidden] { display: none !important; }
 #leave { position: sticky; top: 0; z-index: 6; min-height: 58px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.view-as > select { width: auto; min-height: 38px; } #leave:has(#find[hidden]) .view-as { display: none; }   /* nothing of a person while the project is not open */
 #find { flex: 0 1 380px; margin-inline-start: auto; }
 #find input { min-height: 38px; }
 button.skip-link:not(:focus-visible) { min-height: 0; }
 
-.shell { display: grid; grid-template-columns: clamp(304px, 15vw, 340px) minmax(0, 1fr); align-items: start; }
+.shell { display: grid; grid-template-columns: var(--list) minmax(0, 1fr); align-items: start; }
 #page { container: page / inline-size; min-width: 0; padding-block-end: 40px; }
 /* One left edge and one set of distances for every page: --in is the space inside a box, --gap between boxes. */
-:root { --in: 20px; --gap: 20px; --top: 61px; }   /* --top: how tall the bar above is, kept up to date by main.js */
+:root { --in: 20px; --gap: 20px; --top: 61px; --list: clamp(304px, 15vw, 340px); }   /* --top: how tall the bar above is, kept up to date by main.js */
 @media (max-width: 900px) { :root { --in: 16px; --gap: 16px; } }
 .has-bar #page { padding-block-end: 120px; }
 .shell header { max-width: none; margin: 0; }
@@ -18,7 +19,7 @@ button.skip-link:not(:focus-visible) { min-height: 0; }
 #view:focus { outline: none; }
 #view > header { padding-inline: 0; padding-block-end: 0; }
 .sechead .head-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-@container page (min-width: 1000px) { #view > header:has(.head-acts) > div:first-child { min-width: 24rem; } #view > header > .head-acts { margin-inline-start: auto; gap: 8px; } }
+@container page (min-width: 1000px) { #view > header { column-gap: 12px; } #view > header:has(.head-acts) > div:first-child { flex: 1 1 23rem; min-width: 0; } #view > header > .head-acts { margin-inline-start: auto; gap: 8px; } }
 #view > header .head-acts { flex: 0 1 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; max-width: 100%; }
 #view > * { min-width: 0; }
 .lead { max-width: 72ch; margin-top: 4px; }
@@ -32,7 +33,7 @@ button.skip-link:not(:focus-visible) { min-height: 0; }
   #page:has(.fill) { padding-block-end: 0; } #view:has(> .fill) { display: flex; flex-direction: column; height: calc(100dvh - var(--top)); padding-bottom: 16px; gap: 14px; } .has-bar #view:has(> .fill) { height: calc(100dvh - var(--top) - var(--foot, 70px)); }
   #view > .fill { min-height: 240px; max-height: none; } #view > .map.fill { flex: 0 1 auto; } #view > .mx.fill { flex: 0 1 calc(112px + var(--rows, 20) * 40px); height: auto; } #view:has(> .fill) > :not(.fill) { flex: none; }
 }
-.bar > .map-pick { flex: 0 1 380px; } .bar > .controls-end.wide { flex: 1 1 520px; justify-content: flex-end; }
+.bar > .map-pick { flex: 0 1 430px; } .bar > .controls-end.wide { flex: 1 1 520px; justify-content: flex-end; }
 .mx-means { display: flex; flex-wrap: wrap; gap: 4px 28px; }
 
 /* ---------- icons and their labels ---------- */
@@ -44,14 +45,14 @@ button.skip-link:not(:focus-visible) { min-height: 0; }
 .icon-btn.go { color: var(--thread); } .icon-btn.warn { color: var(--warn); }
 .icon-btn.box { width: 42px; height: 42px; border-color: var(--edge); background: var(--control); color: var(--ink); }
 .with-icon { display: inline-flex; align-items: center; justify-content: center; gap: 8px; } .with-icon .ic { width: 18px; height: 18px; }
+@container page (max-width: 999px) { .roomy { width: 42px; height: 42px; min-height: 0; padding: 0; } .roomy > span { display: none; } }
 @media (pointer: coarse) { .icon-btn { width: 44px; height: 44px; } }
 #tip { position: fixed; inset: auto; margin: 0; padding: 5px 9px; max-width: min(320px, calc(100vw - 16px)); border: 1px solid var(--edge); border-radius: 6px; background: var(--raised); color: var(--ink); font-size: .875rem; line-height: 1.35; pointer-events: none; box-shadow: 0 6px 18px var(--shade); overflow-wrap: anywhere; }
 .line { display: flex; align-items: center; gap: 6px; min-width: 0; } .line > .ic { width: 16px; height: 16px; }
 
 /* ---------- list of pages ---------- */
-/* Its scroll bar is hidden, so the page has the only one. The faded edge says there is more. */
-#pages { position: sticky; top: var(--top); height: calc(100dvh - var(--top)); overflow-y: auto; overscroll-behavior: contain; align-content: start; background: var(--side); border-inline-end: 1px solid var(--rule); padding: 16px 12px 28px; display: grid; gap: 14px; scrollbar-width: none; mask-image: linear-gradient(#000 calc(100% - 36px), #0000); }
-.has-bar #pages { padding-bottom: 96px; }
+/* Its scroll bar is hidden, so the page has the only one. Jira and Help stay at the bottom, whatever the list above them does. */
+#pages { position: sticky; top: var(--top); height: calc(100dvh - var(--top)); overflow-y: auto; overscroll-behavior: contain; background: var(--side); border-inline-end: 1px solid var(--rule); padding: 14px 12px 0; display: flex; flex-direction: column; gap: 12px; scrollbar-width: none; scroll-padding-block: 40px 64px; } #pages > * { flex: none; }
 #pages h2 { font-size: .875rem; color: var(--quiet); margin: 0 0 2px 12px; }
 #pages ul { list-style: none; margin: 0; padding: 0; }
 #pages li { position: relative; }
@@ -59,7 +60,7 @@ button.skip-link:not(:focus-visible) { min-height: 0; }
 #pages button > .ic { width: 18px; height: 18px; justify-self: center; color: var(--quiet); }
 @media (hover: hover) { #pages button:hover { background: var(--hover); } }
 #pages button:active { transform: none; }
-#pages button[aria-current] { background: var(--press); font-weight: 600; } #pages button[aria-current] > .ic { color: var(--ink); }
+#pages button[aria-current] { background: var(--press); } #pages button[aria-current] > .ic { color: var(--ink); }
 #pages .n { color: var(--quiet); font-weight: 400; font-variant-numeric: tabular-nums; }
 /* The thread joins the stages from one icon to the next. */
 .thread li + li::before { content: ''; position: absolute; z-index: 1; inset-inline-start: 19px; top: -7px; height: 14px; width: 2px; background: var(--rule); pointer-events: none; }
@@ -68,10 +69,20 @@ button.skip-link:not(:focus-visible) { min-height: 0; }
 
 /* A page that is not open yet: grey, still a button, and it says what opens it. */
 #pages .later button { color: var(--quiet); font-weight: 400; } #pages .later button > .ic { opacity: .65; }
-#pages .foot { border-top: 1px solid var(--rule); padding-top: 12px; }
-#pages #all-pages { display: block; min-height: 32px; margin-top: 4px; padding: 4px 10px 4px 40px; text-align: start; font-weight: 400; color: var(--thread); }
+#pages .foot { position: sticky; bottom: 0; z-index: 2; margin-top: auto; padding-block: 6px; border-top: 1px solid var(--rule); background: var(--side); } #pages .foot ul { display: grid; grid-template-columns: 1fr 1fr; }
+#pages #all-pages { display: block; min-height: 32px; margin-top: -6px; padding: 4px 10px 4px 40px; text-align: start; font-weight: 400; color: var(--thread); }
 /* What the last change opened is tinted once, so the eye finds it. */
 @media (prefers-reduced-motion: no-preference) { #pages .fresh button { animation: opened 1.6s ease-out; } @keyframes opened { from { background: var(--press); } } }
+/* Brought into view, an item stops clear of the bar above and the draft bar below. A new one is tinted once, the same way. */
+[data-id], .it.write { scroll-margin-block: calc(var(--top) + 12px) calc(var(--foot, 70px) + 12px); }
+@media (prefers-reduced-motion: no-preference) { #view .arrived { animation: opened 1.6s ease-out; } }
+
+/* The draft bar comes up when there is something in it for the first time, never when only the number changes. */
+#bar.came { animation: came .2s var(--out); } @keyframes came { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { #bar.came { animation: seen .15s; } }
+@keyframes seen { from { opacity: 0; } }
+h2.with-icon { justify-content: flex-start; } h2.with-icon > .ic { width: 22px; height: 22px; color: var(--good); } @media (prefers-reduced-motion: no-preference) { h2.with-icon > .ic { animation: seen .15s var(--out); } }
+input[type=date] { min-height: 38px; }
 
 /* Pages that share a line in the list. */
 .page-tabs { display: flex; flex-wrap: wrap; gap: 0 20px; border-bottom: 1px solid var(--rule); }
@@ -85,7 +96,9 @@ button.skip-link:not(:focus-visible) { min-height: 0; }
 .welcome-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
 
 /* ---------- stage pages ---------- */
-@container page (max-width: 760px) { .bar > .filter-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; mask-image: linear-gradient(90deg, #000 calc(100% - 32px), #0000); padding-inline-end: 32px; } .bar > .filter-tabs button { flex: none; } }
+.next-here { overflow-wrap: anywhere; } .next-here b { font-weight: 600; } .next-here .plain { min-height: 28px; padding: 0 4px; vertical-align: baseline; }
+@container page (max-width: 760px) { .bar > .filter-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; mask-image: linear-gradient(90deg, #000 calc(100% - 32px), #0000); padding-inline-end: 32px; } .bar > .filter-tabs button { flex: none; }
+  .bar:has(> .controls-end > .views:only-child) { flex-wrap: nowrap; } .bar > .filter-tabs:has(+ .controls-end > .views:only-child) { flex: 1 1 0; min-width: 0; } .bar > .controls-end:has(> .views:only-child) { flex: none; } }
 .controls-end { display: flex; flex-wrap: wrap; gap: 10px; margin-inline-start: auto; flex: 0 1 clamp(460px, 40cqi, 900px); justify-content: flex-end; }
 .controls-end > * { flex: 1 1 180px; min-width: 0; }
 .row.child > .row-main { margin-inline-start: calc(var(--depth) * 24px - 16px); padding-inline-start: 14px; border-inline-start: 2px solid var(--rule); }
@@ -110,7 +123,7 @@ dialog.sheet { margin: 0 0 0 auto; width: min(clamp(660px, 40vw, 960px), 100%); 
 dialog.sheet[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 .sheet-head { display: flex; justify-content: space-between; align-items: start; gap: 16px; padding: 20px 24px 14px; border-bottom: 1px solid var(--rule); }
 .sheet-head h2 { font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.sheet-body { overflow-y: auto; padding: 18px 24px 28px; display: grid; gap: 18px; align-content: start; }
+.sheet-body { overflow-y: auto; scroll-padding-block: 12px 28px; padding: 18px 24px 28px; display: grid; gap: 18px; align-content: start; }
 .sheet-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 24px; border-top: 1px solid var(--rule); }
 .sheet-foot > p { flex: 1 0 100%; } .sheet-foot > p:empty { display: none; }
 .discard { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -159,17 +172,18 @@ dialog.several[open] { display: grid; grid-template-rows: auto auto minmax(0, 1f
 }
 
 /* ---------- narrow windows: the list of pages opens from a button ---------- */
-@media (min-width: 981px) { #menu { display: none; } }
-@media (min-width: 981px) and (max-height: 820px) { #pages { gap: 10px; padding-block: 12px; } #pages button { min-height: 30px; padding-block: 3px; } }
+@media (min-width: 981px) { #menu { display: none; } #bar { inset-inline-start: var(--list); } }   /* the draft bar sits beside the list, so it never covers a page in it */
+@media (min-width: 981px) and (max-height: 820px) { #pages { gap: 8px; padding-block: 10px 0; } #pages button { min-height: 28px; padding-block: 2px; } }
 @media (max-width: 980px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
   #pages { display: none; }
-  #pages.open { display: grid; position: static; height: auto; padding: 16px; border-inline-end: 0; border-bottom: 1px solid var(--rule); }
+  #pages.open { display: flex; position: static; height: auto; padding: 16px; border-inline-end: 0; border-bottom: 1px solid var(--rule); } #pages .foot { position: static; padding-bottom: 0; }
   #find { flex: 1 1 200px; margin: 0; }
 }
 @media (max-width: 560px) {
   html { scroll-padding-block-start: 128px; }
-  #view > header { flex-wrap: wrap; } #view > header > div { flex: 1 1 100%; } #view > header .head-acts { flex: 1 1 100%; justify-content: flex-start; }
+  #view > header { flex-wrap: wrap; } #view > header > div { flex: 1 1 100%; } #view > header .head-acts { flex: 1 1 100%; justify-content: flex-start; } #view > header .head-acts > .main { order: -1; }
+  #view > header:has(> .head-acts > .icon-btn:only-child) { flex-wrap: nowrap; } #view > header > .head-acts:has(> .icon-btn:only-child) { flex: none; }
   .sheet-head, .sheet-body, .sheet-foot { padding-inline: 16px; }
   .duo.wide { grid-template-columns: 1fr; }
   .controls-end { flex: 1 1 100%; }
@@ -242,7 +256,7 @@ button.card:active { transform: none; }
 .mx-corner { position: sticky; inset-inline-start: 0; z-index: 4; width: var(--mx-side); height: 111px; padding: 12px; display: flex; align-items: end; background: var(--side); border-inline-end: 1px solid var(--edge); }
 @media (max-width: 760px) { .mx-corner { padding: 6px 8px; font-size: .75rem; line-height: 1.2; } }
 .mx-top { position: absolute; bottom: 0; width: var(--mx-w); height: 111px; min-height: 0; padding: 0 0 8px; border: 0; border-radius: 0; background: none; color: var(--quiet); font-size: .875rem; font-weight: 600; display: flex; align-items: end; justify-content: center; }
-.mx-top span { writing-mode: vertical-rl; transform: rotate(180deg); max-height: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-top span { writing-mode: vertical-rl; transform: rotate(180deg); max-height: 96px; max-width: 2.4em; line-height: 1.2; overflow: hidden; overflow-wrap: anywhere; text-align: start; }
 .mx-row { position: absolute; inset-inline: 0; top: 0; height: 40px; border-bottom: 1px solid var(--rule); }
 .mx-side { position: sticky; inset-inline-start: 0; z-index: 2; display: block; width: var(--mx-side); height: 39px; min-height: 0; padding: 0 12px; border: 0; border-inline-end: 1px solid var(--edge); border-radius: 0; background: var(--side); color: var(--ink); font-size: .9375rem; font-weight: 400; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mx-side .num { font-weight: 600; } .mx-side.loose .num, .mx-top.loose { color: var(--warn); }
@@ -259,7 +273,7 @@ button.card:active { transform: none; }
 /* ---------- progress and measures ---------- */
 .halves { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); gap: 20px; align-items: start; }
 .gauge { display: grid; grid-template-columns: minmax(0, 5fr) minmax(80px, 3fr) max-content; gap: 4px 24px; align-items: center; padding: 8px 0; border-top: 1px solid var(--rule); }
-.gauge:first-child { border-top: 0; } .gauge .stage-bar { margin: 0; } .gauge .row-actions { justify-content: flex-end; flex-wrap: nowrap; min-width: 220px; }
+.gauge:first-child { border-top: 0; } .gauge .stage-bar { margin: 0; } .gauge .row-actions { grid-area: auto; justify-content: flex-end; flex-wrap: nowrap; min-width: 220px; }
 .strip { display: flex; gap: 2px; height: 12px; } .strip span { min-width: 4px; }
 .strip .fill-good { background: var(--good); } .strip .fill-bad { background: var(--bad); } .strip .fill-warn { background: var(--warn); } .strip .fill-part { background: var(--quiet); } .strip .fill-none { background: var(--edge); }
 .key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 22px; }

@@ -16,7 +16,8 @@
 .dw-group { display: flex; align-items: center; gap: 2px; } .dw-group output { min-width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; font-size: .9375rem; }
 .dw-redo .ic { transform: scaleX(-1); }
 
-.dw-stage { position: relative; height: max(400px, calc(100dvh - 300px)); overflow: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); scrollbar-width: thin; overscroll-behavior: contain; }
+/* Room for the draft bar from the start: it comes with the first change, and the boxes must not jump under the pointer then. */
+.dw-stage { position: relative; height: max(320px, calc(100dvh - 370px)); overflow: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); scrollbar-width: thin; overscroll-behavior: contain; }
 .dw-stage:focus-visible { outline-offset: -3px; }
 .dw-stage.hand, .dw-stage.hand * { cursor: grab !important; }
 .dw-hold { position: relative; display: grid; place-content: safe center; width: max-content; min-width: 100%; min-height: 100%; padding: 12px; }

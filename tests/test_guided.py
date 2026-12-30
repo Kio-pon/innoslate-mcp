@@ -11,6 +11,7 @@ from test_comments import said
 from test_jira_tickets import door, ready, world  # noqa: F401
 from test_project_sizes import CHECK, SIZES
 
+PROJECT = "Dashboard Mini Project"   # what the stand-in calls its project
 
 def one_need(store) -> dict:
     """A need that says where it comes from, in its document."""
@@ -209,7 +210,7 @@ async def test_the_first_visit(world):  # noqa: F811
 
 async def test_the_welcome_fits_every_window(world):  # noqa: F811
     f = await as_new(world)
-    for heading, button in (("Welcome", "Next: pick your Jira project"), ("Pick your team's Jira project", None)):
+    for heading, button in (("Welcome", "Pick Jira project"), ("Pick your team's Jira project", None)):
         await f.get_by_role("heading", name=heading, level=1).wait_for()
         for width, height in SIZES:
             await world.page.set_viewport_size({"width": width, "height": height})
@@ -225,7 +226,7 @@ async def test_whoever_used_it_before_is_only_asked_about_jira(world):  # noqa: 
     f = await reopen(w)
     await expect(f.get_by_role("heading", name="Pick your team's Jira project", level=1)).to_be_visible()
     await f.get_by_role("button", name="Not now").click()
-    await expect(f.get_by_role("heading", name="Project overview", level=1)).to_be_visible()
+    await expect(f.get_by_role("heading", name=PROJECT, level=1)).to_be_visible()
     await expect(f.locator("#jira-reminder")).to_have_count(0)   # it was asked a moment ago
     await w.inner.evaluate("localStorage.setItem('dashboard-jira-reminder', Date.now() - 1000)")
     f = await reopen(w)
@@ -233,15 +234,32 @@ async def test_whoever_used_it_before_is_only_asked_about_jira(world):  # noqa: 
     await f.locator("#jira-reminder").get_by_role("button", name="Not now").click()
     await expect(f.locator("#jira-reminder")).to_have_count(0)
     f = await reopen(w)
-    await expect(f.get_by_role("heading", name="Project overview", level=1)).to_be_visible()
+    await expect(f.get_by_role("heading", name=PROJECT, level=1)).to_be_visible()
     await expect(f.locator("#jira-reminder")).to_have_count(0)
+
+
+async def test_home_says_where_you_stand_then_what_waits_then_what_to_do(door):  # noqa: F811
+    """The order that was asked for. Every panel stays, one under the other, and the title is the name of the project and nothing else."""
+    w = door
+    w.ids = {**w.ids, **one_need(w.store)}
+    said(w, "need", "Name the machine.")
+    await w.open("jira")
+    await w.inner.evaluate("localStorage.setItem('dashboard-jira-reminder', Date.now() - 1000)")
+    f = await reopen(w)
+    await go(f, "overview")
+    await expect(f.locator("#view > header h1")).to_have_text(PROJECT)
+    await expect(f.locator("#view > header p")).to_have_count(0)
+    await expect(f.locator("#view")).not_to_contain_text("all the way through validation")
+    tops = [(await f.locator(x).bounding_box())["y"] for x in ("#stages", "#jira-reminder", "#comments", "#next-list", "#next-gate")]
+    assert tops == sorted(tops) and len(set(tops)) == 5
+    assert await f.locator("#view > section h2").all_inner_texts() == ["Your project so far", "Open comments (1)", "Do this next"]
 
 
 async def test_a_browser_connected_to_jira_already_is_asked_nothing(ready):  # noqa: F811
     w = ready
     await w.inner.evaluate("localStorage.removeItem('dashboard-welcome')")
     f = await reopen(w)
-    await expect(f.get_by_role("heading", name="Project overview", level=1)).to_be_visible()
+    await expect(f.get_by_role("heading", name=PROJECT, level=1)).to_be_visible()
     await expect(f.locator("#jira-reminder")).to_have_count(0)
     await go(f, "guide")
     await f.get_by_role("button", name="Show the welcome page").click()   # and it can be read again
@@ -253,7 +271,7 @@ async def test_going_elsewhere_ends_the_welcome(world):  # noqa: F811
     await f.get_by_role("heading", name="Welcome", level=1).wait_for()
     await go(f, "needs")
     f = await reopen(world)
-    await expect(f.get_by_role("heading", name="Project overview", level=1)).to_be_visible()
+    await expect(f.get_by_role("heading", name=PROJECT, level=1)).to_be_visible()
 
 
 async def test_the_search_finds_pages_and_other_spellings(pages):  # noqa: F811

@@ -121,7 +121,7 @@ const everything = () => window.View.get() === 'instructor' || window.Flow.all()
 /* The path as it stands, and what the last change opened in it. */
 let was = null, fresh = [];
 app.pages = () => window.Flow.list(app.has, { all: everything(), here: view, comments: app.ctx.comments.length });
-app.shut = page => app.pages().flatMap(x => x.pages).find(p => p.id === page && !p.open);
+app.shut = page => app.pages().flatMap(x => x.pages).find(p => p.id === window.Flow.homeOf(page) && !p.open);
 function opened(list) {
   const now = window.Flow.open(list), kinds = window.Flow.PATH.map(p => p[0]);
   fresh = was && !everything() ? now.filter(id => kinds.includes(id) && !was.includes(id)) : [];
@@ -145,8 +145,11 @@ function pages() {
   const more = window.View.get() !== 'instructor' && (F.all() || F.open(list).length < F.open(F.list(app.has, { all: true })).length)
     ? el('button', { type: 'button', className: 'plain', id: 'all-pages', textContent: F.all() ? 'Show only what I need now' : 'Show all pages', onclick: () => { F.showAll(!F.all()); app.refresh(); $('all-pages')?.focus(); } }) : null;
   const extra = [...(oldDraft() ? [{ id: 'write', title: 'Unsaved requirements', open: true }] : []), ...window.View.pages().map(([id, title]) => ({ id, title, open: true }))];
-  $('pages').replaceChildren(...[window.View.what(app), pick ? el('div', { className: 'look' }, el('label', { htmlFor: 'look', textContent: 'Show' }), pick) : null].filter(Boolean),
-    ...[...(extra.length ? [{ name: '', pages: extra }] : []), ...list].map(x => el('div', { className: x.path ? 'thread' : x.name === 'foot' ? 'foot' : '' }, x.name && x.name !== 'foot' ? el('h2', { textContent: x.name }) : null, el('ul', {}, ...x.pages.map(p => line(p, x.path))), x.name === 'foot' ? more : null)));
+  /* Whose view this is stands in the bar above. A longer word about it, or a way to sign in, stays in the list. */
+  const as = window.View.what(app), long = as.matches('.look'), last = x => x.name === 'foot';
+  $('leave').querySelector('.view-as')?.remove(); if (!long) $('back').after(as);
+  $('pages').replaceChildren(...[long ? as : null, pick ? el('div', { className: 'look' }, el('label', { htmlFor: 'look', textContent: 'Show' }), pick) : null].filter(Boolean),
+    ...[...(extra.length ? [{ name: '', pages: extra }] : []), ...list].flatMap(x => [last(x) ? more : null, el('div', { className: x.path ? 'thread' : last(x) ? 'foot' : '' }, x.name && !last(x) ? el('h2', { textContent: x.name }) : null, el('ul', {}, ...x.pages.map(p => line(p, x.path))))]).filter(Boolean));
 }
 /* Every page by its name and by other words people use for it. */
 const findable = () => window.Flow.list(app.has, { all: true }).flatMap(x => x.pages).flatMap(p => (window.Flow.TABS[p.id] ?? [[p.id, p.title]]).map(([page, words]) => ({ page, title: page === p.id ? p.title : `${p.title}: ${words.toLowerCase()}`, also: window.Flow.ALSO[page] })));
@@ -157,23 +160,28 @@ function tabs() {
 }
 function menu(open) { $('pages').classList.toggle('open', open); $('menu').setAttribute('aria-expanded', String(open)); if (open) $('pages').querySelector('[aria-current]')?.focus(); }
 
+/* How tall the draft bar is, for everything that has to stay clear of it. */
+function foot() { const h = $('bar').offsetHeight; if (h) document.documentElement.style.setProperty('--foot', h + 'px'); }
 /* "1 user need in draft" when that is all it is. A document the dashboard adds by itself is not counted, the preview names it. */
 function drafted(n) {
   const made = app.ctx.g.items.filter(e => Draft.isNew(e.id)), docs = made.filter(e => app.ctx.g.kind(e) === 'documents').length, kinds = [...new Set(made.map(e => app.ctx.g.kind(e)))].filter(k => k !== 'documents'), K = kinds.length === 1 && KINDS[kinds[0]];
   if (made.length < n || !kinds.length) return `${count(n - (kinds.length ? docs : 0), 'change')} in draft`;
+  if (made.every(app.ctx.g.isFrame)) return `${count(n, 'context diagram')} in draft`;
   return `${K ? count(n - docs, K.one, K.many) : count(n - docs, 'new item')} in draft`;
 }
 function bar() {
   const n = Draft.size(), lost = Draft.lost();
   const full = Draft.unkept() ? el('p', { className: 'warn', textContent: 'This browser cannot keep your draft. Save before you close this page.' }) : null;
+  if (!n && !lost) $('bar').classList.remove('came'); else if ($('bar').hidden && $('view').firstChild) $('bar').classList.add('came');   // not when the dashboard opens with a draft in it
   $('bar').hidden = !n && !lost; document.body.classList.toggle('has-bar', !!(n || lost));
   if (lost) return $('bar').firstChild.replaceChildren(el('p', { className: 'warn', textContent: `${count(lost, 'change')} from an older draft could not be opened.${n ? ` The other ${fmtNum(n)} ${n === 1 ? 'is' : 'are'} still here.` : ''}` }), el('button', { type: 'button', textContent: 'OK', onclick: () => { Draft.seen(); bar(); } }));
   if (n) $('bar').firstChild.replaceChildren(...[el('p', { textContent: drafted(n) }), full,
     Draft.canUndo() && view !== 'draw' ? el('button', { type: 'button', textContent: 'Undo', onclick: () => { Draft.undo(); app.refresh(); announce('Undone.'); } }) : null, el('button', { type: 'button', className: 'main', id: 'save', textContent: 'Preview and save', onclick: app.save })].filter(Boolean));
+  foot();
 }
 
 /* One page that cannot be drawn must not take the others with it. */
-const failed = e => el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h1', { textContent: 'This page could not open', tabIndex: -1 }), el('p', { textContent: connector.saying(e, 'Something in the project tripped it up. Your draft is still here and Innoslate was not changed. The other pages still work.') }), el('button', { type: 'button', className: 'main', textContent: 'Read the project again', onclick: () => load(true) })));
+const failed = e => el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h1', { textContent: 'This page could not open', tabIndex: -1 }), el('p', { textContent: connector.saying(e, 'This page could not read something in the project. Your draft is still here and Innoslate was not changed. The other pages still work.') }), el('button', { type: 'button', className: 'main', textContent: 'Read the project again', onclick: () => load(true) })));
 function show(entering) {
   leave?.(); leave = null; if (stale) rebuild();
   const page = VIEWS[view] ? view : window.View.home(), main = $('view'), y = scrollY;
@@ -215,7 +223,7 @@ async function load(fresh) {
 
 /* The bars above and below grow with the text size. Everything that sticks to them follows. */
 new ResizeObserver(() => { document.documentElement.style.setProperty('--top', $('leave').offsetHeight + 'px'); }).observe($('leave'));
-new ResizeObserver(() => { const h = $('bar').offsetHeight; if (h) document.documentElement.style.setProperty('--foot', h + 'px'); }).observe($('bar'));
+new ResizeObserver(foot).observe($('bar'));
 $('back').onclick = () => connector.leave(null);
 $('menu').onclick = () => menu(!$('pages').classList.contains('open'));
 $('skip').onclick = () => $('view').focus();

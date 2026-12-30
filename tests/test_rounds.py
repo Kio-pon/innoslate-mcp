@@ -84,7 +84,7 @@ async def test_a_new_result_in_the_live_plan_counts_before_the_rounds(pages):  #
     page, frame, _ = await pages(fill, "tests")
     assert (await shown(frame))[-1] == "Now | 1 passed, 1 in progress, 1 not run"
     assert await frame.locator(".rd .sechead + p").inner_text() == "TC.2 and TC.3 went from failed to passed."
-    assert [await status(page, frame, k).inner_text() for k in ("t1", "t2", "t3")] == ["In Progress", "Passed in Round 3", "Passed"]
+    assert [await status(page, frame, k).inner_text() for k in ("t1", "t2", "t3")] == ["In progress", "Passed in Round 3", "Passed"]
 
 
 async def test_twelve_rounds_are_folded(pages):  # noqa: F811
@@ -269,16 +269,17 @@ async def test_home_claims_nothing_while_the_rounds_are_read(pages, n):  # noqa:
             ran(store, i[t], "Not Run")
         return i
     page, frame, inner = await pages(fill, "overview")
-    tests, head = frame.locator("[data-stage=tests]"), frame.locator("#view h2", has_text="all the way through validation")
+    tests = frame.locator("[data-stage=tests]")
     assert "Reading results" in await tests.inner_text() and "not run" not in await frame.locator("#view").inner_text()
-    assert not await head.is_visible()
+    assert "Record the result" not in await frame.locator("#view").inner_text()   # it would say that the test was never run
     high = await frame.locator("#stages").bounding_box()
     await go(frame, "story")
     assert "Reading the result of TC." in await frame.locator("#view").inner_text() and "not run" not in await frame.locator("#view").inner_text()
+    await go(frame, "tests")
+    await expect(frame.locator("#next-here")).to_have_text("Reading results")
     await go(frame, "overview")
     page.store.silent = None
-    await head.wait_for()
-    assert ("Complete in Round 2" if n else "not run yet") in await words(tests)
+    await expect(tests).to_contain_text("Complete in Round 2" if n else "not run yet")
     assert (await frame.locator("#stages").bounding_box())["y"] == high["y"]   # nothing moved
 
 
