@@ -4,7 +4,7 @@ const EMPTY = { create: [], update: [], link: [], unlink: [], seq: 0 };
 let d = structuredClone(EMPTY), past = [], place = '', lost = 0;
 
 const isNew = id => typeof id === 'string';
-const size = () => d.create.length + d.update.length + d.link.filter(l => !l.quiet).length + d.unlink.length;
+const size = (x = d) => x.create.length + x.update.length + x.link.filter(l => !l.quiet).length + x.unlink.length;
 function store() { try { size() ? localStorage.setItem(place, JSON.stringify(d)) : localStorage.removeItem(place); } catch { /* private window: the draft lives as long as the page */ } }
 /* What each entry of a kept draft must look like. A draft from another version of the extension, or a damaged one, keeps the entries that still make sense. */
 const end = v => typeof v === 'string' || Number.isFinite(v), ends = l => end(l?.a) && end(l?.b) && Number.isFinite(l.rel) && Number.isFinite(l.back), object = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -42,7 +42,23 @@ const Draft = {
   lost: () => lost, seen() { lost = 0; store(); },
   canUndo: () => past.length > 0,
   undo() { if (past.length) { d = JSON.parse(past.pop()); store(); } },
-  clear() { const { seq } = d; change(() => { d = { ...structuredClone(EMPTY), seq }; }); past = []; },   // a key is never used twice, so nothing can be filed under an item that took the place of another
+  /* After a save. ids: temporary id -> the real one, of what was saved. later: what had to wait, which is the whole draft now.
+     A key is never used twice, so nothing can be filed under an item that took the place of another. */
+  clear(ids = {}, later = EMPTY) {
+    const { seq } = d, real = l => ({ ...l, a: ids[l.a] ?? l.a, b: ids[l.b] ?? l.b });
+    d = { create: later.create.map(c => ({ ...c, waited: true })), update: later.update, link: later.link.map(real), unlink: later.unlink.map(real), seq }; past = []; store();
+  },
+  /* Innoslate refused to add some labels: { now, later }. What asks for one waits, with the new items inside it and every link to those. The rest can be saved now.
+     refused: [{ name, classId }]. REL: the ids of the links that say where an item is kept. */
+  part(refused, { parent, source }) {
+    const docs = new Set(d.create.filter(c => c.asks?.some(n => refused.some(r => r.name === n && r.classId === c.classId))).map(c => c.key)), waits = new Set(docs);
+    const kept = d.link.flatMap(l => [[l.a, l.rel, l.b], [l.b, l.back, l.a]]).filter(([, rel, to]) => rel === parent || rel === source && docs.has(to));   // [item, link, what it is kept in]
+    for (let n = 0; n !== waits.size;) { n = waits.size; for (const [e, , to] of kept) if (isNew(e) && waits.has(to)) waits.add(e); }
+    /* An item that moves into something that waits stays where it is until then, or it would be in no document at all. */
+    const stays = (e, rel) => kept.some(k => k[0] === e && k[1] === rel && waits.has(k[2])), held = l => waits.has(l.a) || waits.has(l.b), split = (list, wait) => [list.filter(x => !wait(x)), list.filter(wait)];
+    const create = split(d.create, c => waits.has(c.key)), link = split(d.link, held), unlink = split(d.unlink, l => held(l) || stays(l.a, l.rel) || stays(l.b, l.back));
+    return { now: { create: create[0], update: d.update, link: link[0], unlink: unlink[0] }, later: { create: create[1], update: [], link: link[1], unlink: unlink[1] } };
+  },
   /* Several changes that belong together, undone in one step. step: false for what the dashboard puts right by itself, which is no step of the student. */
   batch(fn, step = true) {
     if (open) return fn();
@@ -86,7 +102,7 @@ const Draft = {
     d.link = d.link.filter(l => there(l.a) && there(l.b)); d.unlink = d.unlink.filter(l => there(l.a) && there(l.b));
     store();
   },
-  forSave: () => ({ create: d.create, update: d.update, link: d.link.map(l => l.of ? [l.a, l.rel, l.b, l.of] : [l.a, l.rel, l.b]), unlink: d.unlink.map(l => [l.a, l.rel, l.b]) }),
+  forSave: ({ now, later } = { now: d }) => ({ create: now.create, update: now.update, link: now.link.map(l => l.of ? [l.a, l.rel, l.b, l.of] : [l.a, l.rel, l.b]), unlink: now.unlink.map(l => [l.a, l.rel, l.b]), later: later?.create }),
   /* The project as it will be after the save. */
   apply(items) {
     if (!size()) return items;

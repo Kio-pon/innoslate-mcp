@@ -433,11 +433,11 @@ async function plan(form) {
 }
 /* ---------- two people, one number ---------- */
 const tookIt = e => `${e.modifiedBy || 'Somebody'} used ${e.number} for "${e.name || shortName(plain(e.html ?? e.description)) || 'an item with no name'}"`;
-/* wants: [[id or key, number]]. before: the project the student was looking at. Finds the numbers somebody else took since then, and moves ours to the next free ones, in the same order. */
+/* wants: [[id or key, number, waited]]. waited: the number was free when the item was held back from an earlier save, so whoever has it now took it since. before: the project the student was looking at. Finds the numbers somebody else took since then, and moves ours to the next free ones, in the same order. */
 function takenSince(before, now, wants) {
   const key = n => text(n).toLowerCase(), mine = new Set(wants.map(w => w[0])), had = new Map(before.items.map(e => [e.id, key(e.number)])), used = new Map();
   for (const e of now.items) { const k = key(e.number); if (k && !mine.has(e.id) && (!used.has(k) || had.get(e.id) !== k)) used.set(k, e); }
-  const taken = wants.map(w => used.get(key(w[1]))).filter(e => e && had.get(e.id) !== key(e.number));
+  const taken = wants.map(w => [used.get(key(w[1])), w[2]]).filter(([e, waited]) => e && (waited || had.get(e.id) !== key(e.number))).map(([e]) => e);
   if (!taken.length) return null;
   const moved = [], busy = new Set(used.keys()), hit = new Set(taken.map(e => key(e.number)));
   for (let [id, number] of [...wants].sort((a, b) => numCmp(a[1], b[1]))) {
@@ -552,9 +552,10 @@ async function commit(p) {
 
 /* ---------- any change to any item, for the project pages ----------
    changes: { create: [{ key, classId, number, name, html, labelIds, asks, attrs }], update: [{ id, version, set: { number, name, html, labelIds, attrs } }],
-              link: [[from, relationId, to]], unlink: [[from, relationId, to]] }   from and to are ids, or keys of items being created */
+              link: [[from, relationId, to]], unlink: [[from, relationId, to]], later: like create }   from and to are ids, or keys of items being created
+   later: new items that stay in the draft. They are not saved, only their numbers are looked at. */
 let behind = null;   // what the page last read, and what the project is now
-async function planChanges({ create = [], update = [], link = [], unlink = [] }) {
+async function planChanges({ create = [], update = [], link = [], unlink = [], later = [] }) {
   const last = known, project = await current(), s = schemaOf(project.schema), byId = new Map(project.items.map(e => [e.id, e])), wrong = [];
   const labelOk = (id, classId) => s.labels(classId).includes(s.labelNames.get(id));
   const checkAttrs = (attrs, title) => {
@@ -604,7 +605,7 @@ async function planChanges({ create = [], update = [], link = [], unlink = [] })
   if (!items.length && !updates.length && !links.length && !unlinks.length) throw problem('No changes to save.');
   /* Somebody saved since the page last read the project. A number they took is not used twice: the page gets the next free ones and shows a new preview. It keeps being said until the page has read the project again. */
   if (last && last !== project) behind = { before: last, now: project }; else if (behind?.now !== project) behind = null;
-  const both = behind && takenSince(behind.before, project, [...items.filter(i => !fixed.has(i.key)).map(i => [i.key, i.number]), ...updates.map(u => [u.id, u.set.number])].filter(w => w[1]));
+  const both = takenSince(behind?.before ?? project, project, [...[...create, ...later].filter(c => !c.fixed).map(c => [c.key, text(c.number), c.waited]), ...updates.map(u => [u.id, u.set.number])].filter(w => w[1]));
   if (both) {
     const { taken, moved } = both, now = moved.map(m => m[2]);
     throw problem(`${taken.slice(0, 2).map(tookIt).join(' and ')}${taken.length > 2 ? `, and ${taken.length - 2} more numbers are taken too` : ''}.${!now.length ? '' : now.length === 1 ? ` Yours is ${now[0]} now.` : ` Your ${now.length} items moved on to ${now[0]} up to ${now.at(-1)}.`} Nothing is saved yet.`, { stale: true, renumber: moved.map(m => [m[0], m[2]]) });
@@ -624,7 +625,7 @@ async function giveLabels(p) {
     const names = left.map(a => `"${a.name}"`).join(' and '), safe = 'Nothing was saved and your draft is still here.';
     const post = async (url, body) => {
       let r; try { [r] = await send([{ method: 'POST', url, ...(body && { body: JSON.stringify(body) }) }]); }
-      catch (e) { throw e.reconnect ? e : problem(`This project has no ${names} type yet, and your Innoslate account is not allowed to add it. Ask the project owner to add it in Innoslate: Schema Editor, Labels, New Label, class Artifact. ${safe}`); }   // without reconnect it is a 403
+      catch (e) { throw e.reconnect ? e : problem(`This project has no ${names} type yet, and your Innoslate account is not allowed to add it. Ask the project owner to add it in Innoslate: Schema Editor, Labels, New Label, class Artifact. ${safe}`, { refused: left }); }   // without reconnect it is a 403
       if (r.status !== 200) throw problem(`${r.status ? `Innoslate could not add the ${names} type (error ${r.status}).` : 'Innoslate did not answer.'} ${safe} Try again.`);
       return r;
     };
