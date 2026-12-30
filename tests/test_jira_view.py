@@ -188,6 +188,7 @@ async def test_nothing_of_the_first_person_stays_for_the_second(ready, ended):  
     await f.get_by_label("What needs to change?").fill("Private words of the first.")
     await f.get_by_role("button", name="Not now").click()
     assert await w.inner.evaluate(MARKS) == 1
+    next(p for p in w.jira.people if p["accountId"] == "acc-1")["displayName"] = "Renamed Member"   # still on the team, so the second may see this name. The old one can only come from what the first had read
     if ended:   # the sign-in ends by itself, and somebody else sits down
         w.jira.expire_access_tokens()
         w.jira.revoke_refresh_tokens()
@@ -207,11 +208,13 @@ async def test_nothing_of_the_first_person_stays_for_the_second(ready, ended):  
     await expect(f.locator("#rv-docs")).to_contain_text("Not looked at yet")
     await f.get_by_role("button", name="Write a comment").click()
     await expect(f.get_by_label("What needs to change?")).to_have_value("")
+    await expect(f.get_by_label("Who should fix it").locator("option")).to_have_text(["Nobody yet", "Renamed Member", "Second Member"])   # read again for the second
     await f.get_by_role("button", name="Not now").click()
     await go(f, "overview")
     await expect(f.locator("#my-tickets")).to_have_count(0)   # the ticket of the first is not "yours" for the second
     everything = await w.worker.evaluate("async () => JSON.stringify(await chrome.storage.local.get(null))") + await w.inner.evaluate("() => JSON.stringify([{ ...localStorage }, document.body.innerText])")
-    assert "acc-1" not in everything and "Test Student" not in everything and "Private words" not in everything
+    for words in ("acc-1", "Test Student", "Private words"):
+        assert words not in everything, words
 
 
 async def test_the_marks_of_a_person_who_signs_in_again(ready):  # noqa: F811
