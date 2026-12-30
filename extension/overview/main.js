@@ -166,6 +166,7 @@ function foot() { const h = $('bar').offsetHeight; if (h) document.documentEleme
 function drafted(n) {
   const made = app.ctx.g.items.filter(e => Draft.isNew(e.id)), docs = made.filter(e => app.ctx.g.kind(e) === 'documents').length, kinds = [...new Set(made.map(e => app.ctx.g.kind(e)))].filter(k => k !== 'documents'), K = kinds.length === 1 && KINDS[kinds[0]];
   if (made.length < n || !kinds.length) return `${count(n - (kinds.length ? docs : 0), 'change')} in draft`;
+  if (made.every(app.ctx.g.isFrame)) return `${count(n, 'context diagram')} in draft`;
   return `${K ? count(n - docs, K.one, K.many) : count(n - docs, 'new item')} in draft`;
 }
 function bar() {

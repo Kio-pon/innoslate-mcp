@@ -40,11 +40,11 @@ const isMine = (app, r) => { const me = window.Jira.stateOf(app).who?.id; return
 /* For the list of pages: how many are open, and whether one is late. */
 function open(app) { const list = judged(app).filter(r => !r.c.resolved); return { n: list.length, late: list.filter(r => r.late).length }; }
 
-/* Who and by when, in one line, for the places where a comment is only mentioned. */
-function facts(app, c) {
+/* Who and by when, in one line, for the places where a comment is only mentioned. full: how far the ticket is too, where nothing else on the page says it. */
+function facts(app, c, full) {
   const J = window.Jira, r = judge(app, c), far = r.now && J.farOf(r.now), say = (tone, textContent) => el('span', { className: tone, textContent });
   if (!r.t && !r.say && !r.day) return null;
-  const parts = [r.t ? el('a', { href: r.t.url, target: '_blank', rel: 'noopener', textContent: r.now?.key ?? r.t.key, attrs: { 'aria-label': `Open ${r.t.key} in Jira` } }) : null, r.now?.status ? say(r.now.closed ? 'good' : '', J.statusOf(r.now)) : null, r.now ? r.now.owner ? say('', `for ${r.now.owner}${isMine(app, r) ? ' (you)' : ''}`) : say('warn', 'for nobody yet') : null, (r.now ? r.now.due : r.day) ? say('', `by ${J.dayOf(r.now ? r.now.due : r.day)}`) : null, far ? say(...far) : null].filter(Boolean);
+  const parts = [r.t ? el('a', { href: r.t.url, target: '_blank', rel: 'noopener', textContent: r.now?.key ?? r.t.key, attrs: { 'aria-label': `Open ${r.t.key} in Jira` } }) : null, full && r.now?.status ? say(r.now.closed ? 'good' : '', J.statusOf(r.now)) : null, r.now ? r.now.owner ? say('', `for ${r.now.owner}${full && isMine(app, r) ? ' (you)' : ''}`) : say('warn', 'for nobody yet') : null, (r.now ? r.now.due : r.day) ? say('', `by ${J.dayOf(r.now ? r.now.due : r.day)}`) : null, far ? say(...far) : null].filter(Boolean);
   return el('div', { className: 'cm-facts small' }, parts.length ? el('p', {}, ...parts.flatMap((p, i) => i ? [', ', p] : [p])) : null, r.say ? say(r.tone, r.say) : null);
 }
 
@@ -147,7 +147,7 @@ function trouble(app) { const J = window.Jira, st = J.stateOf(app); return st.er
 
 /* The same comment on Home, where every line it takes pushes "Do this next" down: one line when it is short, with the same buttons at the end. */
 function brief(app, r) {
-  const { c, e } = r, acts = row(app, r).querySelector('.cm-acts'), said = facts(app, c), old = r.old ? el('p', { className: `small ${r.day ? 'warn' : 'quiet'}`, textContent: r.old }) : null;
+  const { c, e } = r, acts = row(app, r).querySelector('.cm-acts'), said = facts(app, c, true), old = r.old ? el('p', { className: `small ${r.day ? 'warn' : 'quiet'}`, textContent: r.old }) : null;
   return el('article', { className: 'jt-row cm brief', attrs: { 'data-comment': String(c.id) } }, icon('comment'),
     el('div', {}, el('p', {}, el('span', { className: 'cm-words', dir: 'auto', textContent: wordsOf(c).trim() }), ' ', el('span', { className: 'small quiet' }, `${c.by || 'Somebody'} on `, e ? el('button', { type: 'button', className: 'ref', dir: 'auto', textContent: title(e), onclick: () => app.edit(e, { focus: 'comments' }) }) : onWhat(e), c.date ? `, ${day(c.date)}` : '')), ...[said, old].filter(Boolean)), acts);
 }

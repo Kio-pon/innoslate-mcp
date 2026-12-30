@@ -223,8 +223,10 @@ async def test_8_the_button_says_validation_when_it_adds_one(pages):  # noqa: F8
         b = f.locator(f"#gp-fix-B11-{page.ids[item]}")
         await expect(b).to_have_text(f"Add {one}")
         await b.click()
-        await expect(f.get_by_role("dialog").get_by_role("heading", name=f"New {one}")).to_be_visible()
-        await f.get_by_role("dialog").get_by_role("button", name="Close").click()
+        d = f.get_by_role("dialog", name=f"New {one}")
+        await expect(d.get_by_role("heading", name=f"New {one}")).to_be_visible()
+        await d.get_by_role("button", name="Close").click()
+        await expect(f.get_by_role("dialog")).to_have_count(0)   # it takes a moment to leave
 
 
 async def test_9_a_link_shows_once_in_the_form(pages):  # noqa: F811
