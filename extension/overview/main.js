@@ -15,7 +15,7 @@ const app = {
   ctx: null, state: {}, kit: window.Kit, announce,
   go(to, p = {}) { view = to; params = p; const q = new URLSearchParams(location.search); for (const k of ['view', 'item', 'filter', 'type']) q.delete(k); if (to !== window.View.home()) q.set('view', to); for (const [k, v] of Object.entries(p)) if (v != null) q.set(k, v); history.pushState({ view, params }, '', `?${q}${location.hash}`); show(true); },
   refresh() { rebuild(); show(false); },
-  async reload(fresh) { app.model = await connector.model({ fresh }); app.refresh(); },
+  async reload(fresh) { const at = Date.now(); app.model = await connector.model({ fresh }); app.readAt = at; app.refresh(); },
   edit(item, more) { if (app.ctx.g.kind(item) === 'report') return window.Report.open(app, item, more); window.Kit.form(app, { kind: app.ctx.g.kind(item), item, ...more }); },
   /* from: items the new one starts out linked to */
   create(kind, from = [], preset, doc) {
@@ -191,19 +191,19 @@ function connect(msg, cls = '') { $('work').hidden = $('menu').hidden = $('find'
 /* Nothing of the project is read or shown before somebody is signed in. */
 function gate() {
   $('work').hidden = $('menu').hidden = $('find').hidden = $('connect').hidden = true; $('gate').hidden = false;
-  window.Welcome.gate($('gate'), () => { $('gate').hidden = true; $('connect').hidden = false; $('cmsg').className = ''; $('cmsg').textContent = 'Loading project...'; $('retry').hidden = true; if (home) { view = window.View.home(); params = {}; } load(false); });
+  window.Welcome.gate($('gate'), app, () => { $('gate').hidden = true; $('connect').hidden = false; $('cmsg').className = ''; $('cmsg').textContent = 'Loading project...'; $('retry').hidden = true; if (home) { view = window.View.home(); params = {}; } load(false); });
 }
 app.lock = async () => { await window.View.check(); gate(); };
 async function load(fresh) {
   const slow = setTimeout(() => { if (!$('connect').hidden) $('cmsg').textContent = 'Innoslate is answering slowly. Still loading...'; }, 8000);
   try {
     if (!home) { await window.View.ready; if (window.View.locked) return gate(); home = await connector.address(); Draft.open(home); const q = new URLSearchParams(location.search); view = q.get('view') ?? window.View.home(); params = Object.fromEntries(q); }
-    const first = !app.model;
+    const first = !app.model, at = Date.now(); if (first || fresh) window.View.place();
     if (first) await window.Kit.arrived(app).catch(() => {});   // the save window looks once more
-    app.model = await connector.model({ fresh });
+    app.model = await connector.model({ fresh }); app.readAt = at;
     if (first || fresh) { window.Report.settle(app.model); Draft.rebase(app.model.items); }
     rebuild();
-    if (first) { await Promise.race([window.Jira.status(app).catch(() => {}), new Promise(r => setTimeout(r, 1500))]); if (!params.view && window.Welcome.due(app)) view = 'welcome'; }
+    if (first) { await Promise.race([Promise.all([window.Jira.status(app).catch(() => {}), window.View.placed]), new Promise(r => setTimeout(r, 1500))]); if (!params.view) view = window.Welcome.due(app) ? 'welcome' : window.View.home(); }
     $('connect').hidden = true; $('work').hidden = $('menu').hidden = $('find').hidden = false;
     if (first) $('find').append(window.Kit.picker({ label: 'Find anything in the project', hint: 'Find an item or a page', items: () => app.ctx.items, pages: findable, onPick: e => e.page ? app.go(e.page) : app.edit(e) }));
     show(first);

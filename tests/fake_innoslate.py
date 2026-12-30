@@ -35,7 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-ORG, PID = "acme", 42
+ORG, PID, OTHER = "acme", 42, 43   # OTHER: a second project with the same content and other members
 USER, PASSWORD = "student", "correct-horse"
 
 CLASSES = [
@@ -170,6 +170,8 @@ class Store:
         self.snapshots: dict[int, list[dict]] = {}
         self.silent = None   # (part of a path,) never answers; (part of a path, 'once') only the first time
         self.gets: list[str] = []
+        self.roles = {1: "Owner", 2: "Collaborator", 3: "Reviewer", 4: "Viewer"}
+        self.members = {PID: {"senior.dev": 1, "student": 2, "teammate": 2, "instructor": 3}, OTHER: {"senior.dev": 1, "student": 2}}   # None: this account may not read the list
         self.allocate_method = "POST"  # Innoslate 4.15 and later; "GET" for older servers
         self.may_change_schema = True   # False: the project lets this account edit items, not labels
         self.schema_posts: list[dict] = []
@@ -500,7 +502,8 @@ def make_handler(store: Store):
 
         # ------------------------------------------------------------ GET
         def do_GET(self):
-            u = urlparse(self.path)
+            self.other = f"/p/{OTHER}" in self.path or f"projectId={OTHER}" in self.path
+            u = urlparse(self.path.replace(f"/p/{OTHER}", f"/p/{PID}").replace(f"projectId={OTHER}", f"projectId={PID}"))
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             path = u.path
             port = self.server.server_address[1]
@@ -563,8 +566,12 @@ def make_handler(store: Store):
                 if path == f"{p}/comments":
                     return self._send(200, store.comments)
                 if path == f"{p}/users":
-                    return self._send(200, [{"user": "senior.dev"}, {"user": "student"}, {"user": "teammate"},
-                                            {"user": "instructor", "email": "instructor@uni.example"}])
+                    members = store.members[OTHER if self.other else PID]
+                    return self._send(403, {"message": "Forbidden"}) if members is None else self._send(200, [{"username": u, "roleId": r} for u, r in members.items()])
+                if path == f"{o}/roles":
+                    return self._send(200, [{"id": i, "name": n} for i, n in store.roles.items()])
+                if path == "/api/v4/user":
+                    return self._send(200, {"username": USER, "email": "student@uni.example", "firstName": "Test", "lastName": "Student"})
                 if path == f"{p}/entities/changes":
                     return self._send(200, [])
                 if path == f"{o}/entities":

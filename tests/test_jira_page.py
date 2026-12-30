@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import re
+import time
 from datetime import date, timedelta
 
 import pytest
+from fake_jira import JiraStore
 from page_list import go
 from playwright.async_api import expect
 from test_jira_tickets import SITE, door, ready, world  # noqa: F401  (fixtures)
@@ -38,7 +40,7 @@ async def week(ready):
     ticket(w, "fine", assignee_id="acc-1", duedate=on(1))
     w.jira.delete(ticket(w, "gone"))
     await w.open("jira")
-    await w.frame.locator(".jt-row[data-id]").first.wait_for()
+    await w.frame.get_by_role("button", name="Open (5)").click()   # it starts with their own
     return w
 
 
@@ -55,6 +57,23 @@ async def test_what_presses_most_comes_first(week):
     assert "Closed in Jira, still open here" in say[2] and "late" not in say[2]
     assert "Settled here, still open in Jira" in say[3]
     assert "Tomorrow" in say[4] and "Closed" not in say[4]
+
+
+async def test_a_student_sees_their_own_first(week):
+    w = week
+    await w.open("jira")
+    await expect(w.frame.locator(".filter-tabs [aria-pressed=true]")).to_have_text("Mine (2)")
+    await expect(rows(w).locator(".open")).to_have_text(["ISS.1 Event memory size", "ISS.3 Not due yet"])
+    await go(w.frame, "overview")
+    mine = w.frame.locator("#my-tickets")
+    await expect(mine).to_contain_text("Your tickets (2)")
+    await expect(mine).to_contain_text("1 late")
+    await expect(mine.locator(".jt-row .open")).to_have_text(["ISS.1 Event memory size", "ISS.3 Not due yet"])
+    w.jira.me = "acc-3"   # somebody without a ticket
+    await w.open("jira")
+    await expect(w.frame.locator(".filter-tabs [aria-pressed=true]")).to_have_text("Open (5)")
+    await go(w.frame, "overview")
+    await expect(mine).to_have_count(0)
 
 
 async def test_the_tabs_and_the_owner(week):
@@ -85,7 +104,7 @@ async def test_without_an_answer_the_last_one_stays(week):
 
 async def test_no_project_is_picked_by_accident(world):
     w = world
-    project, use = w.frame.get_by_label("Jira project"), w.frame.get_by_role("button", name="Use this project")
+    project, use = w.frame.get_by_role("combobox", name="Jira project"), w.frame.get_by_role("button", name="Use this project")
     await expect(project.locator("option")).to_have_text(["Pick a project", "Backup Project (ALT)", "Capstone Project (CAP)"])
     await expect(use).to_be_disabled()
     ticket(w, "iss")   # but where the tickets are already is no guess
@@ -97,11 +116,11 @@ async def test_no_project_is_picked_by_accident(world):
 async def test_changing_the_project_leaves_the_tickets_alone(week):
     w = week
     await w.frame.get_by_role("button", name="Change project").click()
-    await expect(w.frame.get_by_label("Jira project")).to_have_value("CAP")
+    await expect(w.frame.get_by_role("combobox", name="Jira project")).to_have_value("CAP")
     await w.frame.get_by_role("button", name="Keep the project as it is").click()
-    await expect(w.frame.get_by_label("Jira project")).to_have_count(0)
+    await expect(w.frame.get_by_role("combobox", name="Jira project")).to_have_count(0)
     await w.frame.get_by_role("button", name="Change project").click()
-    await w.frame.get_by_label("Jira project").select_option("ALT")
+    await w.frame.get_by_role("combobox", name="Jira project").select_option("ALT")
     await w.frame.get_by_role("button", name="Use this project").click()
     await expect(w.frame.locator("#jira-tickets")).to_contain_text("Tickets go to Backup Project (ALT) as Task.")
     await expect(rows(w)).to_have_count(5)
@@ -137,6 +156,7 @@ async def test_disconnecting_takes_more_than_one_press(week):
     assert await w.kept() is None and await w.kept(f"jira-use:{await w.home()}")
     assert before == ({k: v["description"] for k, v in w.store.E.items()}, list(w.jira.issues))
     await w.connect()
+    await w.frame.get_by_role("button", name="Open (5)").click()
     await expect(rows(w)).to_have_count(5)
 
 
@@ -157,6 +177,7 @@ async def test_a_laptop_that_slept_for_days(week):
     w.jira.refresh_calls, w.jira.slow = 0, [(REFRESH, 0.8)]
     await asyncio.gather(w.open("jira"), w.open("jira", other))
     for frame in (w.frame, other.frame_locator("iframe[title='Project overview']")):
+        await frame.get_by_role("button", name="Open (5)").click()
         await expect(frame.locator(".jt-row[data-id]")).to_have_count(5)
     assert w.jira.refresh_calls == 1
 
@@ -223,6 +244,7 @@ async def test_the_end_of_a_sign_in_is_said_and_mended(week):
     await w.frame.locator("#gate-in").click()
     await w.frame.locator("#work").wait_for()
     await go(w.frame, "jira")
+    await w.frame.get_by_role("button", name="Open (5)").click()
     await expect(rows(w)).to_have_count(5)   # straight back to the tickets, without picking a project again
     await expect(w.frame.locator("#jira-connection")).to_contain_text("Test Student")
 
@@ -232,3 +254,62 @@ async def test_nothing_about_a_person_is_saved(week):
     await expect(w.frame.locator("#jira-connection")).to_contain_text("Test Student")
     kept = await w.worker.evaluate("async () => JSON.stringify(await chrome.storage.local.get(null))")
     assert "Test Student" not in kept and "acc-1" not in kept
+
+
+# ------------------------------------------------------------ Jira says no, or not now
+
+async def test_jira_asks_everybody_to_slow_down(week):
+    """The wait Atlassian names is kept: nothing is asked in the meantime, and the page says how long it is."""
+    w = week
+    w.jira.rest_until = time.time() + 150
+    await w.frame.locator("#jira-reload").click()
+    await expect(w.frame.locator(".jira-trouble")).to_contain_text("Jira is busy and asks everybody to slow down. Try again in 3 minutes.")
+    await expect(rows(w)).to_have_count(5)   # what was read before stays
+    before = len(w.jira.requests)
+    said = await w.ask("tickets", home=await w.home(), keys=["CAP-1"])
+    assert "slow down" in said["error"] and not said["gone"] and len(w.jira.requests) == before
+
+
+async def test_a_short_wait_is_waited_out(week):
+    w = week
+    for status in (429, 503):
+        w.jira.inject("bulkfetch", method="POST", status=status, headers={"Retry-After": 1})
+        assert "CAP-1" in await w.ask("tickets", home=await w.home(), keys=["CAP-1"])
+
+
+async def test_a_site_that_is_not_theirs_any_more(week):
+    """A sign-in that was not given this site can still pick another one."""
+    w = week
+    w.jira.others["cloud-2"] = JiraStore()
+    w.jira.sites[0] = {**w.jira.sites[0], "id": "cloud-2", "name": "New Jira"}
+    await w.frame.locator("#jira-reload").click()
+    await expect(w.frame.locator(".jira-page")).to_contain_text("allow the site your team uses")
+    await w.frame.get_by_role("button", name="Pick another project").click()
+    await w.frame.get_by_role("combobox", name="Jira project").select_option("CAP")
+    await w.frame.get_by_role("button", name="Use this project").click()
+    await expect(w.frame.locator("#jira-tickets")).to_contain_text("Tickets go to Capstone Project (CAP)")
+
+
+async def test_an_account_without_any_project(world):
+    w = world
+    w.jira.projects = []
+    await w.open("jira")
+    await expect(w.frame.get_by_role("heading", name="Jira project")).to_be_visible()
+    await expect(w.frame.locator(".jira-page")).to_contain_text("No Jira project found that you can make tickets in.")
+    await expect(w.frame.get_by_role("button", name="Use this project")).to_be_disabled()
+
+
+@pytest.mark.parametrize("n", [0, 1, 320])
+async def test_no_ticket_one_ticket_and_hundreds(ready, n):
+    w = ready
+    for i in range(n):
+        w.ids["x"] = w.store.add("Issue", f"ISS.{100 + i}", f"Question {i}", "Words.", attrs={"Status": "Open"})
+        ticket(w, "x", assignee_id="acc-2", duedate=on(i % 9 - 2))
+    w.jira.clear_log()
+    await w.open("jira")
+    if n:
+        await expect(w.frame.get_by_role("button", name=f"Open ({n})")).to_be_visible()
+        await expect(rows(w)).to_have_count(min(n, 50))
+    else:
+        await expect(w.frame.locator("#jira-tickets")).to_contain_text("No tickets yet. Create the first ones below.")
+    assert len([r for r in w.jira.requests if "bulkfetch" in r["path"]]) == -(-n // 100)

@@ -1,6 +1,9 @@
 """The instructor's page: what came back, what is late, and what changed since the last look. And that students lose nothing by it."""
 from __future__ import annotations
 
+import re
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from playwright.async_api import expect
 from page_list import go
@@ -93,6 +96,90 @@ async def test_the_page_without_jira_and_without_comments(world):  # noqa: F811
     await w.inner.evaluate("() => { View.learn('instructor'); }")   # the browser knew it before
     await go(w.frame, "overview")
     await go(w.frame, "review")
-    await expect(w.frame.locator("#view")).to_contain_text("Sign in with Jira once, so your comments can have a person and a date.")
+    await expect(w.frame.locator("#view")).to_contain_text("Sign in with Jira once, to see the team's tickets here")
     await expect(w.frame.locator("#rv-comments")).to_contain_text("No comments yet.")
     await expect(w.frame.locator("[data-group='kind:issues']")).to_contain_text("2 items")
+
+
+# ------------------------------------------------------------ the team's tickets, for a huddle
+
+@pytest.fixture
+async def huddle(review):  # noqa: F811
+    """Late, nobody's, without a day, closed in Jira only, and one that is fine. The last change of each was a month ago."""
+    w, a = review, review.store.add
+    old = datetime.now(timezone.utc) - timedelta(days=30)
+    for n, (name, more) in enumerate({"Late one": {"assignee_id": "acc-2", "duedate": on(-2)}, "Nobodys": {"duedate": on(6)}, "Dayless": {"assignee_id": "acc-2"},
+                                      "Closed there": {"assignee_id": "acc-1", "status": "Done"}, "Fine": {"assignee_id": "acc-1", "duedate": on(4)}}.items()):
+        w.ids[name] = a("Issue", f"ISS.{20 + n}", name, "Words.", attrs={"Status": "Open"})
+        key = w.jira.seed_issue("CAP", name, **more)
+        w.jira.issues[key].update(created=old, updated=old, status_at=old)
+        w.teammate(w.ids[name], description=f"<p>https://fake.atlassian.net/browse/{key}</p><p>Words.</p>")
+    said(w, "need", "Say who.", w.jira.seed_issue("CAP", "Comment", assignee_id="acc-2", duedate=on(3)))
+    await w.become("name@habib.edu.pk", "review")
+    await w.frame.locator("#rv-tickets .jt-row[data-id]").first.wait_for()
+    return w
+
+
+async def test_the_state_of_the_tickets(huddle):
+    w = huddle
+    box = w.frame.locator("#rv-tickets")
+    names = box.locator(".jt-row[data-id] .open")
+    await expect(box.locator("[aria-pressed=true]")).to_have_text("Late (1)")   # what presses most is open
+    for tab, there in (("Late (1)", ["ISS.20 Late one"]), ("No owner (1)", ["ISS.21 Nobodys"]), ("No date (1)", ["ISS.22 Dayless"]), ("Differs from Jira (1)", ["ISS.23 Closed there"])):
+        await box.get_by_role("button", name=tab, exact=True).click()
+        await expect(names).to_have_text(there)
+    await expect(box).to_contain_text("Closed in Jira, still open here.")
+    await expect(box).to_contain_text("2 open questions and risks have no ticket, so nobody owns them yet.")
+    people = box.locator("[data-person]")
+    assert await people.evaluate_all("l => l.map(p => p.dataset.person)") == ["acc-2", "acc-1", "none"]   # by name, nobody last
+    cells = await people.evaluate_all("l => l.map(p => [...p.children].map(c => (c.querySelector(':scope > div') ?? c).textContent))")
+    assert [c[:4] for c in cells] == [["Second Member", "2", "1", "1"], ["Test Student", "1", "None", "None"], ["No owner yet", "1", "None", "None"]]
+    await box.locator("[data-person=acc-2]").get_by_role("button").click()   # person by person
+    await expect(names).to_have_text(["ISS.20 Late one", "ISS.22 Dayless"])
+    await expect(box.get_by_label("Owner")).to_have_value("acc-2")
+
+
+async def test_what_happened_to_the_tickets_since_the_last_look(huddle):
+    w = huddle
+    box = w.frame.locator("#rv-tickets")
+    await expect(box.get_by_role("button", name="Changed")).to_have_count(0)
+    await box.get_by_role("button", name="Mark the tickets as looked at").click()
+    await expect(box).to_contain_text("You last looked on")
+    later = datetime.now(timezone.utc) + timedelta(seconds=30)
+    w.jira.issues["CAP-5"].update(status="Done", updated=later, status_at=later)
+    w.jira.issues["CAP-1"].update(duedate=on(9), updated=later)
+    await w.open("review")
+    await box.get_by_role("button", name="Changed (2)").click()
+    rows = box.locator(".jt-row[data-id]")
+    await expect(rows.filter(has_text="ISS.24 Fine")).to_contain_text("Closed since")
+    await expect(rows.filter(has_text="ISS.20 Late one")).to_contain_text("Changed since")
+
+
+async def test_a_comment_from_a_ticket_is_for_its_owner(huddle):
+    w = huddle
+    await w.frame.locator("#rv-tickets").get_by_role("button", name="Comment on ISS.20 Late one").click()
+    d = w.frame.locator("dialog[open]")
+    await expect(d).to_contain_text("On ISS.20 Late one")
+    await expect(d.get_by_label("Who should fix it")).to_have_value("acc-2")
+    await d.get_by_label("What needs to change?").fill("What holds this up?")
+    await d.get_by_label("By when").fill(on(2))
+    await d.get_by_role("button", name="Post and create ticket").click()
+    await expect(w.frame.locator("dialog[open]")).to_contain_text("CAP-7 is ready, for Second Member, by ")
+
+
+async def test_the_tickets_when_jira_is_down(huddle):
+    w = huddle
+    w.jira.down = re.compile("/rest/api/3/")
+    f = await w.open("review")
+    await expect(f.locator("#view > .panel").first).to_contain_text("Dates and people are missing until then.")
+    await expect(f.locator("#rv-tickets")).to_contain_text("The tickets could not be read yet.")
+    w.jira.down = None
+    await f.get_by_role("button", name="Try again").click()
+    await expect(f.locator("#rv-tickets .jt-row[data-id]")).to_have_count(1)
+
+
+async def test_a_team_without_tickets(review):  # noqa: F811
+    w = review
+    await w.become("name@habib.edu.pk", "review")
+    await expect(w.frame.locator("#rv-tickets")).to_contain_text("2 open questions and risks have no ticket")
+    await expect(w.frame.locator("#rv-tickets .jt")).to_have_count(0)

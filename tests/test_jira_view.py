@@ -1,10 +1,12 @@
-"""Signing in with Jira opens the dashboard, and the account decides whether it is the student or the instructor view."""
+"""Signing in with Jira opens the dashboard. The account, and for a student's address the role in the open Innoslate project, decide which view it is."""
 import json
 import re
 
 import pytest
+from fake_innoslate import OTHER, PID, USER
+from page_list import go
 from playwright.async_api import expect
-from test_jira_tickets import door, world  # noqa: F401
+from test_jira_tickets import door, ready, world  # noqa: F401
 
 GONE = re.compile(r"/token$")
 
@@ -41,7 +43,7 @@ async def test_the_account_decides(door, email, role, page):  # noqa: F811
         await f.get_by_role("button", name="Not now").click()
     await expect(f.get_by_role("heading", name=page, exact=True).first).to_be_visible()
     side = f.locator(".view-as")
-    await expect(side).to_contain_text("Instructor view" if role == "instructor" else "Student view" if role == "student" else "your Jira account does not show a Habib address")
+    await expect(side).to_contain_text("Review view, because your Jira account has a staff address." if role == "instructor" else "Student view" if role == "student" else "your Jira account does not show a Habib address")
     if email:   # the address is saved nowhere
         inside = await w.worker.evaluate("async () => JSON.stringify(await chrome.storage.local.get(null))")
         page_keeps = await w.inner.evaluate("() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }])")
@@ -79,7 +81,7 @@ async def test_the_right_view_opens_while_jira_is_down(world):  # noqa: F811
     w = world
     w.jira.email = "name@habib.edu.pk"
     await w.open("jira")
-    await expect(w.frame.locator(".view-as")).to_contain_text("Instructor view")
+    await expect(w.frame.locator(".view-as")).to_contain_text("Review view")
     w.jira.down = re.compile("/rest/api/3/|accessible-resources")
     f = await w.open("review")
     await expect(f.get_by_role("heading", name="Review", exact=True)).to_be_visible()
@@ -93,3 +95,130 @@ async def test_signing_out_keeps_the_draft(world):  # noqa: F811
     assert not json.loads(await w.worker.evaluate("async () => JSON.stringify(await chrome.storage.local.get('jira-tokens'))"))
     await f.locator("#gate-in").click()
     await f.locator("#work").wait_for()
+
+
+# ------------------------------------------------------------ a coach or an assistant manager has a student's address
+
+ROLES = {"Owner": 1, "Collaborator": 2, "Reviewer": 3, "Viewer": 4}
+
+
+@pytest.mark.parametrize("mine, others, says", [
+    ("Reviewer", ["Owner", "Collaborator"], "Review view, because you are a Reviewer of this project in Innoslate."),
+    ("Reviewer", [], "Review view, because you are a Reviewer"),
+    ("Owner", ["Collaborator"], "Review view, because you are the Owner of this project in Innoslate."),
+    ("Owner", [], "Student view, because nobody else works in this project yet."),   # a practice project
+    ("Owner", ["Viewer", "Reviewer"], "Student view, because nobody else works in this project yet."),
+    ("Collaborator", ["Owner", "Collaborator"], "Student view"), ("Viewer", ["Owner", "Collaborator"], "Student view"),
+    (None, ["Owner", "Collaborator"], "Student view"),   # not in the list
+    ("no list", [], "Student view")])
+async def test_the_role_in_the_project_makes_a_coach(world, mine, others, says):  # noqa: F811
+    w = world
+    w.store.members[PID] = None if mine == "no list" else {**({USER: ROLES[mine]} if mine else {}), **{f"other{i}": ROLES[r] for i, r in enumerate(others)}}
+    f = await w.open("overview")
+    await expect(f.locator(".view-as")).to_contain_text(says)
+    coach = says.startswith("Review")
+    await expect(f.locator("[data-page=review]")).to_have_count(1 if coach else 0)
+    if mine == "no list":
+        await expect(f.locator("#view")).not_to_contain_text("not allowed")
+    keeps = await w.inner.evaluate("() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }])") + await w.worker.evaluate("async () => JSON.stringify(await chrome.storage.local.get(null))")
+    assert await kept(w) == "student" and "student@uni.example" not in keeps and "roleId" not in keeps
+
+
+async def test_a_role_is_known_by_its_name(world):  # noqa: F811
+    w = world
+    w.store.roles = {7: "Reviewer", 3: "Collaborator"}
+    w.store.members[PID] = {USER: 3, "other": 7}
+    await expect((await w.open("overview")).locator(".view-as")).to_have_text("Student view")
+    w.store.members[PID] = {USER: 7}
+    await expect((await w.open("overview")).locator(".view-as")).to_contain_text("you are a Reviewer")
+
+
+async def test_a_staff_address_wins_over_any_role(world):  # noqa: F811
+    w = world
+    w.store.members[PID] = {USER: 4}
+    await w.become("name@sse.habib.edu.pk", "review")
+
+
+async def test_the_first_collaborator_comes_while_the_dashboard_is_open(world):  # noqa: F811
+    w = world
+    w.store.members[PID] = {USER: 1}
+    f = await w.open("overview")
+    await expect(f.locator(".view-as")).to_contain_text("If you coach a team, add them in Innoslate as Collaborators.")
+    w.store.members[PID]["teammate"] = 2
+    await w.page.goto(w.innoslate.project_url)
+    await w.page.get_by_role("button", name="Project overview").click()
+    await expect(f.locator(".view-as")).to_contain_text("you are the Owner")
+    await expect(f.get_by_role("heading", name="Review", exact=True)).to_be_visible()   # and it opens on the page a coach starts with
+
+
+async def test_the_view_follows_the_project_that_is_open(ready):  # noqa: F811
+    """Coach of one team, student in another."""
+    w = ready
+    w.store.members = {PID: {USER: 3, "teammate": 2}, OTHER: {USER: 2, "teammate": 2}}
+    for pid, heading, says in ((PID, "Review", "you are a Reviewer"), (OTHER, "Project overview", "Student view"), (PID, "Review", "you are a Reviewer")):
+        await w.page.goto(w.innoslate.project_url.replace(f"/p/{PID}", f"/p/{pid}"))
+        await w.page.get_by_role("button", name="Project overview").click()
+        await expect(w.frame.locator(".view-as")).to_contain_text(says)
+        await expect(w.frame.get_by_role("heading", name=heading, exact=True).first).to_be_visible()
+        await expect(w.frame.locator("[data-page=review]")).to_have_count(1 if pid == PID else 0)
+
+
+async def test_a_member_list_that_answers_late(ready):  # noqa: F811
+    w = ready
+    w.store.members[PID] = {USER: 3}
+    w.store.silent = ["/users", 1]   # the first try gets no answer, the second one does
+    f = await w.open("overview")
+    await expect(f.locator(".view-as")).to_contain_text("you are a Reviewer", timeout=40000)
+    await expect(f.get_by_role("heading", name="Review", exact=True)).to_be_visible()
+
+
+# ------------------------------------------------------------ two people on one computer
+
+@pytest.mark.parametrize("ended", [False, True])
+async def test_nothing_of_the_first_person_stays_for_the_second(ready, ended):  # noqa: F811
+    w = ready
+    w.store.members[PID] = {USER: 3, "teammate": 2}
+    w.teammate(w.ids["iss"], description=f"<p>https://fake.atlassian.net/browse/{w.jira.seed_issue('CAP', 'Mine', assignee_id='acc-1')}</p><p>Words.</p>")
+    f = await w.open("review")
+    await f.get_by_role("button", name="Mark all as looked at").click()
+    await f.get_by_role("button", name="Write a comment").click()
+    await f.get_by_label("What needs to change?").fill("Private words of the first.")
+    await f.get_by_role("button", name="Not now").click()
+    marks = "() => Object.keys(localStorage).filter(k => k.startsWith('looked-at:')).length"
+    assert await w.inner.evaluate(marks) == 1
+    if ended:   # the sign-in ends by itself, and somebody else sits down
+        w.jira.expire_access_tokens()
+        w.jira.revoke_refresh_tokens()
+        await go(f, "jira")
+        await f.locator("#jira-reload").click()
+        w.jira.me = "acc-2"
+        await f.locator("#jira-connect").click()
+    else:
+        await w.out()
+        w.jira.me = "acc-2"
+        await f.locator("#gate-in").click()
+        await f.locator("#work").wait_for()
+        await go(f, "jira")
+    await expect(f.locator("#jira-connection")).to_contain_text("Second Member")
+    assert await w.inner.evaluate(marks) == 0
+    await go(f, "review")
+    await expect(f.locator("#rv-docs")).to_contain_text("Not looked at yet")
+    await f.get_by_role("button", name="Write a comment").click()
+    await expect(f.get_by_label("What needs to change?")).to_have_value("")
+    await f.get_by_role("button", name="Not now").click()
+    await go(f, "overview")
+    await expect(f.locator("#my-tickets")).to_have_count(0)   # the ticket of the first is not "yours" for the second
+    everything = await w.worker.evaluate("async () => JSON.stringify(await chrome.storage.local.get(null))") + await w.inner.evaluate("() => JSON.stringify([{ ...localStorage }, document.body.innerText])")
+    assert "acc-1" not in everything and "Test Student" not in everything and "Private words" not in everything
+
+
+async def test_the_same_person_finds_their_marks_again(ready):  # noqa: F811
+    w = ready
+    w.store.members[PID] = {USER: 3}
+    f = await w.open("review")
+    await f.get_by_role("button", name="Mark all as looked at").click()
+    await w.out()
+    await f.locator("#gate-in").click()
+    await f.locator("#work").wait_for()
+    await go(f, "review")
+    await expect(f.locator("#rv-docs")).to_contain_text("Nothing changed since you last looked.")

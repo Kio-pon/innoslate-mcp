@@ -19,7 +19,7 @@ window.Views = Object.assign(window.Views ?? {}, { jira(host, app, { part } = {}
   /* Runs one thing at a time, with its button off until it is over. */
   const run = (b, words, fn) => async () => { b.disabled = true; tell('quiet', words); try { await fn(); } catch (e) { failed(e); } finally { b.disabled = false; } };
   const panel = (id, ...kids) => el('section', { className: 'panel', id, attrs: { 'aria-labelledby': `${id}-h` } }, ...kids.filter(Boolean));
-  const signInBtn = words => { const b = el('button', { type: 'button', className: 'main', id: 'jira-connect', textContent: words }); b.onclick = run(b, 'Finish signing in to Jira in the window that opened.', async () => { await J.ask('connect'); st.picking = false; st.who = st.asking = null; await window.View.check(); J.who(app).catch(() => {}); tell('good', 'You are signed in to Jira.'); st.read = 0; again(); }); return b; };
+  const signInBtn = words => { const b = el('button', { type: 'button', className: 'main', id: 'jira-connect', textContent: words }); b.onclick = run(b, 'Finish signing in to Jira in the window that opened.', async () => { st.picking = false; await J.signIn(app); const now = J.stateOf(app); now.said = { tone: 'good', words: 'You are signed in to Jira.', at: Date.now() }; now.at = now.read = 0; now.error = ''; app.refresh(); }); return b; };
 
   const reload = working ? iconBtn('reload', 'Read Jira again', () => { reload.disabled = true; J.load(app, true); }, { id: 'jira-reload', className: 'box' }) : null;
   const all = working && left.length ? wordBtn('link', `Create ${count(Math.min(MOST, left.length), 'ticket')}`, () => J.attach(app, left.slice(0, MOST)), { id: 'jira-all', className: 'main' }) : null;
@@ -37,7 +37,7 @@ window.Views = Object.assign(window.Views ?? {}, { jira(host, app, { part } = {}
     const over = now.ended || use && st.error, have = rows.length ? quiet(`${count(rows.length, 'item')} here already ${rows.length === 1 ? 'has a ticket' : 'have a ticket'}. Sign in to see who owns ${rows.length === 1 ? 'it' : 'them'} and what is late.`) : null;
     if (over) return panel('jira-in', el('h2', { id: 'jira-in-h', textContent: 'Sign in with Jira again' }),
       el('p', { textContent: now.ended ? `Your Jira sign-in ended${new Date(now.ended).toDateString() === new Date().toDateString() ? '' : ` on ${window.Kit.day(now.ended)}`}. Atlassian does this after 90 days without use, when your password changes, or when the extension's access was removed.` : st.error }),
-      el('p', { textContent: 'Nothing is lost. The tickets, their links and the Jira project you picked are all still there.' }), have, el('div', {}, signInBtn('Sign in with Jira')), say);
+      el('p', { textContent: 'Nothing is lost. The tickets, their links and the Jira project you picked are all still there.' }), have, el('div', { className: 'row-acts' }, signInBtn('Sign in with Jira'), now.ended || !use ? null : plainBtn('Pick another project', () => { now.connected = true; st.error = ''; st.picking = true; app.refresh(); })), say);
     return panel('jira-in', el('h2', { id: 'jira-in-h', textContent: 'Sign in with Jira' }), el('p', { textContent: 'You sign in once on Atlassian\'s own page and stay signed in. This extension never sees your password.' }),
       el('ul', { className: 'jira-gives' }, ...['See who owns each ticket, how far it is and when it is due, beside your risks and open questions.', 'Create a ticket for each of them in your own name, with links both ways.', 'Nothing in Jira changes until you press a button for it.'].map(textContent => el('li', {}, icon('check'), el('span', { textContent })))),
       have, el('div', {}, signInBtn('Sign in with Jira')), quiet('Use the account you open your team\'s Jira with. When Atlassian asks which site, pick your team\'s.'), say);
@@ -50,31 +50,24 @@ window.Views = Object.assign(window.Views ?? {}, { jira(host, app, { part } = {}
     if (!rows.length) return panel('jira-tickets', head, say, trouble, left.length ? el('p', { textContent: 'No tickets yet. Create the first ones below.' })
       : el('div', { className: 'first' }, el('p', { textContent: 'No open questions or risks yet. Once you add one, it can get a ticket here.' }), el('button', { type: 'button', textContent: 'Go to risks and open questions', onclick: () => app.go('risks') })));
 
-    const me = st.who?.id, tabs = [['open', 'Open', r => !r.shut], ['look', 'Needs a look', r => r.look], ['mine', 'Mine', r => !r.shut && !!me && r.now?.ownerId === me], ['closed', 'Closed', r => r.shut]];
+    const tabs = [['mine', 'Mine', r => !r.shut && J.isMine(app, r)], ['open', 'Open', r => !r.shut], ['look', 'Needs a look', r => r.look], ['closed', 'Closed', r => r.shut]];
     const bar = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Filter' } }), list = el('div', { className: 'jt-body' }), NONE = 'none', owners = [...new Map(rows.filter(r => r.now?.owner).map(r => [r.now.ownerId, r.now.owner])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
-    st.tab ??= 'open'; st.owner ??= '';
+    const tab = () => st.tab ?? (window.View.get() === 'student' && rows.some(tabs[0][2]) ? 'mine' : 'open');   // a student's own tickets first, until they pick
+    st.owner ??= '';
     const who = owners.length > 1 ? select([['', 'Everybody'], ...owners, ...(rows.some(r => r.now && !r.now.owner) ? [[NONE, 'No owner yet']] : [])], st.owner, { id: 'jira-owner', attrs: { 'aria-label': 'Owner' } }) : null;
-    if (st.owner && st.tab !== 'mine' && who?.value !== st.owner) st.owner = '';
+    if (st.owner && tab() !== 'mine' && who?.value !== st.owner) st.owner = '';
     const draw = told => {
-      const of = r => !who || st.tab === 'mine' || !st.owner || (st.owner === NONE ? r.now && !r.now.owner : r.now?.ownerId === st.owner), test = tabs.find(t => t[0] === st.tab)[2], hits = rows.filter(r => test(r) && of(r));
-      bar.replaceChildren(...tabs.map(([id, words, f]) => [id, words, rows.filter(f).length]).filter(([id, , n]) => n || id === 'open' || id === st.tab).map(([id, words, n]) => el('button', { type: 'button', textContent: `${words} (${fmtNum(n)})`, onclick: () => { st.tab = id; draw(true); bar.querySelector('[aria-pressed=true]').focus(); }, attrs: { 'aria-pressed': String(id === st.tab) } })));
-      if (who) who.disabled = st.tab === 'mine';
-      renderPaged(list, hits, el('p', { className: 'quiet', textContent: st.owner && st.tab !== 'mine' ? 'None for this owner.' : { open: 'No open tickets.', look: 'Nothing needs a look.', mine: 'No open ticket is assigned to you.', closed: 'No closed tickets yet.' }[st.tab] }), row, { onAnnounce: app.announce });
+      const of = r => !who || tab() === 'mine' || !st.owner || (st.owner === NONE ? r.now && !r.now.owner : r.now?.ownerId === st.owner), test = tabs.find(t => t[0] === tab())[2], hits = rows.filter(r => test(r) && of(r));
+      bar.replaceChildren(...tabs.map(([id, words, f]) => [id, words, rows.filter(f).length]).filter(([id, , n]) => n || id === 'open' || id === tab()).map(([id, words, n]) => el('button', { type: 'button', textContent: `${words} (${fmtNum(n)})`, onclick: () => { st.tab = id; draw(true); bar.querySelector('[aria-pressed=true]').focus(); }, attrs: { 'aria-pressed': String(id === tab()) } })));
+      if (who) who.disabled = tab() === 'mine';
+      renderPaged(list, hits, el('p', { className: 'quiet', textContent: st.owner && tab() !== 'mine' ? 'None for this owner.' : { open: 'No open tickets.', look: 'Nothing needs a look.', mine: 'No open ticket is assigned to you.', closed: 'No closed tickets yet.' }[tab()] }), r => J.row(app, r), { onAnnounce: app.announce });
       if (told) app.announce(`Showing ${count(hits.length, 'ticket')}.`);
     };
     if (who) who.onchange = () => { st.owner = who.value; draw(true); };
     draw();
-    return panel('jira-tickets', head, say, trouble, el('div', { className: 'bar' }, bar, who), el('div', { className: 'jt' }, el('div', { className: 'jt-row jt-head small quiet', attrs: { 'aria-hidden': 'true' } }, ...['Question or risk', 'Ticket', 'Owner', 'Due'].map(textContent => el('span', { textContent }))), list));
+    const notes = window.Comments.judged(app).filter(r => window.Comments.isMine(app, r)).length;
+    return panel('jira-tickets', head, say, trouble, notes ? el('div', { className: 'line' }, el('p', { textContent: `${count(notes, 'comment')} ${notes === 1 ? 'is' : 'are'} for you too.` }), plainBtn('Show your comments', () => { app.state.comments = { tab: 'mine' }; app.go('comments'); })) : null, el('div', { className: 'bar' }, bar, who), el('div', { className: 'jt' }, el('div', { className: 'jt-row jt-head small quiet', attrs: { 'aria-hidden': 'true' } }, ...['Question or risk', 'Ticket', 'Owner', 'Due'].map(textContent => el('span', { textContent }))), list));
   }
-  function row({ e, t, now: j, why, look }) {
-    const cell = (name, ...kids) => el('div', { className: 'jt-cell' }, el('span', { className: 'jt-name small quiet', textContent: name }), el('div', {}, ...kids.filter(Boolean))), said = (tone, textContent) => el('p', { className: tone, textContent }), far = j && J.farOf(j);
-    return el('article', { className: 'jt-row', attrs: { 'data-id': String(e.id) } },
-      el('div', { className: 'jt-what' }, icon(app.ctx.g.kind(e)), el('div', {}, el('button', { type: 'button', className: 'open', dir: 'auto', id: `jt-${e.id}`, textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), why ? el('p', { className: `small line ${look ? 'warn' : 'quiet'}` }, icon('alert'), el('span', { textContent: why })) : null)),
-      cell('Ticket', el('p', {}, link(j?.key ?? t.key, j ? `${use.site.url}/browse/${j.key}` : t.url, `Open ${j?.key ?? t.key} in Jira`)), j?.status ? said(`small ${j.closed ? 'good' : ''}`.trim(), J.statusOf(j)) : null, j?.sprint ? said('small quiet', J.sprintOf(j).replace(/^s/, 'S')) : null, j && j.key !== t.key ? said('small quiet', `Was ${t.key}`) : null),
-      cell('Owner', j ? said(j.owner ? '' : j.closed ? 'quiet' : 'warn', j.owner || (j.closed ? 'No owner' : 'No owner yet')) : said('quiet', 'Not known')),
-      cell('Due', j ? said(j.due || j.closed ? 'tabular' : 'warn', j.due ? J.dayOf(j.due) : j.closed ? 'No date' : 'No date yet') : said('quiet', 'Not known'), far ? said(`small ${far[0]}`, far[1][0].toUpperCase() + far[1].slice(1)) : null));
-  }
-
   /* ---------- what has none ---------- */
   function without() {
     const draft = window.Draft.data().create.filter(c => ['Risk', 'Issue'].some(n => app.ctx.S.classId(n) === c.classId)).length, note = draft ? quiet(`${count(draft, 'new one', 'new ones')} in your draft can get a ticket once ${draft === 1 ? 'it is' : 'they are'} saved.`) : null;
@@ -87,7 +80,7 @@ window.Views = Object.assign(window.Views ?? {}, { jira(host, app, { part } = {}
 
   /* ---------- the connection ---------- */
   function connection(picking) {
-    const p = panel('jira-connection', el('h2', { id: 'jira-connection-h', textContent: 'Connected to Jira' }));
+    const p = panel('jira-connection', el('h2', { id: 'jira-connection-h', textContent: picking ? 'Jira project' : 'Connected to Jira' }));
     const facts = [['Site', use && link(use.site.name, use.site.url)], ['Project', use && `${use.project.name} (${use.project.key})`], ['New tickets are', use && use.type.name], ['Signed in as', st.who?.name]].filter(f => f[1]);
     const out = plainBtn('Disconnect Jira', () => leave());
     if (!picking) {
@@ -115,7 +108,7 @@ window.Views = Object.assign(window.Views ?? {}, { jira(host, app, { part } = {}
       const mine = ++turn; save.disabled = true;
       const list = project.value ? await J.ask('types', { cloud: site.value, project: project.value }) : []; if (mine !== turn) return;
       names.types = list; fill(type, list.map(t => [t.id, t.needs.length ? `${t.name} (needs ${andList(t.needs)})` : t.name]), use?.type.id ?? (list.find(t => t.name === 'Task' && !t.needs.length) ?? list.find(t => !t.needs.length))?.id); warn(); save.disabled = !list.length;
-      if (project.value && !list.length) tell('warn', 'You cannot make tickets in this project. Pick another one, or ask its lead to let you.'); else if (say.className === 'warn') tell('', '');
+      if (project.value && !list.length) tell('warn', 'You cannot make tickets in this project. Pick another one, or ask its lead to let you.'); else if (names.projects.length && say.className === 'warn') tell('', '');
     }
     async function readProjects() {
       const mine = ++turn; save.disabled = true;

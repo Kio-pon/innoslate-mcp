@@ -5,6 +5,7 @@ import asyncio
 import copy
 import json
 import re
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -74,7 +75,7 @@ class World(SimpleNamespace):
         """The dashboard opened again, by whoever has this address."""
         self.jira.email = email
         await self.open("overview")
-        await expect(self.frame.locator(".view-as")).to_contain_text("Student view" if "@st." in email else "Instructor view")
+        await expect(self.frame.locator(".view-as")).to_contain_text("Student view" if "@st." in email else "Review view, because your Jira account has a staff address.")
         await go(self.frame, to)
 
     async def connect(self, project: str = "CAP"):
@@ -85,10 +86,10 @@ class World(SimpleNamespace):
             await go(self.frame, "jira")
         if await self.frame.locator("#jira-connect").count():
             await self.frame.locator("#jira-connect").click()
-        await self.frame.get_by_role("heading", name="Connected to Jira").wait_for()
+        await self.frame.locator("#jira-connection").wait_for()
         if await self.frame.locator("#jira-change").count():   # signed in again: the project picked before is still there
             return
-        await self.frame.get_by_label("Jira project").select_option(project)
+        await self.frame.get_by_role("combobox", name="Jira project").select_option(project)
         await self.frame.get_by_role("button", name="Use this project").click()
         await self.frame.get_by_text("Tickets now go to").wait_for()
 
@@ -483,7 +484,7 @@ async def test_only_projects_that_take_new_tickets_are_listed(world):
     w.jira.projects.append({"key": "SEE", "name": "Only to look at", "types": w.jira.projects[0]["types"], "actions": ["view", "browse"]})
     await w.connect()
     await w.frame.get_by_role("button", name="Change project").click()
-    await expect(w.frame.get_by_label("Jira project").locator("option")).to_have_text(["Backup Project (ALT)", "Capstone Project (CAP)"])
+    await expect(w.frame.get_by_role("combobox", name="Jira project").locator("option")).to_have_text(["Backup Project (ALT)", "Capstone Project (CAP)"])
 
 
 @pytest.mark.parametrize("first, second", [("MP.ISS.1", "MP.ISS.2"), ("ISS.1", "ISS.2"), ("ISS.1", "MP.ISS.2.1")])
@@ -561,6 +562,7 @@ async def test_an_account_that_cannot_assign(ready):
     w.jira.inject(r"/user/assignable/search$", method="GET", status=403, body={})
     d = await w.ticket_window(w.ids["risk"])
     await expect(d.get_by_label("Owner")).to_have_count(0)
+    await expect(d).to_contain_text("Jira did not say who is on the team")
     await d.get_by_role("button", name="Create ticket").click()
     await expect(d).to_contain_text("Everything is linked both ways.")
 
@@ -577,10 +579,10 @@ async def test_a_project_without_a_right_to_make_tickets(world):
     w.jira.projects.append({"key": "LOCK", "name": "Locked Project", "types": []})
     w.jira.inject(r"/createmeta/LOCK/issuetypes$", method="GET", status=200, body={"issueTypes": [], "total": 0})
     await go(w.frame, "jira")
-    await w.frame.get_by_label("Jira project").select_option("LOCK")
+    await w.frame.get_by_role("combobox", name="Jira project").select_option("LOCK")
     await expect(w.frame.locator(".jira-page")).to_contain_text("You cannot make tickets in this project.")
     await expect(w.frame.get_by_role("button", name="Use this project")).to_be_disabled()
-    await w.frame.get_by_label("Jira project").select_option("CAP")
+    await w.frame.get_by_role("combobox", name="Jira project").select_option("CAP")
     await expect(w.frame.get_by_role("button", name="Use this project")).to_be_enabled()
     await expect(w.frame.locator(".jira-page")).not_to_contain_text("You cannot make tickets in this project.")
 
@@ -677,7 +679,7 @@ async def test_several_jira_sites(world):
     w.teammate(w.ids["risk"], description=f"<p>{SITE}/browse/CAP-1</p><p>Made on the first site.</p>")
     await w.open("jira")
     await w.frame.get_by_label("Jira site").select_option("cloud-2")
-    await expect(w.frame.get_by_label("Jira project").locator("option")).to_have_text(["Second Project (TWO)"])
+    await expect(w.frame.get_by_role("combobox", name="Jira project").locator("option")).to_have_text(["Second Project (TWO)"])
     await expect(w.frame.get_by_role("button", name="Use this project")).to_be_enabled()
     await w.frame.get_by_role("button", name="Use this project").click()
     await w.frame.get_by_text("Tickets now go to Second Project.").wait_for()
@@ -719,3 +721,55 @@ async def test_the_sign_in_cannot_be_read_from_the_innoslate_page(ready):
         assert await w.page.evaluate("() => typeof chrome === 'undefined' || !chrome.storage")
         everything = await w.page.evaluate("() => JSON.stringify([localStorage, sessionStorage, document.documentElement.outerHTML])") + await w.inner.evaluate("() => JSON.stringify([localStorage, sessionStorage, document.documentElement.outerHTML])")
         assert kept["access"] not in everything and kept["refresh"] not in everything
+
+
+# ------------------------------------------------------------ trouble in the middle of making one
+
+async def test_the_sign_in_ends_in_the_middle(ready):
+    """What was picked stays in the window, and after signing in there the ticket is made once."""
+    w = ready
+    d = await w.ticket_window(w.ids["iss"])
+    await d.get_by_label("Owner").select_option("acc-2")
+    w.jira.expire_access_tokens()
+    w.jira.revoke_refresh_tokens()
+    await d.get_by_role("button", name="Create ticket").click()
+    await expect(d).to_contain_text("Your Jira sign-in has ended. Sign in, and this goes on from here.")
+    assert not w.jira.issues
+    await d.get_by_role("button", name="Sign in and try again").click()
+    await expect(d).to_contain_text("Everything is linked both ways.")
+    assert [i["assignee"] for i in w.jira.issues.values()] == ["acc-2"]
+
+
+async def test_the_sign_in_ended_before_the_window_opened(ready):
+    w = ready
+    w.jira.expire_access_tokens()
+    w.jira.revoke_refresh_tokens()
+    await w.frame.locator(f"#jira-{w.ids['iss']}").click()
+    d = w.frame.locator("dialog[open]")
+    await d.get_by_role("button", name="Sign in with Jira").click()
+    await d.get_by_role("button", name="Create ticket").click()
+    await expect(d).to_contain_text("Everything is linked both ways.")
+    assert len(w.jira.issues) == 1
+
+
+async def test_jira_is_busy_when_the_ticket_is_made(ready):
+    w = ready
+    d = await w.ticket_window(w.ids["iss"])
+    w.jira.rest_until = time.time() + 40
+    await d.get_by_role("button", name="Create ticket").click()
+    await expect(d).to_contain_text(re.compile(r"slow down\. Try again in \d+ seconds\."))
+    assert not w.jira.issues
+    w.jira.rest_until = 0
+    await w.worker.evaluate("() => { const now = Date.now; Date.now = () => now() + 60000; }")   # a minute later
+    await d.get_by_role("button", name="Try again").click()
+    await expect(d).to_contain_text("Everything is linked both ways.")
+    assert len(w.jira.issues) == 1
+
+
+async def test_the_jira_project_is_gone(ready):
+    w = ready
+    w.jira.projects = w.jira.projects[1:]
+    await w.frame.locator(f"#jira-{w.ids['iss']}").click()
+    d = w.frame.locator("dialog[open]")
+    await expect(d).to_contain_text("Your account cannot make a Task in Capstone Project.")
+    await expect(d.locator(".acts .main")).to_be_disabled()

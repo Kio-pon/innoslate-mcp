@@ -3,7 +3,7 @@
 // JIRA = { clientId, server, auth, api } is put in front of this file by build.py, from jira.config.json.
 (() => {
 const SCOPES = 'read:jira-work write:jira-work read:jira-user offline_access';
-const TOKENS = 'jira-tokens', ENDED = 'jira-ended', USE = 'jira-use:', TRY = 'jira-try:', WAIT = 25000;
+const TOKENS = 'jira-tokens', ENDED = 'jira-ended', PERSON = 'jira-person', USE = 'jira-use:', TRY = 'jira-try:', WAIT = 25000;
 const box = chrome.storage.local;
 box.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' });   // the script inside Innoslate's own page cannot read it
 
@@ -79,23 +79,30 @@ async function token() {
   return t.until - Date.now() > 60000 ? t : renew(t.access);
 }
 
+/* Jira counts the requests of everybody who uses this extension together, and says how long to wait. Until then nothing is asked, because each try would make the wait longer. */
+const PATIENCE = 10;   // seconds somebody waits without being told why
+let quiet = 0;
+const busy = () => { const s = Math.max(1, Math.ceil((quiet - Date.now()) / 1000)); return told(`Jira is busy and asks everybody to slow down. Try again in ${s < 60 ? `${s} second${s === 1 ? '' : 's'}` : `${Math.ceil(s / 60)} minute${s > 60 ? 's' : ''}`}.`); };
 /* What Jira says went wrong, in its own words when it gives any. */
 function wrong(status, data, write) {
   const words = [...(data?.errorMessages ?? []), ...Object.values(data?.errors ?? {})].filter(w => typeof w === 'string').join(' ').slice(0, 300);
   if (status === 403) return told(words || 'Your Jira account is not allowed to do that.');
   if (status === 404) return told(words || 'Jira could not find that, or your account cannot see it.', { missing: true });
-  if (status === 429) return told('Jira is asking everybody to slow down. Try again in a minute.');
+  if (status === 429) return busy();
   if (write && status >= 500) return told(`Jira returned error ${status}, so this may or may not have gone through.`, { unsure: true });
   return told(words ? `Jira said: ${words}` : `Jira returned error ${status}. Try again.`);
 }
 async function call(path, options = {}) {
+  if (quiet > Date.now()) throw busy();
   const send = async t => ask(JIRA.api + path, { ...options, headers: { Authorization: `Bearer ${t.access}` } });
   let t = await token(), r = await send(t);
   if (r.status === 401) {
     t = await renew(t.access); r = await send(t);
     if (r.status === 401) throw told('Jira did not accept your sign-in for this site. Sign in again, and allow the site your team uses.', { gone: true });   // the sign-in itself was renewed a moment ago, so it is kept
   }
-  if (r.status === 429 && (options.method ?? 'GET') === 'GET') { await new Promise(done => setTimeout(done, Math.min(r.wait || 2, 10) * 1000)); r = await send(await token()); }
+  /* A read can be asked again after a short wait. A write is never sent twice from here. */
+  if (!options.write && (r.status === 429 || r.status === 503 && r.wait) && (r.wait || 2) <= PATIENCE) { await pause((r.wait || 2) * 1000); r = await send(await token()); }
+  if (r.status === 429) quiet = Date.now() + (r.wait || 60) * 1000;
   if (r.status < 200 || r.status > 299) throw wrong(r.status, r.data, options.write);
   return r.data;
 }
@@ -109,6 +116,14 @@ function roleOf(address) {
   if (!at) return 'hidden';
   if (at === 'st.habib.edu.pk') return /^[a-z]{2}\d{5}$/.test(name) ? 'student' : 'other';
   return ['habib.edu.pk', 'sse.habib.edu.pk'].includes(at) ? 'instructor' : 'other';
+}
+
+/* Whether somebody else signed in than the last time. What is kept is a mark made from the ID and a random number of this browser, so it leads nobody back to the person. */
+async function another(account) {
+  const was = await load(PERSON), salt = was?.salt ?? crypto.randomUUID();
+  const mark = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + account)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  if (was?.mark !== mark) await box.set({ [PERSON]: { salt, mark } });
+  return !!was && was.mark !== mark;
 }
 
 /* ---------- what a page can ask for ---------- */
@@ -222,9 +237,15 @@ const JOBS = {
   async disconnect() { await box.remove([TOKENS, ENDED]); return status(); },
   /* The dashboard was opened. A sign-in that was not used for a day is renewed, so that somebody who only looks at other pages does not lose it after 90 days. */
   async awake() { const t = await load(TOKENS); if (t && t.until < Date.now() - 86400000) await renew(t.access); },
-  /* Whose sign-in this is. Asked each time the dashboard opens and never saved. The address stays in here: a page only gets what it says about the person. */
-  me: async ({ cloud }) => { const at = cloud ?? (await sites())[0]?.id; if (!at) return { id: '', name: '', role: 'hidden' }; const m = await jira(at, 'myself'); return { id: m.accountId, name: m.displayName, role: roleOf(m.emailAddress) }; },
-  projects: async ({ cloud, words = '' }) => ((await get(cloud, 'project/search', { maxResults: 50, orderBy: 'name', action: 'create', ...(words && { query: words }) })).values ?? []).map(p => ({ key: p.key, name: p.name })),
+  /* Whose sign-in this is. Asked each time the dashboard opens and never saved. The address stays in here: a page only gets what it says about the person. other: somebody else was signed in before. */
+  async me({ home }) {
+    const use = home ? await load(USE + home) : null, at = use?.site.id ?? (await sites())[0]?.id;
+    if (!at) return { id: '', name: '', role: 'hidden', other: false };
+    const m = await jira(at, 'myself');
+    return { id: m.accountId, name: m.displayName, role: roleOf(m.emailAddress), other: await another(m.accountId) };
+  },
+  /* Jira says "not found" when there is none. */
+  projects: async ({ cloud, words = '' }) => ((await get(cloud, 'project/search', { maxResults: 50, orderBy: 'name', action: 'create', ...(words && { query: words }) }).catch(e => { if (e.missing) return {}; throw e; })).values ?? []).map(p => ({ key: p.key, name: p.name })),
   /* needs: what Jira wants on this kind of ticket and only Jira can fill in. When that cannot be read, the window that makes tickets still finds out. */
   async types({ cloud, project }) {
     const r = await get(cloud, `issue/createmeta/${id(project)}/issuetypes`, { maxResults: 100 });
@@ -234,10 +255,11 @@ const JOBS = {
   /* Who can own a ticket, what this kind of ticket has room for, and what is still open for these items (their addresses). */
   async form({ home, items = [] }) {
     const { site, project, type } = await inUse(home);
-    const [people, fields] = await Promise.all([get(site.id, 'user/assignable/search', { project: project.key, maxResults: 1000 }).catch(e => { if (e.gone) throw e; return []; }), fieldsOf(site.id, project.key, type.id)]);
+    const [people, fields] = await Promise.all([get(site.id, 'user/assignable/search', { project: project.key, maxResults: 1000 }).catch(e => { if (e.gone) throw e; return null; }),
+      fieldsOf(site.id, project.key, type.id).catch(e => { throw e.missing ? told(`Your account cannot make a ${type.name} in ${project.name}. It was removed, or you were not let in. Ask your team, or pick another project on the Jira page.`) : e; })]);
     const has = f => fields.some(x => fieldId(x) === f), wants = f => fields.some(x => fieldId(x) === f && must(x));
     const can = (people ?? []).filter(p => p.active !== false && p.accountType !== 'app').map(p => ({ id: p.accountId, name: p.displayName })), notes = await box.get(items.map(i => TRY + i));
-    return { people: can, owner: has('assignee') && can.length > 0, due: has('duedate'), text: has('description'), must: { owner: wants('assignee'), due: wants('duedate') }, open: Object.fromEntries(items.filter(i => notes[TRY + i] && !notes[TRY + i].done).map(i => [i, { key: notes[TRY + i].key }])),
+    return { people: can, owner: has('assignee') && can.length > 0, due: has('duedate'), text: has('description'), unread: !people && has('assignee'), must: { owner: wants('assignee'), due: wants('duedate') }, open: Object.fromEntries(items.filter(i => notes[TRY + i] && !notes[TRY + i].done).map(i => [i, { key: notes[TRY + i].key }])),
       missing: [...needs(fields), ...fields.filter(f => fieldId(f) === 'assignee' && must(f) && !can.length).map(f => f.name)] };
   },
   async create(w) {
@@ -263,8 +285,8 @@ const JOBS = {
   async tickets({ home, keys }) {
     const use = await inUse(home), out = {}, sprints = await sprintsOn(use.site.id);
     for (let i = 0; i < keys.length; i += 100) {
-      const some = keys.slice(i, i + 100), fields = ['summary', 'assignee', 'status', 'duedate', ...sprints], r = await jira(use.site.id, 'issue/bulkfetch', { method: 'POST', body: { issueIdsOrKeys: some, fields } });
-      const say = t => ({ key: t.key, owner: t.fields.assignee?.displayName ?? '', ownerId: t.fields.assignee?.accountId ?? '', status: t.fields.status?.name ?? '', stage: t.fields.status?.statusCategory?.key ?? '', closed: t.fields.status?.statusCategory?.key === 'done', due: t.fields.duedate ?? '', sprint: sprintOf(sprints.flatMap(f => t.fields[f] ?? []).filter(s => s?.name)) });
+      const some = keys.slice(i, i + 100), fields = ['summary', 'assignee', 'status', 'duedate', 'created', 'updated', 'statuscategorychangedate', ...sprints], r = await jira(use.site.id, 'issue/bulkfetch', { method: 'POST', body: { issueIdsOrKeys: some, fields } });
+      const say = t => ({ key: t.key, owner: t.fields.assignee?.displayName ?? '', ownerId: t.fields.assignee?.accountId ?? '', status: t.fields.status?.name ?? '', stage: t.fields.status?.statusCategory?.key ?? '', closed: t.fields.status?.statusCategory?.key === 'done', due: t.fields.duedate ?? '', created: Date.parse(t.fields.created) || 0, updated: Date.parse(t.fields.updated) || 0, moved: Date.parse(t.fields.statuscategorychangedate) || 0, sprint: sprintOf(sprints.flatMap(f => t.fields[f] ?? []).filter(s => s?.name)) });
       for (const t of r.issues ?? []) out[t.key] = say(t);
       if ((r.issues ?? []).some(t => !some.includes(t.key))) for (const k of some.filter(k => !out[k]).slice(0, 20)) {   // a ticket that moved to another project comes back under its new key: ask which one it was
         const t = await get(use.site.id, `issue/${id(k)}`, { fields }).catch(e => { if (e.missing) return null; throw e; }); if (t) out[k] = say(t);

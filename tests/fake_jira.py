@@ -73,6 +73,7 @@ class JiraStore:
 
     def __init__(self):
         self.email = "ab12345@st.habib.edu.pk"   # of whoever signs in. None: the account does not show it
+        self.me = "acc-1"                        # and their account
         self.lock = threading.Lock()
         self.p = PLAIN
         self.cloud_id = "cloud-1"
@@ -115,6 +116,7 @@ class JiraStore:
         self.others: dict[str, "JiraStore"] = {}  # more sites of the same account, by their cloud id
         self.slow: list[tuple[re.Pattern, float]] = []   # a request whose path matches waits this long, then is handled as usual
         self.down: re.Pattern | None = None      # every request whose path matches gets a 503, until this is taken away
+        self.rest_until = 0.0                    # until then every request to a site gets a 429 with the seconds that are left, as Atlassian's page on rate limiting says
 
         # Configurable behaviors
         self.auth_behavior: dict | None = None   # e.g. {"error": "access_denied"} or {"bad_state": True}
@@ -229,6 +231,8 @@ class JiraStore:
                 out[f] = {"key": i["project"]}
             elif f in ("created", "updated"):
                 out[f] = jira_time(i[f])
+            elif f == "statuscategorychangedate":
+                out[f] = jira_time(i.get("status_at", i["created"]))
             elif f in i.get("custom", {}):
                 out[f] = i["custom"][f]
         return {"id": i["id"], "key": i["key"], "fields": out}
@@ -549,9 +553,12 @@ class FakeJira:
                     return self._send_json(404, {"errorMessages": [f"Unknown path: {path}"]})
 
                 cloud_id, sub = m_api.group(1), m_api.group(2)
-                if not self._check_auth():
+                if not self._check_auth() or not any(s["id"] == cloud_id for s in store.sites):   # a sign-in is good for the sites that were picked and no other
                     store.log_request(method, path, parsed.query, body, 401, hdrs)
                     return self._send_json(401, {"message": "Client must be authenticated"})
+                if (left := store.rest_until - time.time()) > 0:
+                    store.log_request(method, path, parsed.query, body, 429, hdrs)
+                    return self._send_json(429, {"errorMessages": ["Rate limit exceeded."]}, {"Retry-After": int(left) + 1, "RateLimit-Reason": "jira-quota-global-based"})
 
                 site = store if cloud_id == store.cloud_id else store.others.get(cloud_id)
                 if not site:
@@ -612,7 +619,7 @@ class FakeJira:
 
             def _jira(self, store: JiraStore, method: str, sub: str, query: dict, body) -> tuple[int, object]:
                 if method == "GET" and sub == "myself":
-                    return 200, {"accountId": "acc-1", "displayName": "Test Student", **({"emailAddress": store.email} if store.email else {})}
+                    return 200, {**store._person_obj(store.me), **({"emailAddress": store.email} if store.email else {})}
 
                 if method == "GET" and sub == "field":
                     return 200, store.site_fields
@@ -620,7 +627,7 @@ class FakeJira:
                 if method == "GET" and sub == "project/search":
                     may = query.get("action", ["view"])[0]
                     q = query.get("query", [""])[0].lower()
-                    max_r = int(query.get("maxResults", ["50"])[0])
+                    max_r = min(int(query.get("maxResults", ["50"])[0]), 100)
                     start_at = int(query.get("startAt", ["0"])[0])
                     matches = [
                         {"key": p["key"], "name": p["name"], "id": p["key"]}
@@ -629,6 +636,8 @@ class FakeJira:
                     ]
                     if query.get("orderBy", [""])[0] == "name":
                         matches.sort(key=lambda p: p["name"].lower())
+                    if not matches:   # not an empty list, says Atlassian's own description
+                        return 404, {"errorMessages": ["No projects matching the search criteria were found."]}
                     page = matches[start_at : start_at + max_r]
                     return 200, {
                         "startAt": start_at,
@@ -637,6 +646,9 @@ class FakeJira:
                         "isLast": start_at + len(page) >= len(matches),
                         "values": page,
                     }
+
+                if "createmeta" in sub and int(query.get("maxResults", ["50"])[0]) > 200:
+                    return 400, {"errorMessages": ["Parameter 'maxResults' must not exceed the limit '200'"]}
 
                 m_types = re.fullmatch(r"issue/createmeta/([^/]+)/issuetypes", sub)
                 if method == "GET" and m_types:
@@ -648,7 +660,7 @@ class FakeJira:
                         "startAt": 0,
                         "maxResults": int(query.get("maxResults", ["50"])[0]),
                         "total": len(types),
-                        "issueTypes": types,
+                        "issueTypes": types[: int(query.get("maxResults", ["50"])[0])],
                     }
 
                 m_fields = re.fullmatch(r"issue/createmeta/([^/]+)/issuetypes/([^/]+)", sub)
@@ -661,7 +673,7 @@ class FakeJira:
                         "startAt": 0,
                         "maxResults": int(query.get("maxResults", ["50"])[0]),
                         "total": len(fields),
-                        "fields": fields,
+                        "fields": fields[: int(query.get("maxResults", ["50"])[0])],
                     }
 
                 if method == "GET" and sub == "user/assignable/search":
@@ -678,7 +690,8 @@ class FakeJira:
                         return 400, {"errorMessages": ["Error in the JQL Query"], "errors": {}}
                     most = int(query.get("maxResults", ["50"])[0])
                     fields = ",".join(query.get("fields", [])).split(",") if query.get("fields") else []
-                    return 200, {"issues": [store.view(i, fields) if fields else {"id": i["id"]} for i in hits[:most]], "isLast": len(hits) <= most}
+                    more = len(hits) > most   # there is no total, only a token for the next page
+                    return 200, {"issues": [store.view(i, fields) if fields else {"id": i["id"]} for i in hits[:most]], "isLast": not more, **({"nextPageToken": f"after-{most}"} if more else {})}
 
                 if sub == "search":
                     return 410, {"errorMessages": ["The requested API has been removed. Please migrate to the /rest/api/3/search/jql API."]}

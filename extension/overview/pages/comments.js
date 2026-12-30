@@ -59,8 +59,8 @@ function thing(app, c) {
 const giveDate = (app, c, more) => window.Jira.attach(app, [thing(app, c)], more);
 
 /* ---------- writing one ---------- */
-/* item: what it is about, or nothing yet. What was typed is kept until it is posted, also when the window is closed. */
-function write(app, { item = null, words = '', done } = {}) {
+/* item: what it is about, or nothing yet. owner: who it is probably for, by their Jira ID. What was typed is kept until it is posted, also when the window is closed. */
+function write(app, { item = null, words = '', owner = '', done } = {}) {
   const J = window.Jira, kept = app.state.comment ?? {}, was = !item || kept.item === item.id ? kept : {}, d = dialog('wide', 'Write a comment'), err = el('p', { className: 'bad', attrs: { role: 'alert' } }), say = el('p', { className: 'quiet', attrs: { role: 'status' } });
   let about = item ?? app.ctx.g.byId.get(was.item) ?? null, room = null, busy = false, posted = false;
   const text = area(words || was.words || '', { rows: 3, placeholder: 'Example: 5 seconds has no source. Say who gave this number.' }), who = select([['', 'Nobody yet']], ''), due = el('input', { type: 'date', value: was.due ?? '', min: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) });
@@ -81,7 +81,7 @@ function write(app, { item = null, words = '', done } = {}) {
       if (!connected || !use) return noJira(`To say who should fix it, ${connected ? 'pick your team\'s Jira project' : 'sign in with Jira'} first. What you typed here is kept. You can also post now, with or without a day.`, connected ? 'Pick a Jira project' : 'Sign in with Jira');
       const r = await J.ask('form', { home: app.ctx.home, items: [] });
       if (r.missing.length || !r.due) return noJira(`A ${use.type.name} in Jira ${r.due ? `also needs ${window.Kit.andList(r.missing)}` : 'has no due date'}, so no ticket can be made from here. Post the comment, or pick another kind of ticket on the Jira page.`, 'Go to the Jira page');
-      room = r; who.append(...r.people.map(p => new Option(p.name, p.id))); if (r.people.some(p => p.id === was.owner)) who.value = was.owner;
+      room = r; who.append(...r.people.map(p => new Option(p.name, p.id))); const first = was.owner || owner; if (r.people.some(p => p.id === first)) who.value = first;
       dated.replaceChildren(el('div', { className: 'jira-asks' }, r.owner ? field('Who should fix it', who) : null, field('By when', due)), el('p', { className: 'small quiet', textContent: `With a date, this also becomes a Jira ticket in ${use.project.name}, made in your name. Whoever you pick gets an email from Jira.` })); name();
     }).catch(e => noJira(`${connector.saying(e)} You can post the comment now, with or without a day.`, e.gone ? 'Sign in with Jira' : ''));
   }
@@ -143,7 +143,7 @@ const table = (app, list, none, more) => { const body = el('div', { className: '
 /* What the last press led to, for a moment. */
 function told(app) { const s = app.state.said?.last; return s && Date.now() - s.at < 8000 ? el('p', { className: s.tone, textContent: s.words, attrs: { role: 'status' } }) : null; }
 /* The date of a comment comes from Jira, so a page that shows one says when Jira could not be asked. */
-function trouble(app) { const J = window.Jira, st = J.stateOf(app); return st.error && st.status?.connected ? el('div', { className: 'jira-trouble' }, el('p', { className: 'line warn' }, icon('alert'), el('span', { textContent: `${st.error} Dates and people may be out of date.` })), el('button', { type: 'button', textContent: 'Try again', onclick: ev => { ev.target.disabled = true; J.load(app, true); } })) : null; }
+function trouble(app) { const J = window.Jira, st = J.stateOf(app); return st.error && st.status?.connected ? el('div', { className: 'jira-trouble' }, el('p', { className: 'line warn' }, icon('alert'), el('span', { textContent: `${st.error} ${st.read ? 'Dates and people may be out of date.' : 'Dates and people are missing until then.'}` })), el('button', { type: 'button', textContent: 'Try again', onclick: ev => { ev.target.disabled = true; J.load(app, true); } })) : null; }
 
 /* On the overview, above everything else, while there is a comment to work on. */
 function panel(app) {

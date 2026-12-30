@@ -5,7 +5,7 @@
 .jira-page a { color: var(--thread); text-underline-offset: 3px; }
 .jira-gives { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 72ch; } .jira-gives li { display: flex; gap: 10px; align-items: start; } .jira-gives .ic { width: 18px; height: 18px; margin-top: 3px; color: var(--thread); }
 .jira-trouble { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; } .jira-trouble > p { align-items: start; max-width: 78ch; } .jira-trouble .ic { margin-top: 4px; }
-:is(.jira-page, #view) .bar > :is(#jira-owner, #comment-doc) { width: auto; max-width: min(260px, 100%); }
+:is(.jira-page, #view) .bar > :is(#jira-owner, #rv-owner, #comment-doc) { width: auto; max-width: min(260px, 100%); }
 .jira-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding-top: 16px; border-top: 1px solid var(--rule); } .jira-foot > :only-child { margin-inline-start: auto; }
 #jira-connection .facts { margin: 0; }
 .jira-left { list-style: none; margin: 0; padding: 0; } .jira-left li { display: grid; grid-template-columns: 17px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--rule); } .jira-left li:first-child { border-top: 0; } .jira-left .ic { width: 17px; height: 17px; color: var(--quiet); }
@@ -48,6 +48,12 @@ dialog:has(.cm-write) { overflow: visible; } dialog:has(.cm-write) .pick-list { 
 .rv-list > .more-row { border-top: 0; }
 @container panel (max-width: 760px) { .jt.rv { grid-template-columns: minmax(0, 1fr); } .jt.rv .jt-cell:has(.jt-name:empty) { grid-template-columns: minmax(0, 1fr); } .rv .jt-name:empty { display: none; } .rv .jt-cell { grid-template-columns: 5.5em minmax(0, 1fr); } .rv-changes { padding-inline: 12px; } }
 .panel.jira-trouble { display: flex; } .rv-jira > p { flex: 1 1 300px; }
+
+/* the team's tickets: who has what, under the list */
+.rv-people { display: grid; gap: 10px; padding-top: 18px; border-top: 1px solid var(--rule); } .rv-people h3 { font-size: 1.0625rem; }
+.jt.who { grid-template-columns: minmax(0, 6fr) minmax(max-content, 3fr) minmax(max-content, 2fr) minmax(max-content, 2fr) minmax(max-content, 2fr); }
+@container panel (max-width: 760px) { .jt.who { grid-template-columns: minmax(0, 1fr); } .jt.who .jt-cell { grid-template-columns: 9.5em minmax(0, 1fr); margin-inline-start: 0; } }
+.jira-page .row-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 
 /* ---------- signing in with a Habib email ---------- */
 .view-as > p { overflow-wrap: anywhere; } #pages .view-as > .plain { display: block; justify-self: start; width: auto; padding-inline: 0; color: var(--thread); text-align: start; }

@@ -58,11 +58,11 @@ function overview(host, app) {
   const { g, project } = app.ctx, reload = window.Kit.iconBtn('reload', 'Reload project', async () => { reload.disabled = true; await app.load(true); }, { id: 'reload', className: 'box' });
   host.append(pageHead('Project overview', !app.focus ? project : app.focus.id === 'rest' ? `${project}, items linked to no user needs document` : `${project}, only ${title(app.focus)}`, reload));
   const ask = window.Welcome.reminder(app); if (ask) host.append(ask);
-  if (!CHAIN.some(k => g.lists[k].length)) return void host.append(...[window.Comments.panel(app)].filter(Boolean), ...window.Views.guide.first(app));
+  /* What waits for the person who is signed in, before anything else, so that nobody misses it. */
+  host.append(...[window.Comments.panel(app), window.Jira.panel(app)].filter(Boolean));
+  if (!CHAIN.some(k => g.lists[k].length)) return void host.append(...window.Views.guide.first(app));
 
   const needs = g.leaves(g.lists.needs), done = needs.filter(n => !g.story(n).stop).length;
-  /* Before anything else, so that nobody misses one. */
-  const said = window.Comments.panel(app); if (said) host.append(said);
   host.append(el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: needs.length ? `${fmtNum(done)} of ${count(needs.length, 'user need')} ${needs.length === 1 ? 'goes' : 'go'} all the way through validation` : 'Project stages' }), needs.length ? plainBtn('View stories', () => app.go('story')) : null), path(app)));
 
   const list = el('ol', { id: 'next-list', className: 'next-list' }), steps = nextSteps(app).slice(0, MOST);

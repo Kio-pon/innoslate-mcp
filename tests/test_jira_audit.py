@@ -380,13 +380,13 @@ async def phase2_normal_and_edge():
             await frame.locator("#gate-in").click()
             await frame.locator("#work").wait_for()
             await go(frame, "jira")
-            await frame.get_by_role("heading", name="Connected to Jira").wait_for()
-            await frame.get_by_label("Jira project").wait_for()
+            await frame.locator("#jira-connection").wait_for()
+            await frame.get_by_role("combobox", name="Jira project").wait_for()
             auth_urls = await sw.evaluate("() => globalThis.__authUrls || []")
             record("2-oauth", "Authorize URL captured", "PASS", auth_urls[-1] if auth_urls else "none")
 
             # Pick CAP + Task and save
-            await frame.get_by_label("Jira project").select_option("CAP")
+            await frame.get_by_role("combobox", name="Jira project").select_option("CAP")
             await frame.get_by_label("Kind of ticket").select_option("10001")
             await frame.get_by_role("button", name="Use this project").click()
             await frame.get_by_text("Tickets now go to Capstone Project.").wait_for()
@@ -781,7 +781,7 @@ async def phase2_normal_and_edge():
             record("4-trouble", "Over 50 projects shows search box", "PASS")
             # Search filtering
             await frame.get_by_label("Find a project").fill("Extra Project 52")
-            await frame.get_by_label("Jira project").locator("option", has_text="P52").wait_for(state="attached")
+            await frame.get_by_role("combobox", name="Jira project").locator("option", has_text="P52").wait_for(state="attached")
             record("4-trouble", "Search box filters >50 projects", "PASS")
             jira.store.projects = orig_projs
 
