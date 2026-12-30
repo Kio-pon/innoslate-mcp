@@ -40,15 +40,17 @@ function look(g, S) {
   return { g, S, rel, ends, kinds, direct, has, labelled, chosen, whole, ours, subsystem, level, leaf, linkedTo, carried, open, block, tbd: e => /\btbd\b/i.test(`${e.name} ${textOf(e)}`) };
 }
 
-const edit = where => (app, e) => window.Kit.review.editAt(app, e, where), add = kind => (app, e) => app.create(kind, [e]), tell = (n, one, many) => n === 1 ? one : many;
-/* id, when it is due (a number, or one for each item), what is wrong with n of them, why it matters, the button, what it does, and find: the items. */
+const edit = where => (app, e) => window.Kit.review.editAt(app, e, where), add = kind => Object.assign((app, e) => app.create(kind, [e]), { adds: kind }), tell = (n, one, many) => n === 1 ? one : many;
+/* What closes a check: a validation when it is for stakeholder requirements only, and a test otherwise. */
+const runOf = (g, e) => { const from = g.comesFrom(e); return from.length && from.every(r => g.kind(r) === 'requirements') ? 'validation' : 'tests'; };
+/* id, when it is due (a number, or one for each item), what is wrong with n of them, why it matters, the button (words, or what gives them for one item), what it does, and find: the items. */
 const RULES = [
   ['A4', 0, n => tell(n, 'has', 'have') + ' no source', 'Link each one to the sentence it came from. With no source it is still a question to ask somebody.', 'Link a source', (app, e) => window.Kit.review.source(app, e),
     x => x.leaf(x.kinds('needs')).filter(e => !x.g.grounded(e))],
   ['A1', 0, n => tell(n, 'does not say where it comes from', 'do not say where they come from'), 'Link each one to the need or the requirement it answers. If there is none, ask yourselves why you need it.', 'Link it', edit('links'),
     x => x.kinds(...LEVELS).filter(e => !x.g.comesFrom(e).length && !x.g.up(e).length)],
   ['A5', 0, n => tell(n, 'belongs', 'belong') + ' to no subsystem', 'Say which subsystem has to meet it.', 'Link it', edit('Met by'), x => x.level(3).filter(e => !x.carried(e))],
-  ['A15', 0, n => tell(n, 'is', 'are') + ' called on in no scenario', 'Link it to a situation in which the system has to do this.', 'Link it', edit('Called on in'),
+  ['A15', 0, n => tell(n, 'is', 'are') + ' not used in any scenario', 'Link it to a situation in which the system has to do this.', 'Link it', edit('Used in'),
     x => x.level(1).filter(e => x.labelled(e, 'Functional Requirement') && !x.has(e, 'scenarios'))],
   ['A9', 0, n => tell(n, 'says', 'say') + ' TBD, and no open question asks for the answer', 'Add a question, so somebody goes and finds out.', 'Add question', add('issues'), x => x.kinds(...WRITTEN).filter(e => x.tbd(e) && !x.direct(e, 'issues'))],
   ['A16', 0, n => tell(n, 'has a number', 'have numbers') + ' the course does not use', 'Requirements start with SR, SYS or SUBSYS, and checks with VR. Searches in Innoslate miss anything else.', 'Change number', edit('Number'), x => x.kinds(...WRITTEN).filter(e => !/^(SR|SYS|SUBSYS|VR)\.\d/i.test(e.number.trim()))],
@@ -79,7 +81,7 @@ const RULES = [
   ['M9', 4, n => tell(n, 'has no requirements of its own', 'have no requirements of their own'), 'Write what it has to do.', 'Add requirement', add('system'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 3))],
   ['M12', 4, n => tell(n, 'is', 'are') + ' met by no chosen part', 'Link the part you picked for it.', 'Link it', edit('Met by'),
     x => x.level(3).filter(e => x.labelled(e, 'Performance Requirement') && !x.ends(e).some(([, t]) => x.chosen(t)))],
-  ['B11', 5, n => tell(n, 'has', 'have') + ' no test', 'The plan is there, but no run follows it.', 'Add test', (app, e) => app.create(app.ctx.g.comesFrom(e).length && app.ctx.g.comesFrom(e).every(r => app.ctx.g.kind(r) === 'requirements') ? 'validation' : 'tests', [e]), x => x.leaf(x.kinds('checks')).filter(e => !x.has(e, 'tests', 'validation'))],
+  ['B11', 5, n => tell(n, 'has', 'have') + ' no test', 'The plan is there, but no run follows it.', (g, e) => `Add ${KINDS[runOf(g, e)].one}`, Object.assign((app, e) => app.create(runOf(app.ctx.g, e), [e]), { adds: 'tests' }), x => x.leaf(x.kinds('checks')).filter(e => !x.has(e, 'tests', 'validation'))],
   ['B12', 5, n => tell(n, 'still says', 'still say') + ' TBD', 'Every number has to be there before you build.', 'Write it', (app, e) => app.edit(e), x => x.kinds(...WRITTEN).filter(e => x.tbd(e) && x.direct(e, 'issues'))],   // without a question it is on A9 already
 ].map(([id, due, name, why, button, fix, find]) => ({ id, due, name, why, button, fix, find }));
 /* Where a block holds more than one kind of thing, a rule says which one it means. */
@@ -101,6 +103,7 @@ function find(app) {
   cache.set(g, all); return all;
 }
 
+const buttonOf = (rule, g, e) => typeof rule.button === 'function' ? rule.button(g, e) : rule.button;
 const say = (x, n, short) => { const [, , ...usual] = BLOCKS.find(b => b[0] === x.block), noun = NOUN[x.rule.id] ?? (short ? null : usual); return `${noun ? count(n, noun[0], noun[1]) : fmtNum(n)} ${x.rule.name(n)}`; };
 /* One group for each rule in a block, in the order of the blocks. */
 function grouped(list) { const m = new Map(); for (const x of list) { const k = `${x.block} ${x.rule.id} ${x.due}`; m.has(k) ? m.get(k).push(x) : m.set(k, [x]); } const at = b => BLOCKS.findIndex(x => x[0] === b); return [...m].map(([key, l]) => ({ key, ...l[0], list: l })).sort((a, b) => at(a.block) - at(b.block) || a.due - b.due); }
@@ -159,7 +162,7 @@ window.Views = Object.assign(window.Views ?? {}, { gaps(host, app, params) {
   function group(x) {
     const open = st.open.has(x.key), box = el('ul', { className: 'ck-items' }), name = say(x, x.list.length);
     const line = ({ e }) => el('li', { className: 'ck-item', attrs: { 'data-id': String(e.id), 'data-rule': x.rule.id } }, el('div', {}, el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), mark(e)),
-      el('div', { className: 'ck-acts' }, el('button', { type: 'button', id: `gp-fix-${x.rule.id}-${e.id}`, textContent: x.rule.button, onclick: () => x.rule.fix(app, e), attrs: { 'aria-label': `${x.rule.button}: ${title(e)}` } })));
+      el('div', { className: 'ck-acts' }, el('button', { type: 'button', id: `gp-fix-${x.rule.id}-${e.id}`, textContent: buttonOf(x.rule, g, e), onclick: () => x.rule.fix(app, e), attrs: { 'aria-label': `${buttonOf(x.rule, g, e)}: ${title(e)}` } })));
     if (open) renderPaged(box, x.list, null, line, { pageSize: 60, onAnnounce: app.announce }); else box.append(...x.list.slice(0, FEW).map(line));
     const more = x.list.length > FEW ? plainBtn(open ? 'Show fewer' : `Show all ${fmtNum(x.list.length)}`, () => { open ? st.open.delete(x.key) : st.open.add(x.key); draw(); }, `${open ? 'Show fewer' : 'Show all'}: ${name}`) : null; if (more) more.id = `gp-more-${x.key.replaceAll(' ', '-')}`;
     return el('section', { className: 'panel ck' + (open ? ' all' : ''), attrs: { 'aria-label': name } }, el('div', {}, el('h3', { className: x.due ? '' : 'warn', textContent: name }), el('p', { className: 'quiet ck-why', textContent: x.due ? `${x.rule.why} Due ${dueWords(x.due)}.` : x.rule.why })), box, more);
@@ -170,5 +173,5 @@ window.Views = Object.assign(window.Views ?? {}, { gaps(host, app, params) {
     el('div', { className: 'bar' }, tabs, el('div', { className: 'controls-end' }, doc, all.length > 5 ? search : null)), blocks, list);
   draw();
 } });
-window.Gaps = { find, say, grouped, stateOf, RULES: [...RULES, ALONE] };
+window.Gaps = { find, say, buttonOf, grouped, stateOf, RULES: [...RULES, ALONE] };
 })();

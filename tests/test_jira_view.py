@@ -6,6 +6,7 @@ import pytest
 from playwright.async_api import expect
 from test_jira_tickets import door, world  # noqa: F401
 
+PROJECT = "Dashboard Mini Project"   # Home has the name of the project as its title
 GONE = re.compile(r"/token$")
 
 
@@ -24,9 +25,9 @@ async def kept(w):
 
 
 @pytest.mark.parametrize("email, role, page", [
-    ("ab12345@st.habib.edu.pk", "student", "Project overview"), ("AB12345@ST.habib.edu.pk", "student", "Project overview"),
+    ("ab12345@st.habib.edu.pk", "student", PROJECT), ("AB12345@ST.habib.edu.pk", "student", PROJECT),
     ("first.last@sse.habib.edu.pk", "instructor", "Review"), ("name@habib.edu.pk", "instructor", "Review"),
-    ("someone@gmail.com", "other", "Project overview"), ("name@habib.edu.pk.example.com", "other", "Project overview"), ("name@st.habib.edu.pk", "other", "Project overview"), (None, "hidden", "Project overview")])
+    ("someone@gmail.com", "other", PROJECT), ("name@habib.edu.pk.example.com", "other", PROJECT), ("name@st.habib.edu.pk", "other", PROJECT), (None, "hidden", PROJECT)])
 async def test_the_account_decides(door, email, role, page):  # noqa: F811
     w = door
     f = await outside(w)

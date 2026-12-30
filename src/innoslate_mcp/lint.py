@@ -69,7 +69,7 @@ def lint_items(items: list[dict], extra_banned: dict[str, str] | None = None, re
                     add(sev, f"'{m.group(0)}': {why}")
             for m in UNIT.finditer(text):
                 if require_tbd_source and not it.get("rationale"):
-                    add("warning", f"\"{m.group(0)}\" has no source; cite it in the rationale or use TBD")
+                    add("warning", f"Say under \"Why?\" where \"{m.group(0)}\" comes from. If nobody knows yet, write TBD.")
             if re.search(r"\btbd\b", low) and not it.get("rationale"):
                 add("warning", "TBD has no rationale; track it with an open question")
             if not re.match(r"^(the|each|every|all|when|while|if|where|upon|after|before|during|in)\b", low):

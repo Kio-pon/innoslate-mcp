@@ -44,7 +44,7 @@ function open(app) { const list = judged(app).filter(r => !r.c.resolved); return
 function facts(app, c) {
   const J = window.Jira, r = judge(app, c), far = r.now && J.farOf(r.now), say = (tone, textContent) => el('span', { className: tone, textContent });
   if (!r.t && !r.say && !r.day) return null;
-  const parts = [r.t ? el('a', { href: r.t.url, target: '_blank', rel: 'noopener', textContent: r.now?.key ?? r.t.key, attrs: { 'aria-label': `Open ${r.t.key} in Jira` } }) : null, r.now ? r.now.owner ? say('', `for ${r.now.owner}`) : say('warn', 'for nobody yet') : null, (r.now ? r.now.due : r.day) ? say('', `by ${J.dayOf(r.now ? r.now.due : r.day)}`) : null, far ? say(...far) : null].filter(Boolean);
+  const parts = [r.t ? el('a', { href: r.t.url, target: '_blank', rel: 'noopener', textContent: r.now?.key ?? r.t.key, attrs: { 'aria-label': `Open ${r.t.key} in Jira` } }) : null, r.now?.status ? say(r.now.closed ? 'good' : '', J.statusOf(r.now)) : null, r.now ? r.now.owner ? say('', `for ${r.now.owner}${isMine(app, r) ? ' (you)' : ''}`) : say('warn', 'for nobody yet') : null, (r.now ? r.now.due : r.day) ? say('', `by ${J.dayOf(r.now ? r.now.due : r.day)}`) : null, far ? say(...far) : null].filter(Boolean);
   return el('div', { className: 'cm-facts small' }, parts.length ? el('p', {}, ...parts.flatMap((p, i) => i ? [', ', p] : [p])) : null, r.say ? say(r.tone, r.say) : null);
 }
 
@@ -145,11 +145,17 @@ function told(app) { const s = app.state.said?.last; return s && Date.now() - s.
 /* The date of a comment comes from Jira, so a page that shows one says when Jira could not be asked. */
 function trouble(app) { const J = window.Jira, st = J.stateOf(app); return st.error && st.status?.connected ? el('div', { className: 'jira-trouble' }, el('p', { className: 'line warn' }, icon('alert'), el('span', { textContent: `${st.error} Dates and people may be out of date.` })), el('button', { type: 'button', textContent: 'Try again', onclick: ev => { ev.target.disabled = true; J.load(app, true); } })) : null; }
 
-/* On the overview, above everything else, while there is a comment to work on. */
+/* The same comment on Home, where every line it takes pushes "Do this next" down: one line when it is short, with the same buttons at the end. */
+function brief(app, r) {
+  const { c, e } = r, acts = row(app, r).querySelector('.cm-acts'), said = facts(app, c), old = r.old ? el('p', { className: `small ${r.day ? 'warn' : 'quiet'}`, textContent: r.old }) : null;
+  return el('article', { className: 'jt-row cm brief', attrs: { 'data-comment': String(c.id) } }, icon('comment'),
+    el('div', {}, el('p', {}, el('span', { className: 'cm-words', dir: 'auto', textContent: wordsOf(c).trim() }), ' ', el('span', { className: 'small quiet' }, `${c.by || 'Somebody'} on `, e ? el('button', { type: 'button', className: 'ref', dir: 'auto', textContent: title(e), onclick: () => app.edit(e, { focus: 'comments' }) }) : onWhat(e), c.date ? `, ${day(c.date)}` : '')), ...[said, old].filter(Boolean)), acts);
+}
+/* On Home, under "Your project so far", while there is a comment to work on. */
 function panel(app) {
   const list = judged(app).filter(r => !r.c.resolved); if (!list.length) return null;
   const mine = list.filter(r => isMine(app, r)).length, late = list.filter(r => r.late).length, check = list.filter(r => r.check).length, say = [[mine, 'for you', ''], [late, 'late', 'bad'], [check, 'waiting to be checked', '']].filter(x => x[0]).flatMap(([n, words, tone], i) => [...(i ? [', '] : []), el('span', { className: tone, textContent: `${fmtNum(n)} ${words}` })]);
-  return el('section', { className: 'panel', id: 'comments', attrs: { 'aria-labelledby': 'comments-h' } }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { id: 'comments-h', className: 'panel-head' }, icon('comment'), `Open comments (${fmtNum(list.length)})`), say.length ? el('p', { className: 'small quiet' }, ...say, '.') : null), plainBtn('Show all comments', () => app.go('comments'))), told(app), trouble(app), table(app, list.slice(0, 5), '', {}));
+  return el('section', { className: 'panel', id: 'comments', attrs: { 'aria-labelledby': 'comments-h' } }, el('div', { className: 'sechead' }, el('div', { className: 'cm-head' }, el('h2', { id: 'comments-h', className: 'panel-head' }, icon('comment'), `Open comments (${fmtNum(list.length)})`), say.length ? el('p', { className: 'small quiet' }, ...say, '.') : null), plainBtn('Show all', () => app.go('comments'), 'Show all comments')), told(app), trouble(app), ...list.slice(0, 2).map(r => brief(app, r)));
 }
 
 window.Views = Object.assign(window.Views ?? {}, { comments(host, app) {

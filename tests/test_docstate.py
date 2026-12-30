@@ -49,5 +49,7 @@ async def test_what_is_missing_says_when_it_is_due(pages):  # noqa: F811
 async def test_an_older_project_with_one_plan_for_all_levels(pages):  # noqa: F811
     _, f, js = await pages(samples.chain, "docs")
     rows = {(r[0], r[1]): r[2] for r in await js.evaluate(READ)}
-    assert rows[("check1", "VR.1 Verification Requirements Document")] == "Yes, with 2 checks" and rows[("check2", "VR.1 Verification Requirements Document")] == "Yes, with 2 checks"
-    assert rows[("check3", "Subsystem Verification Requirements")].startswith("Not there yet") and ("tests", "TS.2 Validation with Users") in rows
+    # The same document stands on two lines, so each line says which document of the course it is.
+    twice = [f"VR.1 Verification Requirements Document {x} Verification Requirements" for x in ("Stakeholder", "System")]
+    assert rows[("check1", twice[0])] == "Yes, with 2 checks" and rows[("check2", twice[1])] == "Yes, with 2 checks"
+    assert rows[("check3", "Subsystem Verification Requirements")].startswith("Not there yet") and any(k == "tests" and name.startswith("TS.2 Validation with Users") for k, name in rows)

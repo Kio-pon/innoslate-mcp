@@ -28,7 +28,7 @@ async def test_the_instructor_view_hides_nothing(world):  # noqa: F811
     assert "review" not in before
     await w.become("name@habib.edu.pk", "review")
     now = await w.inner.evaluate(names)
-    assert now[0] == "review" and set(before) < set(now) and "all" in now   # every page there is, from the start
+    assert now[0] == "review" and set(before) < set(now) and "documents" in now   # every page there is, from the start
     # it opens there from now on, and going back in the browser's history ends there too
     await w.page.goto(w.innoslate.project_url)
     await w.page.get_by_role("button", name="Project overview").click()

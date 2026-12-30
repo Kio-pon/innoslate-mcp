@@ -94,12 +94,12 @@ async def test_students_cannot_miss_it(review):
         said(w, item, words, w.jira.seed_issue("CAP", f"Comment on it: {words}", assignee_id=who, duedate=on(days), status=status))
     said(w, "need", "Just a remark.")
     await w.open("overview")
-    first = w.frame.locator("#view > section").first
-    await expect(first).to_contain_text("Open comments (4)")
-    await expect(first).to_contain_text("1 for you, 1 late, 1 waiting to be checked.")
-    await expect(w.frame.locator(".cm-words")).to_have_text(["Late one.", "Fixed one.", "Later one.", "Just a remark."])
+    panel = w.frame.locator("#view > #comments")
+    await expect(panel).to_contain_text("Open comments (4)")
+    await expect(panel).to_contain_text("1 for you, 1 late, 1 waiting to be checked.")
+    await expect(w.frame.locator(".cm-words")).to_have_text(["Late one.", "Fixed one."])   # the two that come first, all of them are one press away
     await expect(row(w, "Late one.")).to_contain_text("2 days late")
-    await expect(row(w, "Late one.")).to_contain_text("That is you")
+    await expect(row(w, "Late one.")).to_contain_text("(you)")
     await expect(row(w, "Fixed one.")).to_contain_text("Done in Jira. Waiting for somebody to check it")
     assert "late" not in (await row(w, "Fixed one.").inner_text()).lower()
     nav = w.frame.locator("[data-page=comments] .n")
@@ -107,6 +107,7 @@ async def test_students_cannot_miss_it(review):
     await expect(nav).to_have_text("4 open, 1 late")
     await expect(nav).to_have_class("n bad")
     await go(w.frame, "comments")
+    await expect(w.frame.locator(".cm-words")).to_have_text(["Late one.", "Fixed one.", "Later one.", "Just a remark."])
     await w.frame.get_by_role("button", name="For you (1)").click()
     await expect(w.frame.locator(".jt-row[data-comment]")).to_have_count(1)
 

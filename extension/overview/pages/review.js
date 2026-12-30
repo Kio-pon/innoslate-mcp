@@ -26,13 +26,13 @@ const View = {
   pages: () => View.get() === 'instructor' ? [['review', 'Review']] : [],
   what(app) {
     if (!View.byJira) {
-      const pick = select([['student', 'Student'], ['instructor', 'Instructor']], View.get(), { id: 'view-as', onchange: () => { View.set(pick.value); app.go(View.home()); } });
-      return el('div', { className: 'look view-as' }, el('label', { htmlFor: 'view-as', textContent: 'View' }), pick);
+      const pick = select([['student', 'Student'], ['instructor', 'Instructor']], View.get(), { id: 'view-as', onchange: () => { View.set(pick.value); app.go(View.home()); }, attrs: { 'aria-label': 'View' } });
+      return el('div', { className: 'view-as' }, pick);
     }
     const say = textContent => el('p', { className: 'small quiet', textContent });
     if (!jira.connected) return el('div', { className: 'look view-as' }, say('You are not signed in to Jira.'), plainBtn('Sign in with Jira', () => { without = false; app.lock(); }));
     if (['other', 'hidden'].includes(role)) return el('div', { className: 'look view-as' }, say('This is the student view, because your Jira account does not show a Habib address.'), plainBtn('Use another account', () => window.Jira.signOut(app).catch(e => app.announce(connector.saying(e)))));
-    return el('div', { className: 'look view-as' }, say(View.get() === 'instructor' ? 'Instructor view' : 'Student view'));
+    return el('div', { className: 'view-as' }, say(View.get() === 'instructor' ? 'Instructor view' : 'Student view'));
   },
 };
 View.ready = View.check();
