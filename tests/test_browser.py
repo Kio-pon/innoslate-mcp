@@ -80,6 +80,10 @@ async def test_sso_login_on_another_origin_opens_no_extra_tabs(session, fake, mo
     async def human():
         await asyncio.sleep(5)                               # several polls happen while the user is on the SSO page
         ctx = await session.context()
+        for _ in range(60):                                  # a slow machine takes longer to open it
+            if any("localhost" in x.url for x in ctx.pages):
+                break
+            await asyncio.sleep(.25)
         pages = [x for x in ctx.pages if "localhost" in x.url]
         if typed:
             return len(ctx.pages)

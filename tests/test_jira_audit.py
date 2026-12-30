@@ -110,8 +110,8 @@ async def open_overview(page, url: str, to: str = "jira"):
     await page.keyboard.press("Enter")
     await page.get_by_role("button", name="Project overview").click()
     frame = page.frame_locator("iframe[title='Project overview']")
-    await frame.locator("#work").wait_for()
-    if to:
+    await frame.locator("#work").or_(frame.locator("#gate-in")).first.wait_for()   # with Jira, the page to sign in comes first
+    if to and await frame.locator("#work").is_visible():
         await go(frame, to)
     inner = next(f for f in page.frames if f.url.startswith("chrome-extension://"))
     return frame, inner
@@ -210,7 +210,7 @@ async def phase2_normal_and_edge():
             page.on("console", lambda m: console_msgs.append(f"[{m.type}] {m.text}"))
 
             frame, inner = await open_overview(page, inno.project_url, "jira")
-            await frame.get_by_role("heading", name="Connect your Jira account").wait_for()
+            await frame.get_by_role("heading", name="Sign in with Jira to open your project").wait_for()
 
             # Screenshot 1: Jira page before connecting
             await page.screenshot(path=str(SHOT_DIR / "1-jira-before-connect.png"))
@@ -239,8 +239,8 @@ async def phase2_normal_and_edge():
             ]
             for label, fn_src, expect_txt in sign_in_cases:
                 await sw.evaluate(f"() => {{ chrome.identity.launchWebAuthFlow = {fn_src}; }}")
-                await frame.locator("#jira-connect").click()
-                await frame.locator(".jira-page [role=status]").filter(has_text=re.compile(expect_txt, re.I)).wait_for()
+                await frame.locator("#gate-in").click()
+                await frame.locator("#gate [role=status]").filter(has_text=re.compile(expect_txt, re.I)).wait_for()
                 record("4-signin", f"Sign-in error: {label}", "PASS", expect_txt)
 
             # Server 500 during /token
@@ -321,9 +321,9 @@ async def phase2_normal_and_edge():
                             return `${{u.searchParams.get('redirect_uri')}}?code={code}&state=${{u.searchParams.get('state')}}`;
                         }};
                     }}""")
-                await frame.locator("#jira-connect").click()
+                await frame.locator("#gate-in").click()
                 if expect_text:
-                    await frame.locator(".jira-page [role=status]").filter(has_text=re.compile(expect_text, re.I)).wait_for()
+                    await frame.locator("#gate [role=status]").filter(has_text=re.compile(expect_text, re.I)).wait_for()
 
             # Test server 500
             jira.store.token_behavior = {"status": 500}
@@ -345,12 +345,14 @@ async def phase2_normal_and_edge():
             saved_sites = jira.store.sites
             jira.store.sites = []
             await do_connect_via_ui()
+            await frame.locator("#work").wait_for()
+            await go(frame, "jira")
             await frame.locator(".jira-page").get_by_text("no Jira site", exact=False).wait_for()
             record("4-signin", "Sign-in with no Jira site shows warning", "PASS")
             jira.store.sites = saved_sites
             await frame.get_by_role("button", name="Disconnect Jira").click()
             await frame.locator("dialog[open]").get_by_role("button", name="Disconnect", exact=True).click()
-            await frame.get_by_role("heading", name="Connect your Jira account").wait_for()
+            await frame.get_by_role("heading", name="Sign in with Jira to open your project").wait_for()
 
             # Check tokens are gone after Disconnect (3.8)
             tok_after_disc = await sw.evaluate("async () => (await chrome.storage.local.get('jira-tokens'))['jira-tokens'] ?? null")
@@ -375,7 +377,9 @@ async def phase2_normal_and_edge():
                     return `${{u.searchParams.get('redirect_uri')}}?code={code}&state=${{u.searchParams.get('state')}}`;
                 }};
             }}""")
-            await frame.locator("#jira-connect").click()
+            await frame.locator("#gate-in").click()
+            await frame.locator("#work").wait_for()
+            await go(frame, "jira")
             await frame.get_by_role("heading", name="Connected to Jira").wait_for()
             await frame.get_by_label("Jira project").wait_for()
             auth_urls = await sw.evaluate("() => globalThis.__authUrls || []")

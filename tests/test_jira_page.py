@@ -132,7 +132,7 @@ async def test_disconnecting_takes_more_than_one_press(week):
     assert await w.kept()
     await out.click()
     await d.get_by_role("button", name="Disconnect", exact=True).click()
-    await w.frame.get_by_role("heading", name="Connect your Jira account").wait_for()
+    await w.frame.get_by_role("heading", name="Sign in with Jira to open your project").wait_for()
     # and what the window said is what happened
     assert await w.kept() is None and await w.kept(f"jira-use:{await w.home()}")
     assert before == ({k: v["description"] for k, v in w.store.E.items()}, list(w.jira.issues))

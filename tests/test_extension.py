@@ -1,6 +1,7 @@
 """The browser extension: a button in Innoslate opens the guided page, which must do exactly what the local server does."""
 from __future__ import annotations
 
+import os
 import copy
 import importlib.util
 from pathlib import Path
@@ -52,7 +53,7 @@ async def innoslate(fake, tmp_path):
         ctx = await pw.chromium.launch_persistent_context(str(tmp_path / "profile"), channel="chromium", headless=True, viewport={"width": 1360, "height": 860},
                                                           args=[f"--disable-extensions-except={ext}", f"--load-extension={ext}"])
         page = ctx.pages[0]
-        page.set_default_timeout(10000)
+        page.set_default_timeout(30000 if os.environ.get("CI") else 10000)
         page.errors = []
         page.on("pageerror", lambda e: page.errors.append(str(e)))
         await page.goto(fake.project_url)

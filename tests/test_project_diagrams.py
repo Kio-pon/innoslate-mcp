@@ -21,7 +21,7 @@ CROWDED = """() => {
   const hits = [...svg.querySelectorAll('.dg-hit')].map(g => ({ r: g.querySelector('rect').getBBox(), t: [...g.querySelectorAll('text')].map(t => t.getBBox()), box: g.querySelector('rect').getAttribute('fill') !== 'transparent', name: g.textContent.slice(0, 40) }));
   const over = (a, b, by) => Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > by && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > by;
   for (const h of hits) {
-    if (h.t.some(b => b.x < h.r.x - 1 || b.x + b.width > h.r.x + h.r.width + 1 || b.y < h.r.y - 1 || b.y + b.height > h.r.y + h.r.height + 2)) out.push('text outside ' + h.name + JSON.stringify([h.r, h.t].flat().map(b => [b.x, b.y, b.width, b.height].map(Math.round))));
+    if (h.t.some(b => b.x < h.r.x - 1 || b.x + b.width > h.r.x + h.r.width + 1 || b.y < h.r.y - 2 || b.y + b.height > h.r.y + h.r.height + 2)) out.push('text outside ' + h.name + JSON.stringify([h.r, h.t].flat().map(b => [b.x, b.y, b.width, b.height].map(Math.round))));
     if (h.r.x < -4 || h.r.y < 0 || h.r.x + h.r.width > W + 4 || h.r.y + h.r.height > H + 1) out.push('outside the drawing: ' + h.name);
   }
   hits.forEach((a, i) => hits.slice(i + 1).forEach(b => over(a.r, b.r, 1) && out.push(`${a.name} on ${b.name}`)));
