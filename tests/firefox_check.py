@@ -82,8 +82,7 @@ def main():
             assert len(jira.store.issues) == 1 and "/browse/CAP-1" in inno.store.E[ids["iss"]]["description"]
             shot("2-ticket")
             step("a ticket is made in Jira and linked in Innoslate")
-            d.find_element(By.CSS_SELECTOR, "body").send_keys(Keys.ESCAPE)
-            until("the window is closed", lambda: not see("dialog[open]"))
+            until("the window is closed", lambda: not see("dialog[open]") or webdriver.ActionChains(d).send_keys(Keys.ESCAPE).pause(.3).perform())
 
             d.execute_script("window.faults = []; addEventListener('error', e => faults.push(e.message)); addEventListener('unhandledrejection', e => faults.push(String(e.reason)))")
             if more := see("#all-pages"):
