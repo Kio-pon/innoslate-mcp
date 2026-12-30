@@ -65,7 +65,9 @@ async def test_two_tabs_keep_what_both_wrote(pages):  # noqa: F811
     await add(two, BETA)
     await expect(one.locator("#bar")).to_contain_text("2 user needs in draft")
     await page.reload()
-    _, one, _ = await pages.again("needs")
+    _, one, _ = await pages.again("overview")
+    await expect(one.locator("#bar")).to_contain_text("2 user needs in draft")
+    await go(one, "needs")
     for text in (ALPHA, BETA):
         await expect(one.locator("#view")).to_contain_text(text)
     await save(one)

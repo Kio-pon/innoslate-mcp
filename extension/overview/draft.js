@@ -49,8 +49,8 @@ function change(fn) { if (open) return void fn(); fresh(); remember(JSON.stringi
 const Draft = {
   isNew, size,
   open(home) { place = 'project-draft:' + home; past = []; read(); },
-  /* How many changes of a kept draft could not be opened. */
   unkept: () => unkept, fresh,
+  /* How many changes of a kept draft could not be opened. */
   lost: () => lost, seen() { lost = 0; store(); },
   canUndo: () => past.length > 0,
   undo() { fresh(); if (past.length) { restore(past.pop()); store(); } },
