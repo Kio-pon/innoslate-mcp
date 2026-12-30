@@ -130,10 +130,10 @@ function tries(app, e) {
 const last = (g, e) => { const r = g.result(e); return r.round ? el('p', { className: 'quiet', dir: 'auto', textContent: `Last time: ${g.sayResult(e)}${r.actual ? `. ${r.actual}` : ''}` }) : null; };
 
 /* ---------- making one ---------- */
-/* Suites and plans in Innoslate with a live result to keep, the ones of this page first. */
+/* Suites and plans in Innoslate that hold a live result of a test on this page. */
 function suites(app, kind) {
-  const { g } = app.ctx, own = new Set(), out = new Set();
-  for (const k of [kind, ...TESTS]) for (const e of g.leaves(g.lists[k])) { const d = ran(g.status(e)) && g.docOf(e); if (d && g.isSuite(d) && !window.Draft.isNew(d.id)) out.add(d); }
+  const { g } = app.ctx, out = new Set();
+  for (const e of g.leaves(g.lists[kind])) { const d = ran(g.status(e)) && g.docOf(e); if (d && g.isSuite(d) && !window.Draft.isNew(d.id)) out.add(d); }
   return [...out];
 }
 /* Innoslate makes the round. The dashboard says what that does to the live plan before it sends anybody there. */
