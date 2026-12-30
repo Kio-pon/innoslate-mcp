@@ -14,7 +14,8 @@ function stopText(g, s) {
   if (!x) return ['Complete through validation', 'good'];
   if (x.state === 'failed') return [`${short(x.failed[0])} failed${g.inRound(x.failed[0])}`, 'bad'];
   if (x.missing.length) { const m = x.missing[0]; return [`Missing: ${short(m)} has no ${x.kind === 'functions' ? 'function or part' : KINDS[x.kind].one}${x.missing.length > 1 ? `, and ${x.missing.length - 1} more` : ''}`, 'warn']; }
-  if (x.open.length) return [`${short(x.open[0])} not run yet`, 'warn'];
+  if (x.open.length && window.Rounds.unsure(g, x.open)) return [`Reading the result of ${short(x.open[0])}`, 'quiet'];
+  if (x.open.length) return [`${short(x.open[0])} ${g.result(x.open[0]).status === 'Not Run' ? window.Rounds.waits(g, [x.open[0]]) : g.sayResult(x.open[0]).replace(/^./, c => c.toLowerCase())}`, 'warn'];
   return [`Incomplete before ${KINDS[x.kind].many}`, 'warn'];
 }
 /* The user needs an item leads back to. */

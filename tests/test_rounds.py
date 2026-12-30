@@ -172,6 +172,35 @@ async def test_groups_are_not_counted_and_validations_stand_on_their_own_page(pa
     assert await shown(frame) == ["TEST Cycle 2 | 1 passed", "Now | No validation run since the last round"]
 
 
+async def test_a_test_that_holds_others_is_not_counted_in_a_round(pages):  # noqa: F811
+    def fill(store):
+        i = chain(store)
+        i["a"], i["b"] = (store.add("Test Case", f"TC.2.{n}", name, links=[("decomposes", i["t2"])]) for n, name in ((1, "Minutes of the day"), (2, "Minutes of the week")))
+        ran(store, i["t1"], "Passed", "4 seconds.")
+        ran(store, i["a"], "Passed", "Equal.")
+        ran(store, i["b"], "Failed", "14 minutes short.")
+        store.cycle("Round 1", i["suite"], AT)
+        i["rolled"] = [v for e in store.snapshots[540] if e["id"] == i["t2"] for v in e["attrs"].values()]
+        return i
+    page, frame, _ = await pages(fill, "tests")
+    assert "Failed" in page.ids["rolled"]   # the round holds a result for TC.2 too, made from the two inside it
+    assert (await shown(frame))[0] == "Round 1 | 2 passed, 1 failed"
+    await go(frame, "measures")
+    assert "2 of 3 tests passed" in await words(frame.locator(".subgroup", has_text="tests passed"))
+
+
+async def test_a_blocked_test_is_not_called_not_run(pages):  # noqa: F811
+    def fill(store):
+        i = rounds(store, 2)
+        ran(store, i["t1"], "Blocked", "No machine.")
+        return i
+    page, frame, inner = await pages(fill, "overview")
+    await ready(inner)
+    assert "1 not passed yet" in await words(frame.locator("[data-stage=tests]"))
+    await go(frame, "story")
+    assert "TC.1 blocked" in await frame.locator(f'[data-need="{page.ids["n1"]}"]').inner_text()
+
+
 # ---------------------------------------------------------------- odd projects
 async def test_several_suites_same_names_and_tests_that_came_and_went(pages):  # noqa: F811
     def fill(store):
@@ -221,14 +250,36 @@ async def test_opening_does_not_wait_for_the_rounds(pages, way):  # noqa: F811
             store.silent = ("/baselines",)
         return rounds(store, 2)
     page, frame, inner = await pages(fill, "tests")
-    if way == "silent":
-        assert await inner.evaluate("() => Rounds.unread()") is False   # the page is there while the question is still open
     warn = frame.get_by_text("Innoslate did not show the test rounds")
+    if way == "silent":
+        assert await warn.count() == 0   # the page is there while the question is still open
     await warn.wait_for(timeout=25000)
     assert "3 not run in the live plan" in await frame.locator("[data-page=tests]").text_content()
     page.store.refuse, page.store.silent = "", None
     await frame.get_by_role("button", name="Try again").click()
     assert (await shown(frame))[1] == "Round 2 | 3 passed" and await warn.count() == 0
+
+
+@pytest.mark.parametrize("n", [0, 2])
+async def test_home_claims_nothing_while_the_rounds_are_read(pages, n):  # noqa: F811
+    def fill(store):
+        store.silent = ("/baselines", "held")
+        i = rounds(store, n)
+        for t in ("t1", "t2", "t3"):
+            ran(store, i[t], "Not Run")
+        return i
+    page, frame, inner = await pages(fill, "overview")
+    tests, head = frame.locator("[data-stage=tests]"), frame.locator("#view h2", has_text="all the way through validation")
+    assert "Reading results" in await tests.inner_text() and "not run" not in await frame.locator("#view").inner_text()
+    assert not await head.is_visible()
+    high = await frame.locator("#stages").bounding_box()
+    await go(frame, "story")
+    assert "Reading the result of TC." in await frame.locator("#view").inner_text() and "not run" not in await frame.locator("#view").inner_text()
+    await go(frame, "overview")
+    page.store.silent = None
+    await head.wait_for()
+    assert ("Complete in Round 2" if n else "not run yet") in await words(tests)
+    assert (await frame.locator("#stages").bounding_box())["y"] == high["y"]   # nothing moved
 
 
 async def test_one_round_that_cannot_be_read_leaves_the_others(pages):  # noqa: F811
@@ -347,14 +398,54 @@ async def test_the_rounds_are_in_the_downloads_and_an_upload_skips_them(pages): 
     assert "Test rounds" in book.sheetnames and not any("Round" in str(c.value) for r in book.worksheets[0].iter_rows() for c in r)   # the list to work with keeps the live plan
     _, text = await download(page, pick(frame, "Download", "CSV"))
     assert "Test rounds" in [r[0] for r in csv.reader(io.StringIO(text.decode("utf-8-sig"))) if r]
-    for name, raw in (("tests.docx", data), ("tests.xlsx", sheet), ("tests.csv", text)):
-        await upload(frame, name, raw)
-        d = frame.locator("dialog[open]")
-        await d.get_by_text("TC.1").or_(d.get_by_text("othing")).first.wait_for()
-        said = await d.inner_text()
-        print(name, said)
-        assert "14 minutes" not in said and "Made by" not in said
-        await d.evaluate("d => d.close()")
+    rows = list(csv.reader(io.StringIO(text.decode("utf-8-sig"))))
+    semicolons = "Our project, tests of July\n" + "".join(";".join(f'"{c}"' if ";" in c or "\n" in c else c for c in r) + "\n" for r in rows)   # Excel with European settings leaves the comma in the title bare
+    for name, raw in (("tests.docx", data), ("tests.xlsx", sheet), ("tests.csv", text), ("semicolons.csv", semicolons.encode()), ("title.csv", b'"Our project, tests; July"\n' + text.removeprefix(b"\xef\xbb\xbf"))):
+        said = await offered(frame, name, raw)
+        assert "All 3 rows are already in the project, word for word." in said and "could not be read" not in said, (name, said)
+
+
+async def offered(frame, name: str, raw: bytes) -> str:
+    """What the upload window says about a file."""
+    await upload(frame, name, raw)
+    d = frame.locator("dialog[open]")
+    await d.locator("h2", has_text=name).wait_for()
+    said = await words(d)
+    await d.evaluate("d => d.close()")
+    return said
+
+
+def edited(data: bytes, test: str, cells: dict[str, str]) -> bytes:
+    """A Word copy in which somebody typed over cells of one test."""
+    d = docx.Document(io.BytesIO(data))
+    t = next(t for t in d.tables if t.cell(0, 0).text == "Number")
+    heads, row = [c.text for c in t.rows[0].cells], next(r for r in t.rows if r.cells[0].text == test)
+    for head, words_ in cells.items():
+        row.cells[heads.index(head)].text = words_
+    out = io.BytesIO()
+    d.save(out)
+    return out.getvalue()
+
+
+async def test_an_upload_takes_edits_and_never_the_result_of_a_round(pages):  # noqa: F811
+    page, frame, _ = await pages(lambda s: rounds(s, 2), "tests")
+    await shown(frame)
+    _, data = await download(page, pick(frame, "Download", "Word"))
+    said = await offered(frame, "status.docx", edited(data, "TC.2", {"Status": "Failed"}))   # a new status in plain words, with the text of the round still beside it
+    assert "1 row is different" in said and "Status: Passed in Round 2 to Failed" in said and "still the one from Round 2" in said and "Actual result: empty to" not in said
+    said = await offered(frame, "renamed.docx", edited(data, "TC.2", {"Status": "Passed in Round two"}))
+    assert 'Status is "Passed in Round two". The results of a test round stay as they are' in said and "All 3 rows are already in the project." in said and "different" not in said
+    said = await offered(frame, "actual.docx", edited(data, "TC.2", {"Actual result": "Differs by 2 seconds."}))
+    assert "The results of a test round stay as they are" in said and "word for word" not in said and "Actual result: empty to" not in said
+    said = await offered(frame, "new.docx", edited(data, "TC.2", {"Number": "TC.9", "Name": "Another one", "Description": "Another one"}))
+    assert "stay as they are" in said and "Differs by" not in said   # also not with a new item
+    await upload(frame, "both.docx", edited(data, "TC.2", {"Status": "Failed", "Actual result": "Differs by 9 minutes."}))
+    d = frame.locator("dialog[open]")
+    await d.get_by_role("button", name="Change it").click()
+    await d.get_by_role("button", name="Change 1 in draft").click()
+    await save(frame)
+    assert {"Failed", "Differs by 9 minutes."} <= set(page.store.E[page.ids["t2"]]["attrs"].values())
+    assert not {"Passed", "Both rang."} & set(page.store.E[page.ids["t3"]]["attrs"].values())
 
 
 async def test_the_gate_file_and_the_project_report_hold_the_rounds(pages):  # noqa: F811

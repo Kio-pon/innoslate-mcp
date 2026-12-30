@@ -63,7 +63,7 @@ function overview(host, app) {
   const needs = g.leaves(g.lists.needs), done = needs.filter(n => !g.story(n).stop).length;
   /* Before anything else, so that nobody misses one. */
   const said = window.Comments.panel(app); if (said) host.append(said);
-  host.append(el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: needs.length ? `${fmtNum(done)} of ${count(needs.length, 'user need')} ${needs.length === 1 ? 'goes' : 'go'} all the way through validation` : 'Project stages' }), needs.length ? plainBtn('View stories', () => app.go('story')) : null), path(app)));
+  host.append(el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { className: window.Rounds.unsure(g) ? 'unsure' : '', textContent: needs.length ? `${fmtNum(done)} of ${count(needs.length, 'user need')} ${needs.length === 1 ? 'goes' : 'go'} all the way through validation` : 'Project stages' }), needs.length ? plainBtn('View stories', () => app.go('story')) : null), path(app)));
 
   const list = el('ol', { id: 'next-list', className: 'next-list' }), steps = nextSteps(app).slice(0, MOST);
   const draw = () => list.replaceChildren(...(steps.length ? steps.map((s, i) => row(s, !i)) : [row({ title: 'Every user need is linked, tested, and validated.', note: 'Open Documents and files when you are ready to export your report.', button: 'Open documents', go: () => app.go('documents') }, true)]));

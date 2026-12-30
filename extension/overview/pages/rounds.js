@@ -15,14 +15,14 @@ const sayTally = parts => parts.map(([s, , n]) => `${fmtNum(n)} ${say(s).toLower
 /* ---------- reading them ---------- */
 const isRound = b => { try { return JSON.parse(b.description).isTestSuite === true; } catch { return false; } };
 /* list: { id, name, label, date, by, suite, tests: [{ id, number, name, kind, status, actual }] }, oldest first. label: the name, with its day when the suite has another round of that name. tests is null when Innoslate did not show them.
-   closed: the list could not be read. done: it was read, or could not be. */
-const st = { home: null, key: null, soon: null, list: [], closed: false, done: false }, earlier = new Map(), kept = home => 'project-rounds:' + home;
+   closed: the list could not be read. done: it was read, or could not be. sure: that happened once since the dashboard was opened, so an empty live plan can be told from a team that never tested. */
+const st = { home: null, key: null, soon: null, list: [], closed: false, done: false, sure: false }, earlier = new Map(), kept = home => 'project-rounds:' + home;
 /* The newest result of each test in these rounds. */
 const newest = list => new Map(list.flatMap(r => (r.tests ?? []).filter(t => ran(t.status)).map(t => [t.id, { status: t.status, actual: t.actual, round: r.label }])));
 function fill() { earlier.clear(); for (const [id, r] of newest(st.list)) earlier.set(id, r); }
 function open(app) {
   if (st.home === app.model.home) return;
-  Object.assign(st, { home: app.model.home, key: null, soon: null, list: [], closed: false, done: false });
+  Object.assign(st, { home: app.model.home, key: null, soon: null, list: [], closed: false, done: false, sure: false });
   try { st.list = JSON.parse(sessionStorage.getItem(kept(st.home))) ?? []; } catch { /* private window */ }   // a round never changes, so what was read once is right
   fill();
 }
@@ -37,6 +37,8 @@ async function fetched({ items, schema }) {
   const nameIn = b => b.name?.trim() || 'Unnamed round', twice = b => list.some(x => x !== b && x.key === b.key && nameIn(x) === nameIn(b));
   return Promise.all(list.map(async b => ({ id: b.id, name: nameIn(b), label: nameIn(b) + (twice(b) ? ` (${day(b.created)})` : ''), date: b.created, by: b.createdBy, suite: String(b.key), tests: had.get(b.id) ?? await connector.snapshot(b.id).then(l => testsOf(l, schema), () => null) })));
 }
+/* Nobody can say yet whether one of these tests was ever run. */
+const unsure = (g, tests = TESTS.flatMap(k => g.leaves(g.lists[k]))) => !st.sure && tests.some(e => g.result(e).status === 'Not Run');
 /* Asked after the page is drawn, and again when the project was read again. Never fails: a project whose rounds cannot be read shows its live results. */
 function read(app, again) {
   open(app);
@@ -45,8 +47,8 @@ function read(app, again) {
   Object.assign(st, { key, done: false });
   const soon = (g.items.some(e => TESTS.includes(g.kind(e))) ? fetched(app.model) : Promise.resolve([])).then(list => { if (mine()) Object.assign(st, { list, closed: false }); }, () => { if (mine()) st.closed = true; }).then(() => {
     if (!mine()) return;
-    st.done = true; fill();
-    if (JSON.stringify([st.list, st.closed]) === was) return;
+    const waited = unsure(g); st.done = st.sure = true; fill();
+    if (JSON.stringify([st.list, st.closed]) === was) return void (waited && redraw(app));
     try { sessionStorage.setItem(kept(st.home), JSON.stringify(st.list)); } catch { /* too big to keep: read again next time */ }
     redraw(app);
   });
@@ -68,10 +70,12 @@ function on(app, kind) {
   const { g } = app.ctx, listed = new Set(g.lists[kind].map(e => e.id)), here = t => listed.has(t.id) || !app.focus && !g.byId.has(t.id) && t.kind === kind;
   return st.list.map(r => ({ ...r, tests: r.tests?.filter(here) })).filter(r => !r.tests || r.tests.length);
 }
+/* What the rounds say about one test: [{ status, actual, label }], oldest first. */
+const had = e => st.list.flatMap(r => (r.tests ?? []).filter(t => t.id === e.id).map(t => ({ ...t, label: r.label })));
 /* Every time a test was run: { status, actual, label }, with the live plan as the last one. */
 function runs(g, e) {
   const now = g.status(e);
-  return [...st.list.flatMap(r => (r.tests ?? []).filter(t => t.id === e.id).map(t => ({ ...t, label: r.label }))), { status: now, actual: connector.plain(String(g.attr(e, 'Actual Result') ?? '')).trim(), label: '' }].filter(x => ran(x.status));
+  return [...had(e), { status: now, actual: connector.plain(String(g.attr(e, 'Actual Result') ?? '')).trim(), label: '' }].filter(x => ran(x.status));
 }
 /* fixed: failed once and passed the last time. broke: the other way round. */
 function moved(g, tests) {
@@ -89,6 +93,8 @@ const buttons = app => named(e => el('button', { type: 'button', className: 'ref
 
 /* The result of a test, with the round it comes from when it was not run since. */
 const text = (g, e) => { const s = statusText(g.result(e).status); s.textContent = g.sayResult(e); return s; };
+/* What to say about tests that neither passed nor failed. One that is blocked or in progress was run, so "not run" would be wrong. */
+const waits = (g, tests) => tests.some(e => g.result(e).status !== 'Not Run') ? 'not passed yet' : `not run ${st.closed ? 'in the live plan' : 'yet'}`;
 /* " in Round 2" when all of these results come from rounds, short enough for the line under a stage. */
 function where(g, tests) { const from = [...new Set(tests.map(e => g.result(e).round))]; return !tests.length || from.includes(null) ? '' : from.length === 1 && from[0].length < 13 ? ` in ${from[0]}` : from.length === 1 ? ' in a round' : ' in earlier rounds'; }
 /* Under a number that counts results of rounds along with the live ones. */
@@ -121,10 +127,10 @@ function section(app, kind) {
 }
 /* In the window of one test: what happened in each round. */
 function tries(app, e) {
-  const { g } = app.ctx, had = st.list.flatMap(r => (r.tests ?? []).filter(t => t.id === e.id).map(t => [r, t])); if (!had.length) return null;
+  const { g } = app.ctx, each = st.list.flatMap(r => (r.tests ?? []).filter(t => t.id === e.id).map(t => [r, t])); if (!each.length) return null;
   const all = runs(g, e), short = all.filter((x, i) => x.status !== all[i - 1]?.status).map(x => say(x.status)).join(', then ');
   return el('div', { className: 'field rd-tries' }, el('span', { className: 'flabel', textContent: 'Results so far' }), el('p', { textContent: all.length ? `${short}.${all.at(-1).label ? ` Not run since ${all.at(-1).label}.` : ''}` : 'Not run in any round yet.' }),
-    folded('rd-list', had.map(([r, t]) => el('li', {}, el('div', { className: 'rd-name' }, el('b', { dir: 'auto', textContent: r.name }), el('span', { className: 'small quiet', textContent: day(r.date) })), statusText(t.status), el('p', { className: t.actual ? '' : 'quiet', dir: 'auto', textContent: t.actual || (ran(t.status) ? 'Nothing was written down.' : '') }))), 4, {}));
+    folded('rd-list', each.map(([r, t]) => el('li', {}, el('div', { className: 'rd-name' }, el('b', { dir: 'auto', textContent: r.name }), el('span', { className: 'small quiet', textContent: day(r.date) })), statusText(t.status), el('p', { className: t.actual ? '' : 'quiet', dir: 'auto', textContent: t.actual || (ran(t.status) ? 'Nothing was written down.' : '') }))), 4, {}));
 }
 /* While recording a new result: what happened the last time. */
 const last = (g, e) => { const r = g.result(e); return r.round ? el('p', { className: 'quiet', dir: 'auto', textContent: `Last time: ${g.sayResult(e)}${r.actual ? `. ${r.actual}` : ''}` }) : null; };
@@ -162,11 +168,11 @@ function tables(app, tests, kind) {
   const { g } = app.ctx, ids = new Set(tests.map(e => e.id)), rounds = (kind ? on(app, kind) : st.list.map(r => ({ ...r, tests: r.tests?.filter(t => ids.has(t.id)) }))).filter(r => !r.tests || r.tests.length), note = (st.closed || !st.done) && tests.length ? [[TITLE, ['Note'], [['Innoslate did not show the test rounds of this project, so results from before the last round may be missing in this file.']]]] : [];
   if (!rounds.length) return note;
   const heads = tally(rounds.flatMap(r => (r.tests ?? []).map(t => t.status))).map(p => p[0]), many = new Set(rounds.map(r => r.suite)).size > 1, suite = r => { const s = g.byId.get(Number(r.suite)); return s ? title(s) : ''; };
-  const told = tests.map(e => [e, st.list.flatMap(r => (r.tests ?? []).filter(t => t.id === e.id).map(t => [r.label, t.status, t.actual]))]).filter(x => x[1].length), live = e => ran(g.status(e)) ? [['Now', g.status(e), runs(g, e).at(-1).actual]] : [];
+  const told = tests.map(e => [e, had(e).map(t => [t.label, t.status, t.actual])]).filter(x => x[1].length), live = e => ran(g.status(e)) ? [['Now', g.status(e), runs(g, e).at(-1).actual]] : [];
   return [...note, [TITLE, [HEADS[0], 'Date', 'Made by', ...(many ? ['Test plan or suite'] : []), ...heads.map(say)], rounds.map(r => [r.name, day(r.date), r.by ?? '', ...(many ? [suite(r)] : []), ...heads.map(s => r.tests ? r.tests.filter(t => t.status === s).length : '')]), null, sentence(moved(g, tests), named(short)).join('')],
     ['Results in each round', [HEADS[1], 'Results, oldest first'], told.map(([e, l]) => [title(e), [...l, ...live(e)].map(([name, s, actual]) => `${name}: ${say(s)}${actual ? `. ${actual}` : ''}`).join('\n')])]].filter(t => t[2].length);
 }
 const sections = (...x) => tables(...x).map(([name, head, rows, , words]) => ({ title: name, text: words, head, rows }));
 
-window.Rounds = { RESULTS, SAY, tally, strip, isRound, earlier: app => { open(app); return earlier; }, asOf: date => newest(st.list.filter(r => r.date <= date)), unread: () => st.closed, read, ready, text, where, source, section, tries, last, tables, sections, HEADS, TITLE };
+window.Rounds = { RESULTS, SAY, tally, strip, isRound, earlier: app => { open(app); return earlier; }, asOf: date => newest(st.list.filter(r => r.date <= date)), unsure, waits, read, ready, text, where, source, section, had, tries, last, tables, sections, HEADS, TITLE };
 })();

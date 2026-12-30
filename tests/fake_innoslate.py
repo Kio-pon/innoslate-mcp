@@ -168,7 +168,7 @@ class Store:
         self.changes: list[dict] = []   # newest first, one row per saved entity
         self.baselines: list[dict] = []
         self.snapshots: dict[int, list[dict]] = {}
-        self.silent = None   # (part of a path,) never answers; (part of a path, 'once') only the first time
+        self.silent = None   # (part of a path,) never answers; (part of a path, 'once') only the first time; (part of a path, 'held') answers when this is None again
         self.refuse = ""   # a part of a path that this account may not read
         self.gets: list[str] = []
         self.allocate_method = "POST"  # Innoslate 4.15 and later; "GET" for older servers
@@ -547,6 +547,8 @@ def make_handler(store: Store):
                 store.gets.append(path)
                 if store.refuse and store.refuse in path:
                     return self._send(403, {"title": "403 Forbidden", "message": "Request has been denied"})
+                while store.silent and store.silent[0] in path and store.silent[1:] == ("held",):
+                    time.sleep(0.05)
                 if store.silent and store.silent[0] in path:   # an answer that never comes
                     if len(store.silent) > 1:
                         store.silent = None

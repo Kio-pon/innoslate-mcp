@@ -111,7 +111,7 @@ function stateOf(app, s) {
   if (n && s.missing.length) return ['warn', `${fmtNum(s.missing.length)} missing`];
   if (fix) return ['warn', `${fmtNum(fix)} to fix`];
   if (!n) return ['quiet', window.Flow.ready(app.has, s.kind) ? 'Not started' : 'Later stage'];
-  if (s.open.length) return ['warn', `${fmtNum(s.open.length)} not run ${window.Rounds.unread() ? 'in the live plan' : 'yet'}`];
+  if (s.open.length) return window.Rounds.unsure(g, s.open) ? ['quiet', 'Reading results'] : ['warn', `${fmtNum(s.open.length)} ${window.Rounds.waits(g, s.open)}`];
   return s.state === 'waiting' ? ['warn', 'Not linked yet'] : s.state === 'done' ? ['good', `Complete${['tests', 'validation'].includes(s.kind) ? window.Rounds.where(g, g.leaves(g.lists[s.kind])) : ''}`] : ['quiet', 'Not started'];
 }
 
