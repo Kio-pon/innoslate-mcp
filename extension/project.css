@@ -139,6 +139,10 @@ details[open] > .field { margin-top: 16px; }
 dialog.wide { width: min(860px, calc(100vw - 32px)); overflow-y: auto; }
 dialog.wide .list li { content-visibility: visible; }
 dialog.wide .issues:empty { display: none; }
+/* Two lists, what waits and what can be saved now. The buttons stay in sight below them. */
+.parted h3 { margin-top: 20px; } .parted h3 + .list { margin-top: 4px; }
+.parted:not(:empty) + .list { margin: 4px 0 0; } .parted:not(:empty) + .list li:last-child { border-bottom: 0; }
+.parted:not(:empty) ~ .acts { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 14px 24px 24px; background: var(--raised); border-top: 1px solid var(--rule); }
 dialog.several { width: min(960px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); }
 dialog.several[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
 .several-body { display: grid; gap: 14px; align-content: start; overflow-y: auto; margin: 12px -6px 0; padding: 2px 6px; scrollbar-width: thin; } .several-body textarea { max-height: 38dvh; overflow-y: auto; }
