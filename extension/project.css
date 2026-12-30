@@ -33,7 +33,7 @@ button.skip-link:not(:focus-visible) { min-height: 0; }
   #page:has(.fill) { padding-block-end: 0; } #view:has(> .fill) { display: flex; flex-direction: column; height: calc(100dvh - var(--top)); padding-bottom: 16px; gap: 14px; } .has-bar #view:has(> .fill) { height: calc(100dvh - var(--top) - var(--foot, 70px)); }
   #view > .fill { min-height: 240px; max-height: none; } #view > .map.fill { flex: 0 1 auto; } #view > .mx.fill { flex: 0 1 calc(112px + var(--rows, 20) * 40px); height: auto; } #view:has(> .fill) > :not(.fill) { flex: none; }
 }
-.bar > .map-pick { flex: 0 1 380px; } .bar > .controls-end.wide { flex: 1 1 520px; justify-content: flex-end; }
+.bar > .map-pick { flex: 0 1 430px; } .bar > .controls-end.wide { flex: 1 1 520px; justify-content: flex-end; }
 .mx-means { display: flex; flex-wrap: wrap; gap: 4px 28px; }
 
 /* ---------- icons and their labels ---------- */

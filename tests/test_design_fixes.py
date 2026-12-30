@@ -198,10 +198,10 @@ def unchecked(store) -> dict:
 
 
 async def test_7_the_add_button_takes_the_only_source(pages):  # noqa: F811
-    page, f, js = await pages(one_source, "validation")
+    page, f, _ = await pages(one_source, "requirements")
     await f.locator("#add").click()
     await expect(f.locator(".it.write")).to_contain_text("From UN.1.1")
-    await page.keyboard.type("One shift with two supervisors")
+    await page.keyboard.type("The system shall alert the supervisor when a machine stops.")
     await f.locator(".it.write").get_by_role("button", name="Add", exact=True).click()
     await expect(f.locator("#view [data-id^='new:']")).to_have_count(1)
     await expect(f.locator("#view")).not_to_contain_text("Not linked to any user need yet")
@@ -213,7 +213,7 @@ async def test_7_an_item_linked_to_nothing_is_said_in_orange(pages):  # noqa: F8
     await expect(f.locator(".it.write .it-foot .line.warn")).to_have_text("Pick the user need this comes from")
     await page.keyboard.type("One shift with two supervisors")
     await f.locator(".it.write").get_by_role("button", name="Add", exact=True).click()
-    await expect(f.locator(".it.write > .line.warn")).to_have_text("Added one, but not linked to a user need yet.")
+    await expect(f.locator(".it.write > .line.warn")).to_have_text("Added one, but not linked to any user need yet.")
 
 
 async def test_8_the_button_says_validation_when_it_adds_one(pages):  # noqa: F811
@@ -255,7 +255,7 @@ async def test_11_a_number_out_of_range_is_named_and_marked(pages):  # noqa: F81
     await expect(p).to_be_focused()
     await expect(p).to_have_attribute("aria-invalid", "true")
     await p.fill("40")
-    assert await p.get_attribute("aria-invalid") is None and not await d.get_by_role("alert").text_content()
+    assert await p.get_attribute("aria-invalid") is None and not await d.locator("[role=alert]").text_content()
     await d.get_by_role("button", name="Save to draft").click()
     await expect(d).to_have_count(0)
 
@@ -289,9 +289,8 @@ async def test_14_a_column_without_a_number_shows_its_whole_name(pages):  # noqa
         store.add("Requirement", "", "No number at all", "The system shall keep each alert.", ["Functional Requirement"], links=[("sourced by", i["sr"]), ("traced from", i["n4"])])
         return i
     _, f, js = await pages(fill, "matrix")
+    await f.locator("#pair").select_option("1")   # the stakeholder requirements are its columns
     names = f.locator(".mx-top span", has_text="No number at all")
-    if not await names.count():
-        await f.locator("#view select").first.select_option(index=0)
     await expect(names).to_have_count(1)
     assert await names.evaluate("n => { const r = document.createRange(); r.selectNodeContents(n); const a = r.getBoundingClientRect(), b = n.getBoundingClientRect(); return a.height <= b.height + 1 && a.width <= b.width + 1; }")
 
@@ -361,8 +360,7 @@ async def test_6_a_context_diagram_is_not_a_part(pages):  # noqa: F811
     await go(f, "functions")
     await f.get_by_role("button", name="Open F.1 Detect a stop").first.click()
     await f.get_by_role("dialog").get_by_role("button", name="Add part", exact=True).click()
-    d = f.get_by_role("dialog")
-    await expect(d.get_by_role("heading", name="New part")).to_be_visible()
+    d = f.get_by_role("dialog", name="New part")
     assert not (await d.get_by_label("Number", exact=True).input_value()).startswith("OCD")
 
 

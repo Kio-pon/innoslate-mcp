@@ -128,7 +128,7 @@ function composer(app, kind, src, st) {
     clearTimeout(timer);
     const made = window.Kit.addRows(app, { kind, doc: K.doc ? doc() : null, rows: list.map(r => ({ ...r, from: r.from ?? c.from })) });
     if (K.doc && !c.doc) c.doc = made.doc; c.text = ''; c.name = '';
-    c.loose = c.from.length ? '' : `Added ${list.length === 1 ? 'one' : fmtNum(list.length)}, but not linked to a ${KINDS[src].one} yet.`;
+    c.loose = c.from.length ? '' : `Added ${list.length === 1 ? 'one' : fmtNum(list.length)}, but not linked to any ${KINDS[src].one} yet.`;
     app.refresh(); app.announce(c.loose || `Added ${list.length === 1 ? 'one' : fmtNum(list.length)}. Write the next one.`);
     const box = document.getElementById(name ? 'cp-name' : 'cp-text'); box?.focus({ preventScroll: true }); box?.closest('.it').scrollIntoView({ block: 'nearest' });
   }
