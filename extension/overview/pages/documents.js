@@ -78,7 +78,7 @@ function documents(host, app) {
 }
 
 const HEADS = [...CHAIN.slice(0, 7).map(k => KINDS[k].title), 'Test result', 'Validation'];
-const traceTable = g => [HEADS, ...g.traceRows().map(r => [...CHAIN.slice(0, 7).map(k => r[k].map(title).join('; ')), r.tests.map(g.status).join('; '), r.validation.map(e => `${title(e)}: ${g.status(e)}`).join('; ')])];
+const traceTable = g => [HEADS, ...g.traceRows().map(r => [...CHAIN.slice(0, 7).map(k => r[k].map(title).join('; ')), r.tests.map(g.sayResult).join('; '), r.validation.map(e => `${title(e)}: ${g.sayResult(e)}`).join('; ')])];
 const itemTable = ({ g, S, items }) => [['Number', 'Name', 'Text', 'Stage or type', 'Class', 'Types', 'Document', 'Status', 'Links'], ...[...items].sort(window.Graph.byNumber).map(e => [e.number, e.name, textOf(e), KINDS[g.kind(e)].title, S.className(e.classId), g.labels(e).join('; '), g.docOf(e) ? title(g.docOf(e)) : '', g.attr(e, 'Status') ?? '', e.rels.map(r => { const t = g.byId.get(r.targetId); return t ? `${S.relationName(r.relationId)} ${short(t)}` : ''; }).filter(Boolean).join('; ')])];
 
 /* The user needs page, with the sentences of one file in view. */
@@ -93,9 +93,10 @@ function report(app) {
   const part = (name, head, rows) => rows.length && sections.push({ title: name, head, rows }), sayBoth = e => textOf(e) && textOf(e) !== e.name ? `${e.name}. ${textOf(e)}` : e.name;
   for (const k of CHAIN) {
     const test = k === 'tests' || k === 'validation';
-    part(KINDS[k].title, ['Number', 'Text', ...(rank(k) ? ['Comes from'] : []), 'Goes to', ...(test ? ['Result', 'Actual result'] : [])], g.lists[k].map(e => [e.number, KINDS[k].nameExample ? sayBoth(e) : textOf(e) || e.name, ...(rank(k) ? [names(g.comesFrom(e))] : []), names(to(e)), ...(test ? [g.status(e), connector.plain(String(g.attr(e, 'Actual Result') ?? ''))] : [])]));
+    part(KINDS[k].title, ['Number', 'Text', ...(rank(k) ? ['Comes from'] : []), 'Goes to', ...(test ? ['Result', 'Actual result'] : [])], g.lists[k].map(e => [e.number, KINDS[k].nameExample ? sayBoth(e) : textOf(e) || e.name, ...(rank(k) ? [names(g.comesFrom(e))] : []), names(to(e)), ...(test ? [g.sayResult(e), g.result(e).actual] : [])]));
   }
-  part('Traceability', HEADS, g.traceRows().map(r => [...CHAIN.slice(0, 7).map(k => names(r[k])), r.tests.map(g.status).join(', '), names(r.validation)]));
+  sections.push(...window.Rounds.sections(app, ['tests', 'validation'].flatMap(k => g.leaves(g.lists[k]))));
+  part('Traceability', HEADS, g.traceRows().map(r => [...CHAIN.slice(0, 7).map(k => names(r[k])), r.tests.map(g.sayResult).join(', '), names(r.validation)]));
   part('Risks', ['Number', 'Risk', 'Probability (%)', 'Impact (%)', 'Status'], g.lists.risks.map(e => [e.number, sayBoth(e), g.attr(e, 'Probability'), g.attr(e, 'Consequence'), g.standing(e)]));
   part('Open questions', ['Number', 'Question', 'Status'], g.lists.issues.map(e => [e.number, sayBoth(e), g.standing(e)]));
   for (const e of g.lists.studies) sections.push({ title: `Trade study: ${title(e)}`, html: e.html });
@@ -109,7 +110,7 @@ function whole(app, d, format, bare = false) {
   const { g } = app.ctx, inside = new Map(), reader = window.Office.forReader(format); for (const e of g.items) if (e !== d && g.docOf(e) === d && !['headings', 'documents'].includes(g.kind(e))) inside.set(g.kind(e), [...(inside.get(g.kind(e)) ?? []), e]);
   if (reader && isText(g, d)) return { name: title(d), project: app.ctx.project, intro: textOf(d), sections: insideOf(g, d).sort(window.Graph.byNumber).map(e => ({ title: title(e), html: e.html })) };
   const parts = [...inside].sort((a, b) => b[1].length - a[1].length).map(([k, list]) => [k, window.Office.listDoc(app, k, list.sort(window.Graph.byNumber)), reader && window.Office.listDoc(app, k, list, { reader }).sections[0]]);
-  const doc = { name: title(d), project: app.ctx.project, stamp: parts.length === 1 ? parts[0][1].stamp : null, intro: textOf(d), sections: parts.map(([k, plain, own]) => ({ title: KINDS[k].title, ...(own || plain.sections[0]) })) };
+  const doc = { name: title(d), project: app.ctx.project, stamp: parts.length === 1 ? parts[0][1].stamp : null, intro: textOf(d), sections: parts.map(([k, plain, own]) => ({ title: KINDS[k].title, ...(own || plain.sections[0]) })).concat(window.Rounds.sections(app, ['tests', 'validation'].flatMap(k => g.leaves(inside.get(k) ?? [])))) };
   return reader && !bare ? window.Office.explain(app, doc, parts.map(([k]) => window.Office.ABOUT_KIND[k] ?? KINDS[k].what).join(' ')) : doc;
 }
 const oneTable = (app, name, [head, ...rows]) => ({ name, project: app.ctx.project, sections: [{ title: name, head, rows }] });

@@ -3,7 +3,7 @@
 (() => {
 const { el, plainBtn, renderPaged, count } = window.OverviewUI;
 const { CHAIN, KINDS, sayStep, sayShort, rank } = window.Chain;
-const { title, short, nameOf, textOf, mark, statusText, pageHead, select } = window.Kit;
+const { title, short, nameOf, textOf, mark, pageHead, select } = window.Kit;
 const STOPS = { needs: 'Need', requirements: 'Stakeholder requirement', system: 'System requirement', functions: 'Function', parts: 'Part', checks: 'Check', tests: 'Test', validation: 'Validation' };
 const SVG = 'http://www.w3.org/2000/svg';
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -12,9 +12,10 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function stopText(g, s) {
   const x = s.stop;
   if (!x) return ['Complete through validation', 'good'];
-  if (x.state === 'failed') return [`${short(x.failed[0])} failed`, 'bad'];
+  if (x.state === 'failed') return [`${short(x.failed[0])} failed${g.inRound(x.failed[0])}`, 'bad'];
   if (x.missing.length) { const m = x.missing[0]; return [`Missing: ${short(m)} has no ${x.kind === 'functions' ? 'function or part' : KINDS[x.kind].one}${x.missing.length > 1 ? `, and ${x.missing.length - 1} more` : ''}`, 'warn']; }
-  if (x.open.length) return [`${short(x.open[0])} not run yet`, 'warn'];
+  if (x.open.length && window.Rounds.unsure(g, x.open)) return [`Reading the result of ${short(x.open[0])}`, 'quiet'];
+  if (x.open.length) return [`${short(x.open[0])} ${g.result(x.open[0]).status === 'Not Run' ? window.Rounds.waits(g, [x.open[0]]) : g.sayResult(x.open[0]).replace(/^./, c => c.toLowerCase())}`, 'warn'];
   return [`Incomplete before ${KINDS[x.kind].many}`, 'warn'];
 }
 /* The user needs an item leads back to. */
@@ -70,7 +71,7 @@ function map(host, app, item) {
     const shown = st.open === `${need.id}${x.kind}` ? order : order.slice(0, LIMIT);
     const card = e => {
       const isTest = x.kind === 'tests' || x.kind === 'validation', c = el('button', { type: 'button', className: 'card' + (e.id === item.id && item !== need ? ' here' : ''), onclick: () => app.edit(e), attrs: { 'data-id': String(e.id) } },
-        e.number ? el('span', { className: 'num', textContent: e.number }) : null, el('span', { className: 'card-name', dir: 'auto', textContent: nameOf(e) || textOf(e) }), isTest ? statusText(g.status(e)) : null, mark(e));
+        e.number ? el('span', { className: 'num', textContent: e.number }) : null, el('span', { className: 'card-name', dir: 'auto', textContent: nameOf(e) || textOf(e) }), isTest ? window.Rounds.text(g, e) : null, mark(e));
       cards.set(e.id, c); return c;
     };
     const what = x.kind === 'functions' ? 'function' : KINDS[x.kind].one;

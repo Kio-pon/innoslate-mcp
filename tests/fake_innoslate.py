@@ -168,7 +168,8 @@ class Store:
         self.changes: list[dict] = []   # newest first, one row per saved entity
         self.baselines: list[dict] = []
         self.snapshots: dict[int, list[dict]] = {}
-        self.silent = None   # (part of a path,) never answers; (part of a path, 'once') only the first time
+        self.silent = None   # (part of a path,) never answers; (part of a path, 'once') only the first time; (part of a path, 'held') answers when this is None again
+        self.refuse = ""   # a part of a path that this account may not read
         self.gets: list[str] = []
         self.roles = {1: "Owner", 2: "Collaborator", 3: "Reviewer", 4: "Viewer"}
         self.members = {PID: {"senior.dev": 1, "student": 2, "teammate": 2, "instructor": 3}, OTHER: {"senior.dev": 1, "student": 2}}   # None: this account may not read the list
@@ -268,11 +269,36 @@ class Store:
             e["rels"] = [r for r in e["rels"] if r["targetId"] != eid]
         self.changes.insert(0, self.change(was, None, by, date))
 
-    def baseline(self, name: str, doc: int, date: int, by: str = "coach") -> int:
-        inside = [e for e in self.E.values() if e["id"] == doc or any(r["targetId"] == doc and r["relationId"] == self.rel["sourced by"] for r in e["rels"])]
+    def baseline(self, name: str, doc: int, date: int, by: str = "coach", cycle: bool = False, inside=None) -> int:
+        inside = inside or [e for e in self.E.values() if e["id"] == doc or any(r["targetId"] == doc and r["relationId"] == self.rel["sourced by"] for r in e["rels"])]
         bid = 540 + len(self.baselines)
-        self.baselines.append({"id": bid, "key": str(doc), "name": name, "entityIds": [e["id"] for e in inside], "projectId": PID, "created": date, "createdBy": by, "modified": date, "modifiedBy": by, "version": 1})
+        self.baselines.append({"id": bid, "key": str(doc), "name": name, "description": json.dumps({"isTestSuite": cycle}), "entityIds": [e["id"] for e in inside], "projectId": PID, "created": date, "createdBy": by, "modified": date, "modifiedBy": by, "version": 1})
         self.snapshots[bid] = copy.deepcopy(inside)
+        return bid
+
+    def tests_in(self, suite: int) -> list[dict]:
+        """The test cases of a suite or test plan, with those inside others."""
+        out, queue = [], [e["id"] for e in self.E.values() if any(r["targetId"] == suite and r["relationId"] == self.rel["references"] for r in e["rels"])]
+        for eid in queue:
+            e = self.E[eid]
+            if e["classId"] == self.class_id["Test Case"] and e not in out:
+                out.append(e)
+                queue += [r["targetId"] for r in e["rels"] if r["relationId"] == self.rel["decomposed by"]]
+        return out
+
+    def cycle(self, name: str, suite: int, date: int, by: str = "student") -> int:
+        """New Test Cycle, as seen in project 6413 on 30 Dec 2026: a baseline that says it is one, with the tests as they stand. After that every status in the live plan is Not Run and the typed results are gone."""
+        tests = self.tests_in(suite)
+        status, actual = (next(str(p["id"]) for p in self.schema["properties"] if p["name"] == n and p.get("classId") == self.class_id["Test Case"]) for n in ("Status", "Actual Result"))
+
+        def rolled(e: dict) -> str | None:   # a group has the status of what is in it
+            kids = [rolled(k) or "Not Run" for k in tests if any(r["targetId"] == e["id"] and r["relationId"] == self.rel["decomposes"] for r in k["rels"])]
+            return next((s for s in ("Failed", "Blocked", "In Progress", "Not Run") if s in kids), "Passed") if kids else e["attrs"].get(status)
+        for e in tests:
+            e["attrs"][status] = rolled(e)
+        bid = self.baseline(name, suite, date, by, cycle=True, inside=[self.E[suite], *tests])
+        for e in tests:
+            self.rewrite(e["id"], date, by, attrs={**e["attrs"], status: "Not Run", **({actual: ""} if e["attrs"].get(actual) else {})})
         return bid
 
     # ------------------------------------------------------------ search
@@ -522,6 +548,10 @@ def make_handler(store: Store):
                 if not self.headers.get("Referer"):      # the real service does this
                     return self._send(403, {"title": "Referer/Origin header mismatch", "message": "Request has been denied"})
                 store.gets.append(path)
+                if store.refuse and store.refuse in path:
+                    return self._send(403, {"title": "403 Forbidden", "message": "Request has been denied"})
+                while store.silent and store.silent[0] in path and store.silent[1:] == ("held",):
+                    time.sleep(0.05)
                 if store.silent and store.silent[0] in path:   # an answer that never comes
                     if len(store.silent) > 1:
                         store.silent = None

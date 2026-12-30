@@ -23,7 +23,7 @@ const DO = { A4: t => `Link a source to ${t}`, A1: t => `Link ${t} to the need i
 function nextSteps(app) {
   const { g } = app.ctx, out = [], seen = new Set(), steps = g.overall(), failed = steps.flatMap(s => s.failed), bad = failed[0];
   if (bad) out.push(failed.length > 1 ? { title: `${count(failed.length, 'test')} failed`, note: failed.slice(0, 3).map(title).join(', '), button: 'Show failed tests', go: () => app.go(g.kind(bad), { filter: 'failed' }) }
-    : { title: `${title(bad)} failed`, note: connector.plain(String(g.attr(bad, 'Actual Result') ?? '')), button: 'Open test', go: () => app.edit(bad) });
+    : { title: `${title(bad)} failed${g.inRound(bad)}`, note: g.result(bad).actual, button: 'Open test', go: () => app.edit(bad) });
   for (const e of failed) seen.add(e.id);
   if (!g.lists.needs.length) out.push({ title: 'Add first user need', note: 'Every requirement links back to a user need.', button: 'Add user need', go: () => app.create('needs') });
   const by = new Map(), at = k => { const i = ORDER.indexOf(k); return i < 0 ? ORDER.length : i; };
@@ -63,7 +63,7 @@ function overview(host, app) {
   if (!CHAIN.some(k => g.lists[k].length)) return void host.append(...window.Views.guide.first(app));
 
   const needs = g.leaves(g.lists.needs), done = needs.filter(n => !g.story(n).stop).length;
-  host.append(el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: needs.length ? `${fmtNum(done)} of ${count(needs.length, 'user need')} ${needs.length === 1 ? 'goes' : 'go'} all the way through validation` : 'Project stages' }), needs.length ? plainBtn('View stories', () => app.go('story')) : null), path(app)));
+  host.append(el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { className: window.Rounds.unsure(g) ? 'unsure' : '', textContent: needs.length ? `${fmtNum(done)} of ${count(needs.length, 'user need')} ${needs.length === 1 ? 'goes' : 'go'} all the way through validation` : 'Project stages' }), needs.length ? plainBtn('View stories', () => app.go('story')) : null), path(app)));
 
   const list = el('ol', { id: 'next-list', className: 'next-list' }), steps = nextSteps(app).slice(0, MOST);
   const draw = () => list.replaceChildren(...(steps.length ? steps.map((s, i) => row(s, !i)) : [row({ title: 'Every user need is linked, tested, and validated.', note: 'Open Documents and files when you are ready to export your report.', button: 'Open documents', go: () => app.go('documents') }, true)]));

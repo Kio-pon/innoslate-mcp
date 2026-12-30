@@ -65,7 +65,7 @@ function groups(app) {
   }
   const make = (id, name, items, doc, kind) => {
     const at = seen[id] ?? 0, all = doc ? [doc, ...items] : items, changed = all.filter(e => (e.modified ?? 0) > at).sort((a, b) => b.modified - a.modified), ids = new Set(all.map(e => e.id));
-    const from = e => window.Chain.fromOf(g, g.kind(e)) ?? [], loose = items.filter(e => from(e).length && !window.Linked.sourcesOf(g, e, from(e)).length && !g.parents(e).length).length, blank = items.filter(g.unfilled).length, failed = items.filter(e => ['tests', 'validation'].includes(g.kind(e)) && g.status(e) === 'Failed').length;
+    const from = e => window.Chain.fromOf(g, g.kind(e)) ?? [], loose = items.filter(e => from(e).length && !window.Linked.sourcesOf(g, e, from(e)).length && !g.parents(e).length).length, blank = items.filter(g.unfilled).length, failed = items.filter(e => ['tests', 'validation'].includes(g.kind(e)) && g.leaves([e]).length && g.result(e).status === 'Failed').length;
     return { id, name, items, doc, kind, at, changed, gaps: [failed && `${fmtNum(failed)} failed`, loose && `${fmtNum(loose)} not linked`, blank && `${fmtNum(blank)} never filled in`].filter(Boolean), notes: notes.filter(r => ids.has(r.c.entityId)) };
   };
   const place = ([d, items]) => { const i = window.Chain.rank(items[0] ? g.kind(items[0]) : window.Homes.kindOf(g, d)); return i < 0 ? 99 : i; };   // user needs first, tests last
@@ -165,7 +165,7 @@ window.Views = Object.assign(window.Views ?? {}, { review(host, app) {
   host.append(...[comments(app), tickets(app)].filter(Boolean));
   const docs = documents(app); if (docs) host.append(docs);
   const needs = g.leaves(g.lists.needs), done = needs.filter(n => !g.story(n).stop).length;
-  if (needs.length) host.append(el('section', { className: 'panel', attrs: { 'aria-labelledby': 'rv-s-h' } }, el('div', { className: 'sechead' }, el('h2', { id: 'rv-s-h', textContent: `${fmtNum(done)} of ${count(needs.length, 'user need')} ${needs.length === 1 ? 'goes' : 'go'} all the way through validation` }), el('div', { className: 'head-acts' }, plainBtn('Check the project', () => app.go('check')), plainBtn('What to hand in', () => app.go('handin')))), window.Kit.stages(app)));
+  if (needs.length) host.append(el('section', { className: 'panel', attrs: { 'aria-labelledby': 'rv-s-h' } }, el('div', { className: 'sechead' }, el('h2', { id: 'rv-s-h', className: window.Rounds.unsure(g) ? 'unsure' : '', textContent: `${fmtNum(done)} of ${count(needs.length, 'user need')} ${needs.length === 1 ? 'goes' : 'go'} all the way through validation` }), el('div', { className: 'head-acts' }, plainBtn('Check the project', () => app.go('check')), plainBtn('What to hand in', () => app.go('handin')))), window.Kit.stages(app)));
   if (!docs && !needs.length) host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, icon('documents'), el('h2', { textContent: 'This project is still empty' }), el('p', { textContent: 'Once the team adds something, it shows here with who changed it and when.' }))));
 } });
 window.View = View;

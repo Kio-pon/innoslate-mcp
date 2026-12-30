@@ -3,7 +3,7 @@
 (() => {
 const { el, count, fmtNum } = window.OverviewUI;
 const { KINDS, fromOf, linkFor, oldLink } = window.Chain;
-const { title, short, textOf, nameOf, ownName, byNumber, icon, iconBtn, wordBtn, mark, statusText, dialog, area, select } = window.Kit;
+const { title, short, textOf, nameOf, ownName, byNumber, icon, iconBtn, wordBtn, mark, dialog, area, select } = window.Kit;
 const BATCH = 40, SVG = 'http://www.w3.org/2000/svg', LINE = 24;   // LINE: how far down a card its line starts
 const named = kind => !!KINDS[kind].nameExample, uniq = l => [...new Set(l)];
 const say = (kind, e) => [named(kind) || ownName(e) ? nameOf(e) : '', textOf(e)].filter((x, i, l) => x && l.indexOf(x) === i);
@@ -149,7 +149,7 @@ function linked(app, kind, src, hits, st, { foot, narrowed }) {
   const body = (k, e, cls) => { const [a, b] = say(k, e), head = named(k) || ownName(e) ? a : '', rest = head ? b : a; return { head, rest: rest ? el('p', { className: `it-text ${cls}`, dir: 'auto', textContent: rest }) : null }; };
   const source = s => {
     const { head, rest } = body(src, s, 'clamp4');
-    return el('div', { className: 'src-card', attrs: { 'data-id': String(s.id) } }, el('div', { className: 'it-top' }, el('div', { className: 'row-id' }, open(s, head), ...[src === 'tests' ? statusText(g.status(s)) : null, mark(s)].filter(Boolean)),
+    return el('div', { className: 'src-card', attrs: { 'data-id': String(s.id) } }, el('div', { className: 'it-top' }, el('div', { className: 'row-id' }, open(s, head), ...[src === 'tests' ? window.Rounds.text(g, s) : null, mark(s)].filter(Boolean)),
       el('span', { className: 'it-acts' }, iconBtn('link', `Link ${K.many} to ${short(s)}`, () => chooseTargets(app, kind, s), { tip: `Link ${K.many} that are already here` }), iconBtn('plus', `Add ${K.one} for ${short(s)}`, () => write(app, kind, s.id, st), { tip: `Add ${K.one}`, className: 'go', attrs: { 'data-add': String(s.id) } }))), rest);
   };
   const item = ({ e, depth = 0, short: brief }) => {

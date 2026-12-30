@@ -7,3 +7,13 @@
 .ch-what { font-weight: 600; font-size: .9375rem; } .ch-diffs ins { font-weight: 600; } .ch-diffs del { color: var(--warn); }
 @media (max-width: 640px) { .ch-since > :is(select, input) { flex: 1 1 100%; } .ch-diffs > li { grid-template-columns: minmax(0, 1fr); } }
 .hi-parts .ch-line { padding: 0 8px 10px 40px; } .hi-parts .ch-since > label { display: block; padding: 0; font-weight: 400; cursor: default; background: none; } .ch-line .ch-since > select { flex: 1 1 220px; } .ch-line:empty { display: none; }
+
+/* Rounds of testing */
+.unsure { visibility: hidden; }   /* a count that needs the rounds keeps its place until they are read */
+.rd-list { list-style: none; margin: 0; padding: 0; } .rd-list > li { display: grid; grid-template-columns: minmax(200px, 5fr) minmax(120px, 4fr) minmax(200px, 6fr); gap: 4px 24px; align-items: center; padding: 10px 0; border-top: 1px solid var(--rule); } .rd-list > li:first-child { border-top: 0; padding-top: 0; }
+.rd-list h3 { font-size: 1rem; } .rd-list > .rd-more { display: block; } .rd-more .plain { margin-inline-start: -6px; } .rd-name { min-width: 0; } .rd-offer { flex-wrap: wrap; }
+.rd-tries .rd-list > li { grid-template-columns: minmax(120px, 2fr) minmax(84px, 1fr) minmax(0, 5fr); align-items: baseline; } .rd-tries .rd-list { margin-top: 6px; } .rd-tries .rd-name { display: grid; } .rd-tries .rd-list p { margin: 0; }
+dialog.rd-ask[open] { display: grid; gap: 14px; } dialog.rd-ask .acts { margin-top: 4px; }
+.rd-steps { margin: 0; padding-inline-start: 24px; display: grid; gap: 4px; }
+@container panel (max-width: 640px) { .rd-list > li { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .rd-tries .rd-list > li { grid-template-columns: minmax(0, 1fr) max-content; } .rd-tries .rd-list p { grid-column: 1 / -1; } }

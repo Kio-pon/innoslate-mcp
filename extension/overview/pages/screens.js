@@ -8,6 +8,7 @@ const JOBS = [
   ['Finish and tidy', [
     ['Export to Word or Excel', 'Open the document and choose "Download Reports". Tests export from their test suite the same way.', 'documents'],
     ['Save a baseline', 'Open the document and choose "More", then "Baseline". This saves a copy to compare against later. Requires project owner access.', 'documents'],
+    ['Start a new test round', 'Open the test plan and choose "More", then "New Test Cycle". The round keeps every result, and the live plan is cleared.', 'test-center'],
     ['Renumber a document', 'Open the document and choose "More", then "Auto Number".', 'documents'],
     ['Delete or change many items', 'Select the items in the database, then use the toolbar. Deleting cannot be undone.', 'database'],
     ['Import a Word, Excel or ReqIF file', 'Pick the file type and follow the steps.', 'import-analyzer'],

@@ -24,7 +24,7 @@ const short = e => e.number || nameOf(e) || 'Untitled item';
 const ownName = e => { const t = textOf(e).toLowerCase(), n = e.name.trim(); return n && !t.startsWith(n.toLowerCase()) && !t.includes(n.toLowerCase().slice(0, 40)) ? n : ''; };
 const MARKS = { new: 'Draft (new)', changed: 'Draft (edited)', linked: 'Draft (link changed)' };
 const mark = e => e.draft ? el('span', { className: 'small warn', textContent: MARKS[e.draft] }) : null;
-const TONE = { Passed: 'good', Failed: 'bad', Blocked: 'bad', 'In Progress': 'warn', 'Not Run': 'quiet' };
+const TONE = { Passed: 'good', Failed: 'bad', Blocked: 'warn', 'In Progress': 'warn', 'Not Run': 'quiet' };
 const statusText = s => el('span', { className: 'status ' + (TONE[s] ?? 'quiet'), textContent: s });
 const field = (label, input, hint) => { const id = input.id ||= 'f' + Math.random().toString(36).slice(2, 9); return el('div', { className: 'field' }, el('label', { htmlFor: id, textContent: label }), input, hint ? el('p', { className: 'small quiet', id: id + '-h', textContent: hint }) : null); };
 const select = (choices, value, props = {}) => { const s = el('select', props, ...choices.map(c => new Option(c[1], c[0]))); s.value = String(value ?? ''); if (s.selectedIndex < 0) s.selectedIndex = 0; return s; };
@@ -221,6 +221,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     ...fields,
     el('details', {}, el('summary', { textContent: 'More' }), ...[place && !place.pick.closest('.hm-pick') ? el('div', { className: 'hm-pick' }, ...place.nodes) : null, field('Number', number), moveField, ...more.map(x => field(x.p.name, x.input)), labelBox, el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox), facts(app, item)].filter(Boolean)),
   );
+  const tries = item && window.Rounds.tries(app, item); if (tries) body.append(tries);
   /* What answers this item, and the ways to add the next one. */
   if (item && (rank(kind) >= 0 || INSIDE[kind])) {
     const next = window.Chain.CHAIN.filter(k => rank(k) > rank(kind) && window.Chain.linkFor(k, kind)), then = fn => () => { if (dirty) keep(false); else d.close(); if (!d.open) fn(app.ctx.g.byId.get(item.id) ?? item); };
@@ -445,7 +446,7 @@ function record(app, test) {
   const status = p('Status'), choices = S.propertyById(status)?.typeParameters?.choices ?? [], actual = area(String(g.attr(test, 'Actual Result') ?? '')), err = el('p', { className: 'bad', attrs: { role: 'alert' } });
   let now = g.status(test);
   const radios = el('fieldset', { className: 'choices' }, el('legend', { textContent: 'How did it go?' }), ...choices.map(c => el('label', {}, el('input', { type: 'radio', name: 'st', value: c, checked: c === now, onchange: () => { now = c; } }), statusText(c))));
-  d.append(...[el('h2', { textContent: title(test), dir: 'auto' }), textOf(test) ? el('p', { className: 'quiet', dir: 'auto', textContent: textOf(test) }) : null, g.attr(test, 'Expected Result') ? el('p', { dir: 'auto', textContent: 'Expected: ' + connector.plain(String(g.attr(test, 'Expected Result'))) }) : null,
+  d.append(...[el('h2', { textContent: title(test), dir: 'auto' }), textOf(test) ? el('p', { className: 'quiet', dir: 'auto', textContent: textOf(test) }) : null, g.attr(test, 'Expected Result') ? el('p', { dir: 'auto', textContent: 'Expected: ' + connector.plain(String(g.attr(test, 'Expected Result'))) }) : null, window.Rounds.last(g, test),
     radios, field('Actual result', actual), err, el('div', { className: 'acts' }, el('button', { type: 'button', className: 'main', textContent: 'Save to draft', onclick: () => {
       if (/Passed|Failed/.test(now) && !actual.value.trim()) { err.textContent = 'Write what happened so someone can check the result later.'; actual.focus(); return; }
       Draft.edit(test, { attrs: { [status]: now, [p('Actual Result')]: actual.value.trim() } }); d.close(); app.refresh(); app.announce('Test result saved to draft.');

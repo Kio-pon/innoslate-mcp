@@ -53,3 +53,21 @@ def big(store) -> dict:
             if m < 2:
                 a("Action", f"F.{(n - 5) * 2 + m + 4}", f"Show reading {n}.{m}", "Draw the value on the screen.", links=[("satisfies", r), ("performed by", i["p2"])])
     return i
+
+
+def ran(store, test: int, status: str | None, actual: str = "") -> None:
+    """Somebody runs a test and saves what happened, in the live plan."""
+    of = {p["name"]: str(p["id"]) for p in store.schema["properties"] if p.get("classId") == store.class_id["Test Case"]}
+    store.E[test]["attrs"] |= {of["Status"]: status, of["Actual Result"]: actual}
+
+
+def rounds(store, n: int = 2) -> dict:
+    """chain, tested n times: TC.2 fails in the first round and passes after it, TC.3 does the opposite in the third. The live plan is empty, as Innoslate leaves it."""
+    i, day = chain(store), 86_400_000
+    i["t3"] = store.add("Test Case", "TC.3", "Alert on a second phone", attrs={"Expected Result": "Both phones ring."}, links=[("references", i["suite"]), ("verifies", i["v1"])])
+    for k in range(1, n + 1):
+        ran(store, i["t1"], "Passed", f"Longest time was {3 + k / 10} seconds.")
+        ran(store, i["t2"], "Failed" if k == 1 else "Passed", "The summary was 14 minutes short." if k == 1 else "Differs by 20 seconds.")
+        ran(store, i["t3"], [None, "Passed", "Failed"][min(k, 3) - 1], ["", "Both rang.", "The second phone stayed silent."][min(k, 3) - 1])
+        store.cycle(f"Round {k}", i["suite"], 1_785_000_000_000 + 7 * k * day)
+    return i

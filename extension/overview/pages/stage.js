@@ -3,7 +3,7 @@
 (() => {
 const { el, plainBtn, count, renderPaged, fmtNum } = window.OverviewUI;
 const { CHAIN, KINDS, fromOf, linkFor, rank } = window.Chain;
-const { title, short, textOf, nameOf, ownName, mark, statusText, pageHead, refs, andList, linkGroups, relId, byNumber, icon, iconBtn, wordBtn, select } = window.Kit;
+const { title, short, textOf, nameOf, ownName, mark, pageHead, refs, andList, linkGroups, relId, byNumber, icon, iconBtn, wordBtn, select } = window.Kit;
 
 /* The stage a new item here answers, and the one that answers it, by the links in the registry. */
 const before = kind => CHAIN.filter(k => k !== kind && (rank(kind) < 0 || rank(k) < rank(kind)) && linkFor(kind, k));
@@ -39,7 +39,7 @@ function about(app, kind, e, wording) {
   const gap = (words, k) => el('span', { className: `line small ${g.lists[k].length ? 'warn' : 'quiet'}` }, el('span', { textContent: words }), make(k));
   const to = [refs(app, '', after), missing ? gap(`No ${none}`, next) : null, unchecked ? gap('No check', 'checks') : null, !missing && !unchecked && unproven ? gap('No validation', 'validation') : null].filter(Boolean);
   return {
-    status: isTest(kind) ? statusText(g.status(e)) : null, notes: problems(app, e, wording), to,
+    status: isTest(kind) && leaf ? window.Rounds.text(g, e) : null, notes: problems(app, e, wording), to,
     next: to.length ? el('div', { className: 'it-foot' }, el('span', { className: 'line lead-to' }, icon('next'), el('span', { className: 'sr-only', textContent: 'Leads to ' })), ...to) : null,
     acts: [
       isTest(kind) ? iconBtn('record', `Record result for ${title(e)}`, () => app.record(e), { tip: 'Record result' }) : null,
@@ -90,13 +90,14 @@ function stage(kind) {
     const joined = both && all.some(e => window.Linked.sourcesOf(g, e, from).length), apart = both && all.length > 20 && !joined;
     const view = both ? st.view ?? (apart ? 'list' : viewed() ?? 'linked') : 'list', turn = v => { st.view = v; st.shown = 0; try { localStorage.setItem(VIEW, v); } catch { /* it lasts as long as the page */ } app.refresh(); document.getElementById(`view-${v}`)?.focus(); };
     const open = e => g.leaves([e]).length && !g.reaches(e, g.NEXT[kind] ?? []);
+    const leaf = e => g.leaves([e]).length > 0, shows = e => leaf(e) ? g.result(e).status : '';   // a test that only holds others has no result of its own
     const filters = [['all', 'All', () => true],
       ...(from.length ? [['alone', 'Not linked', e => rank(kind) < 0 ? !window.Linked.sourcesOf(g, e, from).length : g.alone(e)]] : []),
       ...(all.some(g.unfilled) ? [['blank', 'Never filled in', g.unfilled]] : []),
       ...(kind === 'needs' ? [['loose', 'No evidence', e => g.leaves([e]).length && !g.grounded(e)]] : []),
       ...(next ? [['open', kind === 'system' ? 'No function or part' : `No ${KINDS[next].one}`, open]] : []),
       ...(kind === 'requirements' || kind === 'system' ? [['unchecked', 'No check', e => g.leaves([e]).length && !g.reaches(e, g.CHECKED)]] : []),
-      ...(isTest(kind) ? [['waiting', 'Not run', e => !['Passed', 'Failed'].includes(g.status(e))], ['failed', 'Failed', e => g.status(e) === 'Failed'], ['passed', 'Passed', e => g.status(e) === 'Passed']] : []),
+      ...(isTest(kind) ? [['waiting', 'Not run', e => shows(e) === 'Not Run'], ['held', 'Blocked or in progress', e => !['Passed', 'Failed', 'Not Run', ''].includes(shows(e))], ['failed', 'Failed', e => shows(e) === 'Failed'], ['passed', 'Passed', e => shows(e) === 'Passed'], ['again', 'Not run since the last round', e => leaf(e) && !!g.result(e).round]] : []),
       ...(all.some(e => e.draft) ? [['draft', 'In draft', e => e.draft]] : [])].filter(f => !(kind === 'needs' && f[0] === 'alone'));
     const side = BESIDE[kind], home = Object.keys(BESIDE).find(k => BESIDE[k] === kind), drawn = ['functions', 'scenarios', 'parts', 'connections'].includes(kind);
     const later = st.filter === 'wording';   // that filter is known once the wording has been checked
@@ -139,7 +140,7 @@ function stage(kind) {
     search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { st.query = search.value; st.shown = 0; draw(true); }, 150); };
     if (doc) doc.onchange = () => { st.doc = doc.value; st.shown = 0; draw(true); };
     const views = both ? el('div', { className: 'views', attrs: { role: 'group', 'aria-label': 'View' } }, ...[['linked', 'Beside what they come from'], ['list', 'As a list']].map(([v, words]) => iconBtn(v, words, () => turn(v), { id: `view-${v}`, attrs: { 'aria-pressed': String(v === view) } }))) : null;
-    host.append(el('div', { className: 'bar' }, tabs, el('div', { className: 'controls-end' }, doc, all.length > 8 ? search : null, views)),
+    host.append(...(isTest(kind) ? window.Rounds.section(app, kind) : []), el('div', { className: 'bar' }, tabs, el('div', { className: 'controls-end' }, doc, all.length > 8 ? search : null, views)),
       ...(from.length && !both ? [el('p', { className: 'line warn' }, icon('alert'), el('span', { textContent: kind === 'needs' ? 'No notes yet. Write down what people told you first, then each user need can point back to it.' : `No ${andList(from.map(k => KINDS[k].many)).replace(' and ', ' or ')} yet, so ${all.length === 1 ? `this ${K.one} has` : `these ${K.many} have`} nothing to come from.` }), el('button', { type: 'button', className: 'plain', textContent: `Add ${KINDS[src].one}`, onclick: () => app.create(src) }))] : []),
       ...(apart && view === 'list' ? [el('p', { className: 'line warn' }, icon('alert'), el('span', { textContent: `${all.length === 1 ? `This ${K.one} is` : `None of the ${fmtNum(all.length)} ${K.many} is`} linked to ${andList(from.map(k => `a ${KINDS[k].one}`)).replace(' and ', ' or ').replace(/\ba (?=[aeio])/g, 'an ')} yet.` }), el('button', { type: 'button', className: 'plain', textContent: 'Link them', onclick: () => turn('linked') }))] : []), list);
     draw();
