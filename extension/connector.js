@@ -18,9 +18,11 @@ function saying(e, otherwise = 'Something went wrong on this page. Your draft is
 let at = null;   // { org, api, pid } of the project this page was opened for
 
 /* ---------- requests, made by the Innoslate page underneath (launcher.js) ---------- */
-const tab = chrome.tabs.getCurrent();
+const tab = chrome.tabs?.getCurrent();
+/* Firefox gives a page that is shown inside a website no tabs, so there the background passes the message on (background.js). */
+const pass = async message => { const r = await chrome.runtime.sendMessage({ pass: message }); if (!r) throw new Error('nobody answered'); return r.value; };
 async function tell(message) {
-  try { return await chrome.tabs.sendMessage((await tab).id, message); } catch { throw problem('Innoslate is not responding. Go back to Innoslate and reload.', { reconnect: true }); }
+  try { return await (tab ? chrome.tabs.sendMessage((await tab).id, message) : pass(message)); } catch { throw problem('Innoslate is not responding. Go back to Innoslate and reload.', { reconnect: true }); }
 }
 async function send(requests) {
   const rows = await tell({ requests });

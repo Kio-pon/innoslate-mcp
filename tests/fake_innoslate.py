@@ -637,10 +637,14 @@ def make_handler(store: Store):
     return H
 
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128   # the extension asks up to 24 things at once, and a Mac drops what does not fit in the usual line of 5
+
+
 class FakeInnoslate:
     def __init__(self, port: int = 0, search_numbers: bool = True, schema: str = "small"):
         self.store = Store(search_numbers=search_numbers, schema=schema)
-        self.httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(self.store))
+        self.httpd = Server(("127.0.0.1", port), make_handler(self.store))
         self.port = self.httpd.server_address[1]
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
 

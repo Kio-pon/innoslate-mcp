@@ -59,9 +59,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: ubuntu-latest, python: "3.10", mcp: "mcp<2"}
-          - {os: windows-latest, python: "3.12", mcp: ""}
-          - {os: macos-latest, python: "3.12", mcp: ""}
+          - {os: ubuntu-latest, python: "3.10", mcp: "mcp<2", part: server}
+          - {os: ubuntu-latest, python: "3.10", mcp: "mcp<2", part: browser}
+          - {os: windows-latest, python: "3.12", mcp: "", part: server}
+          - {os: windows-latest, python: "3.12", mcp: "", part: browser}
+          - {os: macos-latest, python: "3.12", mcp: "", part: server}
+          - {os: macos-latest, python: "3.12", mcp: "", part: browser}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -76,4 +79,4 @@ jobs:
           if [ -n "${{ matrix.mcp }}" ]; then pip install "${{ matrix.mcp }}"; fi
           if [ "$RUNNER_OS" = "Linux" ]; then python -m playwright install --with-deps chromium; else python -m playwright install chromium; fi
       - run: innoslate-mcp doctor
-      - run: python -m pytest -v tests/test_units.py tests/test_plan.py tests/test_demo.py tests/test_demo_page.py tests/test_mcp_e2e.py tests/test_browser.py tests/test_extension.py
+      - run: python -m pytest -v --durations=5 ${{ matrix.part == 'server' && 'tests/test_units.py tests/test_plan.py tests/test_demo.py tests/test_mcp_e2e.py tests/test_browser.py' || 'tests/test_demo_page.py tests/test_extension.py' }}

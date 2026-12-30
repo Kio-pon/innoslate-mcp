@@ -62,6 +62,9 @@ async def innoslate(fake, tmp_path):
         await page.keyboard.press("Enter")
         await page.get_by_role("button", name="Project overview").wait_for()
         yield page
+        if os.environ.get("CI"):   # shown only when the test failed
+            for f in page.frames:
+                print(f.url, page.errors, (await f.evaluate("document.body?.innerText ?? ''"))[:1500])
         await ctx.close()
 
 
