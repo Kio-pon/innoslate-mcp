@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -165,6 +166,56 @@ async def test_a_comment_from_a_ticket_is_for_its_owner(huddle):
     await d.get_by_label("By when").fill(on(2))
     await d.get_by_role("button", name="Post and create ticket").click()
     await expect(w.frame.locator("dialog[open]")).to_contain_text("CAP-7 is ready, for Second Member, by ")
+
+
+async def test_the_page_in_one_line(huddle):
+    """For whoever has two minutes: what needs them, and one press to each list."""
+    w = huddle
+    now = w.frame.locator(".rv-now button")
+    await expect(now).to_have_text(["1 late ticket", "1 ticket without an owner", "2 questions and risks without a ticket"])
+    await now.nth(1).click()
+    await expect(w.frame.locator("#rv-tickets [aria-pressed=true]")).to_have_text("No owner (1)")
+    await expect(w.frame.locator("#rv-tickets [aria-pressed=true]")).to_be_focused()
+    await w.frame.get_by_role("button", name="Mark all as looked at").click()
+    docs = w.frame.locator("#rv-docs [data-group]")
+    await expect(docs).to_have_count(1)   # only the one with an open comment. The rest is one press away
+    await w.frame.get_by_role("button", name=re.compile(r"Show \d+ others without changes")).click()
+    assert await docs.count() > 1
+    w.teammate(w.ids["need"], name="Know within 5 seconds")
+    f = await w.open("review")
+    await expect(now.last).to_have_text("1 changed item")
+    await now.last.click()
+    await expect(f.locator("#rv-docs-h")).to_be_focused()
+
+
+@pytest.mark.parametrize("busy", [False, True])
+async def test_the_tickets_when_jira_has_no_time(huddle, busy):
+    """What was read before stays on the page, with its time."""
+    w = huddle
+    if busy:
+        w.jira.rest_until = time.time() + 900
+    else:
+        w.jira.down = re.compile("/rest/api/3/")
+    await w.inner.evaluate("() => { const now = Date.now; Date.now = () => now() + 61000; }")
+    await go(w.frame, "jira")
+    await go(w.frame, "review")
+    await expect(w.frame.locator("#view > .panel").first).to_contain_text("Dates and people may be out of date.")
+    if busy:
+        await expect(w.frame.locator("#view > .panel").first).to_contain_text(re.compile(r"slow down\. Try again in 1[45] minutes\."))
+    await expect(w.frame.locator("#rv-tickets")).to_contain_text("Read from Jira at")
+    await expect(w.frame.locator("#rv-tickets .jt-row[data-id]")).to_have_count(1)
+
+
+async def test_the_sign_in_ends_on_this_page(huddle):
+    w = huddle
+    w.jira.expire_access_tokens()
+    w.jira.revoke_refresh_tokens()
+    await go(w.frame, "jira")
+    await w.frame.locator("#jira-reload").click()
+    await w.frame.locator("#jira-connect").wait_for()
+    await go(w.frame, "review")
+    await expect(w.frame.locator(".rv-jira")).to_contain_text("Your Jira sign-in has ended.")
+    await expect(w.frame.locator("#rv-tickets")).to_have_count(0)
 
 
 async def test_the_tickets_when_jira_is_down(huddle):

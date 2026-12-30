@@ -3,7 +3,7 @@
 // JIRA = { clientId, server, auth, api } is put in front of this file by build.py, from jira.config.json.
 (() => {
 const SCOPES = 'read:jira-work write:jira-work read:jira-user offline_access';
-const TOKENS = 'jira-tokens', ENDED = 'jira-ended', PERSON = 'jira-person', USE = 'jira-use:', TRY = 'jira-try:', WAIT = 25000;
+const TOKENS = 'jira-tokens', ENDED = 'jira-ended', USE = 'jira-use:', TRY = 'jira-try:', WAIT = 25000;
 const box = chrome.storage.local;
 box.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' });   // the script inside Innoslate's own page cannot read it
 
@@ -44,7 +44,7 @@ async function connect() {
   if (q.get('error') || !q.get('code')) throw told(q.get('error') === 'access_denied' ? 'Jira was not connected because access was not allowed.' : 'Jira did not finish the sign-in. Try again.');
   const r = await ask(`${JIRA.server}/token`, { method: 'POST', body: { code: q.get('code'), redirect_uri: redirect } });
   if (r.status !== 200) throw told('Jira did not finish the sign-in. Try again.');
-  await keep(r.data);
+  await keep(r.data, { mark: crypto.randomUUID() });   // which sign-in this is. It says nothing about the person, stays when the sign-in is renewed, and goes with it
   return status();
 }
 /* How long a sign-in lasts, from Atlassian's documentation (read 30 December 2026): each renewal gives a new refresh token that is good for 90 days without use. A changed password ends it, and so does taking the access away.
@@ -118,19 +118,11 @@ function roleOf(address) {
   return ['habib.edu.pk', 'sse.habib.edu.pk'].includes(at) ? 'instructor' : 'other';
 }
 
-/* Whether somebody else signed in than the last time. What is kept is a mark made from the ID and a random number of this browser, so it leads nobody back to the person. */
-async function another(account) {
-  const was = await load(PERSON), salt = was?.salt ?? crypto.randomUUID();
-  const mark = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + account)))].map(b => b.toString(16).padStart(2, '0')).join('');
-  if (was?.mark !== mark) await box.set({ [PERSON]: { salt, mark } });
-  return !!was && was.mark !== mark;
-}
-
 /* ---------- what a page can ask for ---------- */
 const sites = async () => (await call('/oauth/token/accessible-resources') ?? []).filter(s => s.scopes?.some(x => /jira-work/.test(x))).map(s => ({ id: s.id, name: s.name, url: s.url }));
 async function status({ home } = {}) {
   const has = await box.get([TOKENS, ENDED, USE + home]);
-  return { ready: ready(), connected: !!has[TOKENS], ended: has[TOKENS] ? null : has[ENDED]?.at ?? null, use: home ? has[USE + home] ?? null : null, redirect: chrome.identity.getRedirectURL('jira') };
+  return { ready: ready(), connected: !!has[TOKENS], mark: has[TOKENS]?.mark ?? '', ended: has[TOKENS] ? null : has[ENDED]?.at ?? null, use: home ? has[USE + home] ?? null : null, redirect: chrome.identity.getRedirectURL('jira') };
 }
 /* A document in the format Jira keeps text in. */
 const adf = (text, url) => ({ type: 'doc', version: 1, content: [
@@ -237,12 +229,12 @@ const JOBS = {
   async disconnect() { await box.remove([TOKENS, ENDED]); return status(); },
   /* The dashboard was opened. A sign-in that was not used for a day is renewed, so that somebody who only looks at other pages does not lose it after 90 days. */
   async awake() { const t = await load(TOKENS); if (t && t.until < Date.now() - 86400000) await renew(t.access); },
-  /* Whose sign-in this is. Asked each time the dashboard opens and never saved. The address stays in here: a page only gets what it says about the person. other: somebody else was signed in before. */
+  /* Whose sign-in this is. Asked each time the dashboard opens and never saved. The address stays in here: a page only gets what it says about the person. */
   async me({ home }) {
     const use = home ? await load(USE + home) : null, at = use?.site.id ?? (await sites())[0]?.id;
-    if (!at) return { id: '', name: '', role: 'hidden', other: false };
+    if (!at) return { id: '', name: '', role: 'hidden' };
     const m = await jira(at, 'myself');
-    return { id: m.accountId, name: m.displayName, role: roleOf(m.emailAddress), other: await another(m.accountId) };
+    return { id: m.accountId, name: m.displayName, role: roleOf(m.emailAddress) };
   },
   /* Jira says "not found" when there is none. */
   projects: async ({ cloud, words = '' }) => ((await get(cloud, 'project/search', { maxResults: 50, orderBy: 'name', action: 'create', ...(words && { query: words }) }).catch(e => { if (e.missing) return {}; throw e; })).values ?? []).map(p => ({ key: p.key, name: p.name })),

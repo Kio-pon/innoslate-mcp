@@ -68,7 +68,13 @@ async def test_a_student_sees_their_own_first(week):
     mine = w.frame.locator("#my-tickets")
     await expect(mine).to_contain_text("Your tickets (2)")
     await expect(mine).to_contain_text("1 late")
-    await expect(mine.locator(".jt-row .open")).to_have_text(["ISS.1 Event memory size", "ISS.3 Not due yet"])
+    await expect(mine.locator("li")).to_have_text(["ISS.1 Event memory sizeCAP-1, 3 days late", "ISS.3 Not due yetCAP-5, tomorrow"])
+    await expect(w.frame.locator("#next-list")).to_have_count(0)   # a project without a single need shows them too
+    await mine.get_by_role("button", name="Show your tickets").click()
+    await expect(w.frame.locator(".filter-tabs [aria-pressed=true]")).to_have_text("Mine (2)")
+    w.jira.me = "acc-2"
+    await w.open("overview")
+    await expect(mine.locator("li")).to_have_text(["RSK.2 Settled riskCAP-3, settled here, so close it in Jira"])
     w.jira.me = "acc-3"   # somebody without a ticket
     await w.open("jira")
     await expect(w.frame.locator(".filter-tabs [aria-pressed=true]")).to_have_text("Open (5)")

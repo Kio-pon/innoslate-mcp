@@ -174,6 +174,9 @@ async def test_a_member_list_that_answers_late(ready):  # noqa: F811
 
 # ------------------------------------------------------------ two people on one computer
 
+MARKS = "() => Object.keys(localStorage).filter(k => k.startsWith('looked-at:')).length"
+
+
 @pytest.mark.parametrize("ended", [False, True])
 async def test_nothing_of_the_first_person_stays_for_the_second(ready, ended):  # noqa: F811
     w = ready
@@ -184,8 +187,7 @@ async def test_nothing_of_the_first_person_stays_for_the_second(ready, ended):  
     await f.get_by_role("button", name="Write a comment").click()
     await f.get_by_label("What needs to change?").fill("Private words of the first.")
     await f.get_by_role("button", name="Not now").click()
-    marks = "() => Object.keys(localStorage).filter(k => k.startsWith('looked-at:')).length"
-    assert await w.inner.evaluate(marks) == 1
+    assert await w.inner.evaluate(MARKS) == 1
     if ended:   # the sign-in ends by itself, and somebody else sits down
         w.jira.expire_access_tokens()
         w.jira.revoke_refresh_tokens()
@@ -200,7 +202,7 @@ async def test_nothing_of_the_first_person_stays_for_the_second(ready, ended):  
         await f.locator("#work").wait_for()
         await go(f, "jira")
     await expect(f.locator("#jira-connection")).to_contain_text("Second Member")
-    assert await w.inner.evaluate(marks) == 0
+    assert await w.inner.evaluate(MARKS) == 0
     await go(f, "review")
     await expect(f.locator("#rv-docs")).to_contain_text("Not looked at yet")
     await f.get_by_role("button", name="Write a comment").click()
@@ -212,13 +214,38 @@ async def test_nothing_of_the_first_person_stays_for_the_second(ready, ended):  
     assert "acc-1" not in everything and "Test Student" not in everything and "Private words" not in everything
 
 
-async def test_the_same_person_finds_their_marks_again(ready):  # noqa: F811
+async def test_the_marks_of_a_person_who_signs_in_again(ready):  # noqa: F811
+    """They last while the sign-in lasts, also when it ends with the page open. Signing out takes them away, and nothing about the person is needed for any of it."""
     w = ready
     w.store.members[PID] = {USER: 3}
     f = await w.open("review")
     await f.get_by_role("button", name="Mark all as looked at").click()
-    await w.out()
-    await f.locator("#gate-in").click()
-    await f.locator("#work").wait_for()
-    await go(f, "review")
+    w.jira.expire_access_tokens()   # renewed without a word
+    f = await w.open("review")
     await expect(f.locator("#rv-docs")).to_contain_text("Nothing changed since you last looked.")
+    w.jira.expire_access_tokens()
+    w.jira.revoke_refresh_tokens()
+    await go(f, "jira")
+    await f.locator("#jira-reload").click()
+    await f.locator("#jira-connect").click()
+    await expect(f.locator("#jira-connection")).to_contain_text("Test Student")
+    f = await w.open("review")
+    await expect(f.locator("#rv-docs")).to_contain_text("Nothing changed since you last looked.")
+    await w.out()
+    assert await w.inner.evaluate(MARKS) == 0
+
+
+async def test_somebody_else_after_the_sign_in_ended_with_the_page_closed(ready):  # noqa: F811
+    w = ready
+    w.store.members[PID] = {USER: 3}
+    f = await w.open("review")
+    await f.get_by_role("button", name="Mark all as looked at").click()
+    w.jira.expire_access_tokens()
+    w.jira.revoke_refresh_tokens()
+    await go(f, "jira")
+    await f.locator("#jira-reload").click()
+    await f.locator("#jira-connect").wait_for()
+    w.jira.me = "acc-2"
+    f = await w.open("review")   # signs in on the page in front
+    await expect(f.locator("#rv-docs")).to_contain_text("Not looked at yet")
+    assert await w.inner.evaluate(MARKS) == 0

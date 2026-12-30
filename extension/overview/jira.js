@@ -37,8 +37,8 @@ const stateOf = app => app.state.jira ??= { status: null, tickets: {}, asked: ne
 async function status(app) { const st = stateOf(app); st.status = await ask('status', { home: app.ctx.home }); return st.status; }
 /* What is known of the person and their tickets while the page is open. An answer that is still on its way writes into the old state, which nobody looks at any more. */
 const forget = app => { for (const k of ['jira', 'comment', 'comments', 'review', 'said']) delete app.state[k]; };
-/* Whose sign-in this is. When somebody else was signed in before, nothing of theirs stays but the draft, which belongs to the Innoslate project. */
-async function meet(app) { const me = await ask('me', { home: app.ctx?.home }); if (me.other) window.View.unlook(); return me; }
+/* Whose sign-in this is. When somebody else was signed in before, nothing of theirs stays but the draft, which belongs to the Innoslate project. Who that was is only known while the page is open. */
+async function meet(app) { const was = stateOf(app).who?.id, me = await ask('me', { home: app.ctx?.home }); window.View.unlook({ same: !!was && was === me.id }); return { ...me, other: !!was && was !== me.id }; }
 /* Asked once while the page is open. It also has a say in which view opens. */
 function who(app) {
   const st = stateOf(app);
@@ -138,11 +138,16 @@ function row(app, { e, t, now: j, why, look }, { id = 'jt', acts = [], note = ''
     cell('Owner', j ? said(j.owner ? '' : j.closed ? 'quiet' : 'warn', j.owner || (j.closed ? 'No owner' : 'No owner yet')) : said('quiet', 'Not known')),
     cell('Due', j ? said(j.due || j.closed ? 'tabular' : 'warn', j.due ? dayOf(j.due) : j.closed ? 'No date' : 'No date yet') : said('quiet', 'Not known'), far ? said(`small ${far[0]}`, far[1][0].toUpperCase() + far[1].slice(1)) : null));
 }
-/* On Home: the tickets of whoever is signed in, late ones first. Comments have a box of their own there. */
+/* On Home: the tickets of whoever is signed in, late ones first, one line each. Comments have a box of their own there. */
 function panel(app) {
   const mine = judged(app).filter(r => isMine(app, r)), late = mine.filter(r => isLate(r.now)).length; if (!mine.length) return null;
-  return el('section', { className: 'panel', id: 'my-tickets', attrs: { 'aria-labelledby': 'my-tickets-h' } }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { id: 'my-tickets-h', className: 'panel-head' }, icon('link'), `Your tickets (${fmtNum(mine.length)})`), late ? el('p', { className: 'small bad', textContent: `${fmtNum(late)} late` }) : null), plainBtn('Show your tickets', () => { stateOf(app).tab = 'mine'; app.go('jira'); })),
-    el('div', { className: 'jt' }, el('div', { className: 'jt-body' }, ...mine.slice(0, 3).map(r => row(app, r, { id: 'my' })))));
+  const line = ({ e, now, open }) => {
+    const [tone, words] = !open ? ['warn', 'settled here, so close it in Jira'] : farOf(now) ?? (now.due ? ['quiet', `due ${dayOf(now.due)}`] : ['warn', 'no date yet']);
+    return el('li', {}, icon(app.ctx.g.kind(e)), el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }),
+      el('p', { className: 'small' }, el('a', { href: `${stateOf(app).status.use.site.url}/browse/${now.key}`, target: '_blank', rel: 'noopener', textContent: now.key, attrs: { 'aria-label': `Open ${now.key} in Jira` } }), ', ', el('span', { className: tone, textContent: words })));
+  };
+  return el('section', { className: 'panel', id: 'my-tickets', attrs: { 'aria-labelledby': 'my-tickets-h' } }, el('div', { className: 'sechead' }, el('div', { className: 'mt-head' }, el('h2', { id: 'my-tickets-h', className: 'panel-head' }, icon('link'), `Your tickets (${fmtNum(mine.length)})`), late ? el('p', { className: 'small bad', textContent: `${fmtNum(late)} late` }) : null), plainBtn(mine.length > 3 ? 'Show all your tickets' : 'Show your tickets', () => { stateOf(app).tab = 'mine'; app.go('jira'); })),
+    el('ul', { className: 'jira-left' }, ...mine.slice(0, 3).map(line)));
 }
 
 /* ---------- making tickets ---------- */
