@@ -1,7 +1,7 @@
 // The first page of an instructor, a coach or an assistant manager: which comments came back or are late, how the team's tickets stand, and what changed since the last look.
 // The same dashboard for everybody. This page and where the dashboard opens are the only differences, and nothing is taken away from students.
 (() => {
-const { el, plainBtn, count, fmtNum, renderPaged } = window.OverviewUI;
+const { $, el, plainBtn, count, fmtNum, renderPaged } = window.OverviewUI;
 const { KINDS } = window.Chain;
 const { pageHead, select, wordBtn, iconBtn, icon, title, short, day } = window.Kit;
 
@@ -29,9 +29,9 @@ const View = {
   learn(now, app) { const was = View.get(), same = role === now; role = now; keep(ROLE, now); if (View.get() !== was) follow(was, app); else if (app?.ctx && !same) app.refresh(); },
   get placed() { return placing; },
   place() { placing = connector.member().then(m => { here = m ?? here; }); },
-  forget() { role = null; without = false; keep(ROLE, null); },
-  /* The days on which somebody last looked at each project belong to that person. */
-  unlook() { try { for (const k of Object.keys(localStorage)) if (k.startsWith('looked-at:')) localStorage.removeItem(k); } catch { /* a private window */ } },
+  forget() { role = null; without = false; keep(ROLE, null); View.unlook({ all: true }); },
+  /* The days on which somebody last looked at each project belong to that person. They carry the mark of the sign-in they were made in, and go when it is over. same: this person was already here, and only signed in anew. */
+  unlook({ same, all: every } = {}) { try { for (const k of Object.keys(localStorage)) if (k.startsWith('looked-at:')) { const all = JSON.parse(localStorage.getItem(k)); if (!every && (all?.by ?? '') === jira?.mark) continue; if (same) localStorage.setItem(k, JSON.stringify({ ...all, by: jira.mark })); else localStorage.removeItem(k); } } catch { /* a private window */ } },
   start(app) { const was = View.get(); placing?.then(() => follow(was, app)); if (jira?.connected) window.Jira.who(app).catch(() => {}); },
   get: () => ['instructor', 'coach'].includes(View.byJira ? decide(role, here) : read(VIEW)) ? 'instructor' : 'student',
   set: now => keep(VIEW, now),
@@ -54,7 +54,7 @@ View.ready = View.check();
 /* ---------- when each document was last looked at. Kept in this browser: it is a reminder, not a record that the work is right ---------- */
 const TICKETS = 'tickets', key = app => 'looked-at:' + app.ctx.home, looked = app => { try { return JSON.parse(localStorage.getItem(key(app))) ?? {}; } catch { return {}; } };
 /* From when the project or Jira was read, not from the press: what a teammate changed in between was not on the screen. */
-function look(app, ids) { const all = looked(app); for (const id of ids) all[id] = id === TICKETS ? window.Jira.stateOf(app).read : app.readAt; try { localStorage.setItem(key(app), JSON.stringify(all)); } catch { /* a private window */ } app.refresh(); }
+function look(app, ids) { const all = looked(app); all.by = jira?.mark ?? ''; for (const id of ids) all[id] = id === TICKETS ? window.Jira.stateOf(app).read : app.readAt; try { localStorage.setItem(key(app), JSON.stringify(all)); } catch { /* a private window */ } app.refresh(); }
 
 /* The documents with what is in them, then everything that lives in no document, by kind. */
 function groups(app) {
@@ -92,8 +92,11 @@ function documents(app) {
       cell('Comments', p(x.notes.length ? '' : 'quiet', x.notes.length ? `${fmtNum(x.notes.length)} open` : 'None open'), late ? p('small bad', `${fmtNum(late)} late`) : null, check ? p('small good', `${fmtNum(check)} to check`) : null),
       cell('', x.doc ? wordBtn('comment', 'Comment', () => window.Comments.write(app, { item: x.doc }), { attrs: { 'aria-label': `Comment on ${x.name}` } }) : null), on ? changes(x) : null);
   };
-  body.append(...all.map(row));
-  return el('section', { className: 'panel', id: 'rv-docs', attrs: { 'aria-labelledby': 'rv-docs-h' } }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { id: 'rv-docs-h', textContent: 'Documents and items' }), el('p', { className: 'small quiet', textContent: all.every(x => !x.at) ? 'Open a line to see what is in it. Mark it as looked at, and next time only what changed since then shows. Only this browser remembers it.' : fresh.length ? `${fmtNum(fresh.length)} of ${fmtNum(all.length)} changed since you last looked. Only this browser remembers when that was.` : 'Nothing changed since you last looked.' })), fresh.length || !all.some(x => x.at) ? plainBtn('Mark all as looked at', () => { st.open = null; look(app, [...all.map(x => x.id), ...(window.Jira.stateOf(app).read ? [TICKETS] : [])]); app.announce('Everything is marked as looked at.'); }) : null),
+  /* What did not change since the last look and has no open comment only makes the list longer. It opens with one press. */
+  const calm = x => x.at && !x.changed.length && !x.notes.length && st.open !== x.id, still = st.still ? [] : all.filter(calm);
+  body.append(...all.filter(x => !still.includes(x)).map(row));
+  if (still.length) body.append(el('div', { className: 'rv-still' }, plainBtn(`Show ${count(still.length, 'other')} without changes`, () => { st.still = true; app.refresh(); $('rv-docs-h').focus(); })));
+  return el('section', { className: 'panel', id: 'rv-docs', attrs: { 'aria-labelledby': 'rv-docs-h' } }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { id: 'rv-docs-h', textContent: 'Documents and items', tabIndex: -1 }), el('p', { className: 'small quiet', textContent: all.every(x => !x.at) ? 'Open a line to see what is in it. Mark it as looked at, and next time only what changed since then shows. Only this browser remembers it.' : fresh.length ? `${fmtNum(fresh.length)} of ${fmtNum(all.length)} changed since you last looked. Only this browser remembers when that was.` : 'Nothing changed since you last looked.' })), fresh.length || !all.some(x => x.at) ? plainBtn('Mark all as looked at', () => { st.open = null; look(app, [...all.map(x => x.id), ...(window.Jira.stateOf(app).read ? [TICKETS] : [])]); app.announce('Everything is marked as looked at.'); }) : null),
     el('div', { className: 'jt rv' }, el('div', { className: 'jt-row jt-head small quiet', attrs: { 'aria-hidden': 'true' } }, ...['Document', 'Changes', 'Comments', ''].map(textContent => el('span', { textContent }))), body));
 }
 
@@ -156,11 +159,20 @@ function tickets(app) {
     people(app, rows, id => { st.who = id; st.ticketTab = 'all'; if (who) who.value = id; draw(true); bar.scrollIntoView({ block: 'nearest' }); bar.querySelector('[aria-pressed=true]').focus(); }));
 }
 
+/* The whole page in one line, for whoever has two minutes. Each part opens the list it counts. Nothing yet: what the page is for. */
+function glance(app) {
+  const J = window.Jira, js = J.stateOf(app), st = app.state.review ??= {}, notes = window.Comments.judged(app), use = js.status?.connected && js.status.use, rows = use && js.read ? J.judged(app).filter(r => r.open && r.now && !r.now.closed) : [], n = (list, test) => list.filter(test).length;
+  const show = (id, set) => () => { set?.(); app.refresh(); app.jumpTo(id); ($(id).querySelector('[aria-pressed=true]') ?? $(id).querySelector('h2')).focus({ preventScroll: true }); }, comment = tab => show('rv-comments', () => { st.picked = tab; }), ticket = tab => show('rv-tickets', () => { st.ticketTab = tab; st.who = ''; });
+  const parts = [[n(notes, r => r.check), 'comment to check', 'comments to check', 'good', comment('check')], [n(notes, r => r.late), 'late comment', 'late comments', 'bad', comment('late')], [n(rows, r => J.isLate(r.now)), 'late ticket', 'late tickets', 'bad', ticket('late')], [n(rows, r => !r.now.owner), 'ticket without an owner', 'tickets without an owner', 'warn', ticket('owner')],
+    [use ? J.lacking(app).length : 0, 'question or risk without a ticket', 'questions and risks without a ticket', 'warn', () => app.go('jira')], [groups(app).reduce((sum, x) => sum + (x.at ? x.changed.length : 0), 0), 'changed item', 'changed items', '', show('rv-docs')]].filter(p => p[0]);
+  return parts.length ? el('div', { className: 'rv-now', attrs: { role: 'group', 'aria-label': 'What needs you' } }, ...parts.map(([k, one, many, tone, go]) => el('button', { type: 'button', className: `plain ${tone}`.trim(), textContent: count(k, one, many), onclick: go }))) : null;
+}
+
 window.Views = Object.assign(window.Views ?? {}, { review(host, app) {
   window.Jira.load(app);
   const st = window.Jira.stateOf(app).status, { g, project } = app.ctx, reload = iconBtn('reload', 'Reload project', async () => { reload.disabled = true; await app.load(true); }, { className: 'box' });
-  host.append(pageHead('Review', `${project}: what came back, how the tickets stand, and what changed since you last looked.`, reload, wordBtn('comment', 'Write a comment', () => window.Comments.write(app), { className: 'main', id: 'add-comment' })));
-  if (st?.ready && (!st.connected || !st.use)) host.append(el('div', { className: 'panel jira-trouble rv-jira' }, el('p', { textContent: st.connected ? 'Pick the team\'s Jira project once, to see their tickets here and to give your comments a person and a date.' : 'Sign in with Jira once, to see the team\'s tickets here and to give your comments a person and a date.' }), el('button', { type: 'button', textContent: st.connected ? 'Pick a Jira project' : 'Sign in with Jira', onclick: () => app.go('jira') })));
+  host.append(pageHead('Review', project, reload, wordBtn('comment', 'Write a comment', () => window.Comments.write(app), { className: 'main', id: 'add-comment' })), glance(app) ?? el('p', { className: 'quiet', textContent: 'What came back, how the tickets stand, and what changed since you last looked.' }));
+  if (st?.ready && (!st.connected || !st.use)) host.append(el('div', { className: 'panel jira-trouble rv-jira' }, el('p', { textContent: st.connected ? 'Pick the team\'s Jira project once, to see their tickets here and to give your comments a person and a date.' : st.ended || window.Jira.stateOf(app).error ? 'Your Jira sign-in has ended. Sign in again to see the team\'s tickets, and who fixes a comment by when.' : 'Sign in with Jira once, to see the team\'s tickets here and to give your comments a person and a date.' }), el('button', { type: 'button', textContent: st.connected ? 'Pick a Jira project' : 'Sign in with Jira', onclick: () => app.go('jira') })));
   const bad = window.Comments.trouble(app); if (bad) host.append(el('div', { className: 'panel' }, bad));
   host.append(...[comments(app), tickets(app)].filter(Boolean));
   const docs = documents(app); if (docs) host.append(docs);

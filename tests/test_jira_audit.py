@@ -749,7 +749,7 @@ async def phase2_normal_and_edge():
             p429_get = await inner.evaluate(f"async () => await Jira.ask('projects', {{ cloud: 'cloud-1' }})")
             jira.store.inject(r"/rest/api/3/project/search", method="GET", status=429)
             p429_nora = await inner.evaluate(f"async () => await Jira.ask('projects', {{ cloud: 'cloud-1' }})")
-            record("4-trouble", "403/404/429 handled cleanly (GET 429 retries w/ & w/o Retry-After, POST 429 does not retry)", "PASS" if ("not allowed" in e403 and "could not find" in e404 and "Project permission missing." in e403_msg and "slow down" in e429_ra and len(p429_get) >= 2 and len(p429_nora) >= 2) else "FAIL", f"403={e403!r}, 403_msg={e403_msg!r}, 404={e404!r}, 429={e429_ra!r}, get429_len={len(p429_get)}, get429_nora_len={len(p429_nora)}")
+            record("4-trouble", "403/404/429 handled cleanly (a short 429 on any read is waited out, w/ & w/o Retry-After)", "PASS" if ("not allowed" in e403 and "could not find" in e404 and "Project permission missing." in e403_msg and e429_ra == "" and len(p429_get) >= 2 and len(p429_nora) >= 2) else "FAIL", f"403={e403!r}, 403_msg={e403_msg!r}, 404={e404!r}, 429={e429_ra!r}, get429_len={len(p429_get)}, get429_nora_len={len(p429_nora)}")
 
             # Required extra field + no date/owner field
             jira.store.type_fields[("CAP", "10001")] = [
@@ -847,7 +847,7 @@ async def phase2_normal_and_edge():
 
             # 5.3: Path injection / odd values for cloud, project, key
             inject_probes = [
-                ("cloud traversal", "me", {"cloud": "../../oauth/token/accessible-resources"}),
+                ("cloud traversal", "projects", {"cloud": "../../oauth/token/accessible-resources"}),
                 ("project traversal", "types", {"cloud": "cloud-1", "project": "CAP/../../myself"}),
                 ("key traversal", "join", {"home": home_url, "item": {"number": "ISS.1", "name": "x", "text": "y", "url": "http://127.0.0.1/a"}, "key": "CAP-1/../../myself"}),
                 ("unknown job", "__proto__", {}),
@@ -937,6 +937,7 @@ async def main():
     out = SHOT_DIR / "jira-audit-results.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(RESULTS, indent=2), encoding="utf-8")
+    sys.exit(1 if failed else 0)   # otherwise a run of all tests stays green
 
 
 if __name__ == "__main__":

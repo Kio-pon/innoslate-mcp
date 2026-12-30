@@ -37,8 +37,8 @@ const stateOf = app => app.state.jira ??= { status: null, tickets: {}, asked: ne
 async function status(app) { const st = stateOf(app); st.status = await ask('status', { home: app.ctx.home }); return st.status; }
 /* What is known of the person and their tickets while the page is open. An answer that is still on its way writes into the old state, which nobody looks at any more. */
 const forget = app => { for (const k of ['jira', 'comment', 'comments', 'review', 'said']) delete app.state[k]; };
-/* Whose sign-in this is. When somebody else was signed in before, nothing of theirs stays but the draft, which belongs to the Innoslate project. */
-async function meet(app) { const me = await ask('me', { home: app.ctx?.home }); if (me.other) window.View.unlook(); return me; }
+/* Whose sign-in this is. When somebody else was signed in before, nothing of theirs stays but the draft, which belongs to the Innoslate project. Who that was is only known while the page is open. */
+async function meet(app) { const was = stateOf(app).who?.id, me = await ask('me', { home: app.ctx?.home }); window.View.unlook({ same: !!was && was === me.id }); return { ...me, other: !!was && was !== me.id }; }
 /* Asked once while the page is open. It also has a say in which view opens. */
 function who(app) {
   const st = stateOf(app);
@@ -61,6 +61,7 @@ async function load(app, now = false) {
   const st = stateOf(app);
   if (st.busy || (!now && Date.now() - st.at < 60000)) return;
   const over = () => stateOf(app) !== st, since = Date.now();   // over: somebody signed out, or somebody else signed in
+  if (now) st.asking = null;   // somebody pressed the button: whose sign-in it is, and whether it still works, is asked again. Without a ticket nothing else would find out
   st.busy = true; let news = false;
   try {
     const { connected, use } = await status(app); news = !!use;
@@ -138,11 +139,16 @@ function row(app, { e, t, now: j, why, look }, { id = 'jt', acts = [], note = ''
     cell('Owner', j ? said(j.owner ? '' : j.closed ? 'quiet' : 'warn', j.owner || (j.closed ? 'No owner' : 'No owner yet')) : said('quiet', 'Not known')),
     cell('Due', j ? said(j.due || j.closed ? 'tabular' : 'warn', j.due ? dayOf(j.due) : j.closed ? 'No date' : 'No date yet') : said('quiet', 'Not known'), far ? said(`small ${far[0]}`, far[1][0].toUpperCase() + far[1].slice(1)) : null));
 }
-/* On Home: the tickets of whoever is signed in, late ones first. Comments have a box of their own there. */
+/* On Home: the tickets of whoever is signed in, late ones first, one line each. Comments have a box of their own there. */
 function panel(app) {
   const mine = judged(app).filter(r => isMine(app, r)), late = mine.filter(r => isLate(r.now)).length; if (!mine.length) return null;
-  return el('section', { className: 'panel', id: 'my-tickets', attrs: { 'aria-labelledby': 'my-tickets-h' } }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { id: 'my-tickets-h', className: 'panel-head' }, icon('link'), `Your tickets (${fmtNum(mine.length)})`), late ? el('p', { className: 'small bad', textContent: `${fmtNum(late)} late` }) : null), plainBtn('Show your tickets', () => { stateOf(app).tab = 'mine'; app.go('jira'); })),
-    el('div', { className: 'jt' }, el('div', { className: 'jt-body' }, ...mine.slice(0, 3).map(r => row(app, r, { id: 'my' })))));
+  const line = ({ e, now, open }) => {
+    const [tone, words] = !open ? ['warn', 'settled here, so close it in Jira'] : farOf(now) ?? (now.due ? ['quiet', `due ${dayOf(now.due)}`] : ['warn', 'no date yet']);
+    return el('li', {}, icon(app.ctx.g.kind(e)), el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }),
+      el('p', { className: 'small' }, el('a', { href: `${stateOf(app).status.use.site.url}/browse/${now.key}`, target: '_blank', rel: 'noopener', textContent: now.key, attrs: { 'aria-label': `Open ${now.key} in Jira` } }), ', ', el('span', { className: tone, textContent: words })));
+  };
+  return el('section', { className: 'panel', id: 'my-tickets', attrs: { 'aria-labelledby': 'my-tickets-h' } }, el('div', { className: 'sechead' }, el('div', { className: 'mt-head' }, el('h2', { id: 'my-tickets-h', className: 'panel-head' }, icon('link'), `Your tickets (${fmtNum(mine.length)})`), late ? el('p', { className: 'small bad', textContent: `${fmtNum(late)} late` }) : null), plainBtn(mine.length > 3 ? 'Show all your tickets' : 'Show your tickets', () => { stateOf(app).tab = 'mine'; app.go('jira'); })),
+    el('ul', { className: 'jira-left' }, ...mine.slice(0, 3).map(line)));
 }
 
 /* ---------- making tickets ---------- */
@@ -164,6 +170,7 @@ const thing = (app, e) => ({ id: e.id, label: title(e), url: app.address(e), tic
   refuse: now => window.Draft.data().update.some(u => u.id === e.id) ? 'It has unsaved changes. Save your draft first, then make the ticket.' : now.number ? '' : 'Give it a number first. The ticket starts with it.',
   item: now => ({ number: now.number, name: window.Kit.nameOf(now), text: wordsOf(now), url: app.address(now) }), write: url => writeAddress(app, e.id, url) });
 
+const STAYS = ' What you picked in this window stays.';   // said when the sign-in is over: signing in from here goes on where it stopped
 /* filled: { owner, due, first } when the person and the date were picked already, so it starts by itself. With wait, they are only filled in. */
 function attach(app, list_, filled) {
   const items = list_.map(x => x.item ? x : thing(app, x));
@@ -235,7 +242,7 @@ function attach(app, list_, filled) {
     } catch (err) {
       gone ||= !!err.gone;
       if (err.found || (err.unsure && !key)) return doubt(row, err, number);
-      const words = err.gone ? 'Your Jira sign-in has ended. Sign in, and this goes on from here.' : connector.saying(err, 'Something went wrong. Look at the item in Innoslate before you try again.') + (err.unsure ? ' Try again. Joining the same ticket twice changes nothing.' : '');
+      const words = connector.saying(err, 'Something went wrong. Look at the item in Innoslate before you try again.') + (err.gone ? STAYS : '') + (err.unsure ? ' Try again. Joining the same ticket twice changes nothing.' : '');
       tell('bad', row.ticket ? `${row.ticket.key} is in Jira, but its address is not in Innoslate yet. ${words}` : words);
     }
   }
@@ -259,7 +266,7 @@ function attach(app, list_, filled) {
     if (filled?.wait) return; if (filled && !go.disabled) go.click(); else if (filled) say.textContent = `Your comment is in Innoslate, without a ticket so far. ${say.textContent}`;
   }).catch(e => {
     say.className = 'bad'; say.textContent = connector.saying(e); if (!e.gone) return;
-    const words = go.textContent; go.textContent = 'Sign in with Jira'; go.disabled = false; say.textContent = 'Your Jira sign-in has ended. Sign in, and this goes on from here.';
+    const words = go.textContent; go.textContent = 'Sign in with Jira'; go.disabled = false;
     go.onclick = async () => { go.disabled = true; say.className = 'quiet'; say.textContent = 'Finish signing in to Jira in the window that opened.'; try { await signIn(app); go.textContent = words; go.onclick = start; open(); } catch (x) { say.className = 'bad'; say.textContent = connector.saying(x); go.disabled = false; } };
   });
   open();

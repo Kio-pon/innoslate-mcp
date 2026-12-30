@@ -135,7 +135,7 @@ window.Views = Object.assign(window.Views ?? {}, { jira(host, app, { part } = {}
     const part = (words, ...items) => el('div', { className: 'jira-part' }, el('h3', { textContent: words }), el('ul', {}, ...items.map(i => el('li', {}, i))));
     go.onclick = async () => { go.disabled = true; try { await J.signOut(app); d.close(); } catch (e) { note.textContent = connector.saying(e); go.disabled = false; } };
     d.append(el('h2', { textContent: 'Disconnect Jira?' }), el('div', { className: 'jira-parts' },
-      part('What stops', 'You are signed out of Jira in this browser, for every Innoslate project you open here.', 'The dashboard closes until you sign in again. Innoslate itself still opens.'),
+      part('What stops', 'You are signed out of Jira in this browser, for every Innoslate project you open here.', ...(window.View.get() === 'instructor' ? ['What you marked as looked at is forgotten.'] : []), 'The dashboard closes until you sign in again. Innoslate itself still opens.'),
       part('What stays', 'Changes you have not saved yet.', 'Every ticket, and the links between Jira and Innoslate.', 'The Jira project you picked, so signing in again brings everything back.', 'Your teammates\' own connections.'),
       part('What you do yourself', el('span', {}, 'The extension keeps its permission at Atlassian until you remove it there. Open ', link('Connected apps', CONNECTED_APPS), ' in your Atlassian account and remove Innoslate overview.'))),
       note, el('div', { className: 'acts' }, stay, go));

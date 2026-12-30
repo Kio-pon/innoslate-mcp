@@ -9,6 +9,7 @@
 .jira-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding-top: 16px; border-top: 1px solid var(--rule); } .jira-foot > :only-child { margin-inline-start: auto; }
 #jira-connection .facts { margin: 0; }
 .jira-left { list-style: none; margin: 0; padding: 0; } .jira-left li { display: grid; grid-template-columns: 17px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--rule); } .jira-left li:first-child { border-top: 0; } .jira-left .ic { width: 17px; height: 17px; color: var(--quiet); }
+.jira-left .small a { color: var(--thread); text-underline-offset: 3px; } .mt-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; } #my-tickets { gap: 6px; } #my-tickets li { padding: 2px 0; }
 .jira-parts { display: grid; gap: 14px; margin-top: 14px; } .jira-part ul { margin: 4px 0 0; padding-inline-start: 1.2em; display: grid; gap: 4px; } .jira-part li::marker { color: var(--quiet); }
 
 /* ---------- the list of tickets: columns where there is room, one under the other where there is not ---------- */
@@ -23,10 +24,11 @@
   .jt { grid-template-columns: minmax(0, 1fr); } .jt-head { display: none; } .jt-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 14px 0; } .jt-body > .jt-row:first-child { border-top: 0; padding-top: 0; }
   .jt-cell { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); margin-inline-start: 27px; padding: 0; } .jt-name { display: block; } .jt-cell > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
 }
-@container panel (max-width: 420px) { .jira-left li { grid-template-columns: 17px minmax(0, 1fr); } .jira-left li > .plain { grid-column: 2; justify-self: start; padding-inline: 0; } }
+@container panel (max-width: 420px) { .jira-left li { grid-template-columns: 17px minmax(0, 1fr); } .jira-left li > :is(.plain, .small) { grid-column: 2; justify-self: start; padding-inline: 0; } }
 
 .jira-line { overflow-wrap: anywhere; }
-.jira-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; max-height: 60vh; overflow: auto; }
+.jira-rows > li > p:first-child { font-weight: 600; }
+.jira-rows { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 18px; max-height: 60vh; overflow: auto; }
 .jira-asks { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 8px; }
 .jira-rows [role=status] { margin-top: 8px; }
 .jira-again { display: flex; align-items: start; gap: 8px; margin-top: 8px; cursor: pointer; }
@@ -49,10 +51,12 @@ dialog:has(.cm-write) { overflow: visible; } dialog:has(.cm-write) .pick-list { 
 @container panel (max-width: 760px) { .jt.rv { grid-template-columns: minmax(0, 1fr); } .jt.rv .jt-cell:has(.jt-name:empty) { grid-template-columns: minmax(0, 1fr); } .rv .jt-name:empty { display: none; } .rv .jt-cell { grid-template-columns: 5.5em minmax(0, 1fr); } .rv-changes { padding-inline: 12px; } }
 .panel.jira-trouble { display: flex; } .rv-jira > p { flex: 1 1 300px; }
 
+.rv-now { display: flex; flex-wrap: wrap; gap: 0 22px; } #view .rv-now .plain { padding-inline: 0; } #view .rv-now .good { color: var(--good); } #view .rv-now .bad { color: var(--bad); } #view .rv-now .warn { color: var(--warn); }
+.jt-body > .rv-still { border-top: 1px solid var(--rule); padding-top: 8px; } .rv-still .plain { padding-inline: 0; } :is(#rv-tickets, .jira-page) .line:has(> .plain) { flex-wrap: wrap; }
 /* the team's tickets: who has what, under the list */
 .rv-people { display: grid; gap: 10px; padding-top: 18px; border-top: 1px solid var(--rule); } .rv-people h3 { font-size: 1.0625rem; }
 .jt.who { grid-template-columns: minmax(0, 6fr) minmax(max-content, 3fr) minmax(max-content, 2fr) minmax(max-content, 2fr) minmax(max-content, 2fr); }
-@container panel (max-width: 760px) { .jt.who { grid-template-columns: minmax(0, 1fr); } .jt.who .jt-cell { grid-template-columns: 9.5em minmax(0, 1fr); margin-inline-start: 0; } }
+@container panel (max-width: 760px) { .jt.who { grid-template-columns: minmax(0, 1fr); } .jt.who .jt-cell { grid-template-columns: 9.5em minmax(0, 1fr); margin-inline-start: 0; } .jt.who .jt-cell:has(p.quiet) { display: none; } }
 .jira-page .row-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 
 /* ---------- signing in with a Habib email ---------- */

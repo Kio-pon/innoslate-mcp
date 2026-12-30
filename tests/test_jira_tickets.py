@@ -733,7 +733,7 @@ async def test_the_sign_in_ends_in_the_middle(ready):
     w.jira.expire_access_tokens()
     w.jira.revoke_refresh_tokens()
     await d.get_by_role("button", name="Create ticket").click()
-    await expect(d).to_contain_text("Your Jira sign-in has ended. Sign in, and this goes on from here.")
+    await expect(d).to_contain_text("Your Jira sign-in has ended. Sign in again. What you picked in this window stays.")
     assert not w.jira.issues
     await d.get_by_role("button", name="Sign in and try again").click()
     await expect(d).to_contain_text("Everything is linked both ways.")
@@ -773,3 +773,17 @@ async def test_the_jira_project_is_gone(ready):
     d = w.frame.locator("dialog[open]")
     await expect(d).to_contain_text("Your account cannot make a Task in Capstone Project.")
     await expect(d.locator(".acts .main")).to_be_disabled()
+
+
+async def test_the_jira_project_goes_while_the_window_is_open(ready):
+    w = ready
+    d = await w.ticket_window(w.ids["iss"])
+    await d.get_by_label("Owner").select_option("acc-2")
+    kept, w.jira.projects = w.jira.projects, w.jira.projects[1:]
+    await d.get_by_role("button", name="Create ticket").click()
+    await expect(d).to_contain_text("Project does not exist.")
+    assert not w.jira.issues
+    w.jira.projects = kept   # and once it is back, what was picked is still there
+    await d.get_by_role("button", name="Try again").click()
+    await expect(d).to_contain_text("Everything is linked both ways.")
+    assert [i["assignee"] for i in w.jira.issues.values()] == ["acc-2"]
