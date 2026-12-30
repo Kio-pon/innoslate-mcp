@@ -10,7 +10,7 @@ const { textOf, nameOf, ownName, short, day, FIELD_WORDS, byNumber } = window.Ki
 const dayStart = text => new Date(text + 'T00:00').getTime(), isoDay = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const onDay = text => ({ id: 'day:' + text, name: day(dayStart(text)), date: dayStart(text), copies: [] });
 const gateOf = name => Number(/\bgate\s*(\d)\b/i.exec(name)?.[1]) || null;
-/* Baselines of several documents that have the same name were made for the same occasion. Of one document the newest counts. */
+/* Baselines of several documents that have the same name were made for the same occasion. Of one document the newest counts. A test round is a baseline too, but no milestone. */
 function occasions(list) {
   const by = new Map();
   for (const b of [...list].sort((a, b) => b.created - a.created)) {
@@ -35,7 +35,7 @@ function once(app, key, read) {
 }
 /* Every day to choose from, newest first. closed: Innoslate did not show its baselines. */
 function points(app) {
-  const x = once(app, 'baselines', () => connector.baselines().then(list => ({ list: occasions(list), closed: false }), () => ({ list: [], closed: true }))), all = v => ({ ...v, list: [...v.list, ...byFile(app)].sort((a, b) => b.date - a.date) });
+  const x = once(app, 'baselines', () => connector.baselines().then(list => ({ list: occasions(list.filter(b => !window.Rounds.isRound(b))), closed: false }), () => ({ list: [], closed: true }))), all = v => ({ ...v, list: [...v.list, ...byFile(app)].sort((a, b) => b.date - a.date) });
   return x.now ? { now: all(x.now) } : { soon: x.soon.then(all) };
 }
 /* The last milestone: for the file of a gate, the newest one of an earlier gate. */
@@ -64,7 +64,8 @@ function rebuild(items, rows, date, copies = []) {
 }
 const then = (app, since) => once(app, 'then:' + since.id + since.date, async () => {
   const [rows, ...copies] = await Promise.all([connector.changesSince(since.date), ...since.copies.map(c => connector.snapshot(c.id))]);
-  return rebuild(app.model.items, rows, since.date, copies.flat());
+  await window.Rounds.ready();   // which results the tests had, then and now
+  return { ...rebuild(app.model.items, rows, since.date, copies.flat()), date: since.date };
 });
 
 /* ---------- what is different ---------- */
@@ -76,7 +77,7 @@ const sayOf = (e, kind) => TITLED.has(kind) || !textOf(e) ? nameOf(e) : (KINDS[k
 
 /* { added, changed, removed }, each a list of { e, kind, was, diffs: [{ what, was, now, unkept }] }. unkept: Innoslate does not say what it was. */
 function compare(app, was) {
-  const { S } = app.ctx, g = window.Graph.build(app.ctx.items, S), old = window.Graph.build(was.items, S), links = window.Office.linkReader({ ctx: { g, S } }), oldLinks = window.Office.linkReader({ ctx: { g: old, S } });
+  const { S } = app.ctx, g = window.Graph.build(app.ctx.items, S, null, undefined, window.Rounds.earlier(app)), old = window.Graph.build(was.items, S, null, undefined, window.Rounds.asOf(was.date)), links = window.Office.linkReader({ ctx: { g, S } }), oldLinks = window.Office.linkReader({ ctx: { g: old, S } });
   const out = { added: [], changed: [], removed: [] }, place = x => ORDER.indexOf(x.kind), sorted = l => l.sort((a, b) => place(a) - place(b) || byNumber(a.e, b.e)), linked = kind => window.Office.TEMPLATES.includes(kind) ? window.Office.linkColumns(kind) : [];
   const labels = (x, e) => x.labels(e).sort().join(', '), field = (x, e, n) => flat(window.Office.valueText(x.attr(e, n)));
   for (const e of app.ctx.items) {
@@ -93,7 +94,11 @@ function compare(app, was) {
       for (const w of new Set([...x, ...y].map(z => z[1]))) if (ids(of(x, w)) !== ids(of(y, w))) diffs.push({ what: w === 'From' ? 'Comes from' : w, was: of(x, w).map(short).join(', '), now: of(y, w).map(short).join(', ') });
     }
     add(KINDS[kind].labelTitle ?? 'Type', labels(old, b), labels(g, e));
-    for (const n of [...(KINDS[kind].fields ?? []), ...(KINDS[kind].unasked ?? [])]) add(FIELD_WORDS[n] ?? n, field(old, b, n), field(g, e, n));
+    /* A test round empties the live plan. That is no change of the results, so those are compared by the rule for results. */
+    const test = ['tests', 'validation'].includes(kind), then = test && old.result(b), now = test && g.result(e);
+    if (test && then.status !== now.status) add('Status', old.sayResult(b), g.sayResult(e));
+    if (test) add(FIELD_WORDS['Actual Result'], flat(then.actual), flat(now.actual));
+    for (const n of [...(KINDS[kind].fields ?? []), ...(KINDS[kind].unasked ?? [])]) if (!test || !['Status', 'Actual Result'].includes(n)) add(FIELD_WORDS[n] ?? n, field(old, b, n), field(g, e, n));
     if (kind === 'files' && g.attr(e, 'File') !== old.attr(b, 'File')) diffs.push({ what: 'File', unkept: true, now: 'Another file was uploaded.' });
     if (was.drawn.has(e.id)) diffs.push({ what: 'Diagram', unkept: true, now: 'It was drawn again. Compare it in Innoslate.' });
     if (diffs.length) out.changed.push({ e, kind, was: b, diffs });

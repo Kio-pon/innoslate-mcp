@@ -47,10 +47,11 @@ const source = (app, e) => app.ctx.g.lists.notes.length ? editAt(app, e, 'links'
 /* ---------- what is looked for ----------
    id, how serious (1 to 3), title for n of them, why it matters, the button, what it does, and find: g => items, or [item, note, own button] */
 const have = (n, one, many, rest) => `${count(n, one + ' has', many + ' have')} ${rest}`;
+const tested = g => ['tests', 'validation'].flatMap(k => g.leaves(g.lists[k]));   // a test that only holds others has their result, not one of its own
 const missing = (kind, next, by) => g => next.some(k => g.lists[k].length) ? g.coverage(kind, by).missing : [];   // only once the next stage has been started
 const FINDINGS = [
   ['failed', 1, n => `${count(n, 'test')} failed`, 'Reviewers ask about these first. Fix the cause, run the test again and record the new result.', 'Record result', (app, e) => app.record(e),
-    g => [...g.lists.tests, ...g.lists.validation].filter(e => g.status(e) === 'Failed').map(e => [e, said(g, e, 'Actual Result')])],
+    g => tested(g).filter(e => g.result(e).status === 'Failed').map(e => [e, `${g.result(e).round ? `In ${g.result(e).round}. ` : ''}${g.result(e).actual}`.trim()])],
   ['risk', 1, n => `${count(n, 'high risk has', 'high risks have')} nothing reducing ${n === 1 ? 'it' : 'them'}`, 'Link each one to the requirement, function or part that makes it less likely or less harmful.', 'Open risk', (app, e) => app.edit(e),
     (g, S) => { const less = [relId(S, 'mitigated by')]; return g.lists.risks.filter(e => { const r = riskOf(g, e); return r.open && r.level === 'High' && !e.rels.some(l => less.includes(l.relationId)); }); }],
   ['empty', 1, n => have(n, 'requirement', 'requirements', 'no text'), 'A name alone gives nobody anything to build or test.', 'Write text', (app, e) => app.edit(e),
@@ -74,7 +75,7 @@ const FINDINGS = [
   ['expected', 2, n => have(n, 'test', 'tests', 'no expected result'), 'Write it before you run the test, so you know what a pass looks like.', 'Add expected result', edit('Expected result'),
     g => [...g.lists.tests, ...g.lists.validation].filter(e => !said(g, e, 'Expected Result'))],
   ['bare', 2, n => have(n, 'test', 'tests', 'a result but no record of what happened'), 'Write down what you saw or measured.', 'Record result', (app, e) => app.record(e),
-    g => [...g.lists.tests, ...g.lists.validation].filter(e => ['Passed', 'Failed'].includes(g.status(e)) && !said(g, e, 'Actual Result'))],
+    g => tested(g).filter(e => ['Passed', 'Failed'].includes(g.status(e)) && !said(g, e, 'Actual Result'))],
   ['idle', 2, n => `${count(n, 'check or test is', 'checks and tests are')} not linked to a requirement or need`, 'Nobody can tell what these prove.', 'Link it', edit('links'),
     g => ['checks', 'tests', 'validation'].flatMap(k => g.leaves(g.lists[k]).filter(e => g.alone(e)))],
   ['backwards', 2, n => `${count(n, 'link points', 'links point')} the wrong way`, 'Innoslate reads a link in one direction, so its own reports get these wrong.', 'Turn it round', null, backwards],

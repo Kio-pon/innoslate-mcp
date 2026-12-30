@@ -340,7 +340,7 @@ function menu(label, icon, choices, pick) {
   list.addEventListener('keydown', ev => { const to = { ArrowDown: 'nextSibling', ArrowUp: 'previousSibling' }[ev.key]; if (to) { ev.preventDefault(); document.activeElement[to]?.focus(); } });
   return el('span', { className: 'of-pick' }, button, list, say);
 }
-const downloads = (getDoc, { label = 'Download' } = {}) => menu(label, 'download', Object.entries(FORMATS).map(([id, f]) => [id, f.name]), async id => save(id, await getDoc(id)));
+const downloads = (getDoc, { label = 'Download' } = {}) => menu(label, 'download', Object.entries(FORMATS).map(([id, f]) => [id, f.name]), async id => { await window.Rounds.ready(); return save(id, await getDoc(id)); });
 
 /* ---------- templates ---------- */
 const VERSION = 1, STAMP = 'ProjectTemplate', SKIP = new Set(['documents', 'files', 'studies', 'report', 'other', 'headings']);   // kinds that nobody writes in a table
@@ -498,7 +498,8 @@ function readCsv(bytes) {
     else if (c === '"' && !now) quoted = true; else if (c === cut) end(); else if (c === '\n') close(); else if (c !== '\r') now += c;
   }
   if (now || cells.length) close();
-  return { tables: [{ name: '', rows }], loose: [], words: '' };
+  const more = rows.findIndex(r => r.cells[0] === window.Rounds.TITLE && r.cells.filter(Boolean).length === 1);   // a copy from here ends with the test rounds, which are no items
+  return { tables: [{ name: '', rows: more < 0 ? rows : rows.slice(0, more) }], loose: [], words: '' };
 }
 
 /* ---------- from a table to items ---------- */
@@ -537,7 +538,7 @@ function headRow(t, kind, S) {
   return best;
 }
 /* A sheet that only tells about the file, or lists numbers to pick from. It holds no items. */
-const isLookup = t => t.name === ABOUT || t.rows.slice(0, 3).some(r => [START, NAMED].some(h => plain(r.cells[0]) === plain(h)));
+const isLookup = t => t.name === ABOUT || t.rows.slice(0, 3).some(r => [START, NAMED, ...window.Rounds.HEADS].some(h => plain(r.cells[0]) === plain(h)));
 /* What the number of an item says about its kind, the way the standard and older projects number things. A longer match is a surer one: ACT.1.2.1 is a step, ACT.1.2 its scenario. */
 const STARTS = [['needs', 'UN'], ['requirements', 'SR'], ['system', 'SUBSYS|SYS|SSR|FR'], ['checks', 'VR'], ['validation', 'VAL'], ['tests', 'TS|TC'], ['parts', 'AST|EXT|C'], ['connections', 'CN'], ['flows', 'IO'], ['notes', 'EX|SD'], ['risks', 'RSK|R'], ['issues', 'ISS'], ['decisions', 'DEC|D'], ['measures', 'M'], ['functions', 'F']].map(([k, p]) => [k, new RegExp(`^(${p})[\\s.\\-_]*\\d`, 'i')]);
 function kindOfNumber(n) {
@@ -878,9 +879,11 @@ function explain(app, doc, about = '') {
 }
 
 /* Items of one kind as a copy, with the columns of the template and where each item leads. A column that is empty in every row is left out. reader: for somebody from outside, with plain headings and an explanation. */
-function listDoc(app, kind, items, { reader = false } = {}) {
+function listDoc(app, kind, items, { reader = false, rounds = false } = {}) {
   const { g, S, project } = app.ctx, K = KINDS[kind], cols = columnsOf(kind, S), all = g.lists[kind].length, homes = new Set(items.map(e => g.docOf(e))), from = linkReader(app)(kind), to = onward(app);
-  const read = { number: () => e => e.number, name: () => e => nameOf(e), text: () => e => textOf(e) || (K.nameExample ? '' : nameOf(e)), link: c => e => uniq(from(e, c.key).map(x => x.item)).sort(Kit.byNumber).map(short).join(', '), type: c => e => g.labels(e).filter(l => c.choices.includes(l)).join(', '), field: c => e => valueText(g.attr(e, c.prop.name)) };
+  /* A copy to read shows the result of the last round when the live plan is empty. One to work with keeps the live plan, because it can be uploaded again. */
+  const test = ['tests', 'validation'].includes(kind), told = (name, e) => !reader || !test || !g.result(e).round ? null : { Status: g.sayResult(e), 'Actual Result': g.result(e).actual }[name];
+  const read = { number: () => e => e.number, name: () => e => nameOf(e), text: () => e => textOf(e) || (K.nameExample ? '' : nameOf(e)), link: c => e => uniq(from(e, c.key).map(x => x.item)).sort(Kit.byNumber).map(short).join(', '), type: c => e => g.labels(e).filter(l => c.choices.includes(l)).join(', '), field: c => e => told(c.prop.name, e) ?? valueText(g.attr(e, c.prop.name)) };
   const plainHead = c => !reader ? c.head : c.role === 'text' ? K.nameExample ? 'Description' : upper(K.one) : c.role === 'field' && c.prop.name === 'Rationale' ? 'Why' : c.role === 'link' && c.key === 'from' && LATER.has(kind) ? 'Comes from' : c.head;   // each stage has a word of its own for it, which only says something on the page
   const columns = [...cols.map(c => ({ head: plainHead(c), keep: ['number', 'text'].includes(c.role), get: read[c.role](c) })), ...(homes.size > 1 ? [{ head: 'Document', get: e => { const d = g.docOf(e); return d ? title(d) : ''; } }] : [])];
   const last = cols.findLastIndex(c => c.role === 'link'); columns.splice(last < 0 ? cols.findIndex(c => c.role === 'text') + 1 : last + 1, 0, { head: ONWARD, get: e => to(e).map(short).join(', ') });
@@ -888,11 +891,12 @@ function listDoc(app, kind, items, { reader = false } = {}) {
   /* All of one document and nothing else: the copy goes by the name of that document. */
   const home = homes.size === 1 ? [...homes][0] : null, one = home && items.length < all && items.length === g.lists[kind].filter(e => g.docOf(e) === home).length;
   const doc = { name: one ? title(home) : K.title, project, stamp: TEMPLATES.includes(kind) ? { [STAMP]: `${kind}/${VERSION}` } : null, intro: items.length < all && !one ? `${items.length} of ${count(all, K.one, K.many)}, as picked on the page.` : '', sections: [{ head: kept.map(i => columns[i].head), rows: rows.map(r => kept.map(i => r[i])) }] };
+  if (rounds) { const more = window.Rounds.sections(app, g.leaves(items), kind); if (more.length) { doc.sections[0].title = K.title; doc.sections.push(...more); } }
   return reader ? explain(app, doc, ABOUT_KIND[kind] ?? K.what) : doc;
 }
 /* The buttons at the top of a stage page. shown() gives the items that are on the page now. */
 const buttons = (app, kind, shown) => [
-  app.ctx.g.lists[kind].length ? downloads(format => listDoc(app, kind, shown(), { reader: forReader(format) })) : null,
+  app.ctx.g.lists[kind].length ? downloads(format => listDoc(app, kind, shown(), { reader: forReader(format), rounds: kind === 'tests' || kind === 'validation' })) : null,
   TEMPLATES.includes(kind) ? menu('Add from a file', 'upload', [['docx', 'Get the Word template'], ['xlsx', 'Get the Excel template'], ['', 'Upload a filled-in file', () => upload(app, kind)]], format => template(kind, format, app)) : null,
 ].filter(Boolean);
 

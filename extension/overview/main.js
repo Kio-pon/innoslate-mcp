@@ -86,7 +86,7 @@ function focused(g, items, schema) {
   app.pieces = all; app.focus = doc ?? null;
   if (!doc) return g;
   const near = new Set(doc === REST ? docs.flatMap(d => [...g.around(d)]) : g.around(doc));
-  return window.Graph.build(items, schema, new Set(items.filter(e => e.draft || near.has(e.id) === (doc !== REST)).map(e => e.id)), spent);   // what is in draft always shows
+  return window.Graph.build(items, schema, new Set(items.filter(e => e.draft || near.has(e.id) === (doc !== REST)).map(e => e.id)), spent, window.Rounds.earlier(app));   // what is in draft always shows
 }
 app.look = id => { try { id ? localStorage.setItem(focusKey(), id) : localStorage.removeItem(focusKey()); } catch { /* it lasts as long as the page */ } app.refresh(); announce(app.focus ? `Showing ${window.Kit.title(app.focus)}.` : 'Showing the whole project.'); };
 
@@ -108,7 +108,7 @@ function rebuild() {
   stale = false;
   const m = app.model; window.Report.settle(m); const items = Draft.apply(m.items);
   window.Chain.fit(m.schema); countNumbers(m.items);
-  const whole = window.Graph.build(items, m.schema, null, spent);
+  const whole = window.Graph.build(items, m.schema, null, spent, window.Rounds.earlier(app));
   app.ctx = { base: m.items, items, S: m.schema, comments: m.comments, project: m.project, home, g: focused(whole, items, m.schema) };
   app.has = window.Flow.counts(whole);   // of the whole project, also while only one document is shown
   window.Kit.use(app.ctx.g);
@@ -184,6 +184,7 @@ function show(entering) {
   const t = tabs(); if (t) main.prepend(t);
   if (keep) $(keep)?.focus(); else if (title) main.querySelector('h1')?.focus({ preventScroll: true });
   if (entering) { $('pages').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); scrollTo(0, 0); main.querySelector('h1')?.focus({ preventScroll: true }); } else scrollTo(0, y);
+  window.Rounds.read(app);   // after the page is there, so a slow answer holds nobody up
 }
 
 function connect(msg, cls = '') { $('work').hidden = $('menu').hidden = $('find').hidden = true; $('connect').hidden = false; $('cmsg').textContent = msg; $('cmsg').className = cls; $('retry').hidden = false; }

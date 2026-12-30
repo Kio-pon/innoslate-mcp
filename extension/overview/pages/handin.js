@@ -53,8 +53,9 @@ function work(app) {
   const verify = (name, list) => [name, ['Requirement', 'Text', 'Check', 'Method', 'What counts as a pass', 'Test', 'Status', 'Result'], g.leaves(list).flatMap(r => {
     const family = g.family(r), checks = uniq(family.flatMap(x => g.follows(x, 'checks'))), pairs = checks.flatMap(c => { const t = [...g.follows(c, 'tests'), ...g.follows(c, 'validation')]; return t.length ? t.map(t => [c, t]) : [[c]]; });
     for (const t of family.flatMap(x => [...g.follows(x, 'tests'), ...g.follows(x, 'validation')])) if (!pairs.some(p => p[1] === t)) pairs.push([null, t]);
-    return (pairs.length ? pairs : [[]]).map(([c, t]) => [short(r), say(r), c ? short(c) : '', c ? R.methodOf(g, c) : '', c && R.passOf(c) || (t ? said(t, 'Expected Result') : ''), t ? title(t) : '', t ? g.status(t) : '', t ? said(t, 'Actual Result') : '']);
+    return (pairs.length ? pairs : [[]]).map(([c, t]) => [short(r), say(r), c ? short(c) : '', c ? R.methodOf(g, c) : '', c && R.passOf(c) || (t ? said(t, 'Expected Result') : ''), t ? title(t) : '', t ? g.sayResult(t) : '', t ? g.result(t).actual : '']);
   })];
+  const rounds = list => { const all = uniq(g.leaves(list).flatMap(r => g.family(r)).flatMap(x => [x, ...g.follows(x, 'checks')]).flatMap(x => [...g.follows(x, 'tests'), ...g.follows(x, 'validation')])); return window.Rounds.tables(app, g.leaves(all)); };
   const blank = (name, heads) => [name, heads, Array.from({ length: 5 }, (_, i) => heads.map((_, n) => n ? '' : `${i + 1}.`))];
   const pics = (list, ...types) => list.flatMap(e => types.map(t => [e, e.diagrams?.[t]?.image]).filter(x => x[1]));
 
@@ -62,7 +63,7 @@ function work(app) {
   function plan(id, name, what, kind, list, words) {
     const all = g.leaves(list), open = all.filter(e => !g.reaches(e, g.CHECKED)), checks = within(all.flatMap(r => g.family(r)).flatMap(e => g.follows(e, 'checks'))), whole = list === L[kind];
     return { id, name, what, any: open.length < all.length, have: [open.length < all.length && [`${fmtNum(all.length - open.length)} of ${count(all.length, words + ' has', words + 's have')} a check`, 'checks']],
-      gaps: [all.length ? some(open, `${words} has no check`, `${words}s have no check`, whole ? 'Show them' : `Open ${KINDS[kind].many}`, kind, 'unchecked') : at(`No ${words}s to check yet`, `Open ${KINDS[kind].many}`, kind), gap('how', checks), gap('test', checks), gap('failed', t => g.comesFrom(t, 'checks').some(checks))], copy: () => [verify(name, list)] };
+      gaps: [all.length ? some(open, `${words} has no check`, `${words}s have no check`, whole ? 'Show them' : `Open ${KINDS[kind].many}`, kind, 'unchecked') : at(`No ${words}s to check yet`, `Open ${KINDS[kind].many}`, kind), gap('how', checks), gap('test', checks), gap('failed', t => g.comesFrom(t, 'checks').some(checks))], copy: () => [verify(name, list), ...rounds(list)] };
   }
   const NEVER = 'Innoslate has no place for this, so the page cannot tell if it is done.';
   return [
@@ -119,9 +120,10 @@ function work(app) {
 /* ---------- copies of one deliverable ---------- */
 /* The tables, the drawings Innoslate keeps a picture of, and trade studies as they were written. */
 async function asCopy(app, d, format) {
+  await window.Rounds.ready();
   if (d.pics?.length) app.announce('Getting the diagrams from Innoslate.');
   const pictures = (await Promise.all((d.pics ?? []).map(async ([e, key]) => { const src = await connector.picture(key).catch(() => null); return src && { src, words: title(e) }; }))).filter(Boolean);
-  const doc = { name: d.name, project: app.ctx.project, sections: [...(pictures.length ? [{ title: 'Diagrams', pictures }] : []), ...d.copy().filter(p => p[2].length).flatMap(([name, head, rows, studies]) => [{ title: name, head, rows }, ...(studies ?? []).filter(e => e.html).map(e => ({ title: title(e), html: e.html }))])] };
+  const doc = { name: d.name, project: app.ctx.project, sections: [...(pictures.length ? [{ title: 'Diagrams', pictures }] : []), ...d.copy().filter(p => p[2].length).flatMap(([name, head, rows, studies, text]) => [{ title: name, text, head, rows }, ...(studies ?? []).filter(e => e.html).map(e => ({ title: title(e), html: e.html }))])] };
   return window.Office.forReader(format) && d.own == null ? window.Office.explain(app, doc, d.what) : doc;
 }
 

@@ -23,7 +23,7 @@ const DO = { A4: t => `Link a source to ${t}`, A1: t => `Link ${t} to the need i
 function nextSteps(app) {
   const { g } = app.ctx, out = [], seen = new Set(), steps = g.overall(), failed = steps.flatMap(s => s.failed), bad = failed[0];
   if (bad) out.push(failed.length > 1 ? { title: `${count(failed.length, 'test')} failed`, note: failed.slice(0, 3).map(title).join(', '), button: 'Show failed tests', go: () => app.go(g.kind(bad), { filter: 'failed' }) }
-    : { title: `${title(bad)} failed`, note: connector.plain(String(g.attr(bad, 'Actual Result') ?? '')), button: 'Open test', go: () => app.edit(bad) });
+    : { title: `${title(bad)} failed${g.inRound(bad)}`, note: g.result(bad).actual, button: 'Open test', go: () => app.edit(bad) });
   for (const e of failed) seen.add(e.id);
   if (!g.lists.needs.length) out.push({ title: 'Add first user need', note: 'Every requirement links back to a user need.', button: 'Add user need', go: () => app.create('needs') });
   const by = new Map(), at = k => { const i = ORDER.indexOf(k); return i < 0 ? ORDER.length : i; };

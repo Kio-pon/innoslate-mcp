@@ -107,12 +107,12 @@ function grouped(list) { const m = new Map(); for (const x of list) { const k = 
 /* How a stage stands, as [colour, words]. It counts what Missing links counts, so the two pages never disagree. */
 function stateOf(app, s) {
   const { g } = app.ctx, n = g.lists[s.kind].length, fix = new Set(find(app).filter(x => !x.due && g.kind(x.e) === s.kind).map(x => x.e.id)).size;
-  if (s.failed.length) return ['bad', `${fmtNum(s.failed.length)} failed`];
+  if (s.failed.length) return ['bad', `${fmtNum(s.failed.length)} failed${window.Rounds.where(g, s.failed)}`];
   if (n && s.missing.length) return ['warn', `${fmtNum(s.missing.length)} missing`];
   if (fix) return ['warn', `${fmtNum(fix)} to fix`];
   if (!n) return ['quiet', window.Flow.ready(app.has, s.kind) ? 'Not started' : 'Later stage'];
-  if (s.open.length) return ['warn', `${fmtNum(s.open.length)} not run yet`];
-  return s.state === 'waiting' ? ['warn', 'Not linked yet'] : s.state === 'done' ? ['good', 'Complete'] : ['quiet', 'Not started'];
+  if (s.open.length) return ['warn', `${fmtNum(s.open.length)} not run ${window.Rounds.unread() ? 'in the live plan' : 'yet'}`];
+  return s.state === 'waiting' ? ['warn', 'Not linked yet'] : s.state === 'done' ? ['good', `Complete${['tests', 'validation'].includes(s.kind) ? window.Rounds.where(g, g.leaves(g.lists[s.kind])) : ''}`] : ['quiet', 'Not started'];
 }
 
 const kept = app => 'project-gaps:' + app.ctx.home, FEW = 4;

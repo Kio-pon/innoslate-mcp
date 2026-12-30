@@ -10,8 +10,9 @@ const NUMBERED = [['needs', 'UN'], ['requirements', 'SR'], ['checks', 'VR'], ['s
 const NAMED = [['checks', /verification/i], ['needs', /user needs?\b/i], ['requirements', /stakeholders?.? req/i], ['scenarios', /scenario|use case/i], ['notes', /extract|notes|minutes|interview/i], ['system', /requirement/i]];
 
 /* only: the ids to list when the student looks at one part of the project. Links are still followed through all of it.
-   spent: the highest number given so far under each stem, also when that item was deleted since. */
-function build(items, schema, only = null, spent = new Map()) {
+   spent: the highest number given so far under each stem, also when that item was deleted since.
+   earlier: the newest result of each test in the test rounds, see pages/rounds.js. */
+function build(items, schema, only = null, spent = new Map(), earlier = new Map()) {
   const byId = new Map(items.map(e => [e.id, e])), S = schema;
   const id = name => { try { return S.relation(name).id; } catch { return null; } };
   const REL = { parent: id('decomposes'), child: id('decomposed by'), source: id('sourced by'), inside: id('source of'), references: id('references'), met: id('satisfied by'), traced: id('traced from'), led: id('traced to'), proves: id('verifies'), settled: [id('results in'), id('resolved by')] };
@@ -188,7 +189,11 @@ function build(items, schema, only = null, spent = new Map()) {
     return out;
   }
 
+  /* status: what the live plan says. Only this is edited, recorded and saved. */
   const status = e => attr(e, 'Status') || 'Not Run';
+  /* result: what every page and file shows. The live plan counts when it has a result. Innoslate empties that plan with every test round, so a test that was not run since then keeps the result of the newest round that has one, and says which. */
+  const result = e => { const now = status(e); return (now === 'Not Run' && earlier.get(e.id)) || { status: now, actual: connector.plain(String(attr(e, 'Actual Result') ?? '')).trim(), round: null }; };
+  const inRound = e => { const { round } = result(e); return round ? ` in ${round}` : ''; }, sayResult = e => result(e).status + inRound(e);
 
   /* What has to follow each stage. A requirement that a part meets directly needs no function. */
   const NEXT = { needs: ['requirements'], requirements: ['system'], system: ['functions', 'parts'], functions: ['parts'], checks: ['tests', 'validation'] };
@@ -215,8 +220,8 @@ function build(items, schema, only = null, spent = new Map()) {
      state: done, part, none, failed, or waiting when the stage before it has nothing yet. */
   function walk(col) {
     const needs = leaves(col.needs), reqs = leaves(col.requirements), sys = leaves(col.system), funcs = leaves(col.functions), specs = [...sys, ...reqs.filter(r => !reaches(r, ['system']))];
-    const step = (kind, wanted, kinds, results) => {
-      const missing = wanted.filter(e => !reaches(e, kinds)), failed = results?.filter(t => status(t) === FAILED) ?? [], open = results?.filter(t => status(t) !== PASSED && status(t) !== FAILED) ?? [];
+    const step = (kind, wanted, kinds, all) => {
+      const results = leaves(all ?? []), is = t => result(t).status, missing = wanted.filter(e => !reaches(e, kinds)), failed = results.filter(t => is(t) === FAILED), open = results.filter(t => is(t) !== PASSED && is(t) !== FAILED);
       const have = wanted.length - missing.length;
       const state = !wanted.length ? 'waiting' : failed.length ? 'failed' : !have ? 'none' : missing.length || open.length ? 'part' : 'done';
       return { kind, state, have, want: wanted.length, missing, failed, open };
@@ -278,7 +283,7 @@ function build(items, schema, only = null, spent = new Map()) {
     return rows;
   }
 
-  return { byStandard, isTop, isSystem, isOutside, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
+  return { byStandard, isTop, isSystem, isOutside, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
 }
 
 window.Graph = { build, byNumber, numCmp, PASSED, FAILED };
