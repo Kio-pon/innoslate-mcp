@@ -24,7 +24,8 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; }
 .panel:focus-within { position: relative; z-index: 1; }   /* a list that opens inside it lies over the panel below */
 .sechead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
 
-.next-list { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px 48px; align-items: start; } .next-list:not(:has(> .next-rest)) { grid-template-columns: minmax(0, 1fr); }
+.next-list { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: auto 1fr; gap: 12px 48px; align-items: start; } .next-list > .next-rest { grid-area: 1 / 2 / 3; }   /* beside the heading, not under it */
+ .next-list:not(:has(> .next-rest)) { grid-template-columns: minmax(0, 1fr); }
 .next-list ol { list-style: none; margin: 0; padding: 0; } .next-list h3 { margin: 0; font-size: .9375rem; color: var(--quiet); }
 .next-list .row-acts > button { flex: none; white-space: nowrap; }
 .next-row > .row-acts { display: flex; align-items: center; gap: 4px; }
@@ -72,7 +73,7 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; }
 /* The first step is big and stands alone, the two after it are beside it, or below it where there is no room. */
 .next-first li { flex-direction: column; gap: 12px; } .next-first .next-copy { flex: none; } .next-first .next-copy > p:first-child { font-size: 1.375rem; font-weight: 600; line-height: 1.3; text-wrap: balance; }
 .next-rest li { flex-wrap: nowrap; align-items: center; padding: 8px 0; } .next-rest li + li { border-top: 1px solid var(--rule); } .next-rest .next-copy { flex-basis: 0; } .next-rest li:last-child { padding-bottom: 0; } .next-rest .next-note { -webkit-line-clamp: 3; }
-@container panel (max-width: 760px) { .next-list { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+@container panel (max-width: 760px) { .next-list { grid-template-columns: minmax(0, 1fr); } .next-list > .next-rest { grid-area: auto; margin-top: 8px; } }
 @container panel (max-width: 420px) { .next-rest li { flex-wrap: wrap; } .next-rest .next-copy { flex-basis: 100%; } }
 
 /* ---------- the path on the overview: the thread runs as far as the work does ---------- */

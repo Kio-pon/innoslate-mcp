@@ -79,9 +79,9 @@ function overview(host, app) {
   host.append(el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: 'Your project so far' }), g.lists.needs.length ? plainBtn('View stories', () => app.go('story')) : null), path(app)), ...waiting);
 
   const list = el('div', { id: 'next-list', className: 'next-list' }), steps = nextSteps(app).slice(0, MOST);
-  const draw = () => list.replaceChildren(...inOrder(steps.length ? steps : [{ title: 'Every user need is linked, tested, and validated.', note: 'Open Documents and files when you are ready to export your report.', button: 'Open documents', go: () => app.go('documents') }]));
+  const head = el('h2', { className: 'panel-head' }, window.Kit.icon('check-page'), 'Do this next'), draw = () => list.replaceChildren(head, ...inOrder(steps.length ? steps : [{ title: 'Every user need is linked, tested, and validated.', note: 'Open Documents and files when you are ready to export your report.', button: 'Open documents', go: () => app.go('documents') }]));
   draw();
-  host.append(el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('check-page'), 'Do this next'), list), el('div', { className: 'halves' }, ...[gate(app), recent(app)].filter(Boolean)));
+  host.append(el('section', { className: 'panel' }, list), el('div', { className: 'halves' }, ...[gate(app), recent(app)].filter(Boolean)));
 
   const worded = ['requirements', 'system'].flatMap(k => g.lists[k]);
   if (steps.length < MOST && worded.length) connector.check({ rows: worded.map(e => ({ text: textOf(e), rationale: '1', need: '1' })) }).then(({ rows }) => {
