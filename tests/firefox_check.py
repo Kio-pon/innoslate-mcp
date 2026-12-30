@@ -39,6 +39,7 @@ def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     options = webdriver.FirefoxOptions()
     options.add_argument("-headless")
+    options.add_argument("-remote-allow-system-access")   # to read Firefox's own list of errors
     with FakeInnoslate(schema="full") as inno, FakeJira() as jira, tempfile.TemporaryDirectory() as tmp:
         ids = questions(inno.store)
         ext = builder.build(Path(tmp) / "ext", for_tests=True, firefox=True, jira={"clientId": "test", "server": jira.base, "auth": jira.base, "api": jira.base})
@@ -101,6 +102,10 @@ def main():
             step(f"{len(pages)} pages open without a fault: {' '.join(pages)}")
         except BaseException:
             shot("failed")
+            with d.context("chrome"):
+                said = d.execute_script("return Services.console.getMessageArray().map(m => { try { const e = m.QueryInterface(Ci.nsIScriptError); return `${e.errorMessage} (${e.sourceName}:${e.lineNumber}:${e.columnNumber})`; } catch { return String(m.message); } })")
+            for line in [x for x in said if "moz-extension" in x or "Error" in x][-25:]:
+                print("SAYS", line[:400])
             raise
         finally:
             d.quit()

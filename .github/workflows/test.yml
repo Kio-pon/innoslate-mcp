@@ -2,6 +2,7 @@ name: tests
 
 on:
   push:
+    paths-ignore: ['**.md', tests/firefox_check.py, .github/workflows/firefox.yml]
   pull_request:
 
 # A newer push stops the run of the older one.
@@ -45,10 +46,12 @@ jobs:
       - run: pip install -e ".[test]"
       - run: python -m playwright install --with-deps chromium
       - run: sudo apt-get install -y poppler-utils   # reads the PDF files the tests make
+      - run: sudo apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc   # opens and saves the files again, as a student would
       - run: node tests/test_jira_worker.mjs
       - run: node tests/test_view_signin.mjs
       - run: python tests/test_jira_audit.py
       - run: python tests/test_older_audit.py
+      - run: python -m pytest -q tests/test_project_files.py   # one test in it needs LibreOffice
 
   # Other systems and versions: the server, the demo and the extension's basics.
   elsewhere:

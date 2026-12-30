@@ -203,7 +203,7 @@ The page opens at `http://127.0.0.1:8790/` and only your own computer can reach 
 
 A "Project overview" button in Innoslate's top bar opens a page over the project you are in. It uses the login you already have, so there is no Python, no second login and no server. It covers a whole student project, from the first user need to validation:
 
-- The first time, a welcome page says what is where, asks whether you are a student or an instructor, and asks you to connect Jira. It shows once in each browser. Help can show it again.
+- The first time, a welcome page says what is where and asks you to pick your Jira project. It shows once in each browser. Help can show it again.
 - Pages open one by one. A page of the path is closed as long as nothing comes before it, and says what opens it: stakeholder requirements open with the first user need, a check opens with the first requirement. A page with an item in it is always open, so nothing that exists is hidden, and a file can be uploaded to a closed page too. "Show all pages" opens everything in this browser. An instructor always sees every page. The rules are in `extension/overview/flow.js`.
 - Home says what to do next: at most three steps, in the order of the lectures, from the same findings as Missing links.
 - What to hand in lists the course deliverables gate by gate and what is still missing from each.
@@ -226,7 +226,7 @@ The search at the top finds items and pages. It opens with Ctrl+K.
 
 A project that holds the work of several teams can be shown one part at a time. Pick the part at the top of the list of pages.
 
-Some things are left to Innoslate: deleting items, drawing diagrams by hand, baselines, ReqIF reports, charts and simulations. The page "Innoslate screens" says where each one is and opens it.
+Some things are left to Innoslate: deleting items, making baselines, ReqIF reports, charts and simulations. The page "Innoslate screens" says where each one is and opens it.
 
 ```bash
 python extension/build.py   # writes extension/dist
@@ -234,9 +234,27 @@ python extension/build.py   # writes extension/dist
 
 In Chrome, Edge or Brave open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick `extension/dist`. After an update, press the reload arrow on the extension there, then reload any Innoslate tab that was already open. Use a blank test project the first time.
 
+On a Mac the steps for Chrome, Edge and Brave are the same. Unzip the folder and keep it somewhere it can stay, because the browser reads it from there each time it starts. Safari is not supported.
+
+### Firefox
+
+```bash
+python extension/build.py --firefox   # writes build/innoslate-overview-firefox
+```
+
+Open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on" and pick `manifest.json` in that folder. Firefox forgets it when it closes. To stay installed, Mozilla has to sign it: make an account at [addons.mozilla.org](https://addons.mozilla.org/developers/), choose "On your own", and upload the folder as a zip. Firefox 140 or newer is needed.
+
+Jira is off in the Firefox version until it has its own Atlassian app, because Atlassian takes one callback URL per app. Repeat the three Jira steps below with these differences:
+
+- The callback URL is `https://7a3a0ceabf374d07d73eed740b246704e17473ad.extensions.allizom.org/jira`.
+- The client ID goes into `jira-connect/wrangler.firefox.toml` and `extension/jira.config.firefox.json`.
+- Both `wrangler` commands end with `-c wrangler.firefox.toml`.
+
+`tests/firefox_check.py` runs the extension in a real Firefox, and GitHub does so on every push.
+
 The code is in `extension/overview/`: `chain.js` has the stages, numbers, labels and links of the standard, `flow.js` decides which pages are open, `graph.js` works out what is covered, `draft.js` holds unsaved changes, `kit.js` has the shared form and save window, `naming.js` has the rules for numbers and names, `office.js` reads and writes files, and `pages/` has one file for each page. Of those, `homes.js` is no page: it decides which document or test group a new item goes in, for the form, the paste window and the upload. The icons are from Lucide. The libraries and fonts in `extension/vendor/` come with their licences.
 
-## Jira (tested against a stand-in, not against a real Jira yet)
+## Jira
 
 The extension can make a Jira ticket for an open question, a risk or a comment and link the two both ways. The ticket's address goes on the first line of the item in Innoslate, or on the last line of the comment, and the address in Innoslate goes on the ticket. The Jira page lists every ticket, the late ones first, and the items that have none yet. Each student connects their own Jira account once, on the "Jira" page. Without the set-up below, that page says Jira is not set up and everything else works as before.
 
