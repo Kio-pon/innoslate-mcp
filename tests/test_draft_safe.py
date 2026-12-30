@@ -64,6 +64,7 @@ async def test_two_tabs_keep_what_both_wrote(pages):  # noqa: F811
     await expect(two.locator("#bar")).to_contain_text("1 user need in draft")
     await add(two, BETA)
     await expect(one.locator("#bar")).to_contain_text("2 user needs in draft")
+    await page.bring_to_front()   # a frame that loads in the tab behind never gets the click that Playwright reports as done
     await page.reload()
     _, one, _ = await pages.again("overview")
     await expect(one.locator("#bar")).to_contain_text("2 user needs in draft")
@@ -72,6 +73,19 @@ async def test_two_tabs_keep_what_both_wrote(pages):  # noqa: F811
         await expect(one.locator("#view")).to_contain_text(text)
     await save(one)
     assert copies(page, ALPHA) == copies(page, BETA) == 1 and len({e["number"] for e in page.store.E.values()}) == len(page.store.E)
+
+
+async def test_a_tab_that_has_not_heard_yet_overwrites_nothing(pages):  # noqa: F811
+    """The news of the other tab has not come, but what is stored is looked at before every change."""
+    page, one, _ = await pages(chain, "needs")
+    other, two = await second_tab(page)
+    await two.locator("body").evaluate("() => { Draft.fresh = () => false; }")   # what the page asks when the news comes
+    await add(one, ALPHA)
+    await expect(two.locator("#bar")).to_be_hidden()
+    await add(two, BETA)
+    await expect(one.locator("#bar")).to_contain_text("2 user needs in draft")
+    await save(one)
+    assert copies(page, ALPHA) == copies(page, BETA) == 1
 
 
 async def test_a_draft_saved_in_one_tab_is_not_saved_again_in_the_other(pages):  # noqa: F811
@@ -177,8 +191,8 @@ async def test_a_form_left_open_follows_what_was_saved(pages):  # noqa: F811
     page, one, _ = await pages(chain, "needs")
     other, two = await second_tab(page)
     await add(one, ALPHA)
-    row = one.locator("#view article.row", has_text=ALPHA)
-    await row.get_by_role("button").first.click()
+    row = one.locator("#view [data-id^='new:']")
+    await row.filter(has_text=ALPHA).get_by_role("button", name="Edit").first.click()
     sheet = one.locator("dialog.sheet[open]")
     await sheet.get_by_role("button", name="Add stakeholder requirement", exact=True).click()
     sheet = one.locator("dialog.sheet[open]", has=one.get_by_role("heading", name="New stakeholder requirement"))
@@ -187,10 +201,8 @@ async def test_a_form_left_open_follows_what_was_saved(pages):  # noqa: F811
     await expect(one.locator("#bar")).to_be_hidden()
     await sheet.get_by_role("button", name="Add stakeholder requirement", exact=True).click()
     await add(two, BETA)
-    await expect(one.locator("#bar")).to_contain_text("2 new items in draft")
-    row = one.locator("#view article.row", has_text=BETA)
-    await go(one, "needs")
-    await row.get_by_role("button").first.click()
+    await expect(one.locator("#bar")).to_contain_text("3 changes in draft")   # the requirement, its link and the need
+    await row.filter(has_text=BETA).get_by_role("button", name="Edit").first.click()
     sheet = one.locator("dialog.sheet[open]")
     await sheet.locator("textarea").first.fill(GAMMA)
     await save(two)
@@ -247,6 +259,21 @@ async def test_a_lost_answer_makes_no_second_copy(pages, arrives):  # noqa: F811
     await saved(f)
     await expect(f.locator("#bar")).to_be_hidden()
     assert right(page) and len(page.store.posts) == 1
+
+
+async def test_a_new_need_alone_is_not_there_twice(pages):  # noqa: F811
+    """Nothing else in that save could stop a second one, so the copies are counted before any words are looked at."""
+    page, f, _ = await pages(chain, "needs")
+    await add(f, ALPHA)
+    await lose_answers(page, True)
+    await preview(f)
+    await f.get_by_role("button", name="Save to Innoslate").click()
+    again = f.get_by_role("button", name="Try again")
+    await expect(again).to_be_enabled()
+    await page.unroute(re.compile("/entities$"))
+    await again.click()
+    await f.get_by_role("button", name="Done", exact=True).wait_for()
+    assert copies(page, ALPHA) == 1
 
 
 async def test_a_lost_answer_and_a_new_page(pages):  # noqa: F811

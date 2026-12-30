@@ -264,15 +264,15 @@ def test_drawn_on_after_a_lost_answer(e, new):
     else: e.open(1)
     root = "The power goes out" if new else "The Wi-Fi is down"
     e.p.locator(".dw-stage").focus(); e.key("s"); e.name("Switch to the battery"); e.preview(); lost(e)
-    e.p.locator(".dw-stage").focus(); e.key("s"); e.name("Tell the supervisor"); e.p.locator("#save").click(); d = e.p.locator("dialog[open]"); expect(d).to_contain_text("Your last save did arrive."); expect(d.get_by_role("button", name="Save to Innoslate")).to_be_enabled(); e.save()
-    e.p.reload(); e.p.wait_for_selector(".dw-stage svg"); eq(e.words(root).split(", then ")[-2:], ["Switch to the battery", "Tell the supervisor"])
+    e.drop("Step", e.line("o::0"), "Tell the supervisor"); e.p.locator("#save").click(); d = e.p.locator("dialog[open]"); expect(d).to_contain_text("Your last save did arrive."); expect(d.get_by_role("button", name="Save to Innoslate")).to_be_enabled(); e.save()
+    e.p.reload(); e.p.wait_for_selector(".dw-stage svg"); eq(e.words(root).split(", then "), ["Tell the supervisor", "Switch to the battery"])   # in front, so not where Innoslate itself puts a new step
     for n in (root, "Switch to the battery", "Tell the supervisor"): eq(sum(x["name"] == n for x in e.p.fake.store.E.values()), 1, n)
     assert "new:" not in json.dumps(list(e.p.fake.store.E.values()))
 
 def test_only_taken_off_after_a_lost_answer(e):
     """No new item is in that save, so only the drawing can tell that it arrived."""
-    e.open(0); before = e.words("A machine stops at night").split(", then "); e.box(before[0]).locator(".body").first.click(); e.key("Delete"); e.preview(); lost(e)
-    e.box(before[1]).locator(".body").first.click(); e.key("Delete"); e.preview(); e.save(); eq(e.order("A machine stops at night").split(", then "), before[2:])
+    off = lambda n: (e.box(n).locator(".body").first.click(), e.key("Delete"))
+    e.open(0); off("Measure the vibration"); e.preview(); lost(e); off("Turn on the warning light"); e.preview(); e.save(); left = e.order("A machine stops at night"); assert "Send the alert" in left and "Measure the vibration" not in left and "Turn on the warning light" not in left, left
 
 def test_left_unsaved(e):
     e.open(0); e.drop("Step", e.line("o::1"), "Check the clock"); e.p.reload(); e.p.wait_for_selector(".dw-stage svg"); expect(e.box("Check the clock")).to_be_visible(); expect(e.p.locator("#bar")).to_contain_text("in draft"); e.p.locator("[data-page=overview]").click(); e.p.locator("[data-page=diagrams]").click(); e.p.locator("#bar").get_by_role("button", name="Undo")
