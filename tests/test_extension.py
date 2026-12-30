@@ -68,6 +68,15 @@ async def innoslate(fake, tmp_path):
         await ctx.close()
 
 
+async def drawn(page):
+    """The dashboard's frame is on the screen. On a slow Mac a click before that is lost, which nobody can do by hand: there is nothing to see yet."""
+    f = next(f for f in page.frames if f.url.startswith("chrome-extension://"))
+    await f.evaluate("() => Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise(r => setTimeout(r, 3000))])")
+    if os.environ.get("CI"):
+        await page.wait_for_timeout(700)
+    return f
+
+
 async def open_page(page):
     """The earlier page for writing requirements. It opens only for a student who left something unsaved there."""
     await page.get_by_role("button", name="Project overview").click()
@@ -75,7 +84,7 @@ async def open_page(page):
     await next(f for f in page.frames if f.url.startswith("chrome-extension://")).evaluate("connector.switchTo('page.html')")
     frame = page.frame_locator("iframe[title='Write requirements']")
     await frame.locator("#work").wait_for()
-    return frame, next(f for f in page.frames if f.url.startswith("chrome-extension://"))
+    return frame, await drawn(page)
 
 
 @pytest.mark.parametrize("docs", [{"un_doc": "new", "sr_doc": "new"}, {"un_doc": 2001, "sr_doc": 1002}, {"un_doc": "new", "sr_doc": "new", "rows": []}])
@@ -241,6 +250,7 @@ async def open_overview(page):
     await page.get_by_role("button", name="Project overview").click()
     frame = page.frame_locator("iframe[title='Project overview']")
     await frame.locator("#work").wait_for()
+    await drawn(page)
     await go(frame, "overview")   # a new browser opens on the welcome page
     return frame, next(f for f in page.frames if f.url.startswith("chrome-extension://"))
 

@@ -288,7 +288,7 @@ button.card:active { transform: none; }
 
 /* ---------- how it works ---------- */
 .path { list-style: none; margin: 0; padding: 0; }
-.path li { position: relative; display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr) minmax(0, 3fr); gap: 4px 24px; align-items: baseline; padding: 12px 0 12px 34px; }
+.path li { position: relative; display: grid; grid-template-columns: minmax(12em, 1fr) minmax(0, 2fr) minmax(0, 3fr); gap: 4px 24px; align-items: baseline; padding: 12px 0 12px 34px; }
 .path li::before { content: ''; position: absolute; inset-inline-start: 6px; top: 0; bottom: 0; width: 2px; background: var(--thread); }
 .path li:first-child::before { top: 24px; } .path li:last-child::before { bottom: calc(100% - 24px); }
 .path li::after { content: ''; position: absolute; inset-inline-start: 0; top: 17px; width: 14px; height: 14px; border-radius: 50%; background: var(--thread); }
