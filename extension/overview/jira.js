@@ -61,6 +61,7 @@ async function load(app, now = false) {
   const st = stateOf(app);
   if (st.busy || (!now && Date.now() - st.at < 60000)) return;
   const over = () => stateOf(app) !== st, since = Date.now();   // over: somebody signed out, or somebody else signed in
+  if (now) st.asking = null;   // somebody pressed the button: whose sign-in it is, and whether it still works, is asked again. Without a ticket nothing else would find out
   st.busy = true; let news = false;
   try {
     const { connected, use } = await status(app); news = !!use;
@@ -169,6 +170,7 @@ const thing = (app, e) => ({ id: e.id, label: title(e), url: app.address(e), tic
   refuse: now => window.Draft.data().update.some(u => u.id === e.id) ? 'It has unsaved changes. Save your draft first, then make the ticket.' : now.number ? '' : 'Give it a number first. The ticket starts with it.',
   item: now => ({ number: now.number, name: window.Kit.nameOf(now), text: wordsOf(now), url: app.address(now) }), write: url => writeAddress(app, e.id, url) });
 
+const STAYS = ' What you picked in this window stays.';   // said when the sign-in is over: signing in from here goes on where it stopped
 /* filled: { owner, due, first } when the person and the date were picked already, so it starts by itself. With wait, they are only filled in. */
 function attach(app, list_, filled) {
   const items = list_.map(x => x.item ? x : thing(app, x));
@@ -240,7 +242,7 @@ function attach(app, list_, filled) {
     } catch (err) {
       gone ||= !!err.gone;
       if (err.found || (err.unsure && !key)) return doubt(row, err, number);
-      const words = err.gone ? 'Your Jira sign-in has ended. Sign in, and this goes on from here.' : connector.saying(err, 'Something went wrong. Look at the item in Innoslate before you try again.') + (err.unsure ? ' Try again. Joining the same ticket twice changes nothing.' : '');
+      const words = connector.saying(err, 'Something went wrong. Look at the item in Innoslate before you try again.') + (err.gone ? STAYS : '') + (err.unsure ? ' Try again. Joining the same ticket twice changes nothing.' : '');
       tell('bad', row.ticket ? `${row.ticket.key} is in Jira, but its address is not in Innoslate yet. ${words}` : words);
     }
   }
@@ -264,7 +266,7 @@ function attach(app, list_, filled) {
     if (filled?.wait) return; if (filled && !go.disabled) go.click(); else if (filled) say.textContent = `Your comment is in Innoslate, without a ticket so far. ${say.textContent}`;
   }).catch(e => {
     say.className = 'bad'; say.textContent = connector.saying(e); if (!e.gone) return;
-    const words = go.textContent; go.textContent = 'Sign in with Jira'; go.disabled = false; say.textContent = 'Your Jira sign-in has ended. Sign in, and this goes on from here.';
+    const words = go.textContent; go.textContent = 'Sign in with Jira'; go.disabled = false;
     go.onclick = async () => { go.disabled = true; say.className = 'quiet'; say.textContent = 'Finish signing in to Jira in the window that opened.'; try { await signIn(app); go.textContent = words; go.onclick = start; open(); } catch (x) { say.className = 'bad'; say.textContent = connector.saying(x); go.disabled = false; } };
   });
   open();

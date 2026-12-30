@@ -733,7 +733,7 @@ async def test_the_sign_in_ends_in_the_middle(ready):
     w.jira.expire_access_tokens()
     w.jira.revoke_refresh_tokens()
     await d.get_by_role("button", name="Create ticket").click()
-    await expect(d).to_contain_text("Your Jira sign-in has ended. Sign in, and this goes on from here.")
+    await expect(d).to_contain_text("Your Jira sign-in has ended. Sign in again. What you picked in this window stays.")
     assert not w.jira.issues
     await d.get_by_role("button", name="Sign in and try again").click()
     await expect(d).to_contain_text("Everything is linked both ways.")

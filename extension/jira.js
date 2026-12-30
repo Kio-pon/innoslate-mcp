@@ -9,7 +9,7 @@ box.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' });   // the script insid
 
 /* An error written for the student. gone: the sign-in is over, so the page offers to connect again. unsure: Jira may have done it, although no answer came. */
 const told = (message, more) => Object.assign(new Error(message), { told: true }, more);
-const AGAIN = () => told('Your Jira sign-in has ended. Sign in again on the Jira page.', { gone: true });
+const AGAIN = () => told('Your Jira sign-in has ended. Sign in again.', { gone: true });
 const ready = () => !!(JIRA.clientId && JIRA.server);
 const load = async key => (await box.get(key))[key] ?? null;
 
