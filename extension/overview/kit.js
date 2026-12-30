@@ -529,8 +529,8 @@ async function save(app) {
     }
     busy = back.disabled = false; (go.hidden ? back : go).focus();
   };
-  /* One tab saves at a time. The next one then finds the draft as the first left it. */
-  go.onclick = () => { busy = go.disabled = back.disabled = true; say.className = 'quiet'; say.textContent = 'Saving to Innoslate and reading it all back...'; return navigator.locks.request('project-save:' + app.ctx.home, send); };
+  /* One tab saves at a time. The next one then finds the draft as the first left it. A browser that blocks storage blocks this too, and then the tabs share no draft either. */
+  go.onclick = () => { busy = go.disabled = back.disabled = true; say.className = 'quiet'; say.textContent = 'Saving to Innoslate and reading it all back...'; return navigator.locks.request('project-save:' + app.ctx.home, send).catch(e => { if (e.name !== 'SecurityError') throw e; return send(); }); };
   d.showModal(); head.focus();
   await show();
 }
