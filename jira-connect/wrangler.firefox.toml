@@ -1,0 +1,14 @@
+# The same server a second time, for Firefox: Atlassian takes one return address per app, so Firefox has its own Atlassian app.
+# npx wrangler deploy -c wrangler.firefox.toml, then npx wrangler secret put JIRA_CLIENT_SECRET -c wrangler.firefox.toml
+name = "innoslate-jira-connect-firefox"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# From the Firefox app in the Atlassian developer console. The same value goes into extension/jira.config.firefox.json.
+JIRA_CLIENT_ID = ""
+# It follows from the extension's ID in extension/build.py: the SHA-1 of "innoslate-overview@zoosh.tech".
+ALLOWED_REDIRECTS = "https://7a3a0ceabf374d07d73eed740b246704e17473ad.extensions.allizom.org/jira"
+
+[observability]
+enabled = false

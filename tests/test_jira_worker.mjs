@@ -182,6 +182,14 @@ await check('Any other page or extension -> 403, and Atlassian is not asked', as
     assert.equal(r.status, 403, o); assert.equal(r.asked, 0, o);
   }
 });
+await check('The server for Firefox: any extension there, never a page or a Chrome extension', async () => {
+  const fox = { ...env, ALLOWED_REDIRECTS: 'https://7a3a0ceabf374d07d73eed740b246704e17473ad.extensions.allizom.org/jira' };
+  const say = async (o, e) => (await worker.fetch(new Request('https://worker.example/refresh', { method: 'POST', body: '{"refresh_token":"rt-1"}', headers: { Origin: o } }), e)).status;
+  nextAtlassian = { status: 200, body: { access_token: 'at-9', refresh_token: 'rt-9', expires_in: 3600 } };
+  assert.equal(await say('moz-extension://0b1c2d3e-1111-4222-8333-444455556666', fox), 200);
+  for (const o of ['https://evil.example', 'https://moz-extension', 'null', 'chrome-extension://fhcihnaedklnciajedmokaajogbmamjn']) assert.equal(await say(o, fox), 403, o);
+  assert.equal(await say('moz-extension://0b1c2d3e-1111-4222-8333-444455556666', env), 403);
+});
 await check('No CORS header is ever sent, so a web page cannot read an answer', async () => {
   for (const o of ['https://evil.example', 'chrome-extension://fhcihnaedklnciajedmokaajogbmamjn', '']) {
     const r = await from(o);

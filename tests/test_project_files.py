@@ -121,6 +121,7 @@ async def test_a_word_template_comes_back_as_items_with_their_links(pages):
     assert await inner.evaluate("Draft.size()") == 0
 
     await upload(frame, "ours.docx", filled)
+    await frame.get_by_role("button", name="Add 3 to draft").wait_for()   # the file is read again, and the choice is open again
     await rows.nth(3).get_by_label("Add as a new one").check()
     await frame.get_by_role("button", name="Add 4 to draft").click()
     await save(frame)

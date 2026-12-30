@@ -2,7 +2,8 @@
 
 The writing screen comes from the demo page, the wording rules from lint.py, and the shared base
 styles from page.html so every page in the extension shares one palette and typography.
-    python extension/build.py [--for-tests]     (--for-tests also allows the practice copy on 127.0.0.1)
+    python extension/build.py [--for-tests] [--firefox]     (--for-tests also allows the practice copy on 127.0.0.1)
+--firefox builds into build/innoslate-overview-firefox instead.
 """
 import json
 import re
@@ -20,7 +21,16 @@ PAGES = sorted(f"pages/{p.name}" for p in (HERE / "overview" / "pages").glob("*.
 DRAWING = [f"draw/{n}.js" for n in ("model", "layout", "shapes", "save", "files")]   # the diagram editor. Its page is pages/draw.js
 
 
-def build(out: Path = HERE / "dist", for_tests: bool = False, jira: dict | None = None) -> Path:
+def for_firefox(manifest: dict) -> dict:
+    """Firefox has no service worker for extensions, takes its ID from here, and wants to know what leaves the browser: the Jira sign-in, and the project text a student puts in a ticket."""
+    rest = {k: v for k, v in manifest.items() if k not in ("key", "minimum_chrome_version")}
+    return rest | {
+        "background": {"scripts": [manifest["background"]["service_worker"]]},
+        "browser_specific_settings": {"gecko": {"id": "innoslate-overview@zoosh.tech", "strict_min_version": "140.0", "data_collection_permissions": {"required": ["authenticationInfo", "websiteContent"]}}},
+    }
+
+
+def build(out: Path = HERE / "dist", for_tests: bool = False, jira: dict | None = None, firefox: bool = False) -> Path:
     """jira replaces values of jira.config.json, so a test can point the extension at a stand-in for Atlassian. A test build without it has no Jira, and opens without signing in."""
     page = (SRC / "innoslate_mcp" / "demo" / "page.html").read_text(encoding="utf-8")
     css = re.search(r"<style[^>]*>(.*?)</style>", page, re.S)
@@ -41,7 +51,10 @@ def build(out: Path = HERE / "dist", for_tests: bool = False, jira: dict | None 
     ui_js = js.group(1).replace("__TOKEN__", "").replace("__PRACTICE__", "")
     (out / "app.js").write_text(rules_js + "\n" + connector_js + "\n" + ui_js + "\n" + nav_js, encoding="utf-8")
 
-    settings = json.loads((HERE / "jira.config.json").read_text(encoding="utf-8")) | (jira or {})
+    settings = json.loads((HERE / "jira.config.json").read_text(encoding="utf-8"))
+    if firefox:   # Atlassian takes one return address per app, so Firefox has an app and a small server of its own
+        settings |= json.loads((HERE / "jira.config.firefox.json").read_text(encoding="utf-8"))
+    settings |= jira or {}
     if for_tests and jira is None:
         settings["clientId"] = ""
     settings = {k: v.rstrip("/") for k, v in settings.items()}
@@ -74,9 +87,12 @@ def build(out: Path = HERE / "dist", for_tests: bool = False, jira: dict | None 
     if for_tests:
         for block in manifest["content_scripts"] + manifest["web_accessible_resources"]:
             block["matches"].append("http://127.0.0.1/*")
+    if firefox:
+        manifest = for_firefox(manifest)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return out
 
 
 if __name__ == "__main__":
-    print("Built", build(for_tests="--for-tests" in sys.argv))
+    where = {"out": HERE.parent / "build" / "innoslate-overview-firefox", "firefox": True} if "--firefox" in sys.argv else {}
+    print("Built", build(for_tests="--for-tests" in sys.argv, **where))

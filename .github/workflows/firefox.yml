@@ -1,0 +1,27 @@
+name: firefox
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: firefox-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # GitHub's Linux machines come with Firefox.
+  firefox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -e ".[test]" selenium
+      - run: python tests/firefox_check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: firefox-pictures, path: build/firefox-pictures, retention-days: 5}

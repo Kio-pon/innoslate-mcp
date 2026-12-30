@@ -27,6 +27,7 @@ jobs:
         with: {python-version: "3.12", cache: pip}
       - run: pip install -e ".[test]"
       - run: python -m playwright install --with-deps chromium
+      - run: sudo apt-get install -y poppler-utils   # reads the PDF files the tests make
       - name: Test
         run: |
           ls -S tests/test_*.py | grep -v _audit.py | awk -v p=${{ matrix.part }} '(NR - 1) % 10 == p' | tee /dev/stderr | xargs python -m pytest -q --durations=5
@@ -43,6 +44,7 @@ jobs:
         with: {node-version: 22}
       - run: pip install -e ".[test]"
       - run: python -m playwright install --with-deps chromium
+      - run: sudo apt-get install -y poppler-utils   # reads the PDF files the tests make
       - run: node tests/test_jira_worker.mjs
       - run: node tests/test_view_signin.mjs
       - run: python tests/test_jira_audit.py

@@ -13,7 +13,9 @@ export default {
     const allowed = (env.ALLOWED_REDIRECTS ?? '').split(',').map(s => s.trim()).filter(Boolean);
     // A browser says which page or extension a request comes from. Only ours has any business here: its ID is the first part of the address the sign-in comes back to.
     const from = request.headers.get('Origin');
-    if (from && !allowed.some(a => from === a.replace(/^https:\/\/([a-p]{32})\.chromiumapp\.org\/.*$/, 'chrome-extension://$1'))) return answer(403, { error: 'not_allowed' });
+    // Firefox makes up a new address for the extension in every browser, so the server for Firefox can only see that it is an extension.
+    const ours = a => a.includes('.extensions.allizom.org/') ? /^moz-extension:\/\/[\w-]+$/.test(from) : from === a.replace(/^https:\/\/([a-p]{32})\.chromiumapp\.org\/.*$/, 'chrome-extension://$1');
+    if (from && !allowed.some(ours)) return answer(403, { error: 'not_allowed' });
 
     let body;
     if (Number(request.headers.get('Content-Length')) > 20000) return answer(413, { error: 'too_big' });   // refused before it is read
