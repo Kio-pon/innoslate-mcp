@@ -9,7 +9,7 @@
 .jira-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding-top: 16px; border-top: 1px solid var(--rule); } .jira-foot > :only-child { margin-inline-start: auto; }
 #jira-connection .facts { margin: 0; }
 .jira-left { list-style: none; margin: 0; padding: 0; } .jira-left li { display: grid; grid-template-columns: 17px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--rule); } .jira-left li:first-child { border-top: 0; } .jira-left .ic { width: 17px; height: 17px; color: var(--quiet); }
-.jira-left .small a { color: var(--thread); text-underline-offset: 3px; } .mt-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; } #my-tickets { gap: 8px; }
+.jira-left .small a { color: var(--thread); text-underline-offset: 3px; } .mt-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; } #my-tickets { gap: 6px; } #my-tickets li { padding: 2px 0; }
 .jira-parts { display: grid; gap: 14px; margin-top: 14px; } .jira-part ul { margin: 4px 0 0; padding-inline-start: 1.2em; display: grid; gap: 4px; } .jira-part li::marker { color: var(--quiet); }
 
 /* ---------- the list of tickets: columns where there is room, one under the other where there is not ---------- */
@@ -27,7 +27,8 @@
 @container panel (max-width: 420px) { .jira-left li { grid-template-columns: 17px minmax(0, 1fr); } .jira-left li > :is(.plain, .small) { grid-column: 2; justify-self: start; padding-inline: 0; } }
 
 .jira-line { overflow-wrap: anywhere; }
-.jira-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; max-height: 60vh; overflow: auto; }
+.jira-rows > li > p:first-child { font-weight: 600; }
+.jira-rows { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 18px; max-height: 60vh; overflow: auto; }
 .jira-asks { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 8px; }
 .jira-rows [role=status] { margin-top: 8px; }
 .jira-again { display: flex; align-items: start; gap: 8px; margin-top: 8px; cursor: pointer; }
