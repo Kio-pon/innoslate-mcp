@@ -6,6 +6,7 @@ import re
 import pytest
 import samples
 from playwright.async_api import expect
+from page_list import go
 from project_pages import pages, save  # noqa: F401
 from test_project_pages import by_number, linked
 
@@ -126,7 +127,7 @@ async def test_one_scroll_bar(pages):  # noqa: F811
     await f.get_by_role("button", name=re.compile("UN.1.1")).first.click()
     for view in ("story", "matrix"):
         if view == "matrix":
-            await f.locator("[data-page=matrix]").click()
+            await go(f, "matrix")
         await js.wait_for_timeout(200)
         assert await js.evaluate("document.documentElement.scrollHeight <= innerHeight + 1"), view
     assert await js.evaluate("getComputedStyle(document.getElementById('pages')).scrollbarWidth") == "none"

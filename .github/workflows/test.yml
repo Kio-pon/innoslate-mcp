@@ -4,13 +4,56 @@ on:
   push:
   pull_request:
 
+# A newer push stops the run of the older one.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
-  test:
+  # Every test file on Linux, dealt out over ten machines that run at the same time. The biggest files go first, so no machine gets two of them.
+  all:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -e ".[test]"
+      - run: python -m playwright install --with-deps chromium
+      - name: Test
+        run: |
+          ls -S tests/test_*.py | grep -v _audit.py | awk -v p=${{ matrix.part }} '(NR - 1) % 10 == p' | tee /dev/stderr | xargs python -m pytest -q --durations=5
+
+  # The two small servers, and the two audits that are scripts.
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: pip install -e ".[test]"
+      - run: python -m playwright install --with-deps chromium
+      - run: node tests/test_jira_worker.mjs
+      - run: node tests/test_view_signin.mjs
+      - run: python tests/test_jira_audit.py
+      - run: python tests/test_older_audit.py
+
+  # Other systems and versions: the server, the demo and the extension's basics.
+  elsewhere:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {os: ubuntu-latest, python: "3.12", mcp: ""}
           - {os: ubuntu-latest, python: "3.10", mcp: "mcp<2"}
           - {os: windows-latest, python: "3.12", mcp: ""}
           - {os: macos-latest, python: "3.12", mcp: ""}
@@ -24,15 +67,8 @@ jobs:
       - name: Install
         shell: bash
         run: |
-          python -m pip install --upgrade pip
           pip install -e ".[test]"
           if [ -n "${{ matrix.mcp }}" ]; then pip install "${{ matrix.mcp }}"; fi
-          pip list | grep -iE "^(mcp|playwright) "
-      - name: Install Chromium
-        shell: bash
-        run: |
           if [ "$RUNNER_OS" = "Linux" ]; then python -m playwright install --with-deps chromium; else python -m playwright install chromium; fi
-      - name: Doctor
-        run: innoslate-mcp doctor
-      - name: Test
-        run: python -m pytest -v
+      - run: innoslate-mcp doctor
+      - run: python -m pytest -v tests/test_units.py tests/test_plan.py tests/test_demo.py tests/test_demo_page.py tests/test_mcp_e2e.py tests/test_browser.py tests/test_extension.py

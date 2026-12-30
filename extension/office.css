@@ -1,5 +1,6 @@
 /* Downloads, templates and the preview of an uploaded file */
 .of-pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.of-pick > button { white-space: nowrap; }
 .of-say:empty { display: none; }
 .of-menu { position: fixed; inset: auto; margin: 0; padding: 4px; min-width: 150px; border: 1px solid var(--edge); border-radius: 8px; background: var(--raised); color: var(--ink); box-shadow: 0 10px 30px var(--shade); }
 .of-menu:popover-open { display: grid; }
@@ -25,3 +26,27 @@ dialog.of-upload > h2 { overflow-wrap: anywhere; }
 .of-from { display: grid; gap: 8px; } .of-to { list-style: none; margin: 3px 0 0; padding: 0; display: grid; gap: 2px; }
 .of-rows > li.off :is(.of-words > p, .of-to) { color: var(--quiet); }
 @media (max-width: 760px) { .of-rows > li { grid-template-columns: 28px minmax(0, 1fr); } .of-rows > li > .of-tick { grid-row: 1; } .of-rows > li > :nth-child(n + 3) { grid-column: 2; } }
+
+/* ---------- the document new items go in ---------- */
+.hm-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; align-items: start; } .hm-pick > :first-child:has(+ [hidden]) { grid-column: 1 / -1; }   /* no name to ask for: the list gets the whole row */
+.hm-split-at { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; } .hm-split-at > p { flex: 1 1 240px; min-width: 0; } .hm-split-at > button { min-height: 38px; padding: 6px 12px; } .hm-split-at:not(:has(> :not([hidden]):not(:empty))) { display: none; }
+input[aria-invalid=true] { border-color: var(--bad); }
+.hm-form { display: grid; gap: 16px; margin-top: 16px; } .hm-form > div { display: grid; gap: 5px; min-width: 0; }
+dialog.hm-new { width: min(520px, calc(100vw - 32px)); } dialog.hm-new > .bad { margin-top: 14px; } dialog.hm-new > .bad:empty { display: none; }
+dialog.hm-split { width: min(760px, calc(100vw - 24px)); } dialog.hm-split .acts { margin-top: 4px; } dialog.hm-split .choose-list { max-height: min(40dvh, 420px); }
+.it.write { min-width: 0; } .it.write .it-foot { flex-wrap: wrap; } .it.write .cp-doc { flex: 0 1 240px; width: 0; min-width: 160px; max-width: 100%; min-height: 34px; padding: 4px 8px; font-size: .9375rem; }
+
+/* ---------- a row about an item that is here already ---------- */
+.of-ask { flex-wrap: wrap; padding: 10px 0; border-block: 1px solid var(--rule); } .of-ask > span { flex: 0 1 auto; min-width: 0; }
+.of-diff { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 2px; } .of-text ins { text-decoration-color: var(--good); text-decoration-thickness: 2px; text-underline-offset: 3px; } .of-diff del { color: var(--warn); text-decoration-thickness: 1px; }
+.of-pick-one { border: 0; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 18px; } .of-pick-one legend { padding: 0; font-size: .875rem; color: var(--quiet); }
+.of-pick-one label { display: flex; align-items: center; gap: 8px; min-height: 34px; cursor: pointer; } .of-pick-one input { width: 17px; height: 17px; margin: 0; flex: none; accent-color: var(--thread); }
+.of-same > summary { color: var(--quiet); } .of-same > summary:hover { color: var(--ink); }
+@media (max-width: 760px) { .of-rows > li.of-asks { grid-template-columns: minmax(0, 1fr); } .of-rows > li.of-asks > span:empty { display: none; } .of-rows > li.of-asks > :nth-child(n) { grid-column: 1; } }
+.exports .row-acts > select { flex: 1 1 260px; min-width: 0; max-width: 360px; } .exports .next-row:has(select) > .row-acts { flex: 1 1 100%; flex-wrap: wrap; gap: 10px; }
+
+/* ---------- one file for a gate ---------- */
+.hi-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; } .hi-top > div { flex: 1 1 min(420px, 100%); min-width: 0; } .hi-top > button { flex: none; }
+dialog.hi-file[open] { display: flex; flex-direction: column; gap: 14px; overflow: hidden; } dialog.hi-file .acts { margin-top: 0; }
+.hi-parts { flex: 0 1 auto; min-height: 96px; overflow-y: auto; margin: 0 -8px; padding: 0 8px; scrollbar-width: thin; } .hi-parts .choose-list { max-height: none; min-height: 0; overflow: visible; } .hi-parts label > span > .small { display: block; } .hi-parts li.off label { cursor: default; color: var(--quiet); } .hi-parts li.off .small { color: var(--quiet); }
+.hi-parts summary { padding: 10px 0; }

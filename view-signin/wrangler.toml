@@ -1,0 +1,16 @@
+# Online, but without MAIL_KEY it sends nothing. The remaining steps are in README.md beside this file.
+name = "innoslate-view-signin"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+ORIGINS = "chrome-extension://fhcihnaedklnciajedmokaajogbmamjn"
+MAIL_FROM = "Innoslate overview <noreply@zoosh.tech>"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "innoslate-view-signin"
+database_id = "7a0a08b2-5d7c-4ad0-ab1d-57a6e3e3a7fa"
+
+[observability]
+enabled = false

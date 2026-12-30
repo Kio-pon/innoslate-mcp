@@ -4,6 +4,8 @@ HANDOFF.md
 # credentials, browser profiles, project workspaces
 .env
 *.env
+.dev.vars*
+.wrangler/
 browser-profile/
 .innoslate-mcp/
 snapshot.json

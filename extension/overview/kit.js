@@ -1,7 +1,7 @@
 // Pieces the project pages share: item titles, the link picker, the item form, the result form and the save dialog.
 (() => {
 const { $, el, plainBtn, count } = window.OverviewUI;
-const { KINDS, LINKS } = window.Chain;
+const { KINDS, LINKS, ASKED, OUTSIDE, LEVEL_DOC, rank } = window.Chain;
 const { byNumber } = window.Graph;
 
 /* An item in a list of links: its text, or its name when the text is long, such as the table in a trade study. */
@@ -17,7 +17,7 @@ function joins(e) {
   const ends = (ENDS[graph?.kind(e)] ?? []).flatMap(([rel]) => e.rels.filter(r => r.relationId === relId(graph.schema, rel)).map(r => graph.byId.get(r.targetId))).filter(x => x && (x.name || x.number)).slice(0, 2);
   return ends.length > 1 ? ends.map(x => x.name || x.number).join(' to ') : '';
 }
-const nameOf = e => e.name.trim() || start(textOf(e)) || joins(e);
+const nameOf = e => e.name.trim() || start(window.Jira.wordsOf(e)) || joins(e);   // the address of a ticket is not a name
 const title = e => [e.number, nameOf(e)].filter(Boolean).join(' ') || 'Untitled item';
 const short = e => e.number || nameOf(e) || 'Untitled item';
 /* The name only when it says something the text does not. */
@@ -46,7 +46,8 @@ function rich(html) {
 const day = t => t ? new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 
 /* Type to find an item, then pick it with the mouse or the arrow keys. */
-function picker({ label, items, onPick, hint = 'Type a number or word' }) {
+/* pages: other things it can find, as { page, title, also }, for the search at the top. */
+function picker({ label, items, onPick, pages, hint = 'Type a number or word' }) {
   const id = 'p' + Math.random().toString(36).slice(2, 9);
   const input = el('input', { type: 'text', autocomplete: 'off', placeholder: hint, attrs: { role: 'combobox', 'aria-label': label, 'aria-expanded': 'false', 'aria-controls': id, 'aria-autocomplete': 'list' } });
   const list = el('ul', { id, className: 'pick-list', hidden: true, attrs: { role: 'listbox', 'aria-label': label } });
@@ -59,11 +60,14 @@ function picker({ label, items, onPick, hint = 'Type a number or word' }) {
     if (i >= 0) { input.setAttribute('aria-activedescendant', list.children[i].id); list.children[i].scrollIntoView({ block: 'nearest' }); } else input.removeAttribute('aria-activedescendant');
   };
   const show = () => {
-    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean), all = items();
-    found = all.filter(e => { const hay = (title(e) + ' ' + textOf(e)).toLowerCase(); return words.every(w => hay.includes(w)); });
+    const typed = input.value.trim().toLowerCase(), words = typed.split(/\s+/).filter(Boolean), all = items(), bare = t => t.replace(/[-\u2010\u2011]/g, '');
+    const has = hay => words.every(w => hay.includes(w) || bare(hay).includes(bare(w)) && !!bare(w));   // "wifi" finds "Wi-Fi"
+    found = all.filter(e => has((title(e) + ' ' + textOf(e)).toLowerCase()));
+    if (typed) { const near = e => { const n = String(e.number ?? '').toLowerCase(); return n === typed ? 0 : n.startsWith(typed) ? 1 : 2; }; found.sort((a, b) => near(a) - near(b)); }   // the number somebody typed comes first
+    const places = typed && pages ? pages().filter(p => has(`${p.title} ${p.also ?? ''}`.toLowerCase())).slice(0, 4) : []; found = [...places, ...found];
     const shown = found.slice(0, 40);
     list.replaceChildren(...shown.map((e, i) => el('li', { id: `${id}-${i}`, attrs: { role: 'option', 'aria-selected': 'false' }, onpointerdown: ev => { ev.preventDefault(); pick(e); } },
-      el('span', { className: 'num', textContent: short(e) }), el('span', { dir: 'auto', textContent: ' ' + (textOf(e) || nameOf(e)) }))));
+      ...(e.page ? [el('span', { className: 'quiet', textContent: 'Page ' }), el('span', { textContent: e.title })] : [el('span', { className: 'num', textContent: short(e) }), el('span', { dir: 'auto', textContent: ' ' + (window.Jira.wordsOf(e) || nameOf(e)) })]))));
     if (!shown.length) list.append(el('li', { className: 'quiet', textContent: all.length ? 'No matches.' : 'Nothing to pick from yet.' }));
     else if (found.length > shown.length) list.append(el('li', { className: 'quiet', textContent: `${found.length - shown.length} more. Keep typing to narrow it down.` }));
     list.hidden = false; input.setAttribute('aria-expanded', 'true'); active = -1;
@@ -80,7 +84,10 @@ function picker({ label, items, onPick, hint = 'Type a number or word' }) {
 
 function dialog(className, label) {
   const d = el('dialog', { className, attrs: { 'aria-label': label } });
-  d.addEventListener('close', () => setTimeout(() => d.remove(), 200));
+  d.addEventListener('close', () => {
+    setTimeout(() => d.remove(), 200);
+    const at = document.activeElement; if (at === document.body || d.contains(at)) document.querySelector('#view h1')?.focus({ preventScroll: true });   // the button that opened it is often gone by now. Without this, the keyboard starts again at the top of the page
+  });
   document.body.append(d);
   return d;
 }
@@ -108,43 +115,45 @@ const RICH = /<(table|img|ul|ol|a|b|strong|i|em|u|h\d|code|sup|sub|figure)\b/i;
 /* Groups of links a kind of item starts from, one group per question: [{ word, rel, kinds }] */
 function linkGroups(kind) {
   const out = [];
-  for (const [from, to, rel, word] of LINKS) if (from === kind) { const g = out.find(g => g.word === word && g.rel === rel); g ? g.kinds.push(to) : out.push({ word, rel, kinds: [to] }); }
+  for (const [from, to, rel, word] of [...LINKS, ...ASKED]) if (from === kind) { const g = out.find(g => g.word === word && g.rel === rel); g ? g.kinds.push(to) : out.push({ word, rel, kinds: [to] }); }
   return out;
 }
 /* What a new item inside this one is called on the button. */
 const INSIDE = { requirements: 'Add requirement under it', system: 'Add requirement under it', functions: 'Add step', scenarios: 'Add step', parts: 'Add part inside' };
-function form(app, { kind, item = null, links = [], preset = {}, focus }) {
+/* A step of a scenario is an action like any other, not a scenario of its own. A requirement under a system requirement is one of a subsystem: it is traced from it and has a document of its own. */
+function addInside(app, e) {
+  const kind = app.ctx.g.kind(e), S = app.ctx.S;
+  return form(app, { kind: kind === 'scenarios' ? 'functions' : kind, links: [{ rel: S.relation(kind === 'system' ? 'traced from' : 'decomposes').id, to: e.id }] });
+}
+/* what: the line under the title, when the usual one does not say what this new item is for. */
+function form(app, { kind, item = null, links = [], preset = {}, focus, doc, what }) {
   const { g, S } = app.ctx, classId = item?.classId ?? preset.classId ?? S.classId(KINDS[kind].cls), isNew = !item, K = preset.classId ? { ...KINDS[kind], one: S.className(classId).toLowerCase(), nameExample: 'Short title' } : KINDS[kind];
   const d = dialog('sheet', isNew ? `New ${K.one}` : title(item)), body = el('div', { className: 'sheet-body' }), was = item ?? { number: '', name: '', html: '', labelIds: [], attrs: {}, ...preset };
   const err = el('p', { className: 'bad', attrs: { role: 'alert' } });
-  let dirty = false; const touched = () => { dirty = true; err.textContent = ''; };
+  let dirty = false, typed = false; const touched = () => { dirty = true; err.textContent = ''; };
 
   // where it goes
-  let docPick = null;
+  let place = null;   // the document a new item goes in
   const under = isNew && links.some(l => l.rel === g.REL.parent);   // it follows the item it is inside, so it gets no document of its own
-  const docs = isNew && K.doc && !under ? g.docsFor(kind) : [];
-  if (isNew && K.doc && !under) {
-    docPick = select([...docs.map(x => [x.id, title(x)]), ...app.newDocs(kind)], into(app, kind, docs, links));
-    docPick.onchange = () => { number.value = app.numberIn(kind, docPick.value); };
-  }
+  if (isNew && K.doc && !under) place = window.Homes.plan(app, kind, { doc, links, onchange: () => renumber() });
   /* An item that is already in the project can change documents, or get its first one. One that sits under another item goes where that item goes. */
-  const at = item && K.doc ? relId(S, K.doc.link) : null, homes = at == null ? [] : item.rels.filter(r => r.relationId === at).map(r => g.byId.get(r.targetId)).filter(d => d && g.kind(d) === 'documents');
+  const at = item && K.doc ? relId(S, K.doc.link) : null, homes = at == null ? [] : item.rels.map(r => ({ rel: r.relationId, e: g.byId.get(r.targetId) })).filter(({ rel, e }) => e && (rel === at && g.kind(e) === 'documents' || rel === g.REL.parent && g.isGroup(e)));
   let moveTo = null, moveField = null;
   if (at != null && homes.length < 2) {
     if (homes.length || !g.docOf(item)) {
-      const places = [...new Set([...homes, ...g.docsFor(kind)])];
-      moveTo = select([['', 'No document'], ...places.map(x => [x.id, title(x)]), ...app.newDocs(kind)], homes[0]?.id ?? '');
-      moveField = field('Document', moveTo);
+      moveTo = window.Homes.plan(app, kind, { doc: homes[0]?.e.id ?? '', none: 'No document', also: homes.map(h => h.e) });
+      moveField = el('div', { className: 'hm-pick' }, ...moveTo.nodes);
     } else moveField = el('p', { className: 'small quiet', textContent: `In ${title(g.docOf(item))}, because the item it belongs to is there.` });
   }
-  const number = el('input', { type: 'text', value: was.number || (!isNew ? '' : under ? numberInside(g, g.byId.get(links.find(l => l.rel === g.REL.parent).to)) : app.numberIn(kind, docPick?.value)) });
+  const number = el('input', { type: 'text', value: was.number, oninput: () => { typed = true; } });
   const name = el('input', { type: 'text', dir: 'auto', value: was.name, maxLength: 200 });
 
   // what it is linked to
-  const chosen = links.map(l => ({ ...l })), dropped = new Set(), linkBox = el('div', { className: 'links' });
+  /* A new scenario goes under the top-level action and a new part inside the system, when the project has those. Both show as a link the student can take away. */
+  const root = isNew && !under && !g.ownStyle(kind) ? g.rootOf(kind) : null, chosen = [...links.map(l => ({ ...l })), ...(root ? [{ rel: g.REL.parent, to: root.id, usual: true }] : [])], dropped = new Set(), linkBox = el('div', { className: 'links' });
   const existing = item ? item.rels.map(r => ({ rel: r.relationId, to: r.targetId, e: g.byId.get(r.targetId) })).filter(l => l.e) : [];
   const groups = linkGroups(kind).map(x => ({ ...x, id: relId(S, x.rel) })).filter(x => x.id);
-  const filed = new Set(['sourced by', 'references'].map(n => relId(S, n)));
+  const filed = new Set((kind === 'documents' ? [] : ['sourced by', 'references']).map(n => relId(S, n)));   // a document is sourced by a file, and that is worth seeing
   function drawLinks() {
     const row = (e, words, off) => el('li', {}, el('span', { dir: 'auto' }, el('b', { textContent: short(e) }), ' ' + inShort(e)), words ? el('span', { className: 'small quiet', textContent: words }) : null, plainBtn('Remove', () => { off(); touched(); drawLinks(); }, `Remove link to ${short(e)}`));
     const mine = groups.map(x => {
@@ -152,14 +161,22 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
       const optional = x !== groups[0] || kind === 'needs';
       if (optional && !have.length && !x.kinds.some(k => g.lists[k].length)) return null;   // nothing to pick yet
       return el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: x.word + (optional ? ' (optional)' : '') }), have.length ? el('ul', { className: 'linked' }, ...have) : null,
-        picker({ label: `${x.word}: find ${x.kinds.map(k => KINDS[k].one).join(' or ')}`, items: () => x.kinds.flatMap(k => g.lists[k]).filter(e => e !== item && !chosen.some(l => l.rel === x.id && l.to === e.id) && !existing.some(l => l.rel === x.id && l.to === e.id && !dropped.has(l))), onPick: e => { chosen.push({ rel: x.id, to: e.id }); touched(); drawLinks(); linkBox.querySelector(`[aria-label^="${x.word}:"]`)?.focus(); } }));
+        picker({ label: `${x.word}: find ${x.kinds.map(k => KINDS[k].one).join(' or ')}`, items: () => x.kinds.flatMap(k => g.lists[k]).filter(e => e !== item && !chosen.some(l => l.rel === x.id && l.to === e.id) && !existing.some(l => l.rel === x.id && l.to === e.id && !dropped.has(l))), onPick: e => { if (x.id === g.REL.parent) chosen.splice(0, chosen.length, ...chosen.filter(l => !l.usual)); chosen.push({ rel: x.id, to: e.id }); touched(); drawLinks(); linkBox.querySelector(`[aria-label^="${x.word}:"]`)?.focus(); } }));
     });
-    linkBox.replaceChildren(...mine.filter(Boolean)); linkBox.hidden = !linkBox.childElementCount;
+    linkBox.replaceChildren(...mine.filter(Boolean)); linkBox.hidden = !linkBox.childElementCount; renumber();
   }
+  /* The number says where an item sits, so it follows what the student picks until they type one: the item it is inside, its document, or the other side of the boundary for a part that is not ours. */
+  function renumber() {
+    if (!isNew || typed || was.number) return;
+    if (place && !place.picked) place.main = into(app, kind, place.docs, chosen);
+    const up = chosen.find(l => l.rel === g.REL.parent), out = outside();
+    number.value = up ? g.inside(g.byId.get(up.to)) : out ? `EXT.${g.count('EXT')}` : partIs(['System']) && !g.rootOf(kind) ? 'AST.1' : place ? place.from() : app.numberIn(kind);
+  }
+  const partIs = types => kind === 'parts' && !g.ownStyle(kind) && types.includes(type?.selectedOptions[0].textContent), outside = () => partIs(OUTSIDE);
   // every other link, both ways, with Innoslate's own names
   const restBox = el('div', { className: 'links' });
   function drawRest() {
-    const rest = existing.filter(l => !groups.some(x => x.id === l.rel && x.kinds.includes(g.kind(l.e))) && !filed.has(l.rel) && l.rel !== g.REL.inside && !dropped.has(l)), extra = chosen.filter(l => !groups.some(x => x.id === l.rel));
+    const rest = existing.filter(l => !groups.some(x => x.id === l.rel && x.kinds.includes(g.kind(l.e))) && !filed.has(l.rel) && l.rel !== g.REL.inside && !homes.some(h => h.rel === l.rel && h.e === l.e) && !dropped.has(l)), extra = chosen.filter(l => !groups.some(x => x.id === l.rel));
     const row = (e, rel, off) => el('li', {}, el('span', { className: 'small quiet', textContent: S.relationName(rel) }), el('span', { dir: 'auto' }, el('b', { textContent: short(e) }), ' ' + nameOf(e)), plainBtn('Remove', () => { off(); touched(); drawRest(); }, `Remove link ${S.relationName(rel)} ${short(e)}`));
     const words = select([['', 'Select link type'], ...S.relationsFrom(classId).map(r => [r.id, r.name])], '', { attrs: { 'aria-label': 'Link type' } });
     restBox.replaceChildren(rest.length + extra.length ? el('ul', { className: 'linked' }, ...rest.map(l => row(l.e, l.rel, () => dropped.add(l))), ...extra.map(l => row(g.byId.get(l.to), l.rel, () => chosen.splice(chosen.indexOf(l), 1)))) : el('p', { className: 'small quiet', textContent: 'No other links.' }),
@@ -189,24 +206,25 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
   const ticks = S.labels(classId).map(n => [S.label(n, classId), n]).filter(([id]) => !type || !labelIds.some(l => l[0] === id)).map(([id, n]) => { const box = el('input', { type: 'checkbox', checked: was.labelIds.includes(id) }); return { id, box, row: el('label', {}, box, el('span', { textContent: n })) }; });
   const labelsNow = () => [...was.labelIds.filter(l => !ticks.some(t => t.id === l) && !(type && labelIds.some(x => x[0] === l))), ...(type?.value ? [Number(type.value)] : []), ...ticks.filter(t => t.box.checked).map(t => t.id)];
   const labelBox = ticks.length ? el('fieldset', { className: 'ticks' }, el('legend', { textContent: 'Labels in Innoslate' }), ...ticks.map(t => t.row)) : null;
-  const more = S.properties(classId).filter(p => EDITABLE.has(p.type) && !props.some(x => x.p.id === p.id)).map(p => propInput(p, was.attrs[p.id] ?? null));
+  if (type && kind === 'parts' && isNew) type.onchange = () => { const at = chosen.findIndex(l => l.usual); if (outside()) { if (at >= 0) chosen.splice(at, 1); } else if (root && at < 0 && !chosen.some(l => l.rel === g.REL.parent)) chosen.push({ rel: g.REL.parent, to: root.id, usual: true }); drawLinks(); };
+  const more = S.properties(classId).filter(p => EDITABLE.has(p.type) && !props.some(x => x.p.id === p.id) && !(K.unasked?.includes(p.name) && (was.attrs[p.id] ?? '') === '')).map(p => propInput(p, was.attrs[p.id] ?? null));
 
   const nameField = field(K.nameExample ? 'Name' : 'Short name', name, K.nameExample ? 'Example: ' + K.nameExample : 'Leave blank to fill from the first few words.');
   const textField = el('div', { className: 'field', hidden: formatted }, field(K.ask ?? 'Text', text), notes);
   const fields = props.map(x => field(FIELD_WORDS[x.p.name] ?? x.p.name, x.input));
   drawLinks(); drawRest();
   body.append(
-    ...(docPick && docPick.length > 2 ? [field('Document', docPick)] : []),
+    place && (place.docs.length > 1 || KINDS[kind].doc.also && !what || doc != null) ? el('div', { className: 'hm-pick' }, ...place.nodes) : '',
     ...(K.nameExample ? [nameField, asIs, textField] : [asIs, textField, nameField]).filter(Boolean),
     linkBox,
     ...(type ? [field(K.labelTitle ?? 'Type', type)] : []),
     ...fields,
-    el('details', {}, el('summary', { textContent: 'More' }), ...[...(docPick && docPick.length < 3 ? [field('Document', docPick)] : []), field('Number', number), moveField, ...more.map(x => field(x.p.name, x.input)), labelBox, el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox), facts(app, item)].filter(Boolean)),
+    el('details', {}, el('summary', { textContent: 'More' }), ...[place && !place.pick.closest('.hm-pick') ? el('div', { className: 'hm-pick' }, ...place.nodes) : null, field('Number', number), moveField, ...more.map(x => field(x.p.name, x.input)), labelBox, el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox), facts(app, item)].filter(Boolean)),
   );
   /* What answers this item, and the ways to add the next one. */
-  if (item && (window.Chain.rank(kind) >= 0 || INSIDE[kind])) {
-    const next = window.Chain.CHAIN.filter(k => k !== kind && window.Chain.linkFor(k, kind)), then = fn => () => { if (dirty) keep(false); else d.close(); if (!d.open) fn(app.ctx.g.byId.get(item.id) ?? item); };
-    const step = INSIDE[kind] ? el('button', { type: 'button', textContent: INSIDE[kind], onclick: then(e => form(app, { kind, links: [{ rel: S.relation('decomposes').id, to: e.id }] })) }) : null;
+  if (item && (rank(kind) >= 0 || INSIDE[kind])) {
+    const next = window.Chain.CHAIN.filter(k => rank(k) > rank(kind) && window.Chain.linkFor(k, kind)), then = fn => () => { if (dirty) keep(false); else d.close(); if (!d.open) fn(app.ctx.g.byId.get(item.id) ?? item); };
+    const step = INSIDE[kind] ? el('button', { type: 'button', textContent: INSIDE[kind], onclick: then(e => addInside(app, e)) }) : null;
     if (next.length || step) body.append(el('div', { className: 'answers' }, el('span', { className: 'flabel', textContent: 'Next stage' }), refs(app, '', g.follows(item)) ?? el('p', { className: 'small quiet', textContent: 'None yet.' }), el('div', {}, ...next.map(k => el('button', { type: 'button', textContent: `Add ${KINDS[k].one}`, onclick: then(e => app.create(k, [e])) })), step)));
   }
   if (item && !Draft.isNew(item.id)) { const box = app.kit.commentsBox(app, item); body.append(box); if (focus === 'comments') requestAnimationFrame(() => { box.scrollIntoView({ block: 'start' }); box.querySelector('textarea').focus({ preventScroll: true }); }); }
@@ -220,13 +238,14 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
     const words = text.value.trim(), called = name.value.trim() || connector.shortName(words);
     if (!called) { err.textContent = `Write ${K.nameExample ? 'a name' : 'the text'} first.`; (K.nameExample ? name : text).focus(); return; }
     if ([...props, ...more].some(x => x.input.validity && !x.input.validity.valid)) { err.textContent = 'One of those numbers is outside its allowed range.'; return; }
+    const unnamed = [chosen.some(l => l.rel === g.REL.parent) ? null : place, moveTo].find(x => x && !x.ask()); if (unnamed) { err.textContent = unnamed.wrong; return; }
     const attrs = Object.fromEntries([...props, ...more].filter(x => x.changed() || (isNew && x.read() != null && x.read() !== '')).map(x => [x.p.id, x.read()]));
     const labels = labelsNow(), relabelled = labels.length !== was.labelIds.length || labels.some(l => !was.labelIds.includes(l));
-    let id = item?.id;
+    let id = item?.id, home;
     Draft.batch(() => {
       if (isNew) {
         id = Draft.add({ classId, number: number.value.trim(), name: called, html: connector.toHtml(words), labelIds: labels, attrs });
-        if (docPick) Draft.link(id, relId(S, K.doc.link), app.ensureDoc(kind, docPick.value), S.back(relId(S, K.doc.link)), true);
+        if (place && !chosen.some(l => l.rel === g.REL.parent)) { const at = place.put(); home = at.id; Draft.link(id, at.rel, at.id, S.back(at.rel), true); }
       } else {
         const set = {};
         if (number.value.trim() !== was.number) set.number = number.value.trim();
@@ -235,9 +254,9 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
         if (relabelled) set.labelIds = labels;
         if (Object.keys(attrs).length) set.attrs = attrs;
         if (Object.keys(set).length) Draft.edit(item, set);
-        if (moveTo && moveTo.value !== String(homes[0]?.id ?? '')) {
-          if (homes[0]) Draft.unlink(id, at, homes[0].id, S.back(at));
-          if (moveTo.value) Draft.link(id, at, app.ensureDoc(kind, moveTo.value), S.back(at));
+        if (moveTo && moveTo.main !== String(homes[0]?.e.id ?? '')) {
+          if (homes[0]) Draft.unlink(id, homes[0].rel, homes[0].e.id, S.back(homes[0].rel));
+          if (moveTo.main) { const to = moveTo.put(); Draft.link(id, to.rel, to.id, S.back(to.rel)); }
         }
       }
       for (const l of dropped) Draft.unlink(item.id, l.rel, l.to, S.back(l.rel));
@@ -245,10 +264,10 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
     });
     dirty = false; d.close(); app.refresh();
     app.announce(isNew ? `Added ${number.value} to draft.` : 'Saved to draft.');
-    if (again) form(app, { kind, links });
+    if (again) form(app, { kind, links, doc: home });
   }
   d.append(
-    el('div', { className: 'sheet-head' }, el('div', {}, el('h2', { textContent: isNew ? `New ${K.one}` : title(item), dir: 'auto' }), el('p', { className: 'small quiet', textContent: isNew ? K.what : [K.title, g.docOf(item) ? 'in ' + title(g.docOf(item)) : ''].filter(Boolean).join(', ') })), plainBtn('Close', leave)),
+    el('div', { className: 'sheet-head' }, el('div', {}, el('h2', { textContent: isNew ? `New ${K.one}` : title(item), dir: 'auto' }), el('p', { className: 'small quiet', textContent: isNew ? what ?? K.what : [K.title, g.docOf(item) ? 'in ' + title(g.docOf(item)) : ''].filter(Boolean).join(', ') })), plainBtn('Close', leave)),
     body,
     el('div', { className: 'sheet-foot' }, err, discard,
       el('button', { type: 'button', className: 'main', textContent: isNew ? `Add ${K.one}` : 'Save to draft', onclick: () => keep(false) }),
@@ -262,14 +281,25 @@ function form(app, { kind, item = null, links = [], preset = {}, focus }) {
 }
 /* The document a new item most likely belongs in: the one its neighbours are in, or the last one of the part on screen. */
 function into(app, kind, docs, links = []) {
-  const { g } = app.ctx, near = links.flatMap(l => { const e = g.byId.get(l.to); return e ? [...g.children(e), ...g.follows(e)] : []; }).filter(e => g.kind(e) === kind).map(e => g.docOf(e)), seen = new Set(g.shown);
+  /* The page shows one document: that one, unless what the item is linked to asks for a document of another level. */
+  const { g } = app.ctx, shown = document.getElementById('view').dataset.view === kind && docs.find(d => String(d.id) === String(app.state[kind]?.doc));
+  const near = links.flatMap(l => { const e = g.byId.get(l.to); return e ? [...g.children(e), ...g.follows(e), ...g.down(e)] : []; }).filter(e => g.kind(e) === kind).map(e => g.homeOf(e)), seen = new Set(g.shown);
+  /* A system requirement and one of a subsystem have their own documents, and so has a check of each level. An older document that says no level takes them all. */
+  if (LEVEL_DOC[kind]) {
+    const ends = links.map(l => g.byId.get(l.to)).filter(Boolean), from = ends.map(g.levelOf).filter(Boolean), inner = e => ['parts', 'functions'].includes(g.kind(e)) || g.kind(e) === 'connections' && !g.crosses(e), level = kind === 'system' ? from.some(l => l > 1) || !from.length && ends.some(inner) ? 3 : 2 : Math.max(1, ...from);
+    if (shown && (!ends.length || [0, level].includes(g.docLevel(shown)))) return shown.id;
+    const fits = docs.filter(d => { const at = g.docLevel(d); return at === level || !at && !(kind === 'system' && level === 3); });
+    return (fits.find(d => near.includes(d)) ?? fits.findLast(d => seen.has(d)) ?? fits.at(-1))?.id ?? LEVEL_DOC[kind][level];
+  }
+  if (shown) return shown.id;
   return (docs.find(d => near.includes(d)) ?? docs.findLast(d => seen.has(d)) ?? docs.at(-1))?.id ?? 'new';
 }
 
 /* ---------- icons ---------- */
-const parser = new DOMParser();
+const parser = new DOMParser(), drawnIcons = new Map();   // each drawing is read once and copied from then on: a long list has more than a thousand
 function icon(name, className = '') {
-  const svg = document.importNode(parser.parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${window.ICONS[name] ?? window.ICONS.other}</svg>`, 'image/svg+xml').documentElement, true);
+  if (!drawnIcons.has(name)) drawnIcons.set(name, document.importNode(parser.parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${window.ICONS[name] ?? window.ICONS.other}</svg>`, 'image/svg+xml').documentElement, true));
+  const svg = drawnIcons.get(name).cloneNode(true);
   svg.setAttribute('class', `ic ${className}`.trim()); return svg;
 }
 /* One small label beside whatever the pointer rests on or the keyboard reaches. It sits in the top layer, so an open dialog does not cover it. */
@@ -285,7 +315,7 @@ function showTip(b) {
 function hideTip() { clearTimeout(tipTimer); if (tipFor) tipSeen = Date.now(); tipFor = null; if (tip.matches(':popover-open')) tip.hidePopover(); }
 const tipped = ev => ev.target.closest?.('[data-tip]');
 addEventListener('pointerover', ev => { const b = tipped(ev); if (b === tipFor) return; hideTip(); if (b && ev.pointerType !== 'touch') tipTimer = setTimeout(() => showTip(b), Date.now() - tipSeen < 300 ? 0 : 350); });
-addEventListener('focusin', ev => { const b = tipped(ev); if (b?.matches(':focus-visible')) showTip(b); });
+addEventListener('focusin', ev => { const b = tipped(ev); if (b?.matches(':focus-visible')) { clearTimeout(tipTimer); requestAnimationFrame(() => { if (b.matches(':focus-visible')) showTip(b); }); } });   // in the next frame: a menu that opens or closes is done by then, and so is the scroll that brings the button into view, which hides labels
 for (const type of ['focusout', 'pointerdown', 'scroll', 'wheel']) addEventListener(type, hideTip, { capture: true, passive: true });
 addEventListener('keydown', ev => { if (ev.key === 'Escape' && tipFor) hideTip(); }, true);
 /* An action that repeats on rows: an icon, with its words in the label beside it. label is the full sentence for a screen reader, props.tip the short one. */
@@ -299,11 +329,11 @@ function wordBtn(name, text, onclick, { className = '', ...props } = {}) { retur
 /* What the wording rules found wrong in one text. A repeated text is a finding of its own, on Check the project. */
 const faults = row => row.filter(f => f.level === 'error' && !f.text.startsWith('duplicate'));
 
-const numberInside = (g, e) => e.number ? `${e.number}.${1 + Math.max(0, ...g.children(e).map(c => c.number.startsWith(e.number + '.') ? parseInt(c.number.slice(e.number.length + 1)) || 0 : 0))}` : '';
+const numberInside = (g, e) => g.inside(e);
 
 /* Pasted text as items: one line each, or columns from a spreadsheet. A column that holds the number of an item says where the new one comes from. */
 function linesOf(kind, raw) {
-  const named = !!KINDS[kind].nameExample, from = window.Chain.FROM[kind] ?? [], byNo = new Map(from.toReversed().flatMap(k => graph.lists[k]).filter(e => e.number).map(e => [e.number.toLowerCase(), e.id])), out = [];
+  const named = !!KINDS[kind].nameExample, from = window.Chain.fromOf(graph, kind) ?? [], byNo = new Map(from.toReversed().flatMap(k => graph.lists[k]).filter(e => e.number).map(e => [e.number.toLowerCase(), e.id])), out = [];
   for (const one of raw.split('\n')) {
     const line = one.replace(/^\s*(?:[-*\u2022\u2013]|\d+[.)])\s+/, '').trim(); if (!line) continue;
     const all = line.split('\t').map(c => c.trim()).filter(Boolean), ids = c => { const l = c.split(/[,;\s]+/).filter(Boolean).map(x => byNo.get(x.toLowerCase())); return l.length && l.every(x => x != null) ? l : null; };
@@ -316,49 +346,62 @@ function linesOf(kind, raw) {
 }
 /* The numbers the next few items of a kind get. */
 function numbersFrom(first, n) { const m = /^(.*?)(\d+)$/.exec(first); return Array.from({ length: n }, (_, i) => m ? m[1] + (Number(m[2]) + i) : ''); }
-/* Put new items in the draft as one change: filed in their document, linked to what they come from. rows: { name, words, from: [ids], number } */
-function addRows(app, { kind, rows, doc = null, parent = null }) {
+/* The number each new item gets. A row that comes from a scenario becomes a step of it, and is numbered there. place: the documents they go in, when the student can pick them. */
+function numbersOf(app, kind, rows, doc, parent, place) {
+  const { g, S } = app.ctx, usual = place ? place.numbers(rows.map(r => r.home)) : numbersFrom(parent ? numberInside(g, parent) : app.numberIn(kind, doc), rows.length), next = new Map();
+  return rows.map((r, i) => {
+    const up = parent ? null : (r.from ?? []).map(id => g.byId.get(id)).find(e => e?.number && window.Linked.tie(S, kind, g.kind(e))?.rel === g.REL.parent && g.kind(e) !== kind);
+    if (!up) return usual[i];
+    const m = /^(.*?)(\d+)$/.exec(next.get(up) ?? g.inside(up)); next.set(up, m[1] + (Number(m[2]) + 1)); return m[0];
+  });
+}
+/* Put new items in the draft as one change: filed in their document, linked to what they come from. rows: { name, words, from: [ids], home } */
+function addRows(app, { kind, rows, doc = null, place = null, parent = null }) {
   const K = KINDS[kind], { g, S } = app.ctx, classId = S.classId(K.cls), labels = (K.newLabels ?? []).map(l => S.label(l, classId)).filter(Boolean);
-  const n = numbersFrom(parent ? numberInside(g, parent) : app.numberIn(kind, doc ?? undefined), rows.length), ids = []; let home = null;
+  parent ??= g.ownStyle(kind) ? null : g.rootOf(kind) ?? null;   // scenarios go under the top-level action, parts inside the system
+  if (K.doc && !parent) { place ??= window.Homes.plan(app, kind, { doc }); rows = rows.map(r => ({ ...r, home: r.home ?? place.fits(r.from) })); place.watch(() => rows.map(r => r.home).filter(Boolean)); }
+  const n = numbersOf(app, kind, rows, undefined, parent, place), ids = []; let home = null;
   Draft.batch(() => {
-    home = K.doc && !parent ? app.ensureDoc(kind, doc ?? 'new') : null;
-    const at = home != null ? relId(S, K.doc.link) : null, inside = parent ? S.relation('decomposes').id : null;
+    const inside = parent ? S.relation('decomposes').id : null, homes = rows.map(r => place ? place.put(r.home) : null);
     rows.forEach((r, i) => {
-      const id = Draft.add({ classId, number: r.number ?? n[i], name: r.name || connector.shortName(r.words), html: r.words ? connector.toHtml(r.words) : '', labelIds: labels, attrs: {} }); ids.push(id);
-      if (home != null) Draft.link(id, at, home, S.back(at), true); if (parent) Draft.link(id, inside, parent.id, S.back(inside));
+      home = homes[i]; const id = Draft.add({ classId, number: n[i], name: r.name || connector.shortName(r.words), html: r.words ? connector.toHtml(r.words) : '', labelIds: labels, attrs: {} }); ids.push(id);
+      if (home) Draft.link(id, home.rel, home.id, S.back(home.rel), true); if (parent) Draft.link(id, inside, parent.id, S.back(inside));
       for (const to of r.from ?? []) { const e = g.byId.get(to), t = e && window.Linked.tie(S, kind, g.kind(e)); if (t) Draft.link(id, t.rel, to, t.back); }
     });
   });
-  return { ids, doc: home };
+  return { ids, doc: home?.id ?? null };
 }
 
 /* Many items at once. Each one shows what it comes from before it is added. */
-function several(app, kind, parent = null) {
-  const K = KINDS[kind], { g } = app.ctx, d = dialog('several', `Add several ${K.many}`), named = !!K.nameExample, FROM = parent ? [] : (window.Chain.FROM[kind] ?? []).filter(k => g.lists[k].length);
-  const docs = K.doc ? g.docsFor(kind) : [], docPick = K.doc && !parent ? select([...docs.map(x => [x.id, title(x)]), ...app.newDocs(kind)], into(app, kind, docs), { onchange: () => draw() }) : null;
+function several(app, kind, parent = null, { doc = null, name: called, source, head, what } = {}) {
+  const K = KINDS[kind], { g } = app.ctx, d = dialog('several', `Add several ${K.many}`), named = !!K.nameExample, FROM = parent ? [] : (window.Chain.fromOf(g, kind) ?? []).filter(k => g.lists[k].length);
+  const place = K.doc && !parent ? window.Homes.plan(app, kind, { doc, name: called, source, onchange: () => draw() }) : null, homeOf = new Map();   // homeOf: the document somebody picked for a line, by its words. Empty: the one the others go in
+  const sum = el('p', { className: 'small quiet' }), split = place?.button(() => { const n = numbers(); place.split(rows.map((r, i) => ({ home: r.home, key: keyOf(r), words: `${n[i]} ${named ? r.name : r.words}` })), l => { for (const x of l) homeOf.set(x.key, x.home ?? ''); draw(); }); });
   const text = area('', { rows: 8, placeholder: named ? `${K.nameExample}: ${K.example}` : K.example }), list = el('ol', { className: 'several-list' }), say = el('p', { className: 'small quiet', attrs: { role: 'status' } }), add = el('button', { type: 'button', className: 'main', textContent: 'Add to draft', disabled: true });
   const plain = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), have = new Set((parent ? g.children(parent) : g.lists[kind]).flatMap(e => [plain(named ? nameOf(e) : textOf(e)), plain(e.name)]).filter(Boolean)), keyOf = r => plain(named ? r.name : r.words);
   let rows = [], all = []; const chosen = new Map();   // chosen: what the student picked for a line, by its words
-  const parse = () => { const seen = new Set(have); let again = 0; rows = []; for (const r of linesOf(kind, text.value)) { const k = keyOf(r); if (seen.has(k)) { again++; continue; } seen.add(k); rows.push({ ...r, from: chosen.get(k) ?? r.from ?? all }); } return again; };
-  const numbers = () => numbersFrom(parent ? numberInside(g, parent) : app.numberIn(kind, docPick?.value), rows.length);
+  const parse = () => { const seen = new Set(have); let again = 0; rows = []; for (const r of linesOf(kind, text.value)) { const k = keyOf(r); if (seen.has(k)) { again++; continue; } seen.add(k); const from = chosen.get(k) ?? r.from ?? all, home = homeOf.has(k) ? homeOf.get(k) : place?.fits(from); rows.push({ ...r, from, home: home === place?.main ? undefined : home || undefined }); } return again; };
+  const numbers = () => numbersOf(app, kind, rows, undefined, parent, place);
+  place?.watch(() => rows.map(r => r.home).filter(Boolean), () => [...homeOf.values(), ...rows.map(r => r.home)].filter(Boolean));
   const names = ids => ids.map(id => g.byId.get(id)).filter(Boolean).map(short).join(', ');
   const ask = (what, now, done) => window.Linked.choose(app, { name: what, kinds: FROM, picked: now, onDone: (more, less) => { done([...now.filter(id => !less.includes(id)), ...more]); draw(); } });
   const forAll = FROM.length ? el('div', { className: 'line several-from' }) : null;
   function draw() {
     const again = parse(), n = numbers();
     list.replaceChildren(...rows.slice(0, 200).map((r, i) => el('li', {}, el('b', { textContent: n[i] }), el('span', { dir: 'auto', textContent: named ? r.name : r.words }),
-      FROM.length ? el('span', { className: 'line small' + (r.from.length ? '' : ' warn') }, icon('link'), el('span', { textContent: r.from.length ? names(r.from) : 'No source' }), iconBtn('edit', `Change where ${n[i]} comes from`, () => ask(`Where does ${n[i]} come from?`, r.from, ids => chosen.set(keyOf(r), ids)), { tip: 'Change where it comes from' })) : null,
-      named && r.words ? el('span', { className: 'small quiet more', dir: 'auto', textContent: r.words }) : null)));
+      FROM.length ? el('span', { className: 'line small' + (r.from.length ? '' : ' warn') }, icon('link'), el('span', { textContent: r.from.length ? names(r.from) : 'No source' }), iconBtn('edit', `Change where ${n[i] || r.name} comes from`, () => ask(`Where does ${n[i] || r.name} come from?`, r.from, ids => chosen.set(keyOf(r), ids)), { tip: 'Change where it comes from' })) : null,
+      named && r.words ? el('span', { className: 'small quiet more', dir: 'auto', textContent: r.words }) : null, r.home ? el('span', { className: 'small quiet', dir: 'auto', textContent: `In ${place.say(r.home)}` }) : null)));
+    if (split) { place.redraw(); split.hidden = rows.length < 2; sum.textContent = place.sum(rows.map(r => r.home)); }
     forAll?.replaceChildren(icon('link'), el('span', { textContent: all.length ? `From ${names(all)}` : `No ${KINDS[FROM[0]].one} picked yet` }), wordBtn('edit', all.length ? 'Change' : 'Pick', () => ask('Where do they come from?', all, ids => { all = ids; })));
     const bare = FROM.length ? rows.filter(r => !r.from.length).length : 0;
     say.textContent = [rows.length ? `${count(rows.length, K.one, K.many)} to add.` : '', bare ? `${bare === 1 ? '1 has' : `${bare} have`} no source yet.` : '', again ? `${count(again, 'line')} left out because ${again === 1 ? 'it is' : 'they are'} already here.` : ''].filter(Boolean).join(' ');
     add.disabled = !rows.length; add.textContent = rows.length ? `Add ${count(rows.length, K.one, K.many)}` : 'Add to draft';
   }
   let timer; text.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 120); });
-  add.onclick = () => { clearTimeout(timer); draw(); if (!rows.length) return; addRows(app, { kind, rows, doc: docPick?.value, parent }); d.close(); app.refresh(); app.announce(`Added ${count(rows.length, K.one, K.many)} to draft.`); };
-  d.append(el('h2', { textContent: parent ? `Add several inside ${title(parent)}` : `Add several ${K.many}` }),
-    el('p', { className: 'quiet', textContent: (named ? 'Write one on each line: the name, a colon, then what it is. You can also paste columns from a spreadsheet.' : 'Write one on each line, or paste columns from a spreadsheet.') + (FROM.length ? ` A column with numbers such as ${g.lists[FROM[0]].find(e => e.number)?.number ?? 'UN.1.1'} says where each one comes from.` : '') }),
-    el('div', { className: 'several-body' }, ...(forAll ? [el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Come from' }), forAll)] : []), ...(docPick ? [field('Document', docPick)] : []), field(`${K.many[0].toUpperCase()}${K.many.slice(1)}`, text), say, list),
+  add.onclick = () => { clearTimeout(timer); draw(); if (!rows.length || place && !place.ask()) return; addRows(app, { kind, rows, place, parent }); d.close(); app.refresh(); app.announce(`Added ${count(rows.length, K.one, K.many)} to draft.`); };
+  d.append(el('h2', { dir: 'auto', textContent: head ?? (parent ? `Add several inside ${title(parent)}` : `Add several ${K.many}`) }),
+    el('p', { className: 'quiet', textContent: what ?? (named ? 'Write one on each line: the name, a colon, then what it is. You can also paste columns from a spreadsheet.' : 'Write one on each line, or paste columns from a spreadsheet.') + (FROM.length ? ` A column with numbers such as ${g.lists[FROM[0]].find(e => e.number)?.number ?? 'UN.1.1'} says where each one comes from.` : '') }),
+    el('div', { className: 'several-body' }, ...(forAll ? [el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Come from' }), forAll)] : []), ...(place ? [el('div', { className: 'hm-pick' }, ...place.nodes, el('div', { className: 'hm-split-at' }, split, sum))] : []), field(`${K.many[0].toUpperCase()}${K.many.slice(1)}`, text), say, list),
     el('div', { className: 'acts' }, add, el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() })));
   draw(); d.showModal(); text.focus();
 }
@@ -389,8 +432,8 @@ function commentsBox(app, item) {
     const run = async (btn, fn) => { btn.disabled = true; try { await fn(); await app.reload(); draw(); } catch (e) { say.textContent = connector.saying(e); btn.disabled = false; } };
     words.addEventListener('input', ev => ev.stopPropagation());
     box.replaceChildren(el('span', { className: 'flabel', textContent: 'Comments' }),
-      ...list.map(c => el('div', { className: 'comment' }, el('p', { className: 'small quiet', textContent: `${c.by}, ${new Date(c.date).toLocaleDateString()}${c.resolved ? ', resolved' : ''}` }), el('p', { dir: 'auto', textContent: c.text }), c.resolved ? null : plainBtn('Resolve', ev => run(ev.target, () => connector.resolveComment(c.id))))),
-      words, say, el('div', {}, el('button', { type: 'button', textContent: 'Post comment', onclick: ev => { if (words.value.trim()) run(ev.target, () => connector.comment(item.id, words.value)); } }), el('span', { className: 'small quiet after', textContent: 'Your project team sees this right away.' })));
+      ...list.map(c => el('div', { className: 'comment' }, el('p', { className: 'small quiet', textContent: `${c.by}, ${new Date(c.date).toLocaleDateString()}${c.resolved ? ', resolved' : ''}` }), el('p', { className: 'cm-words', dir: 'auto', textContent: window.Comments.wordsOf(c) }), window.Comments.facts(app, c), c.resolved ? null : plainBtn('Resolve', ev => run(ev.target, () => connector.resolveComment(c.id))))),
+      words, say, el('div', {}, el('button', { type: 'button', textContent: 'Post comment', onclick: ev => { if (words.value.trim()) run(ev.target, () => connector.comment(item.id, words.value)); } }), plainBtn('Pick a person and a date', () => window.Comments.write(app, { item, words: words.value, done: draw })), el('span', { className: 'small quiet after', textContent: 'Your project team sees this right away.' })));
   };
   draw();
   return box;
@@ -415,39 +458,47 @@ function changesList(app) {
   const { g, S, base } = app.ctx, d = Draft.data(), old = new Map(base.map(e => [e.id, e])), get = id => g.byId.get(id) ?? old.get(id), rows = [];
   const row = (what, e, ...lines) => rows.push(el('li', {}, el('span', { className: 'num', textContent: what }), el('div', {}, el('p', { dir: 'auto', textContent: title(e) }), ...lines.filter(Boolean).map(l => el('p', { className: 'small quiet', dir: 'auto', textContent: l })))));
   const say = v => v == null || v === '' ? 'empty' : typeof v === 'object' ? `${v.value} ${String(v.units ?? '').toLowerCase()}` : String(v);
-  const names = ids => ids.map(l => S.labelNames.get(l)).join(', ') || 'none';
+  const names = ids => ids.map(l => S.labelNames.get(l)).join(', ') || 'none', drawing = id => { const e = get(id), said = e && window.DrawSave.about(app, id); if (said?.length) row('Draw', e, ...said); };
   for (const c of d.create) { const e = get(c.key); if (e) row('Add', e, textOf(e) !== e.name ? textOf(e) : '', ...Object.entries(c.attrs).map(([k, v]) => `${S.propertyName(k)}: ${S.propertyById(Number(k))?.type === 'FILE' ? 'attached' : say(v)}`)); }
   for (const u of d.update) {
     const o = old.get(u.id); if (!o) continue;
+    if (u.set.drawing) drawing(u.id); if (Object.keys(u.set).every(k => k === 'drawing')) continue;
     row('Edit', o, ...['number', 'name'].filter(k => k in u.set).map(k => `${k === 'name' ? 'Name' : 'Number'}: "${o[k]}" to "${u.set[k]}"`), 'html' in u.set ? `Text: "${textOf(o)}" to "${connector.plain(u.set.html)}"` : '', u.set.labelIds ? `Labels: ${names(o.labelIds)} to ${names(u.set.labelIds)}` : '', ...Object.entries(u.set.attrs ?? {}).map(([k, v]) => `${S.propertyName(k)}: "${say(o.attrs[k])}" to "${say(v)}"`));
   }
+  for (const c of d.create) if (c.drawing) drawing(c.key);
   for (const [list, what] of [[d.link.filter(l => !l.quiet), 'Link'], [d.unlink, 'Unlink']]) for (const l of list) { const a = get(l.a), b = get(l.b); if (a && b) rows.push(el('li', {}, el('span', { className: 'num', textContent: what }), el('p', { dir: 'auto', textContent: `${short(a)} ${S.relationName(l.rel)} ${title(b)}` }))); }
   return rows;
 }
 async function save(app) {
-  const d = dialog('wide', 'Preview and save'), head = el('h2', { textContent: 'Check your changes before saving', tabIndex: -1 }), say = el('p', { attrs: { role: 'status' } }), bad = el('ul', { className: 'issues bad' }), list = el('ul', { className: 'list' });
+  const d = dialog('wide', 'Preview and save'), head = el('h2', { textContent: 'Check your changes before saving', tabIndex: -1 }), say = el('p', { attrs: { role: 'status' } }), bad = el('ul', { className: 'issues bad' }), list = el('ul', { className: 'list' }), then = el('p', { hidden: true });
   const go = el('button', { type: 'button', className: 'main', textContent: 'Save to Innoslate' }), back = el('button', { type: 'button', textContent: 'Keep editing', onclick: () => d.close() });
-  d.append(head, say, bad, list, el('div', { className: 'acts' }, go, back));
+  d.append(head, say, then, bad, list, el('div', { className: 'acts' }, go, back));
   let token = null, busy = false;
   d.addEventListener('cancel', ev => { if (busy) ev.preventDefault(); });
   const show = async () => {
     const rows = changesList(app);
     list.replaceChildren(...rows); go.disabled = true; bad.replaceChildren();
+    const both = window.Report.held(app); if (both) { say.className = 'warn'; say.textContent = both.say; go.hidden = true; back.textContent = both.button; back.className = 'main'; back.onclick = () => { d.close(); both.go(); }; return back.focus(); }   // a text two people changed
     say.className = 'quiet'; say.textContent = `${count(rows.length, 'change')} ready to save. Nothing goes to Innoslate until you save.`;
     try { ({ token } = await connector.previewChanges(Draft.forSave())); go.disabled = false; }
     catch (e) {
-      if (e.stale && !show.again) { show.again = true; await app.reload(true); Draft.rebase(app.ctx.base); if (e.renumber?.length) Draft.batch(() => { for (const [id, number] of e.renumber) Draft.edit({ id }, { number }); }); app.refresh(); await show(); say.className = 'warn'; say.textContent = e.renumber ? e.message : 'Someone edited this project while you were working. Your draft now sits on top of their edits, so give it another look before saving.'; return; }
+      if (e.stale && !show.again) { show.again = true; await app.reload(true); Draft.rebase(app.ctx.base); if (e.renumber?.length) Draft.batch(() => { for (const [id, number] of e.renumber) Draft.edit({ id }, { number }); }); app.refresh(); await show(); if (window.Report.held(app)) return; say.className = 'warn'; say.textContent = e.renumber ? e.message : 'Someone edited this project while you were working. Your draft now sits on top of their edits, so give it another look before saving.'; return; }
       say.className = 'bad'; say.textContent = e.details?.length ? 'Fix before saving:' : connector.saying(e); bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t })));
     }
   };
   go.onclick = async () => {
     busy = go.disabled = back.disabled = true; say.className = 'quiet'; say.textContent = 'Saving to Innoslate and reading it all back...';
     try {
-      const r = await connector.saveChanges(Draft.forSave(), token);
-      Draft.clear(); await app.reload();
+      const changes = Draft.forSave(), r = await connector.saveChanges(changes, token);
+      app.made = { ...app.made, ...r.ids }; Draft.clear(); await app.reload();
       head.textContent = r.ok ? 'Saved' : 'Saved with differences'; list.replaceChildren(); go.hidden = true;
       say.className = r.ok ? 'good' : 'bad'; say.textContent = r.ok ? 'Saved to Innoslate. Everything read back clean.' : 'A few things came back different from Innoslate. Check them there:';
       bad.replaceChildren(...r.problems.map(t => el('li', { textContent: t }))); back.textContent = 'Done'; back.className = 'main';
+      /* A change does not close the comment that asked for it, and whoever wrote it cannot see that it is done. */
+      const asked = r.ok && changes.update.map(u => app.ctx.g.byId.get(u.id)).find(e => e && app.ctx.comments.some(c => c.entityId === e.id && !c.resolved));
+      const next = r.ok && window.NextSteps(app)[0], onward = asked ? `The comment on ${asked.number || title(asked)} is still open. When this change answers it, press Resolve under the comment.` : next ? `Next: ${next.title}.` : '';
+      then.textContent = onward; then.hidden = !onward;
+      window.Jira.offer(app, Object.values(r.ids), back);
     } catch (e) {
       if (e.stale) { show.again = false; busy = back.disabled = false; return show(); }
       say.className = 'bad'; say.textContent = connector.saying(e, 'The save stopped halfway. Open the items in Innoslate to see what arrived before you save again.'); bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t }))); go.disabled = false;
@@ -460,7 +511,7 @@ async function save(app) {
 
 const andList = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
 
-const PAGE_ICON = { check: 'check-page' };
+const PAGE_ICON = { changes: 'turn', report: 'file', welcome: 'overview', check: 'check-page', jira: 'link', comments: 'comment', review: 'eye', gaps: 'alert', docs: 'file' };
 let pageIcon = '';
 function pageHead(name, what, ...actions) {
   return el('header', {}, el('div', {}, el('h1', { tabIndex: -1 }, pageIcon ? icon(pageIcon) : null, name), el('p', { className: 'quiet lead', textContent: what })), actions.some(Boolean) ? el('div', { className: 'head-acts' }, ...actions.filter(Boolean)) : null);
@@ -493,7 +544,7 @@ function download(name, body, type = 'text/csv') {
 /* A copy is described once: { name, project, sections: [{ title, text, html, head, rows, pictures: [{ src, words }] }] }. Office makes files of it, and this prints it. */
 async function printCopy(doc) {
   const cell = (tag, t) => el(tag, { textContent: t ?? '', dir: 'auto' }), wide = doc.sections.some(s => s.head?.length > 5);
-  const out = el('article', { id: 'print', className: 'one' + (wide ? ' wide' : '') }, el('h1', { textContent: doc.name }), el('p', { textContent: `${doc.project}, ${new Date().toLocaleDateString(undefined, { dateStyle: 'long' })}` }),
+  const out = el('article', { id: 'print', className: 'one' + (wide ? ' wide' : '') }, el('h1', { textContent: doc.name }), el('p', { textContent: `${doc.project}, ${new Date().toLocaleDateString(undefined, { dateStyle: 'long' })}` }), ...(doc.intro ?? '').split('\n').filter(Boolean).map(t => el('p', { textContent: t })),
     ...doc.sections.map(s => el('section', {}, s.title && s.title !== doc.name ? el('h2', { textContent: s.title, dir: 'auto' }) : null, s.text ? el('p', { textContent: s.text }) : null, s.html ? rich(s.html) : null,
       ...(s.pictures ?? []).map(p => el('figure', {}, el('img', { src: p.src, alt: '' }), el('figcaption', { textContent: p.words, dir: 'auto' }))),
       s.head ? el('table', {}, el('thead', {}, el('tr', {}, ...s.head.map(h => cell('th', h)))), el('tbody', {}, ...s.rows.map(r => el('tr', {}, ...r.map(c => cell('td', c)))))) : null)));
@@ -512,5 +563,5 @@ const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.butt
   b.className = 'icon-btn' + (top ? ' box' : ''); b.replaceChildren(b.querySelector('svg')); b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, field, select, area, picker, dialog, form, several, linesOf, addRows, into, numberInside, faults, icon, iconBtn, wordBtn, record, save, commentsBox, linkGroups, relId, byNumber, TONE };
+window.Kit = { FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, field, select, area, picker, dialog, form, several, linesOf, addRows, into, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, record, save, commentsBox, linkGroups, relId, byNumber, TONE };
 })();

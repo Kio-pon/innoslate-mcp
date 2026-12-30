@@ -1,18 +1,25 @@
 // One page per stage, from user needs to validation, and one for each kind that sits beside a stage. All are drawn by the same code.
 // Two views of the same items: beside what they come from (linked.js), or as a plain list, one document after the other.
 (() => {
-const { el, count, renderPaged, fmtNum } = window.OverviewUI;
-const { CHAIN, KINDS, FROM, linkFor, rank } = window.Chain;
+const { el, plainBtn, count, renderPaged, fmtNum } = window.OverviewUI;
+const { CHAIN, KINDS, fromOf, linkFor, rank } = window.Chain;
 const { title, short, textOf, nameOf, ownName, mark, statusText, pageHead, refs, andList, linkGroups, relId, byNumber, icon, iconBtn, wordBtn, select } = window.Kit;
 
 /* The stage a new item here answers, and the one that answers it, by the links in the registry. */
-const before = kind => CHAIN.filter(k => k !== kind && linkFor(kind, k));
+const before = kind => CHAIN.filter(k => k !== kind && (rank(kind) < 0 || rank(k) < rank(kind)) && linkFor(kind, k));
 const NEXT = { needs: 'requirements', requirements: 'system', system: 'functions', functions: 'parts', checks: 'tests' };
 const linkedBy = (app, e, { rel, kinds }) => { const { g, S } = app.ctx, id = relId(S, rel); return [...new Set(e.rels.filter(r => r.relationId === id).map(r => g.byId.get(r.targetId)).filter(x => x && kinds.includes(g.kind(x))))].sort(byNumber); };
 /* Kinds that sit beside a stage: a page of their own, opened from that stage. */
 const BESIDE = { needs: 'notes', requirements: 'scenarios', functions: 'flows', parts: 'connections' };
 const isTest = kind => kind === 'tests' || kind === 'validation';
 const VIEW = 'stage-view', viewed = () => { try { return localStorage.getItem(VIEW); } catch { return null; } };
+
+/* What the items here come from: what the student picked, or the usual one. A choice made while the project was empty does not stick once there is something to come from. */
+const sourceOf = (app, kind, st) => st.src && (st.srcPicked || app.ctx.g.lists[st.src].length) ? st.src : window.Linked.usual(app, kind);
+/* What a stage shows while nothing opens it yet: the sentence, the reason, and the way there. A file is taken all the same. */
+const closed = (app, kind, { says, why, from }) => el('div', { className: 'panel' }, el('div', { className: 'first', attrs: { 'data-closed': kind } }, icon(kind), el('h2', { textContent: says }), el('p', { textContent: why }),
+  el('button', { type: 'button', className: 'main', textContent: `Go to ${KINDS[from].title.toLowerCase()}`, onclick: () => app.go(from) }),
+  el('p', { className: 'small quiet' }, `Already have ${KINDS[kind].many} in Word or Excel? `, plainBtn('Upload the file', () => window.Office.upload(app, kind)))));
 
 /* What is wrong with an item: its number and name first, then its wording. One line, and the rest on request. */
 function problems(app, e, wording) {
@@ -28,7 +35,8 @@ function about(app, kind, e, wording) {
   const { g } = app.ctx, next = NEXT[kind], saved = !window.Draft.isNew(e.id), leaf = g.leaves([e]).length > 0, side = rank(kind) < 0;
   const missing = next && leaf && !g.reaches(e, g.NEXT[kind] ?? [next]), unchecked = leaf && ['requirements', 'system'].includes(kind) && !g.reaches(e, g.CHECKED), unproven = leaf && kind === 'needs' && !g.reaches(e, ['validation']);
   const none = kind === 'system' ? 'function or part' : next && KINDS[next].one, after = g.follows(e), make = k => iconBtn('plus', `Add ${KINDS[k].one} for ${short(e)}`, () => app.create(k, [e]), { tip: `Add ${KINDS[k].one}`, className: 'go small-btn' });
-  const gap = (words, k) => el('span', { className: 'line small warn' }, el('span', { textContent: words }), make(k));
+  /* Orange once the project has any of that kind. Before that it is work for later, not a mistake. */
+  const gap = (words, k) => el('span', { className: `line small ${g.lists[k].length ? 'warn' : 'quiet'}` }, el('span', { textContent: words }), make(k));
   const to = [refs(app, '', after), missing ? gap(`No ${none}`, next) : null, unchecked ? gap('No check', 'checks') : null, !missing && !unchecked && unproven ? gap('No validation', 'validation') : null].filter(Boolean);
   return {
     status: isTest(kind) ? statusText(g.status(e)) : null, notes: problems(app, e, wording), to,
@@ -37,14 +45,14 @@ function about(app, kind, e, wording) {
       isTest(kind) ? iconBtn('record', `Record result for ${title(e)}`, () => app.record(e), { tip: 'Record result' }) : null,
       ['functions', 'scenarios', 'parts'].includes(kind) && saved && (g.children(e).length || Object.keys(e.diagrams ?? {}).length) ? iconBtn('diagrams', `Open diagram for ${title(e)}`, () => app.go('diagrams', { item: e.id }), { tip: 'Diagram' }) : null,
       side ? null : iconBtn('story', `View story of ${title(e)}`, () => app.go('story', { item: e.id }), { tip: 'Story' }),
-      FROM[kind] ? iconBtn('link', `Change what ${title(e)} comes from`, () => window.Linked.chooseSources(app, e), { tip: 'Change what it comes from' }) : null,
+      fromOf(g, kind) ? iconBtn('link', `Change what ${title(e)} comes from`, () => window.Linked.chooseSources(app, e), { tip: 'Change what it comes from' }) : null,
       iconBtn('edit', `Edit ${title(e)}`, () => app.edit(e), { tip: 'Edit' })].filter(Boolean),
   };
 }
 
 /* The plain list: one table, one document after the other, sections named where a file came in with them. */
 function listed(app, kind, hits, wording) {
-  const { g } = app.ctx, K = KINDS[kind], inHits = new Set(hits), placed = new Set(), docs = new Map(), side = rank(kind) < 0, from = FROM[kind] ?? [];
+  const { g } = app.ctx, K = KINDS[kind], inHits = new Set(hits), placed = new Set(), docs = new Map(), side = rank(kind) < 0, from = fromOf(g, kind) ?? [];
   for (const e of hits) { const d = g.docOf(e); docs.has(d) ? docs.get(d).push(e) : docs.set(d, [e]); }
   const order = [...docs].sort(([a], [b]) => (!a - !b) || (a ? byNumber(a, b) || a.id - b.id : 0)), lines = [], many = order.length > 1;
   const place = (e, depth) => { if (placed.has(e) || !inHits.has(e)) return; placed.add(e); lines.push({ e, depth }); g.children(e).forEach(c => place(c, depth + 1)); };
@@ -75,9 +83,9 @@ function listed(app, kind, hits, wording) {
 
 function stage(kind) {
   return (host, app, params) => {
-    const { g } = app.ctx, K = KINDS[kind], all = g.lists[kind], st = app.state[kind] ??= { filter: 'all', query: '', doc: 'all' }, from = FROM[kind] ?? [];
+    const { g } = app.ctx, K = KINDS[kind], all = g.lists[kind], st = app.state[kind] ??= { filter: 'all', query: '', doc: 'all' }, from = fromOf(g, kind) ?? [];
     if (params.filter) { st.filter = params.filter; delete params.filter; }
-    const up = before(kind), next = NEXT[kind], src = from.length ? st.src ??= window.Linked.usual(app, kind) : null, both = src && from.some(k => g.lists[k].length);
+    const up = before(kind), next = NEXT[kind], src = from.length ? st.src = sourceOf(app, kind, st) : null, both = src && from.some(k => g.lists[k].length);
     /* Work that was never linked would only show as a page of empty places, so it opens as a list and says so. */
     const joined = both && all.some(e => window.Linked.sourcesOf(g, e, from).length), apart = both && all.length > 20 && !joined;
     const view = both ? st.view ?? (apart ? 'list' : viewed() ?? 'linked') : 'list', turn = v => { st.view = v; st.shown = 0; try { localStorage.setItem(VIEW, v); } catch { /* it lasts as long as the page */ } app.refresh(); document.getElementById(`view-${v}`)?.focus(); };
@@ -93,6 +101,8 @@ function stage(kind) {
     const side = BESIDE[kind], home = Object.keys(BESIDE).find(k => BESIDE[k] === kind), drawn = ['functions', 'scenarios', 'parts', 'connections'].includes(kind);
     const later = st.filter === 'wording';   // that filter is known once the wording has been checked
     if (!later && st.filter !== 'gaps' && !filters.some(f => f[0] === st.filter)) st.filter = 'all';
+
+    const shut = app.shut(kind); if (shut) return void host.append(pageHead(K.title, K.what), closed(app, kind, shut));
 
     host.append(pageHead(K.title, K.what,
       side && !['notes', 'scenarios'].includes(side) ? wordBtn(side, `${KINDS[side].title} (${fmtNum(g.lists[side].length)})`, () => app.go(side)) : null,
@@ -113,7 +123,7 @@ function stage(kind) {
 
     const tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Filter' } }), list = el('div', { className: view === 'list' ? 'panel' : 'lk-box' });
     const search = el('input', { type: 'search', id: 'q', value: st.query, placeholder: 'Number or word', attrs: { 'aria-label': `Search ${K.many}` } });
-    const docs = [...new Set(all.map(g.docOf).filter(Boolean))];
+    const docs = [...new Set(all.map(g.docOf).filter(Boolean))].sort(g.byLevel);
     const doc = docs.length > 1 ? select([['all', 'All documents'], ...docs.map(d => [d.id, title(d)])], st.doc, { attrs: { 'aria-label': 'Document' } }) : null;
     let wording = new Map(), hits = all; const shown = () => hits, gaps = both && view === 'linked' ? window.Linked.gapCount(app, kind, src) : 0;
     const draw = told => {

@@ -1,8 +1,8 @@
 // One stage beside the one it comes from: every item stands next to what it belongs to, with the lines between them.
-// The same code draws every step, from evidence and user needs to validation. Chain.FROM says what comes from what.
+// The same code draws every step, from evidence and user needs to validation. Chain.fromOf says what comes from what.
 (() => {
 const { el, count, fmtNum } = window.OverviewUI;
-const { KINDS, FROM, linkFor } = window.Chain;
+const { KINDS, fromOf, linkFor, oldLink } = window.Chain;
 const { title, short, textOf, nameOf, ownName, byNumber, icon, iconBtn, wordBtn, mark, statusText, dialog, area, select } = window.Kit;
 const BATCH = 40, SVG = 'http://www.w3.org/2000/svg', LINE = 24;   // LINE: how far down a card its line starts
 const named = kind => !!KINDS[kind].nameExample, uniq = l => [...new Set(l)];
@@ -10,7 +10,7 @@ const say = (kind, e) => [named(kind) || ownName(e) ? nameOf(e) : '', textOf(e)]
 
 /* The link a new item of this kind gets to its source, and its other end. */
 function tie(S, kind, from) {
-  const l = linkFor(kind, from), r = l ? null : linkFor(from, kind);
+  const r = linkFor(kind, from) ? null : linkFor(from, kind), l = r ? null : linkFor(kind, from) ?? oldLink(kind, from);
   if (!l && !r) return null;
   const rel = l ? S.relation(l[2]).id : S.back(S.relation(r[2]).id);
   return { rel, back: S.back(rel) };
@@ -51,8 +51,8 @@ function join(app, pairs, gone = []) {
   app.refresh(); app.announce(pairs.length + gone.length === 1 ? 'Link changed in draft.' : `${count(pairs.length + gone.length, 'link')} changed in draft.`);
 }
 function chooseSources(app, e) {
-  const { g } = app.ctx, kind = g.kind(e), have = sourcesOf(g, e, FROM[kind]), at = id => g.byId.get(id);
-  choose(app, { name: `Where does ${short(e)} come from?`, kinds: FROM[kind], picked: have.map(x => x.id), not: e, onDone: (more, less) => join(app, more.map(id => [e, at(id)]), less.map(id => [e, at(id)])) });
+  const { g } = app.ctx, kind = g.kind(e), have = sourcesOf(g, e, fromOf(g, kind)), at = id => g.byId.get(id);
+  choose(app, { name: `Where does ${short(e)} come from?`, kinds: fromOf(g, kind), picked: have.map(x => x.id), not: e, onDone: (more, less) => join(app, more.map(id => [e, at(id)]), less.map(id => [e, at(id)])) });
 }
 function chooseTargets(app, kind, s) {
   const { g } = app.ctx, have = g.lists[kind].filter(e => e.rels.some(r => r.targetId === s.id)), at = id => g.byId.get(id);
@@ -68,36 +68,37 @@ function group(app, kind, src, hits, { gaps, narrowed }) {
   const sources = [...g.lists[src]], seen = new Set(sources.map(e => e.id));
   for (const id of of.keys()) if (!seen.has(id)) sources.push(g.byId.get(id));   // outside the part on screen, but linked to it
   sources.forEach(place);
-  const order = [...docs.keys()].sort((a, b) => (!a - !b) || (a ? byNumber(a, b) || a.id - b.id : 0)), rank = new Map(order.map((d, i) => [d, i]));
+  const order = [...docs.keys()].sort((a, b) => (!a - !b) || (a ? g.byLevel(a, b) || byNumber(a, b) || a.id - b.id : 0)), rank = new Map(order.map((d, i) => [d, i]));
   sources.sort((a, b) => rank.get(g.docOf(a)) - rank.get(g.docOf(b)) || byNumber(a, b));
   const nest = (e, depth, out) => { full.add(e); out.push({ e, depth }); for (const c of g.children(e)) if (inHits.has(c) && !full.has(c) && g.kind(c) === kind && !own.get(c.id).length) nest(c, depth + 1, out); };
-  const wants = kind === 'functions' ? ['functions', 'parts'] : kind === 'checks' ? g.CHECKED : [kind], needy = !['notes', 'files', 'tests'].includes(src) && !(kind === 'scenarios') && !['flows', 'connections'].includes(kind);
+  const tested = src === 'checks' && ['tests', 'validation'].includes(kind);   // either one closes a check, and only a check of a stakeholder requirement asks for a validation
+  const wants = tested ? ['tests', 'validation'] : kind === 'functions' ? ['functions', 'parts'] : kind === 'checks' ? g.CHECKED : [kind], needy = !['notes', 'files', 'tests', 'scenarios'].includes(src) && !(kind === 'scenarios') && !['flows', 'connections'].includes(kind);
   const list = [], idle = [];
   for (const s of sources) {
     const mine = of.get(s.id) ?? [], out = [];
     for (const e of mine.sort(byNumber)) full.has(e) ? out.push({ e, short: true }) : nest(e, 0, out);
-    const missing = needy && !mine.length && g.leaves([s]).length > 0 && !g.reaches(s, wants);
+    const missing = needy && !mine.length && !(tested && kind === 'validation' && !g.comesFrom(s, 'requirements').length) && g.leaves([s]).length > 0 && !g.reaches(s, wants);
     if (gaps ? missing : mine.length || (missing && !narrowed)) list.push({ s, doc: g.docOf(s), items: out, missing });
     else if (!narrowed && !gaps) idle.push({ s, doc: g.docOf(s), items: [], missing: false });
   }
   const left = gaps ? [] : hits.filter(e => !full.has(e)), other = [], loose = [];
-  for (const e of left) (g.alone(e) && !sourcesOf(g, e, FROM[kind]).length ? loose : other).push(e);
+  for (const e of left) (g.alone(e) && !sourcesOf(g, e, fromOf(g, kind)).length ? loose : other).push(e);
   return { list, idle, loose, other, docs: order.length };
 }
 /* How many sources still have nothing that answers them. */
 function gapCount(app, kind, src) { return group(app, kind, src, app.ctx.g.lists[kind], { gaps: true }).list.length; }
 /* The kind of source to start with: the one most items are linked to, or the first one there is. */
 function usual(app, kind) {
-  const { g } = app.ctx, n = Object.fromEntries(FROM[kind].map(k => [k, 0]));
+  const { g } = app.ctx, n = Object.fromEntries(fromOf(g, kind).map(k => [k, 0]));
   for (const e of g.lists[kind]) for (const r of e.rels) { const t = g.byId.get(r.targetId), k = t && g.kind(t); if (k in n) n[k]++; }
-  return FROM[kind].reduce((a, b) => n[b] > n[a] ? b : a, FROM[kind].find(k => g.lists[k].length) ?? FROM[kind][0]);
+  return fromOf(g, kind).reduce((a, b) => n[b] > n[a] ? b : a, fromOf(g, kind).find(k => g.lists[k].length) ?? fromOf(g, kind)[0]);
 }
 
 /* ---------- writing new ones in place ---------- */
 function composer(app, kind, src, st) {
-  const { g, S } = app.ctx, K = KINDS[kind], c = st.compose, docs = K.doc ? g.docsFor(kind) : [], from = () => c.from.map(id => g.byId.get(id)).filter(Boolean).sort(byNumber);
+  const { g, S } = app.ctx, K = KINDS[kind], c = st.compose, docs = K.doc ? g.docsFor(kind, false) : [], from = () => c.from.map(id => g.byId.get(id)).filter(Boolean).sort(byNumber);
   const doc = () => c.doc ?? window.Kit.into(app, kind, docs, c.from.map(to => ({ to })));
-  const number = () => app.numberIn(kind, K.doc ? doc() : undefined);
+  const number = () => window.Kit.numbersOf(app, kind, [{ from: c.from }], K.doc ? doc() : undefined)[0];
   const name = named(kind) ? el('input', { type: 'text', id: 'cp-name', dir: 'auto', maxLength: 200, value: c.name ?? '', placeholder: K.nameExample, attrs: { 'aria-label': 'Name' } }) : null;
   const text = area(c.text ?? '', { id: 'cp-text', placeholder: K.example ?? '', className: 'main-text', rows: name ? 2 : 2, attrs: { 'aria-label': K.ask ?? `New ${K.one}` } });
   const notes = el('ul', { className: 'issues', attrs: { 'aria-live': 'polite' } }), add = el('button', { type: 'button', className: 'main', textContent: 'Add', disabled: true, onclick: () => commit() });
@@ -131,10 +132,12 @@ function composer(app, kind, src, st) {
   const keys = ev => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); if (ev.target === name && !name.value.trim()) return; ev.target === name ? text.focus() : commit(); } else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); if (!(text.value.trim() || name?.value.trim())) close(); } };
   for (const x of [name, text]) if (x) { x.addEventListener('input', look); x.addEventListener('keydown', keys); }
   const lines = () => from().map(x => short(x)).join(', ');
+  /* With more than one document, the student sees where this one goes and can change it. */
+  const place = docs.length > 1 ? select(docs.map(x => [x.id, title(x)]), doc(), { className: 'cp-doc', onchange: ev => { c.doc = docs.find(x => String(x.id) === ev.target.value).id; num.textContent = number(); look(); }, attrs: { 'aria-label': 'Document' } }) : null;
   queueMicrotask(look);
   return el('div', { className: 'it write', attrs: { 'data-line': '' } }, el('div', { className: 'it-top' }, num, el('span', { className: 'it-acts' }, iconBtn('close', 'Stop writing', close, { tip: 'Close' }))),
     ...[name, text].filter(Boolean), notes,
-    el('div', { className: 'it-foot' }, el('span', { className: 'line small' }, icon('link'), el('span', { textContent: c.from.length ? `From ${lines()}` : `Pick the ${KINDS[src].one} this comes from` }), iconBtn('edit', 'Change where it comes from', () => choose(app, { name: 'Where does it come from?', kinds: FROM[kind], picked: c.from, onDone: (more, less) => { c.from = [...c.from.filter(id => !less.includes(id)), ...more]; app.refresh(); document.getElementById('cp-text')?.focus(); } }))), el('span', { className: 'small quiet hint', textContent: 'Enter adds it. Paste a list to add many.' }), add));
+    el('div', { className: 'it-foot' }, el('span', { className: 'line small' }, icon('link'), el('span', { textContent: c.from.length ? `From ${lines()}` : `Pick the ${KINDS[src].one} this comes from` }), iconBtn('edit', 'Change where it comes from', () => choose(app, { name: 'Where does it come from?', kinds: fromOf(g, kind), picked: c.from, onDone: (more, less) => { c.from = [...c.from.filter(id => !less.includes(id)), ...more]; app.refresh(); document.getElementById('cp-text')?.focus(); } }))), place, el('span', { className: 'small quiet hint', textContent: 'Enter adds it. Paste a list to add many.' }), add));
 }
 /* Start writing beside a source. */
 function write(app, kind, id, st) { st.compose = { ...(st.compose?.text ? { text: st.compose.text, name: st.compose.name } : {}), src: id, from: id == null ? [] : [id] }; app.refresh(); const box = document.getElementById(named(kind) ? 'cp-name' : 'cp-text'); box?.focus({ preventScroll: true }); box?.closest('.it').scrollIntoView({ block: 'nearest' }); }
@@ -163,19 +166,20 @@ function linked(app, kind, src, hits, st, { foot, narrowed }) {
   };
 
   // titles over the two sides
-  const pick = FROM[kind].length > 1 ? select(FROM[kind].map(k => [k, KINDS[k].title]), src, { id: 'lk-from', onchange: ev => { st.src = ev.target.value; st.compose = null; app.refresh(); }, attrs: { 'aria-label': 'Come from' } }) : null;
+  const pick = fromOf(g, kind).length > 1 ? select(fromOf(g, kind).map(k => [k, KINDS[k].title]), src, { id: 'lk-from', onchange: ev => { st.src = ev.target.value; st.srcPicked = true; st.compose = null; app.refresh(); }, attrs: { 'aria-label': 'Come from' } }) : null;
   box.append(el('div', { className: 'grp heads' }, el('div', { className: 'lk-head' }, icon(src), pick ?? el('button', { type: 'button', className: 'open', textContent: F.title, onclick: () => app.go(src) }), iconBtn('plus', `Add ${F.one}`, () => app.create(src))), el('span', {}), el('div', { className: 'lk-head' }, icon(kind), el('h2', { textContent: K.title }))));
   if (st.compose && st.compose.src == null) box.append(el('div', { className: 'grp' }, el('div', { className: 'src' }), el('span', {}), el('div', { className: 'its' }, composer(app, kind, src, st))));
-  const parts = [], many = all.docs > 1; let doc;
-  for (const x of all.list) { if (many && x.doc !== doc) { doc = x.doc; parts.push(() => el('h3', { className: 'doc-name', textContent: doc_(x.doc) })); } parts.push(() => draw(x)); }
+  const parts = [], many = all.docs > 1; let doc, start = 0, cards = 0;   // start: how many parts make the first screens. One source can have many items, so those are counted
+  for (const x of all.list) { if (many && x.doc !== doc) { doc = x.doc; parts.push(() => el('h3', { className: 'doc-name', textContent: doc_(x.doc) })); } parts.push(() => draw(x)); cards += 1 + x.items.length; if (cards <= BATCH) start = parts.length; }
   const tail = (words, list, warn) => { if (!list.length) return; parts.push(() => el('h3', { className: 'doc-name' + (warn ? ' warn' : ''), textContent: words })); const seen = new Set(list), done = new Set();
     const nest = (e, depth, out) => { if (done.has(e)) return out; done.add(e); out.push({ e, depth }); g.children(e).filter(c => seen.has(c)).forEach(c => nest(c, depth + 1, out)); return out; };
     const flat = list.filter(e => !g.parents(e).some(p => seen.has(p))).flatMap(e => nest(e, 0, [])); for (let i = 0; i < flat.length; i += 10) parts.push(() => el('div', { className: 'grp loose' }, el('div', { className: 'src' }), el('span', {}), el('div', { className: 'its' }, ...flat.slice(i, i + 10).map(item)))); };
   tail(`Not linked to any ${F.one} yet`, all.loose, true);
-  tail(`From ${FROM[kind].filter(k => k !== src).map(k => KINDS[k].many).join(' or ') || 'something else'}`, all.other);
+  tail(`From ${fromOf(g, kind).filter(k => k !== src).map(k => KINDS[k].many).join(' or ') || 'something else'}`, all.other);
   const spare = st.idle || all.idle.length <= 15;   // a few are shown at once, many wait behind a button
-  if (all.idle.length) parts.push(() => spare ? el('h3', { className: 'doc-name', textContent: `${F.title} with no ${K.one} of their own` }) : el('div', { className: 'more-row' }, el('button', { type: 'button', textContent: `Show ${count(all.idle.length, F.one, F.many)} with no ${K.one}`, onclick: () => { st.idle = true; app.refresh(); } })), ...(spare ? all.idle.map(x => () => draw(x)) : []));
-  if (!parts.length) box.append(el('p', { className: 'quiet', textContent: st.filter === 'gaps' ? `Every ${F.one} has one.` : 'Nothing matches those filters.' }));
+  if (all.idle.length) parts.push(() => spare ? el('h3', { className: 'doc-name', textContent: `${F.many[0].toUpperCase()}${F.many.slice(1)} with no ${K.one} of their own` }) : el('div', { className: 'more-row' }, el('button', { type: 'button', textContent: `Show ${count(all.idle.length, F.one, F.many)} with no ${K.one}`, onclick: () => { st.idle = true; app.refresh(); } })), ...(spare ? all.idle.map(x => () => draw(x)) : []));
+  if (!parts.length && (st.filter === 'gaps' || narrowed)) box.append(el('p', { className: 'quiet', textContent: st.filter === 'gaps' ? `Every ${F.one} has one.` : 'Nothing matches those filters.' }));
+  else if (!parts.length) box.append(el('p', { className: 'quiet', textContent: `No ${F.many} yet. Add them first, so each ${K.one} has something to come from.` }), el('button', { type: 'button', textContent: `Go to ${F.title.toLowerCase()}`, onclick: () => app.go(src) }));
 
   // drawn a screenful at a time
   let at = 0; const end = el('div', { className: 'lk-end' });
@@ -197,8 +201,8 @@ function linked(app, kind, src, hits, st, { foot, narrowed }) {
   addEventListener('scroll', scrolled, { passive: true });
   box.append(end);
   const composing = st.compose ? all.list.findIndex(x => String(x.s.id) === String(st.compose.src)) + 6 : 0;
-  fill(Math.max(BATCH, st.shown ?? 0, composing));
-  new IntersectionObserver((seen, watch) => { if (!end.isConnected) return watch.disconnect(); if (seen.some(x => x.isIntersecting)) fill(at + BATCH); }, { rootMargin: '1200px' }).observe(end);
+  fill(Math.max(cards > BATCH ? start || 1 : BATCH, st.shown ?? 0, composing));
+  new IntersectionObserver((seen, watch) => { if (!end.isConnected) return watch.disconnect(); if (!seen.some(x => x.isIntersecting)) return; fill(at + BATCH); watch.unobserve(end); if (end.isConnected) watch.observe(end); }, { root: document, rootMargin: '1200px' }).observe(end);   // root: the page is in a frame of Innoslate, where the margin does nothing without it
 
   // pointing at an item lights up what it is joined to
   const light = id => { for (const n of box.querySelectorAll('.on')) n.classList.remove('on'); if (id == null) return; for (const n of box.querySelectorAll(`[data-id="${CSS.escape(id)}"]`)) { n.classList.add('on'); const grp = n.closest('.grp'); if (n.matches('.src-card')) grp.classList.add('on'); else grp.querySelector('.src-card')?.classList.add('on'); } };

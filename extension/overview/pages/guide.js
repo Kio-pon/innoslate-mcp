@@ -1,6 +1,6 @@
 // How it works: one idea followed through all eight stages. Also what an empty project shows first.
 (() => {
-const { el } = window.OverviewUI;
+const { el, plainBtn } = window.OverviewUI;
 const { CHAIN, KINDS } = window.Chain;
 const { pageHead } = window.Kit;
 
@@ -28,11 +28,13 @@ const know = () => el('section', { className: 'panel' }, el('h2', {}, window.Kit
 ].flatMap(([a, b]) => [el('dt', { textContent: a }), el('dd', { textContent: b })])));
 
 function guide(host, app) {
-  host.append(pageHead('How it works', 'One project runs from a user need to validation. Here is one example across all eight stages.'), el('section', { className: 'panel' }, path(app)), know());
+  host.append(pageHead('How it works', 'One project runs from a user need to validation. Here is one example across all eight stages.', plainBtn('Show the welcome page', () => app.go('welcome'))), el('section', { className: 'panel' }, path(app)), know());
 }
 /* What the overview shows while the project has nothing in it. */
 guide.first = app => [
-  el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { textContent: 'This project is empty. Start with one user need.' }), el('p', { className: 'quiet lead', textContent: 'Start with one user need, then work through each stage in order. Here is one example from start to finish:' })), el('button', { type: 'button', className: 'main', id: 'start', textContent: 'Add first user need', onclick: () => app.create('needs') })), path(app)),
+  el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { textContent: 'This project is empty. Start with one user need.' }), el('p', { className: 'quiet lead', textContent: 'A need comes from something a person said or did. If you have an interview, upload it first. You can also write the need now and link its source later.' }))),
+    el('div', { className: 'welcome-acts' }, el('button', { type: 'button', className: 'main', id: 'start', textContent: 'Add first user need', onclick: () => app.create('needs') }), el('button', { type: 'button', textContent: 'Upload Word or Excel', onclick: () => window.Office.upload(app, 'needs') }), el('button', { type: 'button', textContent: 'Upload an interview', onclick: () => { app.go('documents'); document.getElementById('pick-file').click(); } }))),
+  el('section', { className: 'panel' }, el('h2', { textContent: 'One example from start to finish' }), path(app)),
   know(),
 ];
 window.Views = Object.assign(window.Views ?? {}, { guide });

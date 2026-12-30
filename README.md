@@ -203,17 +203,26 @@ The page opens at `http://127.0.0.1:8790/` and only your own computer can reach 
 
 A "Project overview" button in Innoslate's top bar opens a page over the project you are in. It uses the login you already have, so there is no Python, no second login and no server. It covers a whole student project, from the first user need to validation:
 
-- What to hand in lists the course deliverables gate by gate and what is still missing from each. Check the project finds missing links, empty items and unclear wording, and suggests a free number or a better name for items that clash.
+- The first time, a welcome page says what is where, asks whether you are a student or an instructor, and asks you to connect Jira. It shows once in each browser. Help can show it again.
+- Pages open one by one. A page of the path is closed as long as nothing comes before it, and says what opens it: stakeholder requirements open with the first user need, a check opens with the first requirement. A page with an item in it is always open, so nothing that exists is hidden, and a file can be uploaded to a closed page too. "Show all pages" opens everything in this browser. An instructor always sees every page. The rules are in `extension/overview/flow.js`.
+- Home says what to do next: at most three steps, in the order of the lectures, from the same findings as Missing links.
+- What to hand in lists the course deliverables gate by gate and what is still missing from each.
+- Check the project has three tabs. What to fix finds mistakes: empty items, unclear wording, failed tests, and numbers or names that clash, with a free number or a better name for each. Missing links shows, for each kind of item, what nobody has linked yet and by which gate it is due, with a button that closes the gap. Documents has one line for each document of the course: is it there, does it pass Innoslate's own quality check, and has somebody said that it is right. There is no place to save that last answer yet, so it always says "Not checked yet".
+- New items get the numbers, labels and links of version 1.1 of the course's artifacts and relationships standard, such as `ACT.1.n` for a scenario, `SUBSYS.1.n` for a subsystem requirement, and a group of the test plan for a test. A project that began with other numbers goes on with those, and older links are still read. A number is given once, also after its item is deleted.
 - One page for each stage: user needs, stakeholder requirements, system requirements, functions, parts, verification plan, tests and validation, plus evidence and scenarios. Each item stands beside the ones it comes from, with a line between them. Write new ones there, one at a time or by pasting a list.
-- Every kind has a Word and an Excel template. Fill one in and upload it: the page shows what it read and what each row links to, and adds nothing until you confirm.
-- Lists, tables, diagrams and hand-in items download as Word, PDF, Excel or CSV.
-- Story shows every need as one line and marks where it stops. Open a need to see it as a map.
-- The traceability matrix links two stages when you click a cell.
+- Every kind has a Word and an Excel template. Fill one in and upload it: the page shows what it read and what each row links to, and adds nothing until you confirm. A list you downloaded can be edited and uploaded again: rows that did not change are left out, new ones are added, and for a changed one it asks whether to change the item or add a new one. An upload never deletes.
+- One source can fill several documents. Upload a recording or transcript, write down the sentences that matter, and put the user needs from them in one document or in more. You pick the document, or the group of the test plan, and the number and the link follow from it. Until you pick, a check goes with the checks of its level and a subsystem requirement with the subsystem requirements.
+- Comments can have a person and a date. The words stay in Innoslate, and the person and the date are on a Jira ticket that is made with the comment. The Comments page shows what is open and what is late. The date is also a line in the comment, `To do by 4 January 2027`, for whoever has no Jira. That line is a copy: with Jira connected you see Jira's date, and when the two differ a button updates the comment. Without Jira a comment can still have a date.
+- A View switch above the list of pages opens the dashboard for a student or for an instructor. The instructor starts on Review: comments that came back, what is late, and what changed in each document since the last look. Students can open every page an instructor can.
+- Lists, tables, diagrams, single documents and hand-in items download as Word, PDF, Excel or CSV, with where each item comes from and where it goes. The PDF and Word copies explain themselves to a reader who has never used Innoslate. For a gate, the parts you tick go in one file.
+- How it links has three tabs. By user need shows every need as one line and marks where it stops. The traceability matrix links two stages when you click a cell. In numbers counts what is covered.
 - Diagrams shows the pictures Innoslate keeps and draws a diagram from the links where there is none.
-- Progress and measures, trade studies (Pugh matrix and weighted scores, and studies written in Innoslate), risks and open questions.
+- Trade studies (Pugh matrix and weighted scores, and studies written in Innoslate), risks and open questions.
 - Files to upload, a project report, and a list of every item of any class.
 
 Changes stay on your computer until you press "Preview and save". After a save, every item is read back from Innoslate and compared with what you wrote.
+
+The search at the top finds items and pages. It opens with Ctrl+K.
 
 A project that holds the work of several teams can be shown one part at a time. Pick the part at the top of the list of pages.
 
@@ -225,7 +234,31 @@ python extension/build.py   # writes extension/dist
 
 In Chrome, Edge or Brave open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick `extension/dist`. After an update, press the reload arrow on the extension there, then reload any Innoslate tab that was already open. Use a blank test project the first time.
 
-The code is in `extension/overview/`: `chain.js` names the stages and links, `graph.js` works out what is covered, `draft.js` holds unsaved changes, `kit.js` has the shared form and save window, `naming.js` has the rules for numbers and names, `office.js` reads and writes files, and `pages/` has one file for each page. The icons are from Lucide. The libraries and fonts in `extension/vendor/` come with their licences.
+The code is in `extension/overview/`: `chain.js` has the stages, numbers, labels and links of the standard, `flow.js` decides which pages are open, `graph.js` works out what is covered, `draft.js` holds unsaved changes, `kit.js` has the shared form and save window, `naming.js` has the rules for numbers and names, `office.js` reads and writes files, and `pages/` has one file for each page. Of those, `homes.js` is no page: it decides which document or test group a new item goes in, for the form, the paste window and the upload. The icons are from Lucide. The libraries and fonts in `extension/vendor/` come with their licences.
+
+## Jira (tested against a stand-in, not against a real Jira yet)
+
+The extension can make a Jira ticket for an open question, a risk or a comment and link the two both ways. The ticket's address goes on the first line of the item in Innoslate, or on the last line of the comment, and the address in Innoslate goes on the ticket. The Jira page lists every ticket, the late ones first, and the items that have none yet. Each student connects their own Jira account once, on the "Jira" page. Without the set-up below, that page says Jira is not set up and everything else works as before.
+
+One person sets it up, once:
+
+1. In the [Atlassian developer console](https://developer.atlassian.com/console/myapps/) choose Create, then OAuth 2.0 integration. The resource-level grant type is enough: a student then allows only the Jira site they pick.
+   - Permissions: add the Jira API, then under Configure add `read:jira-work`, `write:jira-work` and `read:jira-user`. The extension also asks for `offline_access`, which is not in that list.
+   - Authorization: next to OAuth 2.0 (3LO) choose Configure and set the callback URL to `https://fhcihnaedklnciajedmokaajogbmamjn.chromiumapp.org/jira`.
+   - Distribution: turn on sharing, or only you can connect. Atlassian warns people that it has not reviewed the app.
+   - Settings: the client ID and the secret are here.
+2. Atlassian wants the app's secret for every sign-in, and a secret cannot be kept in an extension. `jira-connect/` is a small Cloudflare Worker that holds it. It stores and logs nothing, and refuses requests from other web pages and extensions. Put the client ID in `JIRA_CLIENT_ID` in `jira-connect/wrangler.toml`. In that folder run `npx wrangler deploy`, then `npx wrangler secret put JIRA_CLIENT_SECRET`, which asks for the secret. Never write the secret in a file.
+3. Put the client ID in `clientId` and the Worker's address (`https://innoslate-jira-connect.<your subdomain>.workers.dev`) in `server`, both in `extension/jira.config.json`. Run `python extension/build.py` and reload the extension.
+
+The `key` in `extension/manifest.json` gives every copy of the extension the same ID, which the callback address and the Worker depend on. Drafts are kept per ID, so save any open draft before updating from a copy without the key.
+
+Jira can make a ticket and its answer can still get lost. The extension then looks for the ticket before it makes another, and asks the student when it cannot be sure. Two people who make a ticket for the same item in the same second can still end up with two. The page then says which one to close.
+
+## Student or instructor
+
+The dashboard opens after signing in with Jira. The address of that Jira account decides the view: two letters and five digits at `st.habib.edu.pk` is a student, any address at `habib.edu.pk` or `sse.habib.edu.pk` is an instructor. Every other account gets the student view, with a line that says why. The address itself stays in the background part of the extension and is never saved; the browser keeps only the word "student" or "instructor". It is only a view: what somebody can change is decided by their Innoslate and Jira accounts. A build without a Jira client ID has a switch instead.
+
+`view-signin/` is a small server for signing in with a code by email. Nothing uses it any more.
 
 ## Development
 
@@ -237,7 +270,9 @@ python -m playwright install chromium
 pytest
 ```
 
-The tests never touch a real Innoslate project. `tests/fake_innoslate.py` is a local stand-in that copies the behaviour the server depends on: the session-cookie login, 401 without it, search paging, the one-way relation rejection, uploads, and the Reports and Quality Check UI. The suite drives real headless Chromium against it and runs the whole workflow through an MCP client over stdio. Start the fake by hand with `python tests/fake_innoslate.py 8765`.
+The tests never touch a real Innoslate project. `tests/fake_innoslate.py` is a local stand-in that copies the behaviour the server depends on: the session-cookie login, 401 without it, search paging, the one-way relation rejection, uploads, and the Reports and Quality Check UI. `tests/fake_jira.py` does the same for Jira. The suite drives real headless Chromium against them and runs the whole workflow through an MCP client over stdio. Start the fake by hand with `python tests/fake_innoslate.py 8765`.
+
+The two small servers have tests of their own: `node tests/test_jira_worker.mjs` and `node tests/test_view_signin.mjs`. `tests/test_jira_audit.py` and `tests/test_older_audit.py` are run as scripts. They walk through the pages and leave pictures in `build/audit-pictures`, or in the folder named by `AUDIT_PICTURES`.
 
 ## License
 

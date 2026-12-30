@@ -6,6 +6,7 @@ import re
 
 import samples
 from playwright.async_api import expect
+from page_list import GO, go
 from project_pages import pages, save  # noqa: F401
 
 LINE = "Weighted scores. Each option is rated from 1 (poor) to 5 (strong) on every criterion."
@@ -92,17 +93,17 @@ async def test_new_study_and_decision_reach_innoslate(pages):  # noqa: F811
         await sheet.get_by_role("combobox", name=f"{box}: find").fill(number)
         await page.keyboard.press("Enter")
     await sheet.get_by_role("button", name="Add decision").click()
-    await expect(row).to_contain_text("Decided in D.1")
-    await expect(f.locator("[aria-labelledby=dec-h]")).to_contain_text("Based on TS.3")
+    await expect(row).to_contain_text("Decided in DEC.1")
+    await expect(f.locator("[aria-labelledby=dec-h]")).to_contain_text("Based on ART.1")
     await save(f)
 
     items = {e["number"]: e for e in page.store.E.values()}
-    study, decision, rel = items["TS.3"], items["D.1"], page.store.rel
+    study, decision, rel = items["ART.1"], items["DEC.1"], page.store.rel
     assert study["description"].startswith("<p>Which &lt;sensor&gt; should we buy?</p><p>Pugh matrix.")
     assert await js.evaluate("h => Study.decode(h).scores", study["description"]) == [[0, -1], [0, 1]]
     assert [x["name"] for x in page.store.schema["labels"] if x["id"] in study["labelIds"]] == ["Trade Study"]
-    assert {(r["relationId"], r["targetId"]) for r in decision["rels"]} == {(rel["result of"], study["id"]), (rel["traced from"], page.ids["s1"]), (rel["enabled by"], page.ids["p1"])}
-    assert any("leads with a weighted net of +1. See TS.3." in str(v) for v in decision["attrs"].values())
+    assert {(r["relationId"], r["targetId"]) for r in decision["rels"]} == {(rel["result of"], study["id"]), (rel["result of"], page.ids["s1"]), (rel["result of"], page.ids["p1"])}
+    assert any("leads with a weighted net of +1. See ART.1." in str(v) for v in decision["attrs"].values())
 
 
 async def test_edit_a_study_and_leave_a_foreign_one_alone(pages):  # noqa: F811
@@ -167,10 +168,10 @@ async def test_edit_a_study_and_leave_a_foreign_one_alone(pages):  # noqa: F811
     await js.evaluate("() => { const real = connector.model; connector.model = async o => { const m = await real(o); return { ...m, items: m.items.map(x => x.number === 'TS.3' ? { ...x, html: window.theirs } : x) }; }; }")
     for theirs, said in ((STUDY, "Press the button again to replace their version"), (FOREIGN, "Nothing was overwritten")):
         await js.evaluate("h => { window.theirs = h; }", theirs)
-        await f.locator("[data-page=overview]").click()
+        await go(f, "overview")
         await f.locator("#reload").click()
         await expect(f.locator("#reload")).to_be_enabled()
-        await f.locator("[data-page=studies]").click()
+        await go(f, "studies")
         await ours.get_by_role("button", name="Continue").click()
         await f.locator("#ts-keep").click()
         await expect(f.get_by_role("alert")).to_contain_text(said)
@@ -201,7 +202,7 @@ async def test_risk_matrix(pages):  # noqa: F811
     assert await f.locator(".rk-cell").count() == 25
     await expect(f.locator("#rk-4-4")).to_have_accessible_name("Probability 80 to 100%, impact 80 to 100%, high risk, 2 risks: R.3, R.4")
     side = f.locator(".rk-side")
-    await expect(side).to_contain_text("2 risks hidden from the matrix because they are resolved")
+    await expect(side).to_contain_text("2 risks hidden from the matrix because they are settled or closed")
     await expect(side.get_by_role("button", name="R.6 Risk 6")).to_be_visible()
     numbers = "[...document.querySelectorAll('[aria-labelledby=rk-h] .row .num')].map(n => n.textContent)"
     assert await js.evaluate(numbers) == ["R.3", "R.4", "R.5", "R.2", "R.1", "R.6", "R.7", "R.8"]
@@ -261,11 +262,11 @@ async def test_empty_and_crowded_projects_fit(pages):  # noqa: F811
     _, f, js = await pages.again("studies")
     for width in (1360, 800, 390):
         await page.set_viewport_size({"width": width, "height": 860})
-        await js.evaluate("document.querySelector('[data-page=studies]').click()")
+        await js.evaluate(GO, "studies")
         assert await js.evaluate(fits)
         await f.get_by_role("button", name="Edit comparison").click()
         assert await f.locator(".ts-grid select").count() == 72 and await js.evaluate(fits)
-        await js.evaluate("document.querySelector('[data-page=risks]').click()")
+        await js.evaluate(GO, "risks")
         assert await f.locator("[aria-labelledby=rk-h] article").count() == 50 and await js.evaluate(fits)
 
 
@@ -273,7 +274,7 @@ async def test_an_empty_project_says_what_to_do(pages):  # noqa: F811
     _, f, js = await pages(samples.empty, "risks")
     await expect(f.get_by_role("button", name="Add first risk")).to_be_visible()
     await expect(f.locator("[aria-labelledby=iss-h]")).to_contain_text("Example: How long are alerts kept?")
-    await js.evaluate("document.querySelector('[data-page=studies]').click()")
+    await js.evaluate(GO, "studies")
     await expect(f.locator("#view")).to_contain_text("No trade studies yet")
     await f.get_by_role("button", name="Add trade study").click()
     await f.locator("#ts-q").fill("Which one?")

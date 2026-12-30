@@ -86,6 +86,15 @@ function wordsOf(kind, name, text) {
 }
 const without = (pool, list, i) => `${pool} ${i} ${list.length} ${list.slice(0, i).join(' ')}|${list.slice(i + 1).join(' ')}`;
 
+/* The keys of one text. Every change to the draft makes a new reading of the project, and nearly all texts are the same as before. */
+const keysOf = new Map();
+function keyed(pool, words) {
+  const at = `${pool} ${words}`; let k = keysOf.get(at); if (k) return k;
+  const t = tokens(words); k = { t, exact: `${pool} ${same(words)}`, close: t.length > 1 ? `${pool} ${wordsKey(t)}` : '', gaps: t.length > 1 ? t.flatMap((word, i) => word.length > 4 && !/\d/.test(word) ? [[without(pool, t, i), word]] : []) : [] };
+  if (keysOf.size > 6000) keysOf.clear();
+  keysOf.set(at, k); return k;
+}
+
 /* ---------- one reading of the project ---------- */
 const NEEDED = ['needs', 'requirements', 'system', 'checks', 'tests', 'validation'];
 const older = (a, b) => (!!a.draft - !!b.draft) || (a.created ?? Infinity) - (b.created ?? Infinity) || numCmp(String(a.id), String(b.id));
@@ -125,10 +134,10 @@ function study(g) {
   const spec = new Map(shown.map(e => [e, { id: e.id, kind: g.kind(e), number: e.number, name: e.name, text: textOf(e), doc: homeOf(g, e), parent: parentOf(g, e), up: g.parents(e)[0] }]));
   for (const [e, x] of spec) {
     const w = wordsOf(x.kind, x.name, x.text); if (!w) continue;
-    const t = w.tokens = tokens(w.words); x.words = w;
-    add(st.exact, `${w.pool} ${same(w.words)}`, e);
+    const k = keyed(w.pool, w.words), t = w.tokens = k.t; x.words = w;
+    add(st.exact, k.exact, e);
     for (const word of new Set(t)) st.seen.set(word, (st.seen.get(word) ?? 0) + 1);
-    if (t.length > 1) { add(st.close, `${w.pool} ${wordsKey(t)}`, e); t.forEach((word, i) => { if (word.length > 4 && !/\d/.test(word)) add(st.gaps, without(w.pool, t, i), [e, word]); }); }
+    if (k.close) add(st.close, k.close, e); for (const [gap, word] of k.gaps) add(st.gaps, gap, [e, word]);
   }
 
   const put = (e, f) => { add(st.found, e.id, f); st.findings.push({ item: e, ...f }); };
@@ -149,7 +158,9 @@ function apart(g, x, o) {
   return !BY_TEXT.includes(x.kind) && !!x.up && !!up && x.up !== up && !(x.number.trim() && keyOf(x.number) === keyOf(o.number));
 }
 const alike = (p, q) => p.head.toUpperCase() === q.head.toUpperCase();
-const homeOf = (g, e) => g.kind(e) === 'documents' ? null : g.docOf(e), parentOf = (g, e) => g.parents(e).find(p => p !== e && g.kind(p) === g.kind(e)) ?? null;
+/* Steps stand under their scenario, scenarios under the top-level action and tests under their group, so those numbers go together as well. */
+const ACTS = ['functions', 'scenarios'], holds = (g, p, e) => g.kind(p) === g.kind(e) || ACTS.includes(g.kind(p)) && ACTS.includes(g.kind(e)) || g.isGroup(p) && suite(g.kind(e));
+const homeOf = (g, e) => g.kind(e) === 'documents' ? null : g.docOf(e), parentOf = (g, e) => g.parents(e).find(p => p !== e && holds(g, p, e)) ?? null;
 /* The neighbours whose numbers show the pattern. */
 const groupOf = (st, kind, doc, parent) => parent ? `in ${parent.id}` : `${doc?.id ?? ''} ${kind}`;
 /* Where a number has to be the only one: its document, or the breakdown it is part of, or its stage. */
@@ -199,7 +210,8 @@ function free(st, kind, doc, parent, e, code = '') {
   const used = s => st.promised.has(keyOf(s) + at) || (st.used.get(keyOf(s)) ?? []).some(o => !at || at === ' ' + placeOf(g, o));
   const taken = n => { const s = say(n); return used(s) || !!e && within(g, e, s).some(c => used(c.to)); };
   const wanted = code && old && Number(old.steps.at(-1));
-  let n = wanted && !taken(wanted) ? wanted : (st.highest.get(keyOf(base + '0') + at) ?? 0) + 1;
+  const given = /[.\-_ ]$/.test(base) && !at ? g.count(base.slice(0, -1), base.at(-1)) - 1 : 0;   // the number of a deleted item is not given again
+  let n = wanted && !taken(wanted) ? wanted : Math.max(st.highest.get(keyOf(base + '0') + at) ?? 0, given) + 1;
   while (taken(n)) n++;
   st.promised.add(keyOf(say(n)) + at); if (e) for (const c of within(g, e, say(n))) st.promised.add(keyOf(c.to) + at);
   return say(n);
@@ -208,7 +220,8 @@ function free(st, kind, doc, parent, e, code = '') {
 /* What is wrong with a number, given where the item is. */
 function numberFaults(st, x) {
   const { kind, doc, parent } = x, own = x.number.trim(), p = parse(own), group = st.pattern.get(groupOf(st, kind, doc, parent)), P = group?.base ? parse(group.base + '1') : null, e = st.g.byId.get(x.id);
-  const say = (code, say, why) => [{ code, level: 'warn', say, why, fix: { number: free(st, kind, doc, parent, e, code) } }];
+  const loose = KINDS[kind].inside && !parent && !st.g.ownStyle(kind);   // the number of a step comes from its scenario, so there is none to suggest yet
+  const say = (code, say, why) => [{ code, level: 'warn', say, why, ...(loose ? {} : { fix: { number: free(st, kind, doc, parent, e, code) } }) }];
   if (kind === 'documents' || kind === 'headings') return [];
   if (!own) return NEEDED.includes(kind) || group?.numbered && !/\b(diagram|lanes?)\b/i.test(x.name) ? say('missing', 'No number', 'Reviewers point at items by number, and so do your tables.') : [];
   if (doc && keyOf(own) === keyOf(doc.number)) return [];
@@ -238,7 +251,7 @@ function twin(st, x, ok) {
 function fresh(st, x, f) { if (!f.fix?.name || !st.exact.get(`${x.kind} ${same(f.fix.name)}`)?.some(o => o.id !== x.id)) return f; const { fix, ...rest } = f; return rest; }
 
 /* ---------- moving numbers ---------- */
-const inside = (g, e) => g.kind(e) === 'documents' ? g.items.filter(x => x !== e && g.docOf(x) === e) : g.children(e).filter(c => g.kind(c) === g.kind(e));
+const inside = (g, e) => g.kind(e) === 'documents' ? g.items.filter(x => x !== e && g.docOf(x) === e) : g.children(e).filter(c => holds(g, e, c));
 /* What has to change along with an item: everything inside it whose number starts with the old one. */
 const tails = new WeakMap();
 function within(g, e, number) {
@@ -284,10 +297,11 @@ function order(g, place) {
   if (!base) return [];   // sections of an imported file: they carry the numbers of that file
   const isTitle = e => !!doc && keyOf(e.number) === keyOf(doc.number), owner = new Map(), held = new Map(), loose = new Map(), first = new Map(), sizes = new Map();
   for (const e of [...list].sort(older)) { const k = keyOf(e.number), b = read(e)?.base; if (e.number.trim() && !first.has(k)) first.set(k, e); if (b) sizes.set(b, (sizes.get(b) ?? 0) + 1); }
-  /* SYS.1.2.1 belongs to SYS.1.2 even when nobody linked the two. When SYS.1.2 is the number of a document or test suite, or of nothing, its group keeps those numbers. */
+  /* SYS.1.2.1 belongs to SYS.1.2 even when nobody linked the two. When SYS.1.2 is the number of a document, a scenario or anything else outside this list, or of nothing, its group keeps those numbers. */
   for (const e of list) if (!g.parents(e).some(p => here.has(p))) {
-    const p = read(e); if (!p?.head || p.steps.length < 2 || p.base === base) continue;
-    const up = keyOf(p.base), named = (st.used.get(up) ?? []).some(o => g.kind(o) === 'documents'), top = named ? null : first.get(up);
+    const p = read(e); if (place === 'parts' && /^EXT$/i.test(p?.head ?? '')) { add(loose, p.base, e); continue; }   // what is outside the system keeps numbers of its own
+    if (!p?.head || p.steps.length < 2 || p.base === base) continue;
+    const up = keyOf(p.base), named = (st.used.get(up) ?? []).some(o => !here.has(o)), top = named ? null : first.get(up);
     if (top) { owner.set(e, top); add(held, top, e); } else if (named || sizes.get(p.base) > 1) add(loose, p.base, e);
   }
   const apart = new Set([...loose.values()].flat()), padOf = l => Math.max(0, ...l.map(e => read(e)?.steps.at(-1) ?? '').map(n => n[0] === '0' ? n.length : 0));
@@ -326,7 +340,7 @@ function forNew(g, { kind, number = '', name = '', text = '', docId, parentId, e
     const at = doc && !suite(kind) ? doc.id : parent ? placeOf(g, parent) : kind, all = (st.used.get(keyOf(own)) ?? []).filter(e => ok(e) && (g.kind(e) !== 'headings' || g.docOf(e) === doc && doc)), here = all.find(e => placeOf(g, e) === at || parent && placeOf(g, e) === parent.id) ?? (kind === 'documents' ? all.find(e => g.kind(e) === 'documents') : null), there = here ?? all[0];
     const next = () => { const n = free(st, kind, doc, parent, null); st.promised.clear(); return n; };
     if (there) out.push({ code: 'taken', level: here ? 'bad' : 'warn', other: there, say: `${own} is already the number of ${called(there)}${here || !homeOf(g, there) ? '' : ` in ${window.Kit.short(homeOf(g, there))}`}`, why: 'When two items share a number, nobody can tell which one you mean.', fix: { number: next() } });
-    else out.push(...numberFaults(st, x).map(f => ({ ...f, fix: { number: f.fix.number } })));
+    else out.push(...numberFaults(st, x).map(f => f.fix ? { ...f, fix: { number: f.fix.number } } : f));
     st.promised.clear();
   }
   if (name.trim()) out.push(...nameFaults(kind, name, text, st.most[kind] ?? {}).map(f => fresh(st, x, f)));

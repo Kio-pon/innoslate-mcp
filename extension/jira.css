@@ -1,0 +1,54 @@
+/* Jira: the page, the ticket line under an item, and the window that makes tickets. */
+.jira-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+.jira-page .field { width: min(100%, 440px); }
+.jira-page [role=status]:empty { display: none; }
+.jira-page a { color: var(--thread); text-underline-offset: 3px; }
+.jira-gives { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 72ch; } .jira-gives li { display: flex; gap: 10px; align-items: start; } .jira-gives .ic { width: 18px; height: 18px; margin-top: 3px; color: var(--thread); }
+.jira-trouble { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; } .jira-trouble > p { align-items: start; max-width: 78ch; } .jira-trouble .ic { margin-top: 4px; }
+:is(.jira-page, #view) .bar > :is(#jira-owner, #comment-doc) { width: auto; max-width: min(260px, 100%); }
+.jira-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding-top: 16px; border-top: 1px solid var(--rule); } .jira-foot > :only-child { margin-inline-start: auto; }
+#jira-connection .facts { margin: 0; }
+.jira-left { list-style: none; margin: 0; padding: 0; } .jira-left li { display: grid; grid-template-columns: 17px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--rule); } .jira-left li:first-child { border-top: 0; } .jira-left .ic { width: 17px; height: 17px; color: var(--quiet); }
+.jira-parts { display: grid; gap: 14px; margin-top: 14px; } .jira-part ul { margin: 4px 0 0; padding-inline-start: 1.2em; display: grid; gap: 4px; } .jira-part li::marker { color: var(--quiet); }
+
+/* ---------- the list of tickets: columns where there is room, one under the other where there is not ---------- */
+.jt { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 4fr) minmax(0, 3fr) minmax(max-content, 2fr); column-gap: 24px; }
+.jt-body { display: contents; } .jt-body > :not(.jt-row) { grid-column: 1 / -1; }
+.jt-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: start; padding: 10px 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
+.jt-head { border-top: 0; padding: 0 0 6px; } .jt-head + .jt-body > .jt-row:first-child { border-top-color: var(--edge); }
+.jt-what { display: grid; grid-template-columns: 17px minmax(0, 1fr); gap: 0 10px; } .jt-what > .ic { width: 17px; height: 17px; margin-top: 6px; color: var(--quiet); }
+.jt-what .line { align-items: start; } .jt-what .line .ic { margin-top: 4px; }
+.jt-cell { min-width: 0; padding-top: 2px; line-height: 1.45; } .jt-name { display: none; }
+@container panel (max-width: 760px) {
+  .jt { grid-template-columns: minmax(0, 1fr); } .jt-head { display: none; } .jt-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 14px 0; } .jt-body > .jt-row:first-child { border-top: 0; padding-top: 0; }
+  .jt-cell { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); margin-inline-start: 27px; padding: 0; } .jt-name { display: block; } .jt-cell > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+}
+@container panel (max-width: 420px) { .jira-left li { grid-template-columns: 17px minmax(0, 1fr); } .jira-left li > .plain { grid-column: 2; justify-self: start; padding-inline: 0; } }
+
+.jira-line { overflow-wrap: anywhere; }
+.jira-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; max-height: 60vh; overflow: auto; }
+.jira-asks { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 8px; }
+.jira-rows [role=status] { margin-top: 8px; }
+.jira-again { display: flex; align-items: start; gap: 8px; margin-top: 8px; cursor: pointer; }
+.jira-again[hidden] { display: none; }
+.jira-again input { width: 18px; height: 18px; min-height: 0; margin: 2px 0 0; flex: none; accent-color: var(--thread); }
+
+/* ---------- comments ---------- */
+.cm-words { white-space: pre-line; max-width: 78ch; overflow-wrap: anywhere; text-wrap: pretty; } .jt-what .cm-words { margin-block: 2px; }
+.cm-acts { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 2px; } .cm-acts .plain { padding-inline: 0; font-size: .9375rem; } .cm-acts .icon-btn { margin-inline-start: -9px; }
+.cm-facts { display: grid; gap: 2px; margin-top: 2px; } .cm-facts a, #comments a, .jt a { color: var(--thread); text-underline-offset: 3px; }
+.cm-write { display: grid; gap: 16px; margin-top: 14px; } .cm-dated .jira-asks { margin: 0 0 6px; } .cm-on > p { overflow-wrap: anywhere; }
+dialog:has(.cm-write) { overflow: visible; } dialog:has(.cm-write) .pick-list { max-height: 220px; }
+#pages .n.bad { color: var(--bad); font-weight: 600; }
+
+/* ---------- the instructor's page ---------- */
+.jt.rv { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 2fr) max-content; }
+.rv-changes { grid-column: 1 / -1; display: grid; gap: 10px; margin: 8px 0 6px; padding: 4px 16px 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--ground); }
+.rv-item { display: grid; grid-template-columns: 17px minmax(0, 1fr) auto; gap: 0 10px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--rule); } .rv-item > .ic { width: 17px; height: 17px; margin-top: 6px; color: var(--quiet); }
+.rv-list > .more-row { border-top: 0; }
+@container panel (max-width: 760px) { .jt.rv { grid-template-columns: minmax(0, 1fr); } .jt.rv .jt-cell:has(.jt-name:empty) { grid-template-columns: minmax(0, 1fr); } .rv .jt-name:empty { display: none; } .rv .jt-cell { grid-template-columns: 5.5em minmax(0, 1fr); } .rv-changes { padding-inline: 12px; } }
+.panel.jira-trouble { display: flex; } .rv-jira > p { flex: 1 1 300px; }
+
+/* ---------- signing in with a Habib email ---------- */
+.view-as > p { overflow-wrap: anywhere; } #pages .view-as > .plain { display: block; justify-self: start; width: auto; padding-inline: 0; color: var(--thread); text-align: start; }
+.si-code { font-size: 1.5rem; letter-spacing: .3em; font-variant-numeric: tabular-nums; max-width: 11em; }

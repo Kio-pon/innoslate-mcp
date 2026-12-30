@@ -3,10 +3,14 @@ from __future__ import annotations
 
 import base64
 import io
+import shutil
+import subprocess
 import zipfile
 
 import docx
 import openpyxl
+import pytest
+from page_list import go
 from project_pages import pages, save  # noqa: F401  the fixture
 from samples import chain, empty
 
@@ -68,8 +72,8 @@ async def test_a_list_downloads_as_word_excel_pdf_and_csv(pages):
     d = docx.Document(io.BytesIO(data))
     assert name == "Stakeholder requirements.docx" and d.paragraphs[0].style.name == "Title"
     cells = [[c.text for c in r.cells] for r in d.tables[0].rows]
-    assert cells[0][:3] == ["Number", "What shall the system do?", "Comes from"] and len(cells) == 4
-    assert cells[1][0] == "SR.1.1" and cells[1][2] == "UN.1.1" and "Draft" in cells[1]
+    assert cells[0][:4] == ["Number", "Stakeholder requirement", "Comes from", "Goes to"] and len(cells) == 4
+    assert cells[1][0] == "SR.1.1" and cells[1][2] == "UN.1.1" and cells[1][3] == "SYS.1.1, SYS.1.2, VR.1.1" and "Draft" in cells[1]
     assert "w:tblHeader" in d.tables[0].rows[0]._tr.xml and "PAGE" in d.sections[0].footer._element.xml
 
     _, data = await download(page, pick(frame, "Download", "Excel"))
@@ -79,7 +83,7 @@ async def test_a_list_downloads_as_word_excel_pdf_and_csv(pages):
     _, data = await download(page, pick(frame, "Download", "PDF"))
     assert data[:5] == b"%PDF-" and len(data) > 5000
     _, data = await download(page, pick(frame, "Download", "CSV"))
-    assert data.decode("utf-8-sig").splitlines()[1].startswith("SR.1.1,The system shall alert")
+    assert data.decode("utf-8-sig").splitlines()[1].startswith("SR.1.1,The system shall alert") and "What it says" not in data.decode("utf-8-sig")
     # nothing is dropped without a word
     assert await inner.evaluate("Office.save('pdf', { name: 'Signs', project: '', sections: [{ text: '\u2264 \u00b1 \u00b5 \u00b0 \u0645\u0634\u06cc\u0646' }] })") == ""
     assert "\u6a5f" in await inner.evaluate("Office.save('pdf', { name: 'Signs', project: '', sections: [{ text: '\u6a5f' }] })")
@@ -97,8 +101,14 @@ async def test_a_word_template_comes_back_as_items_with_their_links(pages):
     await upload(frame, "ours.docx", filled)
     await frame.get_by_role("heading", name="5 stakeholder requirements in ours.docx").wait_for()
     rows = frame.locator(".of-rows > li")
+    # a number that is taken: the item can change, or the row can be a new one, and the student has to say which
+    assert await frame.get_by_role("button", name="Add 3 to draft").is_disabled()
+    await rows.nth(3).get_by_label("Add as a new one").check()
     assert await rows.nth(3).get_by_text("UN.9.9 is not in this project.").count() and await rows.nth(3).get_by_text("SR.1.1 is already taken").count()
-    assert await rows.nth(4).get_by_text("Already in the project as SR.1.3.").count() and not await rows.nth(4).locator("[type=checkbox]").is_checked()
+    # what the project has already is out of the way
+    await frame.get_by_text("1 row left out, because it is already in the project").click()
+    await frame.locator(".of-same li").get_by_text("Already in the project as SR.1.3.").wait_for()
+    assert not await frame.locator(".of-same li [type=checkbox]").is_checked()
     assert await inner.evaluate("Draft.size()") == 0   # nothing changes before the button
     source = rows.nth(3).get_by_label("Comes from")
     await source.fill("UN 1.4")
@@ -111,6 +121,7 @@ async def test_a_word_template_comes_back_as_items_with_their_links(pages):
     assert await inner.evaluate("Draft.size()") == 0
 
     await upload(frame, "ours.docx", filled)
+    await rows.nth(3).get_by_label("Add as a new one").check()
     await frame.get_by_role("button", name="Add 4 to draft").click()
     await save(frame)
     ids, horn, night = page.ids, item(page, "SR.1.4"), item(page, "SR.1.9")
@@ -119,6 +130,32 @@ async def test_a_word_template_comes_back_as_items_with_their_links(pages):
     assert {ids["n2"], ids["n3"]} <= targets(night) and "\u201cnight\u201d" in night["description"]
     assert night["id"] in targets(item(page, "SR.1.9.1"))   # a requirement that comes from another one is a part of it
     assert horn["id"] in targets(page.store.E[ids["n1"]])    # the need knows about it too
+
+
+async def test_a_downloaded_list_comes_back_without_its_last_sheet(pages):
+    """The copy of a list ends with a sheet about the file itself. Its lines are not items."""
+    page, frame, inner = await pages(chain, "requirements")
+    name, data = await download(page, pick(frame, "Download", "Excel"))
+    book = openpyxl.load_workbook(io.BytesIO(data))
+    assert book.sheetnames[-1] == "About this file"
+    book.worksheets[0]["B2"] = "The system shall alert the supervisor within 4 seconds."
+    book.worksheets[0].append(["", "The system shall keep each alert for 30 days.", "UN.1.1"])
+    out = io.BytesIO()
+    book.save(out)
+    await upload(frame, name, out.getvalue())
+    rows = frame.locator(".of-body > .of-rows > li")
+    await rows.first.wait_for()
+    texts = await rows.all_inner_texts()
+    assert len(texts) == 2 and all(f"The system shall {s}" in t for s, t in zip(["alert the supervisor", "keep each alert"], texts)), texts   # the one that changed, and the new one
+    assert await frame.get_by_text("2 rows left out, because they are already in the project").count()
+    # the same through the reader alone, for a list that was filtered first and says so on that sheet
+    await inner.evaluate(APP)
+    book["About this file"].append(["Section", "Text"])
+    book["About this file"].append(["Shown", "Only the ones that say alert"])
+    out = io.BytesIO()
+    book.save(out)
+    got = await inner.evaluate(READ, [base64.b64encode(out.getvalue()).decode(), name])
+    assert "Only the ones" not in str(got) and "Shown" not in str(got)
 
 
 async def test_every_template_reads_back_what_was_written(pages):
@@ -204,11 +241,10 @@ async def test_a_template_from_a_newer_version_is_read_with_a_warning(pages):
 
 async def test_every_page_with_a_download_offers_all_the_formats(pages):
     page, f, js = await pages(chain, "matrix")
-    nav = f.get_by_role("navigation", name="Project pages")
     start = {"Word": b"PK", "PDF": b"%PDF", "Excel": b"PK"}
-    for place, label in (("Traceability matrix", "Download"), ("Progress and measures", "Download"), ("Check the project", "Download"), ("What to hand in", "Download Stakeholder requirements"),
-                         ("Documents and files", "Download SR.1 Stakeholder Requirements Document"), ("Documents and files", "Download project report"), ("Risks and open questions", "Download")):
-        await nav.get_by_role("button", name=place).click()
+    for place, label in (("matrix", "Download"), ("measures", "Download"), ("check", "Download"), ("handin", "Download Stakeholder requirements"),
+                         ("documents", "Download SR.1 Stakeholder Requirements Document"), ("documents", "Download project report"), ("risks", "Download")):
+        await go(f, place)
         button = f.locator("#view").get_by_role("button", name=label, exact=True).first
         for kind, first in start.items():
             await button.click()
@@ -218,4 +254,100 @@ async def test_every_page_with_a_download_offers_all_the_formats(pages):
             assert data.startswith(first) and len(data) > 1500, (place, label, kind)
             if kind == "Word" and "SR.1" in label:
                 words = zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml").decode()
-                assert "alert the supervisor within 5 seconds" in words and "SYS.1.1" not in words, "only what is in that document"
+                table, rest = words.split("What the numbers stand for", 1)
+                assert "alert the supervisor within 5 seconds" in table and "detect a machine stop within 2 seconds" not in table and "detect a machine stop within 2 seconds" in rest, "only what is in that document, and then what its numbers mean"
+
+
+async def test_a_copy_that_was_edited_changes_what_is_here(pages):
+    """Download, edit, upload again: what is the same is left out, what is new is added, and what changed is asked about."""
+    page, frame, inner = await pages(chain, "requirements")
+    ids, posts = page.ids, len(page.store.posts)
+    name, data = await download(page, pick(frame, "Download", "Excel"))
+    book = openpyxl.load_workbook(io.BytesIO(data))
+    sheet = book.worksheets[0]
+    head = [c.value for c in sheet[1]]
+    at = {h: head.index(h) + 1 for h in ("What shall the system do?", "Comes from", "Status")}
+    sheet.cell(2, at["What shall the system do?"], "The system shall alert the supervisor within 4 seconds of a machine stopping.")
+    sheet.cell(2, at["Status"]).value = None   # an empty cell takes nothing away
+    sheet.cell(3, at["Comes from"], "UN.1.4")
+    sheet.delete_rows(4)   # neither does a row that is gone
+    sheet.append(["", "The system shall keep each alert for 30 days.", "UN.1.1"])
+    out = io.BytesIO()
+    book.save(out)
+    await upload(frame, name, out.getvalue())
+    window = frame.locator("dialog.of-upload")
+    rows = window.locator(".of-body > .of-rows > li")
+    await rows.first.wait_for()
+    assert await rows.count() == 3 and not await window.get_by_label("What are these?").count()   # the copy says what it is
+    assert "SR.1.1 says now: The system shall alert the supervisor within 5 seconds" in await rows.nth(0).inner_text() and await rows.nth(0).locator("del").all_inner_texts() == ["5"]
+    assert "Comes from: UN.1.2 to UN.1.4" in await rows.nth(1).inner_text()
+    assert await window.get_by_text("SR.1.3 is in the project but not in this file. Nothing happens to it: an upload never deletes.").count()
+    assert await window.get_by_role("button", name="Add 1 to draft").is_disabled()   # not before both are answered
+    await window.get_by_role("button", name="Change all 2").click()
+    assert await rows.nth(0).get_by_text('It is still called "Alert within 5 seconds".').count()
+    await rows.nth(0).get_by_label("Leave it out").check()
+    await window.get_by_role("button", name="Add 1 and change 1 in draft").wait_for()
+    await rows.nth(0).get_by_label("Change SR.1.1").check()
+    await window.get_by_role("button", name="Add 1 and change 2 in draft").click()
+    assert len(page.store.posts) == posts and len(page.store.E) == len(ids)
+    await save(frame)
+    targets = lambda e: {r["targetId"] for r in e["rels"]}   # noqa: E731
+    one, two, three, four = page.store.E[ids["r1"]], page.store.E[ids["r2"]], page.store.E[ids["r3"]], item(page, "SR.1.4")
+    assert "within 4 seconds" in one["description"] and "Draft" in one["attrs"].values() and one["name"] == "Alert within 5 seconds" and one["number"] == "SR.1.1"
+    assert ids["n4"] in targets(two) and ids["n2"] not in targets(two) and ids["s3"] in targets(two) and ids["r2"] not in targets(page.store.E[ids["n2"]])
+    assert "record who confirmed" in three["description"] and "30 days" in four["description"] and ids["sr"] in targets(four)
+    assert len(page.store.E) == len(ids) + 1
+
+    # the same file once more: nothing is left to do but the one that was changed back
+    _, again = await download(page, pick(frame, "Download", "Excel"))
+    await upload(frame, name, again)
+    await window.get_by_role("heading", name=f"Nothing is new in {name}").wait_for()
+    assert await window.get_by_text("All 4 rows are already in the project, word for word.").count() and await window.get_by_role("button", name="Add 0 to draft").is_disabled()
+
+
+async def test_a_copy_of_every_kind_comes_back_unchanged(pages):
+    """What this page writes, it reads as the same thing, in all three formats and for every kind. Otherwise a student is asked about changes nobody made."""
+    def fill(store):
+        ids = chain(store)
+        ids["odd"] = store.add("Statement", "UN.1.5", "", "Say \u201cstop\u201d, then wait: 5 \u00b0C \u2013 not more.\nNext line.", links=[("sourced by", ids["un"])])
+        ids["minus"] = store.add("Statement", "UN.1.6", "Cold start", "-5 degrees is the lowest.", links=[("sourced by", ids["un"])])
+        ids["io"] = store.add("Input/Output", "IO.1", "Vibration", "One reading.", links=[("generated by", ids["f1"]), ("received by", ids["f2"])])
+        return ids
+    page, frame, inner = await pages(fill, "requirements")
+    await inner.evaluate(APP)
+    await inner.evaluate("() => { Kit.download = (name, bytes) => { window.got = btoa(typeof bytes === 'string' ? unescape(encodeURIComponent(bytes)) : Array.from(bytes, b => String.fromCharCode(b)).join('')); }; }")
+    for kind in ("needs", "requirements", "system", "functions", "parts", "checks", "tests", "validation", "connections", "flows", "risks", "issues", "measures"):
+        for format in ("docx", "xlsx", "csv"):
+            await inner.evaluate("([k, f]) => Office.save(f, Office.listDoc(APP, k, APP.ctx.g.lists[k], { reader: Office.forReader(f) }))", [kind, format])
+            data = base64.b64decode(await inner.evaluate("window.got"))
+            await inner.evaluate("k => dispatchEvent(new PopStateEvent('popstate', { state: { view: 'requirements', params: {} } }))", kind)
+            await upload(frame, f"copy.{format}", data)
+            window = frame.locator("dialog.of-upload[open]")
+            await window.get_by_role("button", name="Choose another file").wait_for()
+            if format == "csv" and await window.get_by_label("What are these?").count():
+                await window.get_by_label("What are these?").select_option(kind)
+            assert await window.get_by_role("heading", name="Nothing is new in").count(), (kind, format, await window.inner_text())
+            assert "could not be read" not in await window.inner_text(), (kind, format, await window.inner_text())
+            await window.get_by_role("button", name="Cancel").click()
+
+
+@pytest.mark.skipif(not shutil.which("soffice"), reason="LibreOffice is not installed")
+async def test_a_copy_saved_by_another_office_program(pages, tmp_path):
+    """Another program writes the same table in its own way: shared texts, no stamp, other widths. The rows still mean the same."""
+    page, frame, inner = await pages(chain, "requirements")
+    for kind, format, asks in (("Word", "docx", 0), ("Excel", "xlsx", 1)):
+        name, data = await download(page, pick(frame, "Download", kind))
+        if asks:
+            book, out = openpyxl.load_workbook(io.BytesIO(data)), io.BytesIO()
+            book.worksheets[0]["B2"] = "The system shall alert the supervisor within 4 seconds of a machine stopping."
+            book.worksheets[0].append(["", "The system shall keep each alert for 30 days.", "UN.1.1"])
+            book.save(out)
+            data = out.getvalue()
+        (tmp_path / f"in.{format}").write_bytes(data)
+        subprocess.run(["soffice", f"-env:UserInstallation=file://{tmp_path}/office", "--headless", "--convert-to", format, "--outdir", str(tmp_path / "out"), str(tmp_path / f"in.{format}")], check=True, capture_output=True, timeout=60)
+        await upload(frame, name, (tmp_path / "out" / f"in.{format}").read_bytes())
+        window = frame.locator("dialog.of-upload[open]")
+        await window.get_by_role("button", name="Choose another file").wait_for()
+        assert await window.locator(".of-body > .of-rows > li").count() == 2 * asks, (kind, await window.inner_text())
+        assert await window.locator(".of-asks").count() == asks and "could not be read" not in await window.inner_text()
+        await window.get_by_role("button", name="Cancel").click()

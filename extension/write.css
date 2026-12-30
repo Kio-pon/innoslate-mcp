@@ -51,7 +51,7 @@ dialog.choose { width: min(680px, calc(100vw - 24px)); } dialog.choose[open] { d
 .choose-list { list-style: none; margin: 0 -8px; padding: 0; max-height: min(46dvh, 460px); min-height: 96px; overflow-y: auto; scrollbar-width: thin; border-block: 1px solid var(--rule); }
 .choose-list label { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; align-items: start; padding: 9px 8px; cursor: pointer; } .choose-list input { width: 18px; height: 18px; margin: 3px 0 0; }
 .choose-list li.quiet { padding: 12px 8px; } @media (hover: hover) { .choose-list label:hover { background: var(--hover); } }
-.several-from { min-height: 42px; }
+.several-from { min-height: 42px; } .several-from > button { flex: none; }
 
 /* ---------- the plain list ---------- */
 .tbl { --cols: minmax(0, 7fr) minmax(110px, 2fr) minmax(140px, 3fr) max-content; min-width: 0; } .tbl.no-from { --cols: minmax(0, 7fr) minmax(140px, 3fr) max-content; }

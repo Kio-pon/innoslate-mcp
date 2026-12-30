@@ -1,0 +1,20 @@
+/* Missing links: one block for each kind of item, and under them what is missing. */
+.gp-blocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(236px, 100%), 1fr)); gap: 12px; }
+.gp-block { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; min-width: 0; padding: 14px 16px 16px; text-align: start; font-weight: 400; white-space: normal; background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; }
+.gp-block:hover { border-color: var(--edge); } .gp-block[aria-pressed="true"] { border-color: var(--thread); box-shadow: inset 0 0 0 1px var(--thread); }
+.gp-name { display: flex; align-items: center; gap: 8px; font-weight: 600; line-height: 1.3; } .gp-name .ic { flex: none; color: var(--quiet); }
+.gp-sum { display: flex; align-items: center; gap: 6px; font-size: 1.25rem; line-height: 1.4; font-weight: 600; font-variant-numeric: tabular-nums; } .gp-block.clean .gp-sum { font-size: 1rem; font-weight: 400; line-height: 1.75; }
+.gp-line { line-height: 1.4; text-wrap: pretty; }
+.gp-list { display: grid; gap: 14px; min-width: 0; } .gp-list > .sechead { align-items: baseline; }
+@container page (max-width: 520px) { .gp-blocks { grid-template-columns: minmax(0, 1fr); } }
+
+/* Document check: a table on a wide page, one card of questions and answers for each document on a narrow one. */
+.gp-docs { width: 100%; border-collapse: collapse; } .gp-docs :is(th, td) { padding: 11px 20px 11px 0; border-top: 1px solid var(--rule); text-align: start; vertical-align: top; font-weight: 400; }
+.gp-docs thead :is(th, td) { border-top: 0; padding-block: 4px 8px; color: var(--quiet); font-size: .875rem; vertical-align: bottom; } .gp-docs tbody th { width: 34%; } .gp-docs .open { text-align: start; }
+.gp-docs .status { align-items: start; } .gp-docs .status .ic { margin-top: .15em; } .gp-docs .refs { margin-top: 4px; } .gp-docs .gp-act { width: 1%; padding-inline-end: 0; padding-block: 6px; }
+@container panel (max-width: 760px) {
+  .gp-docs thead { display: none; }
+  .gp-docs, .gp-docs :is(tbody, tr, th, td) { display: block; width: auto; } .gp-docs tr { position: relative; padding: 14px 0; border-top: 1px solid var(--rule); } .gp-docs tr :is(th, td) { border: 0; padding: 0; }
+  .gp-docs tbody th { width: auto; padding-inline-end: 48px; font-weight: 600; } .gp-docs td[data-label] { margin-top: 8px; } .gp-docs td[data-label]::before { content: attr(data-label); display: block; color: var(--quiet); font-size: .875rem; }
+  .gp-docs .gp-act { position: absolute; top: 8px; inset-inline-end: 0; width: auto; }
+}

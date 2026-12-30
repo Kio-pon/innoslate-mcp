@@ -1,0 +1,12 @@
+name = "innoslate-jira-connect"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+JIRA_CLIENT_ID = "GKKWAnwxDLoJafphNKZG1vbzY2Gqv2I9"
+# The address the sign-in comes back to. It follows from the "key" in extension/manifest.json.
+ALLOWED_REDIRECTS = "https://fhcihnaedklnciajedmokaajogbmamjn.chromiumapp.org/jira"
+
+# Cloudflare keeps a line for every request unless told otherwise. No token would be in it, but this server has nothing to keep.
+[observability]
+enabled = false

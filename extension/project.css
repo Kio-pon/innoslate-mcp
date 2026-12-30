@@ -66,6 +66,24 @@ button.skip-link:not(:focus-visible) { min-height: 0; }
 .thread li.done + li::before { background: var(--thread); }
 #pages .thread li:is(.done, .part) button > .ic { color: var(--thread); } #pages .thread li.failed button > .ic { color: var(--bad); }
 
+/* A page that is not open yet: grey, still a button, and it says what opens it. */
+#pages .later button { color: var(--quiet); font-weight: 400; } #pages .later button > .ic { opacity: .65; }
+#pages .foot { border-top: 1px solid var(--rule); padding-top: 12px; }
+#pages #all-pages { display: block; min-height: 32px; margin-top: 4px; padding: 4px 10px 4px 40px; text-align: start; font-weight: 400; color: var(--thread); }
+/* What the last change opened is tinted once, so the eye finds it. */
+@media (prefers-reduced-motion: no-preference) { #pages .fresh button { animation: opened 1.6s ease-out; } @keyframes opened { from { background: var(--press); } } }
+
+/* Pages that share a line in the list. */
+.page-tabs { display: flex; flex-wrap: wrap; gap: 0 20px; border-bottom: 1px solid var(--rule); }
+.page-tabs button { min-height: 40px; padding: 6px 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--quiet); font-weight: 600; }
+.page-tabs button[aria-current] { border-bottom-color: var(--thread); color: var(--ink); }
+@media (hover: hover) { .page-tabs button:hover { background: none; color: var(--ink); } }
+
+/* The first visit. */
+.welcome-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; } .welcome-facts li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 14px; }
+.welcome-facts li > .ic { width: 24px; height: 24px; color: var(--thread); } .welcome-facts h2 { font-size: 1rem; margin: 0 0 2px; } .welcome-facts p { max-width: 68ch; text-wrap: pretty; }
+.welcome-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+
 /* ---------- stage pages ---------- */
 @container page (max-width: 760px) { .bar > .filter-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; mask-image: linear-gradient(90deg, #000 calc(100% - 32px), #0000); padding-inline-end: 32px; } .bar > .filter-tabs button { flex: none; } }
 .controls-end { display: flex; flex-wrap: wrap; gap: 10px; margin-inline-start: auto; flex: 0 1 clamp(460px, 40cqi, 900px); justify-content: flex-end; }
@@ -218,6 +236,7 @@ button.card:active { transform: none; }
 .mx-body { position: relative; min-width: 100%; }
 .mx-head { position: sticky; top: 0; z-index: 3; height: 112px; background: var(--side); border-bottom: 1px solid var(--edge); }
 .mx-corner { position: sticky; inset-inline-start: 0; z-index: 4; width: var(--mx-side); height: 111px; padding: 12px; display: flex; align-items: end; background: var(--side); border-inline-end: 1px solid var(--edge); }
+@media (max-width: 760px) { .mx-corner { padding: 6px 8px; font-size: .75rem; line-height: 1.2; } }
 .mx-top { position: absolute; bottom: 0; width: var(--mx-w); height: 111px; min-height: 0; padding: 0 0 8px; border: 0; border-radius: 0; background: none; color: var(--quiet); font-size: .875rem; font-weight: 600; display: flex; align-items: end; justify-content: center; }
 .mx-top span { writing-mode: vertical-rl; transform: rotate(180deg); max-height: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mx-row { position: absolute; inset-inline: 0; top: 0; height: 40px; border-bottom: 1px solid var(--rule); }
@@ -290,3 +309,7 @@ button.card:active { transform: none; }
 
 /* a small drawing in front of an item, saying what kind it is */
 .row-id > .ic { display: inline-block; vertical-align: -3px; width: 17px; height: 17px; margin-inline-end: 8px; color: var(--quiet); }
+
+/* ---------- signing in, before the dashboard ---------- */
+.gate { max-width: 34rem; margin: clamp(32px, 14vh, 140px) auto 0; padding: 0 24px 48px; display: grid; gap: 16px; } .gate[hidden] { display: none; } .gate h1 { text-wrap: balance; } .gate h1:focus { outline: none; }
+.gate .row-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; } .gate [role=status]:empty { display: none; }

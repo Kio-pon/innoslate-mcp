@@ -1,22 +1,24 @@
 // Works out what each item is, how the items hang together and where a user need's story stops. No DOM access.
 (() => {
-const { CHAIN, KINDS, rank } = window.Chain;
+const { CHAIN, KINDS, OUTSIDE, rank } = window.Chain;
 const numCmp = new Intl.Collator('en', { numeric: true }).compare;
 const byNumber = (a, b) => (!a.number - !b.number) || numCmp(a.number, b.number) || numCmp(a.name, b.name);   // items without a number come last
 const PASSED = 'Passed', FAILED = 'Failed';
 
 /* What a number, or the name of a document, says about the items. Students and imported files number things in many ways. */
-const NUMBERED = [['needs', 'UN'], ['requirements', 'SR'], ['checks', 'VR'], ['scenarios', 'SC', 'UC'], ['notes', 'EX', 'SD'], ['system', 'SYS', 'SSR', 'SUB', 'FR', 'TR']];
+const NUMBERED = [['needs', 'UN'], ['requirements', 'SR'], ['checks', 'VR'], ['scenarios', 'SC', 'UC'], ['notes', 'EX', 'SD'], ['report', 'REP'], ['system', 'SYS', 'SUBSYS', 'SSR', 'SUB', 'FR', 'TR']];
 const NAMED = [['checks', /verification/i], ['needs', /user needs?\b/i], ['requirements', /stakeholders?.? req/i], ['scenarios', /scenario|use case/i], ['notes', /extract|notes|minutes|interview/i], ['system', /requirement/i]];
 
-/* only: the ids to list when the student looks at one part of the project. Links are still followed through all of it. */
-function build(items, schema, only = null) {
+/* only: the ids to list when the student looks at one part of the project. Links are still followed through all of it.
+   spent: the highest number given so far under each stem, also when that item was deleted since. */
+function build(items, schema, only = null, spent = new Map()) {
   const byId = new Map(items.map(e => [e.id, e])), S = schema;
   const id = name => { try { return S.relation(name).id; } catch { return null; } };
-  const REL = { parent: id('decomposes'), child: id('decomposed by'), source: id('sourced by'), inside: id('source of'), references: id('references'), met: id('satisfied by'), traced: id('traced from'), led: id('traced to') };
+  const REL = { parent: id('decomposes'), child: id('decomposed by'), source: id('sourced by'), inside: id('source of'), references: id('references'), met: id('satisfied by'), traced: id('traced from'), led: id('traced to'), proves: id('verifies'), settled: [id('results in'), id('resolved by')] };
   const is = (e, cls) => S.family(e.classId).some(c => S.className(c) === cls);
   const to = (e, rel) => e.rels.filter(r => r.relationId === rel).map(r => byId.get(r.targetId)).filter(Boolean);
   const labels = e => e.labelIds.map(l => S.labelNames.get(l)).filter(Boolean);
+  const attr = (e, name) => { const p = S.property(name, e.classId); return p == null ? undefined : e.attrs[p]; };
   const isSuite = e => labels(e).includes('Test Suite');
   const starts = (e, ...prefixes) => prefixes.some(p => new RegExp(`^${p}(?![a-z])`, 'i').test(e?.number ?? ''));
 
@@ -27,17 +29,39 @@ function build(items, schema, only = null) {
   /* A subsystem requirement is traced from a system requirement: the same stage, one level down. */
   const same = (e, rel) => to(e, rel).filter(x => x.id !== e.id && kindOf.get(x.id) === kindOf.get(e.id));
   const up = e => [...same(e, REL.parent), ...same(e, REL.traced)], down = e => [...same(e, REL.child), ...same(e, REL.led)];
-  /* The document an item is in, its own or the one its parent is in. */
+  /* "Sourced by" joins an item to its document, and also to the study, report or file its content came from. Only the first is where it lives. */
+  const PREFIXES = NUMBERED.flatMap(([, ...p]) => p), isCited = a => labels(a).some(l => ['Trade Study', 'Report', 'Standard'].includes(l));
+  const isDoc = a => is(a, 'Artifact') && (isSuite(a) || labels(a).some(l => / Document$/.test(l)) || starts(a, ...PREFIXES) && !isCited(a) && !attr(a, 'File'));
+  /* The document an item is in, its own or the one its parent is in. An artifact without a label or a number that says so counts as a document only when nothing better is there. */
   const docs = new Map();
   function docOf(e, seen = new Set()) {
     if (docs.has(e.id)) return docs.get(e.id);
     if (seen.has(e.id)) return null;
     seen.add(e.id);
-    let d = to(e, REL.source)[0] ?? (is(e, 'Test Case') ? to(e, REL.references).find(isSuite) : null) ?? null;
+    const from = to(e, REL.source);
+    let d = from.find(isDoc) ?? (is(e, 'Test Case') ? to(e, REL.references).find(isSuite) : null) ?? null;
     for (const p of d ? [] : parents(e)) if (d = docOf(p, seen)) break;
+    if (!d && is(e, 'Statement')) d = from.find(a => !isCited(a)) ?? null;
     docs.set(e.id, d);
     return d;
   }
+
+  /* ---------- the levels of the standard ---------- */
+  /* A test plan has one group for each phase, and the group is a Test Case too: TS.1.2 System Validation holds TS.1.2.1. It tests nothing itself. */
+  const isPlan = d => /^test plan$/i.test(d.name.trim()), filled = (e, ...names) => names.some(n => attr(e, n));
+  const GROUP = /^TS\.\d+\.\d+$/i, isGroup = e => is(e, 'Test Case') && GROUP.test(e.number) && !e.rels.some(r => JOINED.includes(r.relationId)) && !filled(e, 'Set Up', 'Expected Result', 'Actual Result')
+    && to(e, REL.references).some(s => isSuite(s) && (isPlan(s) || to(e, REL.child).some(c => is(c, 'Test Case'))));
+  const groupOf = (e, seen = new Set()) => { for (const p of to(e, REL.parent)) if (!seen.has(p)) { seen.add(p); const x = isGroup(p) ? p : groupOf(p, seen); if (x) return x; } return null; };
+  /* Where an item is kept: its group of the test plan, or else its document. */
+  const homeOf = e => (is(e, 'Test Case') && groupOf(e)) || docOf(e);
+  const groups = suite => items.filter(e => isGroup(e) && docOf(e) === suite).sort(byNumber);
+  /* ACT.1 is everything the system and its surroundings do, with one block for each scenario. Where ACT.2 stands beside it, ACT.1 is a function like any other. */
+  const only1 = pre => !items.some(e => new RegExp(`^${pre}\\.([2-9]|[1-9]\\d+)$`, 'i').test(e.number)), tree = { ACT: only1('ACT'), AST: only1('AST') };
+  const isTop = e => tree.ACT && /^ACT\.1$/i.test(e.number) && is(e, 'Action'), isSystem = e => tree.AST && /^AST\.1$/i.test(e.number) && is(e, 'Asset');
+  /* What new scenarios and parts go under, when the project has it: the top-level action and the system itself. */
+  const rootOf = kind => items.find({ scenarios: isTop, parts: isSystem }[kind] ?? (() => false));
+  /* A scenario numbered or labelled by the standard. What is inside it are steps, not smaller scenarios. */
+  const byStandard = e => labels(e).includes('Scenario') || starts(e, 'ACT');
 
   const said = x => NUMBERED.find(([, ...p]) => starts(x, ...p))?.[0];
   const holds = d => d ? said(d) ?? NAMED.find(([, re]) => re.test(d.name))?.[0] : undefined;
@@ -59,9 +83,15 @@ function build(items, schema, only = null) {
   }
   function place(e) {
     const doc = docOf(e), own = labels(e);
-    if (is(e, 'Test Case')) return starts(e, 'VAL') || /validation/i.test(doc?.name ?? '') || to(e, REL.traced).some(n => is(n, 'Statement') && !is(n, 'Requirement')) ? 'validation' : 'tests';
+    if (is(e, 'Test Case')) {
+      if (isGroup(e)) return 'headings';
+      const phase = groupOf(e); if (phase) return /validation/i.test(phase.name) ? 'validation' : 'tests';
+      /* In a test plan but in none of its groups: System Validation is the stakeholder level of the chain, so there every check it closes is one of a stakeholder requirement. */
+      const closes = to(e, REL.proves).map(c => docOf(c)), user = d => !!d && /^VR\.1$/i.test(d.number) && /stakeholder/i.test(d.name);
+      return starts(e, 'VAL') || /validation/i.test(doc?.name ?? '') || to(e, REL.traced).some(n => is(n, 'Statement') && !is(n, 'Requirement')) || doc && isPlan(doc) && closes.length && closes.every(user) ? 'validation' : 'tests';
+    }
     if (is(e, 'Task')) return 'other';
-    if (is(e, 'Action')) return own.includes('Use Case') || said(e) === 'scenarios' || holds(doc) === 'scenarios' || (!starts(e, 'F', 'ACT') && parents(e).some(p => sort(p) === 'scenarios')) ? 'scenarios' : 'functions';
+    if (is(e, 'Action')) return own.includes('Scenario') || own.includes('Use Case') || said(e) === 'scenarios' || holds(doc) === 'scenarios' || (!starts(e, 'F', 'ACT') && parents(e).some(p => sort(p) === 'scenarios' && !byStandard(p))) ? 'scenarios' : 'functions';
     if (is(e, 'Port')) return 'other';
     if (is(e, 'Asset')) return 'parts';
     if (is(e, 'Connection') || is(e, 'Conduit')) return 'connections';
@@ -69,20 +99,20 @@ function build(items, schema, only = null) {
     if (is(e, 'Requirement')) {
       if (isHeading(e)) return 'headings';
       const k = said(e) ?? holds(doc);
-      if (k) return k;
+      if (k && k !== 'report') return k;
       if (own.includes('Verification Requirement')) return 'checks';
       // text that came in with an imported file: a requirement only when it reads like one or is linked like one
       return doc && !/\bshall\b/i.test(e.html) && !e.rels.some(r => r.relationId === REL.traced || r.relationId === REL.met) ? 'notes' : 'system';
     }
-    if (is(e, 'Statement')) { const k = said(e) ?? holds(doc); return own.includes('User Need') || k === 'needs' ? 'needs' : k === 'scenarios' ? k : 'notes'; }
+    if (is(e, 'Statement')) { const k = said(e) ?? holds(doc); return own.includes('User Need') || k === 'needs' ? 'needs' : ['scenarios', 'report'].includes(k) ? k : 'notes'; }
     if (is(e, 'Decision')) return 'decisions';
     if (is(e, 'Risk')) return 'risks';
     if (is(e, 'Issue')) return 'issues';
     if (is(e, 'Characteristic')) return 'measures';
     if (is(e, 'Artifact')) {
       if (own.includes('Trade Study')) return 'studies';
-      if (isSuite(e) || own.some(l => / Document$/.test(l)) || e.rels.some(r => r.relationId === REL.inside)) return 'documents';
-      return starts(e, 'TS') || /trade ?study/i.test(e.name) ? 'studies' : 'files';
+      if (isDoc(e) || to(e, REL.inside).some(x => docOf(x) === e)) return 'documents';
+      return starts(e, 'TS') || /trade ?study|^choice of\b/i.test(e.name) && !own.includes('Report') ? 'studies' : 'files';
     }
     return 'other';
   }
@@ -115,11 +145,32 @@ function build(items, schema, only = null) {
     line.set(e.id, [...out]);
     return line.get(e.id);
   }
-  const reaches = (e, kinds) => family(e).some(x => (after.get(x.id) ?? []).some(y => kinds.includes(kindOf.get(y.id))));
-  const leaves = list => list.filter(e => !children(e).some(c => kindOf.get(c.id) === kindOf.get(e.id)));
+  const meets = (e, kinds) => family(e).some(x => (after.get(x.id) ?? []).some(y => kinds.includes(kindOf.get(y.id))));
+  /* The checks of a need are those of its stakeholder requirements. It was validated when a test with its users closed one of them, or when an older project says so directly. */
+  const checksOf = need => [...new Set(family(need).flatMap(n => follows(n, 'requirements')).flatMap(family).flatMap(r => follows(r, 'checks')))];
+  const reaches = (e, kinds) => meets(e, kinds) || kinds.includes('validation') && kindOf.get(e.id) === 'needs' && checksOf(e).some(c => meets(c, ['validation']));
+  const leaves = list => list.filter(e => !isTop(e) && !children(e).some(c => kindOf.get(c.id) === kindOf.get(e.id)));
+  /* Which level a requirement or a check belongs to: 1 stakeholder, 2 system, 3 subsystem. A check has the level of what it verifies, and can have more than one. */
+  const SUB = /^(SUBSYS|SSR|SUB)(?![a-z])/i, binding = e => /\b(shall|must)\b/i.test(e.html);
+  const isSub = e => SUB.test(e.number) || SUB.test(docOf(e)?.number ?? '') || /sub-?systems?\b/i.test(docOf(e)?.name ?? '') || up(e).some(binding);
+  const levelOf = e => { const k = kindOf.get(e.id); return k === 'requirements' ? 1 : k === 'system' ? isSub(e) ? 3 : 2 : 0; };
+  /* The level a document is for, by its name or its number. 0: it takes any. */
+  const docLevel = d => /sub-?systems?\b/i.test(d.name) || SUB.test(d.number) ? 3 : /stakeholder/i.test(d.name) ? 1 : /\bsystem\b/i.test(d.name) ? 2 : /^VR\.[23]$/i.test(d.number) ? Number(d.number.at(-1)) : 0;
+
+  /* The subsystem documents after the system ones, which their numbers alone would turn around. */
+  const byLevel = (a, b) => (docLevel(a) === 3) - (docLevel(b) === 3);
+
+  /* A person or a system around ours, and a connection that leads to one: it crosses the boundary. */
+  const isOutside = e => is(e, 'Asset') && (starts(e, 'EXT') || labels(e).some(l => OUTSIDE.includes(l))), crosses = e => e.rels.some(r => { const t = byId.get(r.targetId); return t && isOutside(t); });
+
+  /* A risk or an open question is open until a Decision is the result of it. A project that still closes them by their status is followed too. */
+  const SHUT = ['Closed', 'Resolved', 'Declined', 'Duplicate'];
+  const settledBy = e => e.rels.filter(r => REL.settled.includes(r.relationId)).map(r => byId.get(r.targetId)).filter(d => d && kindOf.get(d.id) === 'decisions').sort(byNumber);
+  const isOpen = e => !settledBy(e).length && !SHUT.includes(attr(e, 'Status')), standing = e => settledBy(e).length ? 'Settled' : attr(e, 'Status') || 'Open';   // standing: the same in one word, for a copy
 
   /* Nothing before it: neither the item nor anything it is a part of comes from an earlier stage. */
-  const alone = (e, seen = new Set()) => !seen.has(e.id) && !!seen.add(e.id) && !(before.get(e.id) ?? []).length && up(e).every(p => alone(p, seen));
+  const placed = e => isTop(e) || kindOf.get(e.id) === 'functions' && parents(e).some(p => kindOf.get(p.id) === 'scenarios');   // a step stands in its scenario, and needs no requirement of its own
+  const alone = (e, seen = new Set()) => !placed(e) && !seen.has(e.id) && !!seen.add(e.id) && !(before.get(e.id) ?? []).length && up(e).every(p => alone(p, seen));
   /* A user need stands on something somebody said or that was seen: a note or a file it is linked to. */
   const grounded = e => family(e).some(x => x.rels.some(r => ['notes', 'files'].includes(kindOf.get(r.targetId))));
   /* Everything that belongs to one user needs document: its needs, all that follows from them, and what stands beside those. */
@@ -129,7 +180,7 @@ function build(items, schema, only = null) {
     add(doc);
     for (const e of queue) {
       const k = kindOf.get(e.id);
-      if (k === 'documents') { (held.get(e.id) ?? []).forEach(add); to(e, id('related to')).forEach(add); continue; }
+      if (k === 'documents') { (held.get(e.id) ?? []).forEach(add); [...to(e, id('related to')), ...to(e, REL.source)].forEach(add); continue; }
       add(docOf(e));
       if (rank(k) >= 0) { (after.get(e.id) ?? []).forEach(add); up(e).forEach(add); down(e).forEach(add); }
       for (const r of e.rels) { const t = byId.get(r.targetId); if (t && rank(kindOf.get(t.id)) < 0 && kindOf.get(t.id) !== 'documents' && (rank(k) >= 0 || kindOf.get(t.id) !== 'notes')) add(t); }
@@ -137,11 +188,10 @@ function build(items, schema, only = null) {
     return out;
   }
 
-  const attr = (e, name) => { const p = S.property(name, e.classId); return p == null ? undefined : e.attrs[p]; };
   const status = e => attr(e, 'Status') || 'Not Run';
 
   /* What has to follow each stage. A requirement that a part meets directly needs no function. */
-  const NEXT = { needs: ['requirements'], requirements: ['system'], system: ['functions', 'parts'], functions: ['parts'], checks: ['tests'] };
+  const NEXT = { needs: ['requirements'], requirements: ['system'], system: ['functions', 'parts'], functions: ['parts'], checks: ['tests', 'validation'] };
   const CHECKED = ['checks', 'tests'];
   function coverage(kind, by) {
     const all = leaves(lists[kind]), missing = all.filter(e => !reaches(e, [].concat(by)));
@@ -171,7 +221,7 @@ function build(items, schema, only = null) {
       const state = !wanted.length ? 'waiting' : failed.length ? 'failed' : !have ? 'none' : missing.length || open.length ? 'part' : 'done';
       return { kind, state, have, want: wanted.length, missing, failed, open };
     };
-    const tested = [...leaves(col.checks), ...[...reqs, ...sys].filter(r => !reaches(r, ['checks']) && reaches(r, ['tests']))];
+    const TESTED = ['tests', 'validation'], tested = [...leaves(col.checks), ...[...reqs, ...sys].filter(r => !reaches(r, ['checks']) && reaches(r, ['tests']))];
     return [
       { kind: 'needs', state: needs.length ? 'done' : 'none', have: needs.length, want: needs.length, missing: [], failed: [], open: [] },
       step('requirements', needs, ['requirements']),
@@ -179,32 +229,47 @@ function build(items, schema, only = null) {
       step('functions', specs, ['functions', 'parts']),
       step('parts', funcs.length ? funcs : specs.filter(e => reaches(e, ['parts'])), ['parts']),
       step('checks', [...reqs, ...sys], CHECKED),
-      step('tests', tested, ['tests'], col.tests),
+      step('tests', tested, TESTED, col.tests),
       step('validation', needs, ['validation'], col.validation),
     ].sort((a, b) => rank(a.kind) - rank(b.kind));
   }
   let whole = null;
   const overall = () => whole ??= walk(lists);
 
-  /* The next free number, in the project's own style when it has one. */
-  function nextNumber(kind, doc) {
-    const taken = items.map(e => e.number), count = (pre, sep) => 1 + Math.max(0, ...taken.filter(n => n.startsWith(pre + sep)).map(n => n.slice(pre.length + 1)).filter(n => /^\d+$/.test(n)).map(Number));
-    if (doc?.number) return `${doc.number}.${count(doc.number, '.')}`;
-    const own = lists[kind].map(e => /^(.*?[A-Za-z][\w ]*)([.-])\d+$/.exec(e.number)).filter(Boolean), tally = new Map();
+  /* The next free number under a stem. A number is given once: what a deleted item had stays used. */
+  const taken = items.map(e => e.number);
+  const count = (pre, sep = '.') => 1 + Math.max(0, spent.get((pre + sep).toUpperCase()) ?? 0, ...taken.filter(n => n.startsWith(pre + sep)).map(n => n.slice(pre.length + 1)).filter(n => /^\d+$/.test(n)).map(Number));
+  /* The way most items of a kind are numbered already, when that is not a number inside something else: [stem, sign]. */
+  const styles = new Map(), ownStyle = kind => { if (!styles.has(kind)) styles.set(kind, styleOf(kind)); return styles.get(kind); };
+  function styleOf(kind) {
+    const free = lists[kind].filter(e => e.number && !isTop(e) && !isSystem(e) && !(kind === 'parts' && starts(e, 'EXT')) && !parents(e).some(p => p.id !== e.id && kindOf.get(p.id) === kind)), own = free.map(e => /^(.*?[A-Za-z][\w ]*)([.-])\d+$/.exec(e.number)).filter(Boolean), tally = new Map();
     for (const m of own) tally.set(m[1] + m[2], (tally.get(m[1] + m[2]) ?? 0) + 1);
-    const [top, n] = [...tally].sort((a, b) => b[1] - a[1])[0] ?? [], usual = n * 2 > lists[kind].filter(e => e.number).length ? top : KINDS[kind].prefix + '.';
-    return usual.length > 1 ? `${usual.slice(0, -1)}${usual.at(-1)}${count(usual.slice(0, -1), usual.at(-1))}` : '';
+    const [top, n] = [...tally].sort((a, b) => b[1] - a[1])[0] ?? [];
+    return n * 2 > free.length || n && KINDS[kind].inside ? [top.slice(0, -1), top.at(-1)] : null;
   }
-  const docsFor = kind => lists.documents.filter(d => KINDS[kind].doc && (KINDS[kind].doc.label === 'Test Suite'
-    ? isSuite(d) && /validation/i.test(d.name) === (kind === 'validation')
-    : !isSuite(d) && (starts(d, KINDS[kind].prefix, ...(KINDS[kind].doc.also ?? []).map(a => a[0])) || lists[kind].some(e => docOf(e) === d))));
+  /* The next free number of a kind: the project's own style when it has one, else the one in chain.js. place: the document or test group it goes in. */
+  function nextNumber(kind, place) {
+    const K = KINDS[kind], own = place?.number && (!K.doc?.prefix || GROUP.test(place.number)) ? null : ownStyle(kind);
+    if (own) return own[0] + own[1] + count(...own);
+    if (place?.number) return `${place.number}.${count(place.number)}`;
+    return K.bare || K.inside || !K.prefix ? '' : `${K.prefix}.${count(K.prefix)}`;
+  }
+  const inside = e => e.number ? `${e.number}.${count(e.number)}` : '';
+  const starting = K => [K.prefix, ...(K.doc.old ?? []), ...(K.doc.also ?? []).map(a => a[0])];
+  /* The documents a new item of a kind can go in. For a test with a test plan those are the groups of the plan, or the plan itself when whole. */
+  const plan = () => lists.documents.find(d => isSuite(d) && (isPlan(d) || groups(d).length));
+  const docsFor = (kind, whole = true) => {
+    const K = KINDS[kind], p = K.doc?.prefix && plan(), user = kind === 'validation';
+    if (p) return whole ? [p] : groups(p).filter(x => /validation/i.test(x.name) === user);
+    return lists.documents.filter(d => K.doc && (K.doc.prefix ? isSuite(d) && /validation/i.test(d.name) === user : !isSuite(d) && (starts(d, ...starting(K)) || lists[kind].some(e => docOf(e) === d))));
+  };
 
   /* The whole path as a table: one row for each system requirement, or for the last item reached when the path stops earlier. */
   function traceRows() {
     const rows = [], uniq = l => [...new Set(l)].sort(byNumber), of = (list, kind) => uniq(list.filter(Boolean).flatMap(e => follows(e, kind)));
     const add = (need, req, sys) => {
       const functions = of([sys ?? req], 'functions'), checks = of([sys, ...(sys ? [] : [req])], 'checks');
-      rows.push({ needs: need ? [need] : [], requirements: req ? [req] : [], system: sys ? [sys] : [], functions, parts: of([sys, ...functions], 'parts'), checks, tests: uniq([...of(checks, 'tests'), ...of([sys ?? req], 'tests')]), validation: of([need], 'validation') });
+      rows.push({ needs: need ? [need] : [], requirements: req ? [req] : [], system: sys ? [sys] : [], functions, parts: of([sys, ...functions], 'parts'), checks, tests: uniq([...of(checks, 'tests'), ...of([sys ?? req], 'tests')]), validation: uniq([...of([need], 'validation'), ...(need && req ? family(req).flatMap(r => follows(r, 'checks')).flatMap(c => follows(c, 'validation')) : [])]) });
     };
     const down = (need, req) => { const next = follows(req, 'system'); next.length ? next.forEach(s => add(need, req, s)) : add(need, req, null); };
     for (const n of leaves(lists.needs)) { const next = follows(n, 'requirements'); next.length ? next.forEach(r => down(n, r)) : add(n, null, null); }
@@ -213,7 +278,7 @@ function build(items, schema, only = null) {
     return rows;
   }
 
-  return { unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
+  return { byStandard, isTop, isSystem, isOutside, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
 }
 
 window.Graph = { build, byNumber, numCmp, PASSED, FAILED };

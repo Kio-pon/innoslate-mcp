@@ -1,27 +1,29 @@
 // Traceability matrix: two stages against each other. A dot is a link; pressing a square adds or removes it in the draft.
 (() => {
 const { el, count, fmtNum } = window.OverviewUI;
-const { KINDS, linkFor } = window.Chain;
+const { KINDS, linkFor, oldLink } = window.Chain;
 const { title, short, nameOf, textOf, select, pageHead, relId } = window.Kit;
 
 /* Rows come from the later stage, so each row reads "this comes from that". */
-const PAIRS = [['requirements', 'needs'], ['system', 'requirements'], ['functions', 'system'], ['parts', 'functions'], ['parts', 'system'], ['checks', 'system'], ['checks', 'requirements'], ['tests', 'checks'], ['validation', 'needs'], ['risks', 'system'], ['risks', 'parts'], ['measures', 'system']];
+const PAIRS = [['requirements', 'needs'], ['system', 'requirements'], ['functions', 'system'], ['parts', 'functions'], ['parts', 'system'], ['checks', 'system'], ['checks', 'requirements'], ['tests', 'checks'], ['validation', 'checks'], ['scenarios', 'requirements'], ['risks', 'system'], ['risks', 'parts'], ['measures', 'system']];
+/* A project that validates its needs directly, as older ones do, keeps that matrix too. */
+const pairsOf = g => [...PAIRS, ...(g.lists.validation.some(v => g.lists.needs.some(n => between(v, n).length)) ? [['validation', 'needs']] : [])];
 const NARROW = 40, WIDE = 88, H = 40, HEAD = 112;   // width of a column at least and at most, height of a row and of the heading strip
 
 /* Every relation between two items, as seen from the row. */
 const between = (row, col) => row.rels.filter(r => r.targetId === col.id).map(r => r.relationId);
 
 function matrix(host, app, params) {
-  const { g, S, base } = app.ctx, st = app.state.matrix ??= { pair: 0, show: 'all', rowDoc: 'all', colDoc: 'all', query: '', x: 0, y: 0, at: [0, 0] };
-  if (params.filter) { const i = PAIRS.findIndex(p => p.join('-') === params.filter); if (i >= 0) Object.assign(st, { pair: i, show: 'all', rowDoc: 'all', colDoc: 'all', query: '', x: 0, y: 0, at: [0, 0] }); delete params.filter; }
-  const [rk, ck] = PAIRS[st.pair], R = KINDS[rk], C = KINDS[ck], [, , relName, reads] = linkFor(rk, ck), rel = relId(S, relName);
+  const { g, S, base } = app.ctx, pairs = pairsOf(g), st = app.state.matrix ??= { pair: 0, show: 'all', rowDoc: 'all', colDoc: 'all', query: '', x: 0, y: 0, at: [0, 0] };
+  if (params.filter) { const i = pairs.findIndex(p => p.join('-') === params.filter); if (i >= 0) Object.assign(st, { pair: i, show: 'all', rowDoc: 'all', colDoc: 'all', query: '', x: 0, y: 0, at: [0, 0] }); delete params.filter; }
+  const [rk, ck] = pairs[st.pair] ??= PAIRS[st.pair = 0], R = KINDS[rk], C = KINDS[ck], [, , relName, reads] = linkFor(rk, ck) ?? oldLink(rk, ck), rel = relId(S, relName);
   const allRows = g.lists[rk], allCols = g.lists[ck], saved = new Map(base.map(e => [e.id, new Set(e.rels.map(r => r.targetId))]));
 
   host.append(pageHead('Traceability matrix', 'Shows what is linked to what, so you can spot the holes before a reviewer does. A dot is a link. Click a square to add or remove one.',
     allRows.length && allCols.length ? window.Office.menu(copy) : null,
     window.Kit.iconBtn('open', 'Open the matrices in Innoslate', () => app.screen('matrices/traceability'), { className: 'box' })));
 
-  const pick = select(PAIRS.map((p, i) => [i, `${KINDS[p[0]].title} vs. ${KINDS[p[1]].title.toLowerCase()}`]), st.pair, { id: 'pair', attrs: { 'aria-label': 'Matrix pair' } });
+  const pick = select(pairs.map((p, i) => [i, `${KINDS[p[0]].title} vs. ${KINDS[p[1]].title.toLowerCase()}`]), st.pair, { id: 'pair', attrs: { 'aria-label': 'Matrix pair' } });
   pick.onchange = () => { Object.assign(st, { pair: Number(pick.value), show: 'all', rowDoc: 'all', colDoc: 'all', query: '', x: 0, y: 0, at: [0, 0] }); app.refresh(); };
   const top = el('div', { className: 'bar' }, el('div', { className: 'map-pick' }, pick)), panel = host;
   host.append(top);

@@ -7,6 +7,7 @@ import re
 
 import samples
 from playwright.async_api import expect
+from page_list import go
 from project_pages import pages, save  # noqa: F401
 
 FITS = "document.documentElement.scrollWidth <= innerWidth"
@@ -127,7 +128,7 @@ async def test_leave_a_finding_and_open_a_long_one(pages):  # noqa: F811
 async def test_nothing_to_find(pages):  # noqa: F811
     page, f, js = await pages(samples.empty, "check")
     await expect(f.get_by_role("heading", name="Nothing to check yet")).to_be_visible()
-    await f.locator("[data-page=handin]").click()
+    await go(f, "handin")
     await expect(f.locator(".hi .status").first).to_have_text("Not started")
     assert set(await f.locator(".hi .status").all_text_contents()) == {"Not started"}
     assert await f.get_by_role("button", name="Print").count() == 0
@@ -165,11 +166,11 @@ async def test_what_the_next_gate_needs(pages):  # noqa: F811
     # a gap opens the page where it is fixed, already filtered
     await at("1.1").get_by_role("button", name="Show them: 5 user needs have no source").click()
     await expect(f.locator(".filter-tabs [aria-pressed=true]")).to_have_text("No evidence (5)")
-    await f.locator("[data-page=handin]").click()
+    await go(f, "handin")
     await at("1.3").get_by_role("button", name="Show it: 1 requirement has no text").click()
     await expect(f.locator("#ck-empty-h")).to_be_focused()
     # the gate stays where it was put
-    await f.locator("[data-page=handin]").click()
+    await go(f, "handin")
     await f.get_by_role("button", name="Gate 3").click()
     await expect(f.get_by_role("heading", name="Gate 3: system concept")).to_be_visible()
     await expect(at("2.5").locator(".status")).to_have_text("Check it yourself")
@@ -188,12 +189,13 @@ async def test_copies_to_hand_in(pages):  # noqa: F811
     assert rows[1] == ["SR.1.1", "The system shall alert the supervisor within 5 seconds of a machine stopping.", "VR.1.1", "Test", "Pass if it arrives within 5 seconds in 10 of 10 tries.", "TC.1 Alert time after a stop", "Passed", "Longest time was 4.1 seconds."]
     assert [r[0] for r in rows[1:]] == ["SR.1.1", "SR.1.2", "SR.1.3", "SR.1.4"] and rows[4][2:] == [""] * 6
     needs = await rows_of(page, f.get_by_role("button", name="Download Stakeholders and user needs"))
-    assert needs[0] == ["Number", "User need", "Source"], "a table with nothing in it is left out"
+    assert needs[0] == ["Number", "User need", "Comes from", "Goes to"], "a table with nothing in it is left out"
+    assert next(r for r in needs if r[0] == "UN.1.1")[3].startswith("SR.1.1")
     assert [r[0] for r in needs if r and r[0].startswith("UN.")] == ["UN.1.1", "UN.1.2", "UN.1.3", "UN.1.4", "UN.1.4"]
     await js.evaluate("void (window.print = () => { window.printed = document.querySelector('#print').cloneNode(true); })")
     await f.get_by_role("button", name="Print Stakeholder requirements").click()
     await js.wait_for_function("window.printed")
-    assert await js.evaluate("[printed.querySelector('h1').textContent, [...printed.querySelectorAll('tbody tr')].map(r => r.cells[0].textContent + ' from ' + r.cells[3].textContent)]") == ["Stakeholder requirements", ["SR.1.1 from UN.1.1", "SR.1.2 from UN.1.2", "SR.1.3 from UN.1.3", "SR.1.4 from UN.1.4"]]
+    assert await js.evaluate("[printed.querySelector('h1').textContent, [...printed.querySelector('tbody').rows].map(r => r.cells[0].textContent + ' from ' + r.cells[3].textContent)]") == ["Stakeholder requirements", ["SR.1.1 from UN.1.1", "SR.1.2 from UN.1.2", "SR.1.3 from UN.1.3", "SR.1.4 from UN.1.4"]]
     await f.get_by_role("button", name="Gate 3").click()
     blank = await rows_of(page, f.get_by_role("button", name="Download blank tables"))
     assert ["Attack-Response Table"] in blank and ["5.", "", "", ""] in blank

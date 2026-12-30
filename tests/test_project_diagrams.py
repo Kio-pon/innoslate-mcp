@@ -6,6 +6,7 @@ import struct
 import zlib
 
 from project_pages import pages  # noqa: F401  the fixture
+from playwright.async_api import expect
 from samples import chain, empty
 
 def png(w: int, h: int, colour: bytes) -> bytes:
@@ -105,8 +106,8 @@ async def test_an_empty_project_says_what_comes_first(pages):
     await inner.evaluate("dispatchEvent(new PopStateEvent('popstate', { state: { view: 'diagrams', params: { item: 'parts' } } }))")   # an old address, or everything undone
     await frame.get_by_text("There is nothing to draw yet.").wait_for()
     await frame.get_by_role("button", name="All diagrams").click()
-    await frame.get_by_role("button", name="Add first function").click()
-    await frame.get_by_role("dialog", name="New function").wait_for()
+    await frame.get_by_role("button", name="Draw: Action diagram").click()   # these tests show all pages, so an empty project can start with a scenario
+    await expect(frame.get_by_role("dialog", name="New diagram").get_by_label("Name")).to_be_visible()
 
 
 async def test_one_action_diagram(pages):

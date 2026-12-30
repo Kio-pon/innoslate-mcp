@@ -1,9 +1,11 @@
 // Risks on a five by five matrix with the list under it, then the open questions.
 (() => {
 const { $, el, plainBtn, count, renderPaged } = window.OverviewUI;
-const { KINDS } = window.Chain;
-const { title, short, textOf, nameOf, row, mark, relId, byNumber } = window.Kit;
+const { KINDS, LINKS } = window.Chain;
+const { title, short, nameOf, row, mark, relId, byNumber } = window.Kit;
 
+/* The kinds one link of a risk or an open question can go to, as chain.js has them. */
+const reach = (from, rel) => LINKS.filter(l => l[0] === from && l[2] === rel).map(l => l[1]);
 /* Items at the other end of one kind of link. */
 const linked = (app, e, rel) => { const id = relId(app.ctx.S, rel); return [...new Set(e.rels.filter(r => r.relationId === id).map(r => app.ctx.g.byId.get(r.targetId)).filter(Boolean))].sort(byNumber); };
 /* Those items by name. These lists are short, and a bare number tells a first-time reader nothing. */
@@ -26,10 +28,11 @@ const said = (tone, textContent) => el('span', { className: 'status ' + tone, te
 const openBtn = (app, e, go = () => app.edit(e)) => el('button', { type: 'button', className: 'open', id: 'open-' + e.id, onclick: go, attrs: { 'aria-label': `Open ${title(e)}` } }, el('span', { className: 'num', textContent: e.number }), (e.number && nameOf(e) ? ' ' : '') + (nameOf(e) || (e.number ? '' : 'Untitled item')));
 /* The id lets the page put the focus back here after the form closes and the list is drawn again. */
 const editBtn = (app, e, label = 'Edit') => Object.assign(plainBtn(label, () => app.edit(e), `${label.split(' ')[0]} ${title(e)}`), { id: 'edit-' + e.id });
+/* The text without the address of its Jira ticket, which has a line of its own. */
+const wordsOf = e => window.Jira.wordsOf(e);
 const words = v => v == null ? '' : connector.plain(String(v));
 
 /* ---------- where a risk sits ---------- */
-const CLOSED = ['Resolved', 'Declined', 'Duplicate'];
 const LEVEL = { high: ['High', 'bad'], medium: ['Medium', 'warn'], low: ['Low', 'good'] };
 const percent = v => v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
 /* Steps of 20 percent. A value on an edge goes up, and 100 belongs to the last step. */
@@ -37,8 +40,8 @@ const bin = v => Math.max(0, Math.min(4, Math.floor(v / 20)));
 const levelOf = (p, c) => p + c >= 6 ? 'high' : p + c >= 3 ? 'medium' : 'low';
 const range = i => `${i * 20} to ${i * 20 + 20}`;
 function read(g, e) {
-  const p = percent(g.attr(e, 'Probability')), c = percent(g.attr(e, 'Consequence')), status = g.attr(e, 'Status') || 'Open', rated = p != null && c != null;
-  return { e, p, c, status, rated, open: !CLOSED.includes(status), cell: rated ? `${bin(p)}-${bin(c)}` : '', level: rated ? levelOf(bin(p), bin(c)) : '' };
+  const p = percent(g.attr(e, 'Probability')), c = percent(g.attr(e, 'Consequence')), status = g.isOpen(e) ? 'Open' : g.settledBy(e).length ? 'Settled' : g.attr(e, 'Status'), rated = p != null && c != null;
+  return { e, p, c, status, rated, open: g.isOpen(e), cell: rated ? `${bin(p)}-${bin(c)}` : '', level: rated ? levelOf(bin(p), bin(c)) : '' };
 }
 const sayCell = cell => { const [p, c] = cell.split('-').map(Number); return `Probability ${range(p)}%, impact ${range(c)}%`; };
 
@@ -67,36 +70,37 @@ function matrix(st, live, onPick) {
 }
 
 function riskRow(app, r) {
-  const { g } = app.ctx, { e } = r, after = words(g.attr(e, 'Consequence Description')), less = [...linked(app, e, 'mitigated by'), ...linked(app, e, 'resolved by')];
-  return row({ id: e.id, text: textOf(e) === nameOf(e) ? '' : textOf(e),
+  const { g } = app.ctx, { e } = r, after = words(g.attr(e, 'Consequence Description')), less = linked(app, e, 'mitigated by');
+  return row({ id: e.id, text: wordsOf(e) === nameOf(e) ? '' : wordsOf(e),
     name: [openBtn(app, e), !r.open ? said('quiet', r.status) : r.rated ? said(LEVEL[r.level][1], LEVEL[r.level][0] + ' risk') : said('warn', 'Unrated'), mark(e)],
     acts: [editBtn(app, e, r.open && !r.rated ? 'Set rating' : 'Edit')],
     main: [after ? el('p', { className: 'row-text', dir: 'auto' }, el('span', { className: 'quiet', textContent: 'Impact: ' }), after) : null,
     r.p != null || r.c != null ? el('p', { className: 'small quiet tabular', textContent: `Probability ${r.p == null ? 'not set' : r.p + '%'}, impact ${r.c == null ? 'not set' : r.c + '%'}${r.open ? ', open' : ''}` }) : null],
-    side: [linkEdit(app, e, 'Affects', 'caused by', ['requirements', 'system', 'functions', 'parts'], r.open ? 'Affects nothing yet' : '', 'What does this risk affect?'),
-      linkEdit(app, e, 'Reduced by', 'mitigated by', ['system', 'parts', 'functions'], r.open && r.level === 'high' && !less.length ? 'Nothing reduces this high risk yet' : '', 'What makes this risk smaller?'),
-      linkLine(app, 'Settled by', linked(app, e, 'resolved by'))].filter(Boolean) });
+    side: [linkEdit(app, e, 'Affects', 'caused by', reach('risks', 'caused by'), r.open ? 'Affects nothing yet' : '', 'What does this risk affect?'),
+      linkEdit(app, e, 'Reduced by', 'mitigated by', reach('risks', 'mitigated by'), r.open && r.level === 'high' && !less.length ? 'Nothing reduces this high risk yet' : '', 'What makes this risk smaller?'),
+      linkLine(app, 'Settled by', g.settledBy(e)), window.Jira.line(app, e)].filter(Boolean) });
 }
 
 /* ---------- open questions ---------- */
 const PRIORITY = ['Critical', 'Serious', 'Moderate', 'Minor', 'Negligible'], URGENT = ['Critical', 'Serious'];
 function questions(app) {
   const { g } = app.ctx, K = KINDS.issues, list = el('div', { className: 'rows' });
-  const at = e => { const n = PRIORITY.indexOf(g.attr(e, 'Priority')); return n < 0 ? PRIORITY.length : n; }, done = e => g.attr(e, 'Status') === 'Closed';
+  const at = e => { const n = PRIORITY.indexOf(g.attr(e, 'Priority')); return n < 0 ? PRIORITY.length : n; }, done = e => !g.isOpen(e);
   const all = g.lists.issues.slice().sort((a, b) => done(a) - done(b) || at(a) - at(b) || byNumber(a, b)), left = all.filter(e => !done(e)).length;
   const box = el('section', { className: 'panel', attrs: { 'aria-labelledby': 'iss-h' } },
     el('div', { className: 'sechead' }, el('div', {}, el('h2', { id: 'iss-h', textContent: K.title }), el('p', { className: 'small quiet', textContent: all.length ? `${left} of ${count(all.length, 'question')} open` : K.what })), el('div', { className: 'head-acts' }, ...window.Kit.fileIcons(app, 'issues', () => all), window.Kit.wordBtn('plus', 'Add open question', () => app.create('issues'), { id: 'add-issue' }))), list);
   renderPaged(list, all, el('p', { textContent: `Example: ${K.example}` }), e => {
-    const priority = g.attr(e, 'Priority'), status = g.attr(e, 'Status') || 'Open';
-    return row({ id: e.id, text: textOf(e) === nameOf(e) ? '' : textOf(e),
-      name: [openBtn(app, e), said(done(e) ? 'good' : 'quiet', status), priority ? said(!done(e) && URGENT.includes(priority) ? 'bad' : 'quiet', `${priority} priority`) : done(e) ? null : said('quiet', 'No priority set'), mark(e)],
-      acts: [editBtn(app, e)], side: [linkEdit(app, e, 'About', 'caused by', ['requirements', 'system', 'functions', 'parts'], '', 'What is this question about?')] });
+    const priority = g.attr(e, 'Priority'), settled = g.settledBy(e), status = settled.length ? 'Settled' : g.attr(e, 'Status') || 'Open';
+    return row({ id: e.id, text: wordsOf(e) === nameOf(e) ? '' : wordsOf(e),
+      name: [openBtn(app, e), said(done(e) ? 'good' : 'quiet', status), priority ? said(!done(e) && URGENT.includes(priority) ? 'bad' : 'quiet', `${priority} priority`) : null, mark(e)],
+      acts: [editBtn(app, e)], side: [linkEdit(app, e, 'About', 'caused by', reach('issues', 'caused by'), '', 'What is this question about?'), linkLine(app, 'Settled by', settled), window.Jira.line(app, e)] });
   }, { onAnnounce: app.announce });
   return box;
 }
 
 window.Views = Object.assign(window.Views ?? {}, { risks(host, app) {
   const { g } = app.ctx, K = KINDS.risks, st = app.state.risks ??= { cell: '', at: '4-4' };
+  window.Jira.load(app);
   host.append(window.Kit.pageHead('Risks and open questions', K.what, ...window.Kit.fileIcons(app, 'risks', () => all.length ? shown().map(r => r.e) : [], { top: true }), window.Kit.wordBtn('plus', 'Add risk', () => app.create('risks'), { className: 'main', id: 'add' })));
   const all = g.lists.risks.map(e => read(g, e)), live = all.filter(r => r.open && r.rated).sort((a, b) => b.p * b.c - a.p * a.c), unrated = all.filter(r => r.open && !r.rated), closed = all.filter(r => !r.open);
   if (!all.length) {
@@ -125,7 +129,7 @@ window.Views = Object.assign(window.Views ?? {}, { risks(host, app) {
       el('ul', { className: 'rk-count' }, ...Object.entries(LEVEL).map(([k, [word, tone]]) => el('li', {}, el('b', { className: 'tabular', textContent: String(many(k)) }), said(tone, word.toLowerCase())))),
       el('p', { className: 'small quiet', textContent: 'Pick a cell to see only the risks in that range.' }),
       unrated.length ? el('div', {}, el('h3', { textContent: 'Unrated' }), el('p', { className: 'small quiet', textContent: `${unrated.length === 1 ? 'This risk needs' : 'These risks need'} probability and impact ratings before ${unrated.length === 1 ? 'it goes' : 'they go'} in the matrix.` }), linkLine(app, '', unrated.map(r => r.e))) : null,
-      closed.length ? el('p', { className: 'small quiet', textContent: `${count(closed.length, 'risk')} hidden from the matrix because ${closed.length === 1 ? 'it is' : 'they are'} resolved, declined, or duplicate.` }) : null)),
+      closed.length ? el('p', { className: 'small quiet', textContent: `${count(closed.length, 'risk')} hidden from the matrix because ${closed.length === 1 ? 'it is' : 'they are'} settled or closed.` }) : null)),
   el('section', { className: 'panel', attrs: { 'aria-labelledby': 'rk-h' } }, el('div', { className: 'sechead' }, head, el('div', { className: 'head-acts' }, showAll, here)), list)), questions(app));
   draw();
 } });

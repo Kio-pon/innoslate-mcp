@@ -17,9 +17,11 @@ from innoslate_mcp.lint import RULES, UNIT  # noqa: E402
 
 
 PAGES = sorted(f"pages/{p.name}" for p in (HERE / "overview" / "pages").glob("*.js"))
+DRAWING = [f"draw/{n}.js" for n in ("model", "layout", "shapes", "save", "files")]   # the diagram editor. Its page is pages/draw.js
 
 
-def build(out: Path = HERE / "dist", for_tests: bool = False) -> Path:
+def build(out: Path = HERE / "dist", for_tests: bool = False, jira: dict | None = None) -> Path:
+    """jira replaces values of jira.config.json, so a test can point the extension at a stand-in for Atlassian. A test build without it has no Jira, and opens without signing in."""
     page = (SRC / "innoslate_mcp" / "demo" / "page.html").read_text(encoding="utf-8")
     css = re.search(r"<style[^>]*>(.*?)</style>", page, re.S)
     js = re.search(r"<script[^>]*>(.*?)</script>", page, re.S)
@@ -39,25 +41,36 @@ def build(out: Path = HERE / "dist", for_tests: bool = False) -> Path:
     ui_js = js.group(1).replace("__TOKEN__", "").replace("__PRACTICE__", "")
     (out / "app.js").write_text(rules_js + "\n" + connector_js + "\n" + ui_js + "\n" + nav_js, encoding="utf-8")
 
+    settings = json.loads((HERE / "jira.config.json").read_text(encoding="utf-8")) | (jira or {})
+    if for_tests and jira is None:
+        settings["clientId"] = ""
+    settings = {k: v.rstrip("/") for k, v in settings.items()}
+
     # 2. Project overview page (reuses shared.css + rules + connector + modular overview/* + nav)
     overview_html = (HERE / "overview.html").read_text(encoding="utf-8")
     overview_parts = [
         (HERE / "overview" / name).read_text(encoding="utf-8")
-        for name in ("ui.js", "icons.js", "chain.js", "graph.js", "naming.js", "draft.js", "kit.js", "office.js", *PAGES, "main.js")
+        for name in ("ui.js", "icons.js", "chain.js", "flow.js", "graph.js", "naming.js", "draft.js", "kit.js", "jira.js", "office.js", *DRAWING, *PAGES, "main.js")
     ]
     (out / "overview.html").write_text(overview_html, encoding="utf-8")
-    for f in ("overview.css", "project.css", "decide.css", "diagrams.css", "review.css", "write.css", "office.css"):
+    for f in ("overview.css", "project.css", "decide.css", "diagrams.css", "review.css", "write.css", "office.css", "jira.css", "gaps.css", "draw.css", "milestones.css", "report.css"):
         shutil.copyfile(HERE / f, out / f)
     if (HERE / "vendor").is_dir():   # open-source libraries, each with its licence, loaded only when a file is made or read
         shutil.copytree(HERE / "vendor", out / "vendor")
     (out / "overview.js").write_text("\n".join([rules_js, connector_js, *overview_parts, nav_js]), encoding="utf-8")
 
-    for f in ("background.js", "launcher.js", "icon.png"):
+    # The background half of Jira, with the public client id and the address of the small server in front of it.
+    background = [(HERE / name).read_text(encoding="utf-8") for name in ("background.js", "jira.js")]
+    (out / "background.js").write_text("\n".join([f"const JIRA = {json.dumps(settings)};", *background]), encoding="utf-8")
+
+    for f in ("launcher.js", "icon.png"):
         shutil.copyfile(HERE / f, out / f)
     if for_tests:   # the tests do not wait half a minute for an answer that never comes
-        launcher = out / "launcher.js"
-        launcher.write_text(launcher.read_text(encoding="utf-8").replace("WAIT = 25000", "WAIT = 4000"), encoding="utf-8")
+        for f in (out / "launcher.js", out / "background.js"):
+            f.write_text(f.read_text(encoding="utf-8").replace("WAIT = 25000", "WAIT = 4000"), encoding="utf-8")
     manifest = json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))
+    # A host pattern has no port, so only the scheme and the host are kept.
+    manifest["host_permissions"] = sorted({re.sub(r"^(https?://[^/:]+).*$", r"\1/*", settings[k]) for k in ("api", "server") if settings.get(k)})
     if for_tests:
         for block in manifest["content_scripts"] + manifest["web_accessible_resources"]:
             block["matches"].append("http://127.0.0.1/*")

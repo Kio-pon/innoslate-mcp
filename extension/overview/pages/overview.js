@@ -1,53 +1,49 @@
 // The first page: how far the path has come, the few things to do next, and comments waiting for an answer.
 (() => {
-const { el, plainBtn, count, fmtNum, renderPaged } = window.OverviewUI;
-const { CHAIN, KINDS, rank, sayStep } = window.Chain;
+const { el, plainBtn, count, fmtNum } = window.OverviewUI;
+const { CHAIN, KINDS, sayStep } = window.Chain;
 const { title, short, textOf, nameOf, pageHead, row: itemRow, day } = window.Kit;
 
-/* What a stage still needs, in two or three words. */
-function left(s, n) {
-  if (s.failed.length) return ['bad', `${fmtNum(s.failed.length)} failed`];
-  if (s.state === 'waiting') return n ? ['warn', 'Not linked yet'] : ['quiet', 'Later stage'];
-  if (s.missing.length) return n ? ['warn', `${fmtNum(s.missing.length)} missing`] : ['quiet', 'Not started'];
-  if (s.open.length) return ['warn', `${fmtNum(s.open.length)} not run yet`];
-  return s.state === 'done' ? ['good', 'Complete'] : ['quiet', 'Not started'];
-}
 function path(app) {
   const { g } = app.ctx;
   return el('ol', { id: 'stages', className: 'stepper' }, ...g.overall().map(s => {
-    const n = g.lists[s.kind].length, [tone, words] = left(s, n);
-    return el('li', { className: s.state, title: sayStep(s), attrs: { 'data-stage': s.kind } }, el('button', { type: 'button', className: 'open', textContent: KINDS[s.kind].title, onclick: () => app.go(s.kind) }), el('span', { className: 'tabular step-n', textContent: fmtNum(n) }), el('span', { className: 'small ' + tone, textContent: words }));
+    const n = g.lists[s.kind].length, [tone, words] = window.Gaps.stateOf(app, s);
+    return el('li', { className: s.state === 'done' && tone !== 'good' ? 'part' : s.state, title: sayStep(s), attrs: { 'data-stage': s.kind } }, el('button', { type: 'button', className: 'open', textContent: KINDS[s.kind].title, onclick: () => app.go(s.kind) }), el('span', { className: 'tabular step-n', textContent: fmtNum(n) }), el('span', { className: 'small ' + tone, textContent: words }));
   }));
 }
 
-/* Failures first, then the gaps in the order of the path. One item is named once, however many stages it still lacks. */
+/* What to do next, in the order the lectures teach it: evidence, needs, requirements, their checks, scenarios and functions, then the concept, the parts, and the tests last. A rule of Missing links, or a kind of item that has none yet. */
+const ORDER = ['A4', 'A1', 'B1', 'B4.2', 'A2', 'context', 'scenarios', 'steps', 'A15', 'B3', 'functions', 'A9', 'A16', 'A6', 'A7', 'A8', 'A13', 'A18', 'A17',
+  'studies', 'B7', 'B5', 'B6.3', 'B4.3', 'parts', 'C9', 'A10', 'A14', 'A5', 'B8', 'B9', 'B10', 'M15', 'M7', 'M9', 'M12', 'B6.4', 'B4.4', 'A3', 'B11', 'B12'];
+const FIRST = {
+  scenarios: ['Add first scenario', 'Show who uses the system, and what happens step by step.'], functions: ['Add first function', 'Write what the system does, one job at a time.'],
+  studies: ['Compare your concepts in a trade study', 'It shows why you picked one design over the others.'], parts: ['Add first part', 'Write what the system is made of, and which part does which function.'],
+};
+const DO = { A4: t => `Link a source to ${t}`, A1: t => `Link ${t} to the need it answers`, B1: t => `Add a stakeholder requirement for ${t}`, B3: t => `Add a requirement for ${t}`, B4: t => `Add a check for ${t}`, B5: t => `Add a system requirement for ${t}`, B7: t => `Add a decision for ${t}`, B11: t => `Add a test for ${t}` };
 function nextSteps(app) {
-  const { g } = app.ctx, out = [], seen = new Set(), steps = g.overall(), add = (e, step) => { if (!e || !seen.has(e.id)) { if (e) seen.add(e.id); out.push(step); } };
-  const failed = steps.flatMap(s => s.failed), bad = failed[0];
-  for (const e of failed) seen.add(e.id);
+  const { g } = app.ctx, out = [], seen = new Set(), steps = g.overall(), failed = steps.flatMap(s => s.failed), bad = failed[0];
   if (bad) out.push(failed.length > 1 ? { title: `${count(failed.length, 'test')} failed`, note: failed.slice(0, 3).map(title).join(', '), button: 'Show failed tests', go: () => app.go(g.kind(bad), { filter: 'failed' }) }
     : { title: `${title(bad)} failed`, note: connector.plain(String(g.attr(bad, 'Actual Result') ?? '')), button: 'Open test', go: () => app.edit(bad) });
-  const loose = g.leaves(g.lists.requirements).filter(r => !g.family(r).some(x => g.comesFrom(x).length));
-  if (loose.length) add(loose[0], { title: `Link ${title(loose[0])} to a user need`, note: loose.length > 1 ? `${fmtNum(loose.length)} requirements come from no user need.` : '', button: 'Open requirement', go: () => app.edit(loose[0]) });
-  for (const s of steps) {
-    const e = s.missing.find(x => !seen.has(x.id)), one = KINDS[s.kind].one;
-    for (const x of s.missing) if (x !== e) seen.add(x.id);   // an item that lacks this stage is not asked for a later one yet
-    if (e) add(e, { title: `Add a ${one} for ${title(e)}`, note: s.missing.length > 1 ? `${fmtNum(s.missing.length)} ${KINDS[g.kind(e)].many} still have none.` : textOf(e) === e.name ? '' : textOf(e), button: `Add ${one}`, go: () => app.create(s.kind, [e]) });
+  for (const e of failed) seen.add(e.id);
+  if (!g.lists.needs.length) out.push({ title: 'Add first user need', note: 'Every requirement links back to a user need.', button: 'Add user need', go: () => app.create('needs') });
+  const by = new Map(), at = k => { const i = ORDER.indexOf(k); return i < 0 ? ORDER.length : i; };
+  for (const x of window.Gaps.grouped(window.Gaps.find(app))) { const k = ['B4', 'B6'].includes(x.rule.id) ? `${x.rule.id}.${x.due}` : x.rule.id; if (!by.has(k)) by.set(k, x); }
+  for (const k of Object.keys(FIRST)) if (g.lists.needs.length && !app.has[k] && window.Flow.ready(app.has, k)) by.set(k, null);
+  const draw = window.Drawing.wanted(app); if (g.lists.needs.length) for (const k in draw) by.set(k, null);
+  for (const [k, x] of [...by].sort((a, b) => at(a[0]) - at(b[0]))) {
+    if (draw[k]) { out.push(draw[k]); continue; }
+    if (!x) { out.push({ title: FIRST[k][0], note: FIRST[k][1], button: k === 'studies' ? 'Open trade studies' : `Add ${KINDS[k].one}`, go: () => k === 'studies' ? app.go(k) : app.create(k) }); continue; }
+    const { e } = x.list.find(y => !seen.has(y.e.id)) ?? x.list[0], n = x.list.length; seen.add(e.id);   // another item than the step before, when there is one
+    out.push({ title: DO[x.rule.id]?.(title(e)) ?? `${title(e)} ${x.rule.name(1)}`, note: n > 1 ? `${window.Gaps.say(x, n)}.` : x.rule.why, button: x.rule.button, go: () => x.rule.fix(app, e), all: n > 1 ? () => app.go('gaps', { filter: x.block }) : null });
   }
+  /* Validation is with users, about a need. Missing links has no rule for it. */
+  const v = steps.find(s => s.kind === 'validation'), e = v?.missing[0];
+  if (e) out.push({ title: `Add a validation for ${title(e)}`, note: v.missing.length > 1 ? `${count(v.missing.length, 'user need')} still ${v.missing.length === 1 ? 'has' : 'have'} none.` : 'Show it to the people who asked for it.', button: 'Add validation', go: () => app.create('validation', [e]) });
   return out;
 }
+window.NextSteps = nextSteps;   // also said after a save
 const MOST = 3;
-const row = (s, first) => el('li', { className: 'next-row' }, el('div', { className: 'next-copy' }, el('p', { dir: 'auto', textContent: s.title }), s.note ? el('p', { className: 'small quiet next-note clamp', dir: 'auto', textContent: s.note }) : null), el('button', { type: 'button', className: first ? 'main' : '', textContent: s.button, onclick: s.go }));
-
-function comments(app) {
-  const { g } = app.ctx, seen = new Set(g.shown.map(e => e.id)), open = app.ctx.comments.filter(c => !c.resolved && seen.has(c.entityId)).sort((a, b) => b.date - a.date), list = el('div', { className: 'rows' });
-  if (!open.length) return null;
-  renderPaged(list, open, null, c => {
-    const e = g.byId.get(c.entityId);
-    return itemRow({ main: [el('p', { className: 'small quiet', textContent: `${c.by} on ${short(e)}, ${day(c.date)}` }), el('p', { className: 'row-text', dir: 'auto', textContent: c.text })], acts: [plainBtn('Reply', () => app.edit(e, { focus: 'comments' }), `Reply to comment on ${title(e)}`)] });
-  }, { pageSize: 5, onAnnounce: app.announce });
-  return el('section', { className: 'panel', id: 'comments' }, el('h2', {}, window.Kit.icon('comment'), `Open comments (${fmtNum(open.length)})`), list);
-}
+const row = (s, first) => el('li', { className: 'next-row' }, el('div', { className: 'next-copy' }, el('p', { dir: 'auto', textContent: s.title }), s.note ? el('p', { className: 'small quiet next-note clamp', dir: 'auto', textContent: s.note }) : null), el('div', { className: 'row-acts' }, s.all ? plainBtn('Show all', s.all, `Show all: ${s.note}`) : null, el('button', { type: 'button', className: first ? 'main' : '', textContent: s.button, onclick: s.go })));
 
 /* What the team changed last, so nobody has to ask who is working on what. */
 function recent(app) {
@@ -58,18 +54,21 @@ function recent(app) {
 }
 
 function overview(host, app) {
+  window.Jira.load(app);   // who a comment is for, and by when
   const { g, project } = app.ctx, reload = window.Kit.iconBtn('reload', 'Reload project', async () => { reload.disabled = true; await app.load(true); }, { id: 'reload', className: 'box' });
   host.append(pageHead('Project overview', !app.focus ? project : app.focus.id === 'rest' ? `${project}, items linked to no user needs document` : `${project}, only ${title(app.focus)}`, reload));
-  if (!CHAIN.some(k => g.lists[k].length)) return void host.append(...window.Views.guide.first(app));
+  const ask = window.Welcome.reminder(app); if (ask) host.append(ask);
+  if (!CHAIN.some(k => g.lists[k].length)) return void host.append(...[window.Comments.panel(app)].filter(Boolean), ...window.Views.guide.first(app));
 
   const needs = g.leaves(g.lists.needs), done = needs.filter(n => !g.story(n).stop).length;
+  /* Before anything else, so that nobody misses one. */
+  const said = window.Comments.panel(app); if (said) host.append(said);
   host.append(el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: needs.length ? `${fmtNum(done)} of ${count(needs.length, 'user need')} ${needs.length === 1 ? 'goes' : 'go'} all the way through validation` : 'Project stages' }), needs.length ? plainBtn('View stories', () => app.go('story')) : null), path(app)));
 
   const list = el('ol', { id: 'next-list', className: 'next-list' }), steps = nextSteps(app).slice(0, MOST);
   const draw = () => list.replaceChildren(...(steps.length ? steps.map((s, i) => row(s, !i)) : [row({ title: 'Every user need is linked, tested, and validated.', note: 'Open Documents and files when you are ready to export your report.', button: 'Open documents', go: () => app.go('documents') }, true)]));
-  if (!g.lists.needs.length) steps.unshift({ title: 'Add first user need', note: 'Every requirement links back to a user need.', button: 'Add user need', go: () => app.create('needs') });
   draw();
-  host.append(el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('check-page'), 'What to do next'), list), el('div', { className: 'halves' }, ...[comments(app), recent(app)].filter(Boolean)));
+  host.append(el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('check-page'), 'What to do next'), list), el('div', { className: 'halves' }, ...[recent(app)].filter(Boolean)));
 
   const worded = ['requirements', 'system'].flatMap(k => g.lists[k]);
   if (steps.length < MOST && worded.length) connector.check({ rows: worded.map(e => ({ text: textOf(e), rationale: '1', need: '1' })) }).then(({ rows }) => {
@@ -78,4 +77,5 @@ function overview(host, app) {
   });
 }
 window.Views = Object.assign(window.Views ?? {}, { overview });
+window.Kit.stages = path;
 })();

@@ -28,6 +28,7 @@ import secrets
 import sys
 import threading
 import time
+import uuid
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -164,6 +165,8 @@ class Store:
         self.login_style = "single"   # or "two-step", or "sso" (login form on another origin)
         self.qc_runs = 0
         self.changes: list[dict] = []   # newest first, one row per saved entity
+        self.baselines: list[dict] = []
+        self.snapshots: dict[int, list[dict]] = {}
         self.silent = None   # (part of a path,) never answers; (part of a path, 'once') only the first time
         self.gets: list[str] = []
         self.allocate_method = "POST"  # Innoslate 4.15 and later; "GET" for older servers
@@ -207,6 +210,42 @@ class Store:
         self.E[a]["rels"].append({"relationId": r, "targetId": b, "attrs": {}})
         self.E[b]["rels"].append({"relationId": self.inv[r], "targetId": a, "attrs": {}})
 
+    # ------------------------------------------------------------ history and baselines, in the shape seen in project 6413 on 30 Dec 2026
+    @staticmethod
+    def facts(e: dict | None) -> list[dict]:
+        """An item as a list of single facts, the way Innoslate's history keeps it."""
+        if not e:
+            return []
+        one = [{"type": t, "value": str(e.get(k) or "")} for t, k in (("CLASS_ID", "classId"), ("NUMBER", "number"), ("NAME", "name"), ("DESCRIPTION", "description"))]
+        return [*one, *[{"type": "LABEL", "identifiers": [x], "value": "ADDED"} for x in e.get("labelIds", [])],
+                *[{"type": "ATTRIBUTE", "identifiers": [int(k)], **({} if v is None else {"value": json.dumps(v)})} for k, v in (e.get("attrs") or {}).items()],
+                *[{"type": "RELATIONSHIP", "identifiers": [r["relationId"], r["targetId"]], "value": "ADDED"} for r in e.get("rels", [])]]
+
+    def change(self, was: dict | None, now: dict | None, user: str, date: int, extra=()) -> dict:
+        before, after = self.facts(was), self.facts(now)
+        gone = [{**f, "value": "REMOVED"} for f in before if now and f["type"] in ("LABEL", "RELATIONSHIP") and f not in after]
+        return {"id": (now or was)["id"], "username": user, "date": date, "type": "UPDATE" if was and now else "CREATE" if now else "DELETE",
+                "originalState": before, "changes": [*[f for f in after if f not in before], *gone, *extra]}
+
+    def rewrite(self, eid: int, date: int, by: str = "teammate", drawn: bool = False, **set_) -> None:
+        """Somebody changes an item on that date, or draws its diagram again."""
+        was = copy.deepcopy(self.E[eid])
+        self.E[eid].update(set_, version=was["version"] + 1, modified=date)
+        self.changes.insert(0, self.change(was, self.E[eid], by, date, [{"type": "DIAGRAM_LAYOUT", "value": "{}"}] if drawn else ()))
+
+    def delete(self, eid: int, date: int, by: str = "teammate") -> None:
+        was = self.E.pop(eid)
+        for e in self.E.values():
+            e["rels"] = [r for r in e["rels"] if r["targetId"] != eid]
+        self.changes.insert(0, self.change(was, None, by, date))
+
+    def baseline(self, name: str, doc: int, date: int, by: str = "coach") -> int:
+        inside = [e for e in self.E.values() if e["id"] == doc or any(r["targetId"] == doc and r["relationId"] == self.rel["sourced by"] for r in e["rels"])]
+        bid = 540 + len(self.baselines)
+        self.baselines.append({"id": bid, "key": str(doc), "name": name, "entityIds": [e["id"] for e in inside], "projectId": PID, "created": date, "createdBy": by, "modified": date, "modifiedBy": by, "version": 1})
+        self.snapshots[bid] = copy.deepcopy(inside)
+        return bid
+
     # ------------------------------------------------------------ search
     def search(self, query: str) -> list[dict]:
         q = query or ""
@@ -245,6 +284,8 @@ class Store:
                     return 400, {"message": f"id {eid} was not allocated"}
                 if e.get("projectId") != PID:
                     return 400, {"message": "wrong project"}
+                if eid in self.E and e.get("version") is not None and e["version"] != self.E[eid].get("version"):
+                    return 400, {"message": "This entity was changed by somebody else"}   # seen on 30 Dec 2026
                 if e.get("classId") not in self.classes:
                     return 400, {"message": "unknown class"}
                 for k, v in (e.get("attrs") or {}).items():
@@ -267,7 +308,8 @@ class Store:
                             r["relationId"] == self.inv.get(rel) and r["targetId"] == eid for r in stored["rels"]):
                         return 400, {"message": "Cannot remove a one-way relationship. Include the target."}
             now = max(int(time.time() * 1000), self.changes[0]["date"] + 1 if self.changes else 0)
-            self.changes[:0] = [{"id": e["id"], "username": user, "date": now, "type": "UPDATE" if e["id"] in self.E else "CREATE"} for e in payload]
+            self.changes[:0] = [self.change(self.E.get(e["id"]), e, user, now) for e in payload]
+            ordered = {e["id"] for e in payload if self.E.get(e["id"], {}).get("controlStep")}
             for e in payload:
                 e = copy.deepcopy(e)
                 prev = self.E.get(e["id"])
@@ -278,8 +320,40 @@ class Store:
                 e["modified"], e["modifiedBy"] = now, user
                 self.E[e["id"]] = e
                 self.allocated.discard(e["id"])
+            for e in payload:
+                self._steps(self.E[e["id"]], e["id"] in ordered)
             self.posts.append(copy.deepcopy(payload))
             return 200, [copy.deepcopy(self.E[e["id"]]) for e in payload]
+
+    def _steps(self, e: dict, had: bool) -> None:
+        """What the real one does with the order of the steps, seen on 29 and 30 Dec 2026: an item sent without it has none left, a child that
+        is not in it comes last, one that is no longer a child goes out of it, and the paths of a block come back sorted by their id."""
+        if self.class_id["Action"] not in self.family(e["classId"]):
+            return
+        node = lambda kind, gid=None, after=None: {"id": str(uuid.uuid4()), "entityGlobalId": gid, "type": kind, "successor": after, "branches": None, "branchAssets": None, "isGroup": False}
+        kids = [self.E[r["targetId"]] for r in e.get("rels", []) if r["relationId"] == self.rel.get("decomposed by") and r["targetId"] in self.E]
+        kids = {k["globalId"]: k for k in kids if self.class_id["Action"] in self.family(k["classId"]) and k.get("globalId")}
+        chain, seen, theirs = e.get("controlStep"), set(), {x.get("globalId") for x in self.E.values()}
+
+        def walk(n):
+            if not n:
+                return n
+            gid = n.get("entityGlobalId")
+            if gid in theirs and gid not in kids and n.get("type") == "SERIAL":
+                return walk(n.get("successor"))
+            seen.add(gid)
+            if n.get("branches"):
+                n["branches"] = {k: walk(v) for k, v in sorted(n["branches"].items())}
+            if n.get("type") == "END":
+                for g in reversed([g for g in kids if g not in seen]):
+                    n = node(kids[g].get("controlType") or "SERIAL", g, n)
+                return n
+            n["successor"] = walk(n.get("successor"))
+            return n
+        if chain:
+            e["controlStep"] = walk(chain)
+        elif had:
+            e["controlStep"] = node("START", None, node("END"))
 
     # ------------------------------------------------------------ comments
     def comment(self, rows: list[dict], user: str) -> list[dict]:
@@ -289,7 +363,7 @@ class Store:
             for r in rows:
                 old = next((c for c in self.comments if c["id"] == r.get("id")), None)
                 if old:
-                    old.update(resolved=r["resolved"], modified=now, modifiedBy=user)
+                    old.update(resolved=r["resolved"], description=r.get("description", old["description"]), modified=now, modifiedBy=user)   # the real one replaces the whole comment, seen on 30 Dec 2026
                 else:
                     old = {"id": 700 + len(self.comments), "entityId": r["entityId"], "projectId": PID, "resolved": False,
                            "description": r["description"], "created": now, "createdBy": user, "modified": now, "modifiedBy": user}
@@ -454,6 +528,11 @@ def make_handler(store: Store):
                 if path == f"{p}/entities/changes":
                     a = int(q.get("offset", 0))
                     return self._send(200, store.changes[a:a + int(q.get("limit", 100))])
+                if path == f"{p}/baselines":
+                    return self._send(200, store.baselines)
+                m = re.match(rf"^{p}/baselines/(\d+)/snapshot$", path)
+                if m:
+                    return self._send(200, store.snapshots[int(m.group(1))])
                 if path == f"{p}/comments":
                     return self._send(200, store.comments)
                 if path == f"{p}/users":

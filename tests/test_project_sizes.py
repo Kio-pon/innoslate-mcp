@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 import samples
+from page_list import EVERY, GO
 from project_pages import pages  # noqa: F401
 
 CHECK = (Path(__file__).parent / "layout_check.js").read_text(encoding="utf-8")
@@ -15,7 +16,7 @@ SIZES = [(320, 640), (390, 800), (768, 361), (1024, 481), (1229, 578), (1396, 65
 async def test_nothing_is_cut_off_or_left_unused(pages, fill):  # noqa: F811
     """Nothing sticks out, overlaps or is cut short, buttons are big enough to press, and a wide window is filled."""
     page, _, js = await pages(fill, "overview")
-    names = [n for n in await js.evaluate("[...document.querySelectorAll('[data-page]')].map(b => b.dataset.page)") if n != "write"]
+    names = [n for n in await js.evaluate(EVERY) if n != "write"]
     assert not await js.evaluate(CHECK)
     await js.evaluate("document.querySelector('#view h1').style.cssText = 'width: 40px; overflow: hidden; white-space: nowrap'")
     assert any("CLIPPED" in x for x in await js.evaluate(CHECK)), "the check itself must notice a cut-off heading"
@@ -23,7 +24,7 @@ async def test_nothing_is_cut_off_or_left_unused(pages, fill):  # noqa: F811
     for width, height in SIZES:
         await page.set_viewport_size({"width": width, "height": height})
         for name in names:
-            await js.evaluate("n => { document.querySelector(`[data-page=${n}]`).click(); document.getAnimations().forEach(a => a.finish()); }", name)
+            await js.evaluate(f"n => {{ ({GO})(n); document.getAnimations().forEach(a => a.finish()); }}", name)
             await js.wait_for_timeout(25)
             faults += [f"{name} at {width}: {x}" for x in await js.evaluate(CHECK)]
     assert not faults, "\n".join(faults[:40])

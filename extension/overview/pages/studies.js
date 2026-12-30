@@ -256,8 +256,8 @@ function reader(host, app, e) {
 }
 function decisionRow(app, e) {
   const { g } = app.ctx, why = connector.plain(String(g.attr(e, 'Justification') ?? ''));
-  // the links come from the registry in chain.js, so this row and the form always ask for the same ones
-  const lines = linkGroups('decisions').map(x => ({ ...x, list: linked(app, e, x.rel).filter(y => x.kinds.includes(g.kind(y))) })), used = lines.some(x => !x.kinds.includes('studies') && x.list.length);
+  // the links come from the registry in chain.js, so this row and the form always ask for the same ones. Older decisions carry other names for them.
+  const lines = linkGroups('decisions').map(x => ({ ...x, list: [...new Set(e.rels.map(r => g.byId.get(r.targetId)).filter(y => y && x.kinds.includes(g.kind(y))))].sort(window.Graph.byNumber) })), used = lines.some(x => !x.kinds.includes('studies') && x.list.length);
   return itemRow({ id: e.id, name: [openBtn(app, e), mark(e)], acts: [editBtn(app, e)], text: textOf(e) === nameOf(e) ? '' : textOf(e),
     main: [why ? el('p', { className: 'row-text', dir: 'auto' }, el('span', { className: 'quiet', textContent: 'Reason: ' }), why) : el('p', { className: 'small warn', textContent: 'No reason written yet' })],
     side: [...lines.map(x => linkLine(app, x.word, x.list)), used ? null : el('p', { className: 'small warn', textContent: 'Not linked to a requirement or part yet' })] });

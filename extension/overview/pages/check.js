@@ -16,8 +16,8 @@ function passOf(e) {
   return told || (/\b(shall|must|should|at least|at most|within|(no )?(more|less|longer|fewer) than)\b|[≤≥<>±]|\d\s*%/i.test(t) ? t : '');
 }
 /* The same steps and limit as the risk matrix. */
-const CLOSED = ['Resolved', 'Declined', 'Duplicate'], step = v => v == null || v === '' || !Number.isFinite(Number(v)) ? null : Math.max(0, Math.min(4, Math.floor(v / 20)));
-function riskOf(g, e) { const p = step(g.attr(e, 'Probability')), c = step(g.attr(e, 'Consequence')), rated = p != null && c != null; return { open: !CLOSED.includes(g.attr(e, 'Status')), rated, level: rated ? p + c >= 6 ? 'High' : p + c >= 3 ? 'Medium' : 'Low' : '' }; }
+const step = v => v == null || v === '' || !Number.isFinite(Number(v)) ? null : Math.max(0, Math.min(4, Math.floor(v / 20)));
+function riskOf(g, e) { const p = step(g.attr(e, 'Probability')), c = step(g.attr(e, 'Consequence')), rated = p != null && c != null; return { open: g.isOpen(e), rated, level: rated ? p + c >= 6 ? 'High' : p + c >= 3 ? 'Medium' : 'Low' : '' }; }
 
 const UNDECIDED = /\b(tbd|tbc|to be (decided|determined|confirmed|defined|specified))\b/i;
 
@@ -34,7 +34,7 @@ async function learn(g) {
 
 /* ---------- the form, opened at the field that has to change ---------- */
 function editAt(app, e, where, value) {
-  const d = form(app, { kind: app.ctx.g.kind(e), item: e }), box = where === 'links' ? d.querySelector('.links [role=combobox]') : [...d.querySelectorAll('label')].find(l => l.textContent === where)?.control;
+  const d = form(app, { kind: app.ctx.g.kind(e), item: e }), box = where === 'links' ? d.querySelector('.links [role=combobox]') : [...d.querySelectorAll('label')].find(l => l.textContent === where)?.control ?? d.querySelector(`.links [aria-label^="${where}:"]`);
   if (!box) return;
   const more = box.closest('details'); if (more) more.open = true;
   if (value) { box.value = value; box.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -42,7 +42,7 @@ function editAt(app, e, where, value) {
 }
 const edit = where => (app, e) => editAt(app, e, where), add = kind => (app, e) => app.create(kind, [e]);
 /* A need stands on a note. With no notes yet, the first one is written here and linked straight away. */
-const source = (app, e) => app.ctx.g.lists.notes.length ? editAt(app, e, 'links') : form(app, { kind: 'notes', links: [{ rel: app.ctx.S.back(relId(app.ctx.S, 'traced from')), to: e.id }] });
+const source = (app, e) => app.ctx.g.lists.notes.length ? editAt(app, e, 'links') : form(app, { kind: 'notes', links: [{ rel: app.ctx.S.back(relId(app.ctx.S, 'traced from')), to: e.id }], what: `Where ${title(e)} comes from: what somebody said, or what you saw. The two are linked for you.` });
 
 /* ---------- what is looked for ----------
    id, how serious (1 to 3), title for n of them, why it matters, the button, what it does, and find: g => items, or [item, note, own button] */
@@ -52,7 +52,7 @@ const FINDINGS = [
   ['failed', 1, n => `${count(n, 'test')} failed`, 'Reviewers ask about these first. Fix the cause, run the test again and record the new result.', 'Record result', (app, e) => app.record(e),
     g => [...g.lists.tests, ...g.lists.validation].filter(e => g.status(e) === 'Failed').map(e => [e, said(g, e, 'Actual Result')])],
   ['risk', 1, n => `${count(n, 'high risk has', 'high risks have')} nothing reducing ${n === 1 ? 'it' : 'them'}`, 'Link each one to the requirement, function or part that makes it less likely or less harmful.', 'Open risk', (app, e) => app.edit(e),
-    (g, S) => { const less = [relId(S, 'mitigated by'), relId(S, 'resolved by')]; return g.lists.risks.filter(e => { const r = riskOf(g, e); return r.open && r.level === 'High' && !e.rels.some(l => less.includes(l.relationId)); }); }],
+    (g, S) => { const less = [relId(S, 'mitigated by')]; return g.lists.risks.filter(e => { const r = riskOf(g, e); return r.open && r.level === 'High' && !e.rels.some(l => less.includes(l.relationId)); }); }],
   ['empty', 1, n => have(n, 'requirement', 'requirements', 'no text'), 'A name alone gives nobody anything to build or test.', 'Write text', (app, e) => app.edit(e),
     g => worded(g).filter(e => e.name.trim() && !textOf(e) && !g.children(e).length)],
   ['blank', 1, n => n === 1 ? '1 requirement was never filled in' : `${fmtNum(n)} requirements were never filled in`, 'Innoslate wrote these sentences when the document was made, and the real value is still missing. Fill it in, or delete the item in Innoslate.', 'Write text', (app, e) => app.edit(e),
@@ -68,7 +68,7 @@ const FINDINGS = [
   ['target', 2, n => have(n, 'stakeholder requirement', 'stakeholder requirements', 'no system requirement'), 'Engineers need a target they can design to and measure.', 'Add system requirement', add('system'), missing('requirements', ['system'], ['system'])],
   ['doer', 2, n => have(n, 'system requirement', 'system requirements', 'no function or part'), 'Nothing in the design does this yet.', 'Add function', add('functions'), missing('system', ['functions', 'parts'], ['functions', 'parts'])],
   ['part', 2, n => have(n, 'function', 'functions', 'no part'), 'Say which part does the job.', 'Add part', add('parts'), missing('functions', ['parts'], ['parts'])],
-  ['test', 2, n => have(n, 'check', 'checks', 'no test'), 'The plan is there, but no test follows it.', 'Add test', add('tests'), missing('checks', ['tests'], ['tests'])],
+  ['test', 2, n => have(n, 'check', 'checks', 'no test'), 'The plan is there, but no test follows it.', 'Add test', add('tests'), missing('checks', ['tests'], ['tests', 'validation'])],
   ['how', 2, n => `${count(n, 'check does', 'checks do')} not say how to check or what counts as a pass`, 'Two people should run the same check and agree on the result.', 'Edit check', (app, e) => methodOf(app.ctx.g, e) ? app.edit(e) : editAt(app, e, KINDS.checks.labelTitle),
     g => g.leaves(g.lists.checks).map(e => [e, [methodOf(g, e) ? '' : 'No method.', passOf(e) ? '' : 'Does not say what counts as a pass.'].filter(Boolean).join(' ')]).filter(x => x[1])],
   ['expected', 2, n => have(n, 'test', 'tests', 'no expected result'), 'Write it before you run the test, so you know what a pass looks like.', 'Add expected result', edit('Expected result'),
@@ -88,9 +88,9 @@ const FINDINGS = [
   ['wording', 2, n => have(n, 'requirement', 'requirements', 'a wording problem'), 'If a requirement is vague or asks for two things, nobody can test it.', 'Fix wording', (app, e) => app.edit(e),
     g => worded(g).filter(e => wording.get(textOf(e))?.length).map(e => [e, wording.get(textOf(e)).map(t => t[0].toUpperCase() + t.slice(1) + '.').join(' ')])],
   ['loose', 3, n => `${count(n, 'item is', 'items are')} not linked to anything`, 'Link each one to the item it belongs with. If you no longer need it, delete it in Innoslate.', 'Link it', edit('links'),
-    g => ['functions', 'parts', 'connections', 'flows', 'scenarios', 'risks', 'issues', 'studies', 'decisions', 'measures', 'files'].flatMap(k => g.lists[k].filter(e => e.rels.every(r => { const t = g.byId.get(r.targetId); return !t || g.kind(t) === 'documents'; })))],
+    g => ['functions', 'parts', 'connections', 'flows', 'scenarios', 'risks', 'issues', 'studies', 'decisions', 'measures', 'files'].flatMap(k => g.lists[k].filter(e => !g.isTop(e) && e.rels.every(r => { const t = g.byId.get(r.targetId); return !t || k !== 'files' && g.kind(t) === 'documents'; })))],   // a source document is cited by the notes taken from it
   ['untold', 3, n => `${count(n, 'scenario does', 'scenarios do')} not say what happens`, 'Write what happens step by step, and who is there.', 'Write it', (app, e) => editAt(app, e, KINDS.scenarios.ask),
-    g => g.lists.scenarios.filter(e => !textOf(e) && !g.children(e).length && !g.parents(e).length)],
+    g => g.lists.scenarios.filter(e => !textOf(e) && !g.children(e).length && !g.parents(e).some(p => g.kind(p) === 'scenarios'))],
   ['reason', 3, n => have(n, 'decision', 'decisions', 'no reason'), 'A reviewer will ask why you picked it.', 'Add reason', edit('Why did you pick this?'),
     g => g.lists.decisions.filter(e => !said(g, e, 'Justification') && !textOf(e))],
 
@@ -270,5 +270,5 @@ window.Views.check = (host, app, params) => {
     st.last = '';
   });
 };
-window.Kit.review = { find, methodOf, passOf, riskOf, decisionsOf, said };
+window.Kit.review = { editAt, source, around, find, methodOf, passOf, riskOf, decisionsOf, said };
 })();

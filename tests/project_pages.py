@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pytest
 from fake_innoslate import PASSWORD, USER, FakeInnoslate
+from page_list import go
 from playwright.async_api import async_playwright
 from test_extension import builder
 
@@ -33,7 +34,7 @@ async def pages(tmp_path):
                 await page.get_by_role("button", name="Project overview").click()
                 frame = page.frame_locator("iframe[title='Project overview']")
                 await frame.locator("#work").wait_for()
-                await frame.locator(f"[data-page={to}]").click()
+                await go(frame, to)
                 return page, frame, next(f for f in page.frames if f.url.startswith("chrome-extension://"))
             start.again = again
             yield start

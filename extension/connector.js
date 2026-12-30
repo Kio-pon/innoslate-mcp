@@ -24,7 +24,11 @@ async function tell(message) {
 }
 async function send(requests) {
   const rows = await tell({ requests });
-  if (rows.some(r => r.status === 401 || r.status === 403)) throw problem('Your Innoslate login expired. Sign in again and reopen this page. Your draft is still here.', { reconnect: true });
+  if (rows.some(r => r.status === 401)) throw problem('Your Innoslate login expired. Sign in again and reopen this page. Your draft is still here.', { reconnect: true });
+  if (rows.some(r => r.status === 403)) {
+    if (requests.some(r => r.method)) throw problem('Your Innoslate account can read this project but not change it, so nothing was saved. Your draft is still here. Ask the project owner to let you edit.');
+    throw problem('Your Innoslate account is not allowed to open this. Sign in with another account, or ask the project owner for access.', { reconnect: true });
+  }
   return rows;
 }
 async function get(url) {
@@ -100,6 +104,7 @@ function schemaOf(raw) {
     label: (name, id) => { const n = norm(name); return labelsList.find(l => norm(l.name) === n && fits(l, id))?.id; },
     labels: id => labelsList.filter(l => fits(l, id)).map(l => l.name).sort(),
     property: (name, id) => { const n = norm(name), f = family(id); return propsList.find(p => norm(p.name) === n && f.includes(p.classId))?.id; },
+    propertyId: name => { const n = norm(name); return propsList.find(p => norm(p.name) === n && p.classId == null)?.id ?? propsList.find(p => norm(p.name) === n)?.id; },   // a property of a link belongs to no class
     propertyById: id => propsList.find(p => String(p.id) === String(id)),
     propertyName: id => s.propertyById(id)?.name,
     family,
@@ -179,10 +184,18 @@ function stepsOf(first) {
   walk(first);
   return out;
 }
-const slim = e => ({ id: e.id, ...(e.controlStep && { gid: e.globalId, steps: stepsOf(e.controlStep) }), classId: e.classId, number: e.number ?? '', name: e.name ?? '', html: e.description ?? '', labelIds: e.labelIds ?? [], attrs: e.attrs ?? {},
-  rels: (e.rels ?? []).map(r => ({ relationId: r.relationId, targetId: r.targetId })), created: e.created, modified: e.modified, modifiedBy: e.modifiedBy, version: e.version,
+/* What a drawing is made of, beside the links: the order of the steps with its paths, the answers of a choice, the places of the boxes, and our own notes. drawing-model.js reads it. */
+const DRAWN = ['LML_ACTION', 'LML_PHYSICAL_INPUT_OUTPUT_DIAGRAM', 'SYSML_USE_CASE'], OURS = 'overview:drawing';
+const drawnOf = e => ({ gid: e.globalId, ...(e.controlStep && { steps: stepsOf(e.controlStep), chain: e.controlStep }), ...(e.controlType && e.controlType !== 'SERIAL' && { controlType: e.controlType }), ...(e.branches?.length && { branches: e.branches }), ...(e.metadata?.[OURS] && { ours: e.metadata[OURS] }) });
+/* The same drawing gives the same text, whatever order Innoslate writes the names and the paths in. */
+const evenly = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).filter(([, y]) => y != null && !(typeof y === 'object' && !Object.keys(y).length)).sort(([a], [b]) => a < b ? -1 : 1)) : x) ?? '';
+const placesOf = t => { try { return evenly(JSON.parse(t)); } catch { return t ?? ''; } };
+/* A short mark of the drawing an item has now. A drawing remembers the mark it began with, so a save can tell that somebody else changed it. */
+function drawnMark(e) { let h = 5381; const t = evenly(e?.chain ?? null) + DRAWN.map(k => placesOf(e?.diagrams?.[k]?.layout)).join('|') + evenly(e?.ours ?? null); for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return `${t.length}.${h}`; }
+const slim = e => ({ id: e.id, ...drawnOf(e), classId: e.classId, number: e.number ?? '', name: e.name ?? '', html: e.description ?? '', labelIds: e.labelIds ?? [], attrs: e.attrs ?? {},
+  rels: (e.rels ?? []).map(r => ({ relationId: r.relationId, targetId: r.targetId, ...(r.attrs && Object.keys(r.attrs).length && { attrs: r.attrs }) })), created: e.created, modified: e.modified, modifiedBy: e.modifiedBy, version: e.version,
   /* The diagrams Innoslate has drawn of this item, by type: the key of the picture it keeps of each. */
-  diagrams: Object.fromEntries(Object.entries(e.diagrams ?? {}).map(([type, d]) => [type, { image: d?.imageId ?? null, modified: d?.modified ?? null }])) });
+  diagrams: Object.fromEntries(Object.entries(e.diagrams ?? {}).map(([type, d]) => [type, { image: d?.imageId ?? null, modified: d?.modified ?? null, ...(DRAWN.includes(type) && d?.layout && { layout: d.layout }) }])) });
 const FIRST = ['Artifact', 'Statement', 'Action', 'Asset'];   // nearly every project has these, so their first page is asked for together with the schema
 const classQuery = name => /\W/.test(name) ? `class:"${name}"` : `class:${name}`;
 
@@ -204,11 +217,36 @@ async function read() {
   const missed = s.classes.filter(c => !s.roots.includes(c) && Number(counts?.[c.id]) > 0 && ![...pool.values()].some(e => e.classId === c.id));
   for (const list of await Promise.all(missed.map(c => finishSearch(classQuery(c.name), [], null)))) list.forEach(keep);
   for (const e of direct.values()) keep(e);
-  return { schema, project: info.name || at.org + ' ' + at.pid, items: [...pool.values()], comments: notes };
+  return { schema, project: info.name || at.org + ' ' + at.pid, items: [...pool.values()], comments: notes ?? [] };
 }
+/* The project as it is known, with what others changed since then read again: the items on the list of changes, and whatever those were or are linked to.
+   null when that is not certain to give the same as reading all of it. */
+async function catchUp() {
+  const MOST = 60, log = await changes(MOST), before = known.newest, news = log?.filter(c => c.date > before) ?? [];
+  if (!news.length || news.length === log.length) return null;   // the list has to reach back to what is known
+  const items = new Map(known.items.map(e => [e.id, e])), last = new Map(), read = new Map(), schema = schemaOf(known.schema);
+  for (const c of news) if (!last.has(c.id)) last.set(c.id, c.type);
+  const gone = new Set([...last].filter(([, type]) => type === 'DELETE').map(([id]) => id)), joined = e => new Set((e?.rels ?? []).map(r => `${r.relationId}:${r.targetId}`));
+  let ask = [...last.keys()].filter(id => !gone.has(id)); for (const id of gone) for (const r of items.get(id)?.rels ?? []) if (items.has(r.targetId)) ask.push(r.targetId);
+  for (let round = 0; round < 2; round++) {
+    ask = [...new Set(ask)].filter(id => !gone.has(id) && !read.has(id)); if (ask.length > MOST) return null;
+    const back = await getMany(ask), next = [];
+    for (const id of ask) {
+      const e = back.get(id); if (!e) return null;
+      if (e.projectId != null && e.projectId !== at.pid) continue;
+      if (!schema.className(e.classId) || (e.labelIds ?? []).some(l => !schema.labelNames.has(l))) return null;   // a class or a label that is new as well
+      const was = joined(items.get(id)), now = joined(e); for (const [a, b] of [[was, now], [now, was]]) for (const k of a) if (!b.has(k)) next.push(Number(k.split(':')[1]));
+      read.set(id, slim(e));
+    }
+    ask = next;
+  }
+  for (const id of gone) items.delete(id); for (const [id, e] of read) items.set(id, e);
+  return { ...known, newest: log[0].date, items: [...items.values()] };
+}
+/* null when they could not be read. */
 async function comments() {
   const [r] = await send([{ url: `${at.papi}/comments` }]);
-  try { const list = JSON.parse(r.text); return r.status === 200 && Array.isArray(list) ? list.map(c => ({ id: c.id, entityId: c.entityId, resolved: !!c.resolved, by: c.createdBy, date: c.created, text: plain(c.description) })) : []; } catch { return []; }
+  try { const list = JSON.parse(r.text); return r.status === 200 && Array.isArray(list) ? list.map(c => ({ id: c.id, entityId: c.entityId, resolved: !!c.resolved, by: c.createdBy, date: c.created, changedBy: c.modifiedBy, changed: c.modified, text: plain(c.description) })) : null; } catch { return null; }
 }
 
 /* What the "Write requirements" page needs: the user needs documents and the requirements documents with what is in them. */
@@ -259,13 +297,17 @@ async function changes(limit) {   // newest first
   const [r] = await send([{ url: `${at.papi}/entities/changes?limit=${limit}&offset=0` }]);
   try { const list = JSON.parse(r.text); return r.status === 200 && Array.isArray(list) ? list : null; } catch { return null; }
 }
-const LAYOUT = 4;   // raise this whenever what remember() keeps changes shape
+const LAYOUT = 9;   // raise this whenever what remember() keeps changes shape
 async function current(fresh) {
-  const pending = changes(1);   // asked before reading, so a change made during the read is noticed next time
   if (!known) try { known = JSON.parse(sessionStorage.getItem('project')); } catch { /* read it */ }
-  if (known?.layout !== LAYOUT) known = null;   // a copy kept by another version of the extension: read the project again
-  const list = await pending, newest = list && (list[0]?.date ?? 0);
-  if (fresh || newest === null || known?.home !== at.home || known.newest !== newest) remember({ layout: LAYOUT, home: at.home, newest, ...await read() });
+  if (known?.layout !== LAYOUT || known.home !== at.home) known = null;   // another project, or a copy kept by another version of the extension: read the project again
+  const pending = changes(1).then(list => list && (list[0]?.date ?? 0));   // asked before reading, so a change made during the read is noticed next time
+  if (known && !fresh) {
+    const newest = await pending; if (newest !== null && known.newest === newest) return known;
+    const caught = newest && known.newest ? await catchUp() : null; if (caught) { remember(caught); return known; }
+  }
+  const [newest, all] = await Promise.all([pending, read()]);
+  remember({ layout: LAYOUT, home: at.home, newest, ...all });
   return known;
 }
 const seenViews = new WeakMap();
@@ -417,8 +459,8 @@ async function store({ s, items, links, updates = [], unlinks = [] }) {
   const all = new Map(existing);
   const relSets = new Map();
   for (const e of existing.values()) relSets.set(e, relSetOf(e));
-  items.forEach(({ key, ...e }, i) => {
-    const obj = { id: ids[i].id, globalId: ids[i].globalId, projectId: at.pid, ...e, rels: [], controlType: 'SERIAL', branches: [], diagrams: {},
+  items.forEach(({ key, drawing, ...e }, i) => {
+    const obj = { id: ids[i].id, globalId: ids[i].globalId, projectId: at.pid, ...e, rels: [], controlType: e.controlType ?? 'SERIAL', branches: e.branches ?? [], diagrams: {},
       isArchived: false, isLocked: false, isRedacted: false, createdIn: 0, modifiedIn: 0, linkedLabelId: 0 };
     all.set(key, obj);
     relSets.set(obj, new Set());
@@ -428,24 +470,34 @@ async function store({ s, items, links, updates = [], unlinks = [] }) {
     if (!e) throw problem(`${u.was} was deleted while you were working. Nothing was saved.`, { stale: true, details: [] });
     if (e.isLocked) throw problem(`${u.was} is locked in Innoslate. Unlock it there first. Nothing was saved.`, { details: [] });
     if (u.version != null && e.version != null && e.version !== u.version) throw problem(`${e.modifiedBy || 'Somebody'} edited ${u.was} while you were working. Nothing was saved. Reload and look at their version first.`, { stale: true, details: [] });
-    const { attrs, ...rest } = u.set;
+    const { attrs, drawing, ...rest } = u.set;
     Object.assign(e, rest, { attrs: { ...e.attrs, ...attrs } });
   }
   // Innoslate refuses a link that is not written, or not removed, on both of its ends in the same save.
-  const ends = (list, change) => list.map(([from, name, to]) => {
+  const ends = (list, change) => list.map(([from, name, to, of]) => {
     const rel = typeof name === 'number' ? { id: name, back: s.back(name) } : s.relation(name), a = all.get(from), b = all.get(to);
     if (!a || !b) throw problem('A linked item was removed while you were editing. Reload the project.', { details: [] });
-    change(a, rel.id, b); change(b, rel.back, a);
+    change(a, rel.id, b, of); change(b, rel.back, a, of);
     return { name: typeof name === 'number' ? s.relationName(name) : name, rel, a, b };
   });
-  const added = ends(links, (e, id, other) => {
+  const added = ends(links, (e, id, other, of) => {
     const k = id + ':' + other.id, set = relSets.get(e);
-    if (!set.has(k)) { set.add(k); (e.rels ??= []).push({ relationId: id, targetId: other.id, attrs: {} }); }
+    if (!set.has(k)) { set.add(k); (e.rels ??= []).push({ relationId: id, targetId: other.id, attrs: { ...of } }); }
+    else if (of) { const r = e.rels.find(r => r.relationId === id && r.targetId === other.id); r.attrs = { ...r.attrs, ...of }; }
   });
   const removed = ends(unlinks, (e, id, other) => { e.rels = (e.rels ?? []).filter(r => r.relationId !== id || r.targetId !== other.id); });
+  /* Now every new item has its id, so the drawings can name them. */
+  const real = t => t.replace(/"(new:\d+)"/g, (m, k) => all.has(k) ? JSON.stringify(all.get(k).globalId) : m), drawn = [];
+  for (const [id, w] of [...items.map(i => [i.key, i.drawing]), ...updates.map(u => [u.id, u.set.drawing])]) if (w) {
+    const e = all.get(id), sent = { layouts: Object.entries(w.layouts ?? {}).map(([type, t]) => [type, real(t)]) }; drawn.push([e, sent]);
+    if (w.chain) e.controlStep = sent.chain = JSON.parse(real(JSON.stringify(w.chain)));
+    for (const [type, layout] of sent.layouts) e.diagrams = { ...e.diagrams, [type]: { ...(e.diagrams?.[type]?.imageId && { imageId: e.diagrams[type].imageId }), layout, modified: Date.now() } };
+    if (w.ours) e.metadata = { ...e.metadata, [OURS]: sent.ours = JSON.parse(real(JSON.stringify(w.ours))) };
+  }
   const payload = [...all.values()];
   const [saved] = await send([{ method: 'POST', url: `${at.api}/entities`, body: JSON.stringify(payload) }]);
   if (!saved.status) throw problem('Innoslate did not answer, so some of this may already be saved. Reload the project and look before you save again.', { details: [] });
+  if (saved.status === 400 && /changed by somebody else/i.test(saved.text)) throw problem('Somebody saved the same item a moment before you. Nothing of yours was saved. Reload and look at their version first.', { stale: true, details: [] });   // two saves at the same moment
   if (saved.status !== 200) throw problem(`Innoslate could not save that (error ${saved.status}).`, { details: [plain(saved.text).slice(0, 300)] });
 
   // Read everything back and compare it with what was sent, in parallel with checking project changes.
@@ -464,6 +516,12 @@ async function store({ s, items, links, updates = [], unlinks = [] }) {
   };
   for (const e of made) compare(e.id, `${e.number} ${e.name}`, e);
   for (const u of updates) compare(u.id, u.was, u.set);
+  for (const [e, sent] of drawn) {
+    const got = back.get(e.id), say = t => problems.push(`${e.number} ${e.name}: ${t}`.trim()); if (!got) continue;
+    if (sent.chain && evenly(got.controlStep) !== evenly(sent.chain)) say('the order of the steps differs');
+    if (sent.layouts.some(([type, t]) => placesOf(got.diagrams?.[type]?.layout) !== placesOf(t))) say('the places of the boxes differ');
+    if (sent.ours && evenly(got.metadata?.[OURS]) !== evenly(sent.ours)) say('the notes on the drawing differ');
+  }
   const holds = ({ rel, a, b }) => [backRelSets.get(a.id)?.has(rel.id + ':' + b.id), backRelSets.get(b.id)?.has(rel.back + ':' + a.id)];
   for (const l of added) if (!holds(l).every(Boolean)) problems.push(`${l.a.number} ${l.name} ${l.b.number}: link missing`);
   for (const l of removed) if (holds(l).some(Boolean)) problems.push(`${l.a.number} ${l.name} ${l.b.number}: link still present`);
@@ -514,9 +572,12 @@ async function planChanges({ create = [], update = [], link = [], unlink = [] })
     if (!c.name?.trim()) wrong.push(`${c.number || 'A new item'} needs a name.`);
     if (c.labelIds?.some(l => !labelOk(l, c.classId))) wrong.push(`${title} has a label not allowed for its type.`);
     checkAttrs(c.attrs, title);
-    return { key: c.key, classId: c.classId, number: text(c.number), name: text(c.name), description: c.html ?? '', labelIds: c.labelIds ?? [], attrs: c.attrs ?? {} };
+    return { key: c.key, classId: c.classId, number: text(c.number), name: text(c.name), description: c.html ?? '', labelIds: c.labelIds ?? [], attrs: c.attrs ?? {}, ...(c.controlType && { controlType: c.controlType }), ...(c.branches && { branches: c.branches }), ...(c.drawing && { drawing: c.drawing }) };
   });
   const keys = new Map(items.map(i => [i.key, i]));
+  /* The number of a section of the stage report says which section it is, so it never moves on to the next free one. Whoever comes second reads the project again and adds to the item that is there. */
+  const fixed = new Set(create.filter(c => c.fixed).map(c => c.key)), first = items.map(i => fixed.has(i.key) && project.items.find(e => e.number === i.number && e.classId === i.classId)).find(Boolean);
+  if (first) throw problem(`${tookIt(first)} while you were writing. Nothing is saved yet.`, { stale: true });
   const updates = [];
   for (const u of update) {
     const e = byId.get(u.id);
@@ -524,23 +585,24 @@ async function planChanges({ create = [], update = [], link = [], unlink = [] })
     const was = `${e.number} ${e.name}`.trim();
     if (e.version !== u.version) throw problem(`${e.modifiedBy || 'Somebody'} edited ${was} since you loaded the project. Undo your edit to see their version.`, { stale: true });
     if ('name' in u.set && !u.set.name.trim()) wrong.push(`${was} needs a name.`);
+    if (u.set.drawing && u.set.drawing.from !== drawnMark(e)) throw problem(`${e.modifiedBy || 'Somebody'} changed the diagram of ${was} while you were drawing. Nothing was saved, and your drawing is still here. Open it to download it or to drop it.`, { details: [`${e.modifiedBy || 'Somebody'} changed the diagram of ${was} while you were drawing. Your drawing is still here and nothing was saved. Open it to download it or to drop it.`] });
     checkAttrs(u.set.attrs, was);
     updates.push({ id: u.id, version: u.version, was, set: described(u.set) });
   }
   const end = ref => keys.get(ref) ?? byId.get(ref), has = (a, rel, b) => typeof a === 'number' && typeof b === 'number' && byId.get(a).rels.some(r => r.relationId === rel && r.targetId === b);
-  const links = link.filter(([a, rel, b]) => {
+  const links = link.filter(([a, rel, b, of]) => {
     const from = end(a), to = end(b);
     if (!from || !to) throw problem('An item you linked is no longer in the project. Undo that link and check again.', { stale: true });
     if (a === b) wrong.push(`${from.number || from.name} cannot be linked to itself.`);
     else if (s.allowed(from.classId, to.classId)?.includes(rel) === false) wrong.push(`Innoslate does not allow a "${s.relationName(rel)}" link from ${from.number || from.name} to ${to.number || to.name}.`);
-    return !has(a, rel, b);
+    return !!of || !has(a, rel, b);
   });
   const unlinks = unlink.filter(([a, rel, b]) => byId.has(a) && byId.has(b) && has(a, rel, b));
   if (wrong.length) throw problem(wrong[0], { details: wrong });
   if (!items.length && !updates.length && !links.length && !unlinks.length) throw problem('No changes to save.');
   /* Somebody saved since the page last read the project. A number they took is not used twice: the page gets the next free ones and shows a new preview. It keeps being said until the page has read the project again. */
   if (last && last !== project) behind = { before: last, now: project }; else if (behind?.now !== project) behind = null;
-  const both = behind && takenSince(behind.before, project, [...items.map(i => [i.key, i.number]), ...updates.map(u => [u.id, u.set.number])].filter(w => w[1]));
+  const both = behind && takenSince(behind.before, project, [...items.filter(i => !fixed.has(i.key)).map(i => [i.key, i.number]), ...updates.map(u => [u.id, u.set.number])].filter(w => w[1]));
   if (both) {
     const { taken, moved } = both, now = moved.map(m => m[2]);
     throw problem(`${taken.slice(0, 2).map(tookIt).join(' and ')}${taken.length > 2 ? `, and ${taken.length - 2} more numbers are taken too` : ''}.${!now.length ? '' : now.length === 1 ? ` Yours is ${now[0]} now.` : ` Your ${now.length} items moved on to ${now[0]} up to ${now.at(-1)}.`} Nothing is saved yet.`, { stale: true, renumber: moved.map(m => [m[0], m[2]]) });
@@ -550,9 +612,16 @@ async function planChanges({ create = [], update = [], link = [], unlink = [] })
 
 async function writeComment(method, c) {
   const [r] = await send([{ method, url: `${at.api}/comments`, body: JSON.stringify([c]) }]);
-  if (r.status !== 200) throw problem(r.status ? `Could not post that comment (error ${r.status}).` : 'Innoslate did not answer. Reload the project to see if your comment is there before you post it again.');
-  remember({ ...(await current()), comments: await comments() });
+  if (r.status !== 200) throw problem(r.status ? `Could not post that comment (error ${r.status}).` : 'Innoslate did not answer. Reload the project to see if your comment is there before you post it again.', { unsure: !r.status });
+  const all = await comments(), k = await current(); if (all) remember({ ...k, comments: all });
+  return one(r);
 }
+async function commentOf(id) {
+  const c = (await get(`${at.papi}/comments`)).find(c => c.id === id);
+  if (!c) throw problem('That comment is gone.');
+  return c;
+}
+const paragraphs = t => String(t ?? '').split(/\n+/).map(text).filter(Boolean).map(html).join('');
 
 window.connector = {
   async address() {
@@ -565,11 +634,17 @@ window.connector = {
   project: async ({ fresh } = {}) => view(await current(fresh)),
   cachedView: () => (known?.home === at?.home ? view(known) : null),
   /* Everything in the project: { project, items, comments, schema }. The same object is returned until something changes. */
-  async model({ fresh } = {}) { const k = await current(fresh); return { key: k, home: at.home, project: k.project, items: k.items, comments: k.comments ?? [], schema: schemaOf(k.schema) }; },
+  async model({ fresh } = {}) {
+    /* A new comment is no change of an item, so Innoslate's list of changes does not tell of it. Comments are asked for every time. */
+    const [read, notes] = await Promise.all([current(fresh), comments()]); let k = read;
+    if (notes && JSON.stringify(notes) !== JSON.stringify(k.comments)) remember(k = { ...k, comments: notes });
+    return { key: k, home: at.home, project: k.project, items: k.items, comments: k.comments ?? [], schema: schemaOf(k.schema) }; },
   plain,
+  drawnMark,
+  stepsOf,
   saying,
   shortName,
-  toHtml: t => String(t ?? '').split(/\n+/).map(text).filter(Boolean).map(html).join(''),
+  toHtml: paragraphs,
   async previewChanges(c) { return { token: (await planChanges(c)).token }; },
   async saveChanges(c, token) {
     const p = await planChanges(c);
@@ -577,11 +652,32 @@ window.connector = {
     const { made, problems } = await commit(p);
     return { ok: !problems.length, problems, ids: Object.fromEntries(made.map(m => [m.key, m.id])) };
   },
+  /* ---------- the project as it was ---------- */
+  /* The named copies of documents that Innoslate keeps, and the items of one of them as they were. */
+  baselines: () => get(`${at.papi}/baselines`),
+  async snapshot(id) { return (await get(`${at.papi}/baselines/${id}/snapshot`)).map(slim); },
+  /* Every change after a moment, newest first. Each has the item as it was before that change, also when the change was a deletion. */
+  async changesSince(date) {
+    const out = [];
+    for (let page; !page || page.length && page.at(-1).date > date;) out.push(...page = await get(`${at.papi}/entities/changes?limit=1000&offset=${out.length}`));
+    return out.filter(c => c.date > date);
+  },
   /* Comments are saved on their own, straight away, the way Innoslate does it. */
-  async comment(entityId, words) { await writeComment('POST', { projectId: at.pid, entityId, description: html(text(words)), state: 'created' }); },
+  async comment(entityId, words) { return (await writeComment('POST', { projectId: at.pid, entityId, description: paragraphs(words), state: 'created' }))?.id; },
+  /* The last lines of a comment that is there already. ticket: the address of its ticket, always the very last. day: the line with the date, null to take it away, nothing to leave it. was: what that line says now. */
+  async markComment(id, { ticket, day, was }) {
+    const c = await commentOf(id), has = plain(c.description).split('\n').map(l => l.trim()); let d = c.description;
+    if (day !== undefined && day !== was) {
+      const old = was && has.includes(was) ? d.lastIndexOf(was) : -1;
+      if (old >= 0 && day) d = d.slice(0, old) + day + d.slice(old + was.length);
+      else if (old >= 0) { const end = d.indexOf('</p>', old); d = d.slice(0, d.lastIndexOf('<p', old)) + d.slice(end < 0 ? old + was.length : end + 4); }
+      else if (day && !has.includes(day)) { const last = d.lastIndexOf('<p'), at = ticket === undefined && last >= 0 && /^https?:\/\/\S+$/.test(plain(d.slice(last)).trim()) ? last : d.length; d = d.slice(0, at) + html(day) + d.slice(at); }
+    }
+    if (ticket && !has.includes(ticket)) d += html(ticket);
+    if (d !== c.description) await writeComment('PUT', { ...c, description: d });
+  },
   async resolveComment(id) {
-    const c = (await get(`${at.papi}/comments`)).find(c => c.id === id);
-    if (!c) throw problem('That comment is gone.');
+    const c = await commentOf(id);
     await writeComment('PUT', { ...c, resolved: true, state: 'resolved' });
   },
   async upload(file) {

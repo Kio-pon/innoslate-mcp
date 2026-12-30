@@ -14,6 +14,7 @@ from innoslate_mcp.api import InnoslateAPI
 from innoslate_mcp.demo import stakeholder as sr
 from innoslate_mcp.plan import Planner
 from innoslate_mcp.urls import parse_project_url
+from page_list import GO, go
 
 SPEC = importlib.util.spec_from_file_location("build_extension", Path(__file__).parents[1] / "extension" / "build.py")
 builder = importlib.util.module_from_spec(SPEC)
@@ -236,6 +237,7 @@ async def open_overview(page):
     await page.get_by_role("button", name="Project overview").click()
     frame = page.frame_locator("iframe[title='Project overview']")
     await frame.locator("#work").wait_for()
+    await go(frame, "overview")   # a new browser opens on the welcome page
     return frame, next(f for f in page.frames if f.url.startswith("chrome-extension://"))
 
 
@@ -260,8 +262,8 @@ async def test_a_draft_from_another_version_keeps_what_still_fits(fake, innoslat
     await frame.get_by_text(f"{lost} change{'s' if lost > 1 else ''} from an older draft could not be opened.").wait_for()
     await frame.get_by_role("button", name="OK").click()
     if left:
-        await frame.get_by_text(f"{left} change in draft").wait_for()
-        await frame.locator("[data-page=needs]").click()
+        await frame.get_by_text(f"{left} user need in draft").wait_for()
+        await go(frame, "needs")
         await frame.get_by_text("Kept need").first.wait_for()
     else:
         await expect(frame.locator("#bar")).to_be_hidden()
@@ -282,10 +284,10 @@ async def test_a_fault_of_ours_is_told_in_plain_words_and_try_again_reads_everyt
     assert full_reads(fake.store) == before + 2, "the reload and the try again each read the whole project"
 
     await inner.evaluate("() => { const real = Views.risks; Views.risks = () => { Views.risks = real; throw new TypeError('x is not a function'); }; }")
-    await frame.locator("[data-page=risks]").click()
+    await go(frame, "risks")
     await frame.get_by_role("heading", name="This page could not open").wait_for()
     await expect(frame.locator("#view")).not_to_contain_text("function")
-    await frame.locator("[data-page=needs]").click()
+    await go(frame, "needs")
     await frame.get_by_role("heading", name="User needs", exact=True, level=1).wait_for()
 
 
@@ -338,20 +340,20 @@ async def test_overview_counts_missing_and_navigation(fake, innoslate):
     # 3 of 5 user needs have no requirement. UN.1.1 is split up, and its part counts through it. SR.1.2 comes from no need.
     assert "3 missing" in await frame.locator('[data-stage="requirements"]').inner_text()
     steps = await frame.locator("#next-list li").all_inner_texts()
-    assert len(steps) == 3 and steps[0].startswith("Link SR.1.2") and "3 user needs still have none." in steps[1]
+    assert len(steps) == 3 and "5 user needs have no source." in steps[0] and steps[1].startswith("Link SR.1.2") and "3 user needs have no requirement." in steps[2]
 
     # The wording of SR.1.1 has a "should" in it. A new item in Innoslate shows up after a reload.
-    await frame.locator("[data-page=requirements]").click()
+    await go(frame, "requirements")
     await frame.get_by_role("button", name="Wording (1)").click()
     text = await frame.locator("#view .lk").inner_text()
     assert "SR.1.1" in text and "should" in text and "SR.1.2" not in text and "SR.1.3" not in text
     with fake.store.lock:
         fake.store.E[1003] = _ent(1003, "Artifact", "SR.2", "Second document", "", [22], by="student")
         fake.store.changes.insert(0, {"id": 1003, "username": "student", "date": 9_999_999_999_999, "type": "CREATE"})
-    await frame.locator("[data-page=overview]").click()
+    await go(frame, "overview")
     await frame.locator("#reload").click()
     await expect(frame.locator("#reload")).to_be_enabled()
-    await frame.locator("[data-page=documents]").click()
+    await go(frame, "documents")
     await expect(frame.locator("#view")).to_contain_text("SR.2 Second document")
     fake.store.gets.clear()
 
@@ -368,7 +370,7 @@ async def test_overview_counts_missing_and_navigation(fake, innoslate):
     assert full_reads(fake.store) == 0
 
     # Opening a document goes to that document in Innoslate
-    await ov_frame.locator("[data-page=documents]").click()
+    await go(ov_frame, "documents")
     await ov_frame.get_by_role("button", name="Open SR.1 ").and_(ov_frame.locator(".icon-btn")).first.click()
     await innoslate.wait_for_url("**/documents/1002")
     assert not fake.store.posts, "overview must be strictly read-only"
@@ -420,7 +422,7 @@ async def test_overview_large_project_long_text_and_narrow_window(fake, innoslat
     assert "50 missing" in await frame.locator('[data-stage="requirements"]').inner_text()
     assert await frame.locator("#next-list li").count() == 3
     # A long list starts with 50 rows, and nothing is wider than a phone
-    await inner.evaluate("document.querySelector('[data-page=needs]').click()")
+    await inner.evaluate(GO, "needs")
     await frame.get_by_role("button", name="No stakeholder requirement (50)").wait_for()
     assert await frame.locator("#view article").count() == 50
     overflow = await inner.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")

@@ -3,11 +3,16 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
+import pytest
 import samples
 from playwright.async_api import expect
+from page_list import EVERY, GO, go
 from project_pages import pages, save  # noqa: F401
 
 FITS = "document.documentElement.scrollWidth <= innerWidth"
@@ -122,7 +127,7 @@ async def test_record_a_result(pages):  # noqa: F811
     await box.get_by_role("button", name="Save to draft").click()
     await save(f)
     assert {"Passed", "The summary and the log agree."} <= set(map(str, page.store.E[page.ids["t2"]]["attrs"].values()))
-    await f.locator("[data-page=measures]").click()
+    await go(f, "measures")
     await expect(f.locator("#view")).to_contain_text("2 of 2 tests passed")
 
 
@@ -152,7 +157,7 @@ async def test_files_and_copies(pages, tmp_path):  # noqa: F811
     await save(f)
     s, art = page.store, by_number(page.store)["ART.1"]
     key = next(v for v in art["attrs"].values() if v in s.files)
-    assert s.files[key]["name"] == "Factory visit.txt" and linked(s, page.ids["t1"], "references", art["id"])
+    assert s.files[key]["name"] == "Factory visit.txt" and linked(s, page.ids["t1"], "sourced by", art["id"]) and linked(s, page.ids["t1"], "references", page.ids["suite"])
     async with page.expect_download() as d:
         await f.get_by_role("button", name="Download Factory visit.txt").click()
     await (await d.value).save_as(tmp_path / "back.txt")
@@ -192,6 +197,66 @@ async def test_the_printed_report(pages):  # noqa: F811
     assert await js.evaluate("getComputedStyle(document.getElementById('work')).display") == "none"
 
 
+async def test_the_paper_itself(pages, tmp_path):  # noqa: F811
+    """What a printer would get. The report is taken out of its frame first, because a browser without a window prints only the outer page."""
+    page, f, js = await pages(samples.chain, "documents")
+    await js.evaluate("window.print = () => {}")
+    await f.get_by_role("button", name="Print project report").click()
+    out = await js.evaluate("document.getElementById('print').outerHTML")
+    paper = await page.context.new_page()
+    await paper.goto(js.url.split("?")[0].split("#")[0])
+    await paper.evaluate("html => { const t = document.createElement('template'); t.innerHTML = html; document.body.append(t.content); }", out)
+    pdf = tmp_path / "report.pdf"
+    pdf.write_bytes(await paper.pdf(prefer_css_page_size=True, format="A4"))
+    if to := os.environ.get("KEEP_PRINT"):   # to look at it
+        shutil.copyfile(pdf, to)
+    if not shutil.which("pdftotext"):
+        pytest.skip("pdftotext is not installed")
+    text = subprocess.run(["pdftotext", "-layout", pdf, "-"], capture_output=True, text=True, check=True).stdout
+    assert "The system shall alert the supervisor" in text and "Late alerts when Wi-Fi drops" in text
+    assert "Preview and save" not in text and "Project overview" not in text   # none of the screen around it
+
+
+async def test_labels_and_menus_do_not_trip_over_each_other(pages):  # noqa: F811
+    """The label beside an icon opens on focus, and a menu that opens or closes moves the focus. A page error fails this test (project_pages.py)."""
+    page, f, js = await pages(samples.chain, "documents")
+    await js.evaluate("window.print = () => {}")
+    for _ in range(6):
+        await go(f, "documents")
+        await f.get_by_role("button", name="Print project report").click()
+        await go(f, "needs")
+        await f.get_by_role("button", name="Download", exact=True).click()
+        await page.keyboard.press("Escape")
+        await go(f, "requirements")
+        await f.get_by_role("button", name="Add from a file", exact=True).click()
+        await f.get_by_role("button", name="Get the Word template", exact=True).click()
+    await expect(f.locator("#ov-status")).to_have_text("File saved to your downloads.")
+    await go(f, "documents")
+    await js.wait_for_function("document.activeElement === document.querySelector('#view h1')")   # a page that opens takes the focus first
+    await f.get_by_role("button", name="Print project report").focus()
+    await page.keyboard.press("Tab")
+    await page.keyboard.press("Shift+Tab")
+    await expect(f.locator("#tip")).to_have_text("Print")   # and the label still comes with the keyboard
+    await expect(f.locator("#tip")).to_be_visible()
+
+
+async def test_an_account_that_can_only_read(pages):  # noqa: F811
+    page, f, js = await pages(samples.chain, "needs")
+    await f.locator("#add").click()
+    await f.locator("dialog.sheet[open]").get_by_label("What do they need?").fill("Nurses need to see which bed is free.")
+    await f.locator("dialog.sheet[open]").get_by_role("button", name="Add user need").click()
+
+    async def refuse(route):
+        await (route.continue_() if route.request.method == "GET" else route.fulfill(status=403, body="{}"))
+    await page.route("**/api/v4/**", refuse)
+    await f.locator("#save").click()
+    await f.get_by_role("button", name="Save to Innoslate").click()
+    said = f.locator("dialog[open] [role=status]")
+    await expect(said).to_contain_text("can read this project but not change it, so nothing was saved. Your draft is still here.")
+    await expect(said).not_to_contain_text("expired")
+    assert await js.evaluate("Draft.size()") == 1 and not page.store.posts
+
+
 async def test_any_class_and_comments(pages):  # noqa: F811
     def fill(store):
         ids = samples.chain(store)
@@ -204,7 +269,7 @@ async def test_any_class_and_comments(pages):  # noqa: F811
     await sheet.get_by_role("button", name="Add physical").click()
     await save(f)
     assert any(e["name"] == "Hall 2" and e["classId"] == page.store.class_id["Physical"] for e in page.store.E.values())
-    await f.locator("[data-page=overview]").click()
+    await go(f, "overview")
     await f.get_by_role("button", name="Reply to comment on SR.1.1").click()
     await expect(sheet.get_by_label("New comment")).to_be_focused()
     await page.keyboard.type("From the interview.")
@@ -223,33 +288,33 @@ async def test_add_several_and_a_new_kind_of_document(pages):  # noqa: F811
     await expect(box.locator("li")).to_have_count(3)
     await expect(box).to_contain_text("2 lines left out because they are already here.")   # one is in the project, one was pasted twice
     await box.get_by_role("button", name="Add 3 functions").click()
-    await expect(f.locator("#bar")).to_contain_text("3 changes in draft")
+    await expect(f.locator("#bar")).to_contain_text("3 functions in draft")
     await save(f)
     made = {e["name"]: e for e in page.store.E.values() if e["name"] in ("Sound the horn", "Call the supervisor", "Log the stop")}
     assert len(made) == 3 and made["Log the stop"]["description"] == "<p>With the time it happened</p>"
     assert len({e["number"] for e in made.values()}) == 3 and all(e["number"].startswith("F.") for e in made.values())
 
     # requirements for a subsystem go in a document of their own
-    await f.locator("[data-page=system]").click()
+    await go(f, "system")
     await f.get_by_role("button", name="Add several").click()
-    await box.get_by_label("Document").select_option(label="New document: SSR.1 Subsystem Requirements Document")
+    await box.get_by_label("Document").select_option(label="New document: SUBSYS.1 Subsystem Requirements Document")
     await box.get_by_label("System requirements").fill("The sensor shall send one reading each second.\nThe sensor shall run for 30 days on one battery.")
     await box.get_by_role("button", name="Add 2 system requirements").click()
     await save(f)
     n = by_number(page.store)
-    assert n["SSR.1"]["name"] == "Subsystem Requirements Document" and linked(page.store, n["SSR.1.2"]["id"], "sourced by", n["SSR.1"]["id"])
-    await expect(f.locator(f"[data-id='{n['SSR.1.1']['id']}']")).to_be_visible()
+    assert n["SUBSYS.1"]["name"] == "Subsystem Requirements Document" and linked(page.store, n["SUBSYS.1.2"]["id"], "sourced by", n["SUBSYS.1"]["id"])
+    await expect(f.locator(f"[data-id='{n['SUBSYS.1.1']['id']}']")).to_be_visible()
 
 
 async def test_a_requirement_under_another_follows_it(pages):  # noqa: F811
-    page, f, js = await pages(samples.chain, "system")
-    sheet, over = f.locator("dialog.sheet[open]"), page.ids["s1"]
+    page, f, js = await pages(samples.chain, "requirements")
+    sheet, over = f.locator("dialog.sheet[open]"), page.ids["r1"]
     await f.locator(f"[data-id='{over}']").get_by_role("button", name="Edit").first.click()
     await sheet.get_by_role("button", name="Add requirement under it").click()
     await sheet.locator("textarea").first.fill("The sensor shall take 100 readings each second.")
-    await sheet.get_by_role("button", name="Add system requirement", exact=True).click()
+    await sheet.get_by_role("button", name="Add stakeholder requirement", exact=True).click()
     await save(f)
-    new = by_number(page.store)["SYS.1.1.1"]
+    new = by_number(page.store)["SR.1.1.1"]
     assert linked(page.store, new["id"], "decomposes", over)
     assert [r["relationId"] for r in new["rels"]] == [page.store.rel["decomposes"]]   # not in the document a second time
     await expect(f.locator(f"[data-id='{new['id']}']")).to_be_visible()
@@ -268,15 +333,15 @@ async def test_innoslate_screens_open_the_right_place(pages):  # noqa: F811
 
 async def test_every_page_fits_and_opens_fast(pages):  # noqa: F811
     page, f, js = await pages(samples.big, "overview")
-    names = await js.evaluate("[...document.querySelectorAll('[data-page]')].map(b => b.dataset.page)")
-    assert len(names) == 23
+    names = await js.evaluate(EVERY)
+    assert len(names) == 29
     for width in (1360, 800, 390):
         await page.set_viewport_size({"width": width, "height": 860})
         for name in names:
-            ms = await js.evaluate("n => { const t = performance.now(); document.querySelector(`[data-page=${n}]`).click(); document.body.offsetHeight; return performance.now() - t; }", name)
+            ms = await js.evaluate(f"n => {{ const t = performance.now(); ({GO})(n); document.body.offsetHeight; return performance.now() - t; }}", name)
             assert await js.evaluate(FITS), f"{name} is wider than {width}"
             assert ms < 700, f"{name} took {ms:.0f} ms"
-    await js.evaluate("document.querySelector('[data-page=matrix]').click()")
+    await js.evaluate(GO, "matrix")
     assert await f.get_by_role("gridcell").count() < 900   # 983 by 200, and only the squares in view exist
 
 

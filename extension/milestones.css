@@ -1,0 +1,9 @@
+/* What changed since a milestone, and the report of a stage */
+.ch-since { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .ch-since > label { font-weight: 600; } .ch-since > select { width: auto; max-width: 100%; min-width: 0; } .ch-since > input { width: auto; }
+.ch-say { display: grid; gap: 4px; } .ch-say > h2 { text-wrap: balance; } .ch-say h2 .ref { font-size: inherit; }
+.ch-lists { display: grid; gap: 20px; } .ch-lists:empty { display: none; }
+.ch-lists .rows:not(:has(.row-side)) > .row { grid-template-columns: minmax(0, 1fr); }
+.ch-diffs { gap: 10px; margin-top: 6px; } .ch-diffs > li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 2px 16px; } .ch-diffs .of-text { overflow-wrap: anywhere; }
+.ch-what { font-weight: 600; font-size: .9375rem; } .ch-diffs ins { font-weight: 600; } .ch-diffs del { color: var(--warn); }
+@media (max-width: 640px) { .ch-since > :is(select, input) { flex: 1 1 100%; } .ch-diffs > li { grid-template-columns: minmax(0, 1fr); } }
+.hi-parts .ch-line { padding: 0 8px 10px 40px; } .hi-parts .ch-since > label { display: block; padding: 0; font-weight: 400; cursor: default; background: none; } .ch-line .ch-since > select { flex: 1 1 220px; } .ch-line:empty { display: none; }

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import samples
 from playwright.async_api import expect
+from page_list import go
 from project_pages import pages, save  # noqa: F401
 
 
@@ -33,7 +34,7 @@ async def test_items_are_sorted_by_what_they_are(pages):  # noqa: F811
     want = {"said": "notes", "boss": "notes", "must": "system", "story": "scenarios", "step": "scenarios", "f1": "functions", "night": "needs", "dim": "requirements", "v1": "checks"}
     assert {k: kinds[k] for k in want} == want
     # an item without a name goes by its text
-    await f.locator("[data-page=notes]").click()
+    await go(f, "notes")
     await expect(f.locator(f"[data-id='{page.ids['said']}']")).to_contain_text("We walked along line 2")
 
 
