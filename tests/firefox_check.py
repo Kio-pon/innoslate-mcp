@@ -39,11 +39,10 @@ def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     options = webdriver.FirefoxOptions()
     options.add_argument("-headless")
-    options.add_argument("-remote-allow-system-access")   # to read Firefox's own list of errors
     with FakeInnoslate(schema="full") as inno, FakeJira() as jira, tempfile.TemporaryDirectory() as tmp:
         ids = questions(inno.store)
         ext = builder.build(Path(tmp) / "ext", for_tests=True, firefox=True, jira={"clientId": "test", "server": jira.base, "auth": jira.base, "api": jira.base})
-        d = webdriver.Firefox(options=options)
+        d = webdriver.Firefox(options=options, service=webdriver.FirefoxService(service_args=["--allow-system-access"]))   # to read Firefox's own list of errors
         shot = lambda name: d.save_screenshot(str(SHOTS / f"{name}.png"))  # noqa: E731
         see = lambda css: next((n for n in d.find_elements(By.CSS_SELECTOR, css) if n.is_displayed()), None)  # noqa: E731
         button = lambda words, inside="": next((n for n in d.find_elements(By.CSS_SELECTOR, f"{inside} button") if n.is_displayed() and n.is_enabled() and n.text.strip() == words), None)  # noqa: E731
