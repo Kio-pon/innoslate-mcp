@@ -17,7 +17,7 @@ function build(items, schema, only = null, spent = new Map()) {
   const REL = { parent: id('decomposes'), child: id('decomposed by'), source: id('sourced by'), inside: id('source of'), references: id('references'), met: id('satisfied by'), traced: id('traced from'), led: id('traced to'), proves: id('verifies'), settled: [id('results in'), id('resolved by')] };
   const is = (e, cls) => S.family(e.classId).some(c => S.className(c) === cls);
   const to = (e, rel) => e.rels.filter(r => r.relationId === rel).map(r => byId.get(r.targetId)).filter(Boolean);
-  const labels = e => e.labelIds.map(l => S.labelNames.get(l)).filter(Boolean);
+  const labels = e => [...e.labelIds.map(l => S.labelNames.get(l)).filter(Boolean), ...(e.asks ?? [])];
   const attr = (e, name) => { const p = S.property(name, e.classId); return p == null ? undefined : e.attrs[p]; };
   const isSuite = e => labels(e).includes('Test Suite');
   const starts = (e, ...prefixes) => prefixes.some(p => new RegExp(`^${p}(?![a-z])`, 'i').test(e?.number ?? ''));

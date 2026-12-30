@@ -7,6 +7,7 @@ What it copies from the real service:
   * POST /entities rejects a relation added on one side only ("one-way relationship")
   * isArchived:true is silently not persisted; numbers may repeat
   * ids must come from allocate_ids
+ * a label is made with POST p/{pid}/schema, with an id of its own from allocate_ids?type=label
   * file upload via multipart field upload_file -> [{"key": ..., "name": ...}], read back at files/{key}/download
   * a link the schema forbids, an unknown status or a percent over 100 is accepted; text in a number field answers 400
   * comments are created with POST and resolved with PUT at o/{org}/comments
@@ -170,6 +171,9 @@ class Store:
         self.silent = None   # (part of a path,) never answers; (part of a path, 'once') only the first time
         self.gets: list[str] = []
         self.allocate_method = "POST"  # Innoslate 4.15 and later; "GET" for older servers
+        self.may_change_schema = True   # False: the project lets this account edit items, not labels
+        self.schema_posts: list[dict] = []
+        self.label_ids: set[int] = set()
 
     def allocate(self, n: int) -> list[dict]:
         with self.lock:
@@ -179,6 +183,29 @@ class Store:
                 self.allocated.add(self.next_id)
                 out.append({"id": self.next_id, "globalId": f"I_{secrets.token_hex(6).upper()}"})
             return out
+
+    def allocate_labels(self, n: int) -> list[dict]:
+        out = self.allocate(n)
+        self.allocated -= {i["id"] for i in out}
+        self.label_ids |= {i["id"] for i in out}
+        return out
+
+    def save_schema(self, sent: dict, user: str) -> tuple[int, object]:
+        """What the Schema Editor sends for New Label, seen on 30 Dec 2026. The answer is the whole schema."""
+        with self.lock:
+            if not self.may_change_schema:
+                return 403, {"title": "403 Forbidden", "message": "Request has been denied"}
+            if set(sent) != {"classes", "relations", "labels", "properties"}:
+                return 400, {"message": "all four lists are expected"}
+            for x in sent["labels"]:
+                if x.get("id") not in self.label_ids or not x.get("globalId") or x.get("projectId") != PID:
+                    return 400, {"message": "label without an allocated id or a project"}
+                if not x.get("name") or any(c not in self.classes for c in x.get("classIds") or []):
+                    return 400, {"message": "label without a name or with an unknown class"}
+            self.label_ids -= {x["id"] for x in sent["labels"]}
+            self.schema = {**self.schema, "labels": self.schema["labels"] + [{**x, "createdBy": user, "version": 1} for x in sent["labels"]]}
+            self.schema_posts.append(sent)
+            return 200, self.schema
 
     def family(self, class_id: int | None) -> list[int]:
         out: list[int] = []
@@ -622,7 +649,10 @@ def make_handler(store: Store):
             if u.path == f"{o}/allocate_ids":
                 if store.allocate_method != "POST":
                     return self._send(405, {"message": "Use GET"})
-                return self._send(200, store.allocate(int(q.get("count", 1))))
+                give = store.allocate_labels if q.get("type") == "label" else store.allocate
+                return self._send(200, give(int(q.get("count", 1))))
+            if u.path == f"{o}/p/{PID}/schema":
+                return self._send(*store.save_schema(json.loads(self._body()), USER))
             if u.path == f"{o}/p/{PID}/qc":
                 return self._send(200, {"checked": store.quality(int(q["doc"]))})
             return self._send(404, {"message": "unknown"})
