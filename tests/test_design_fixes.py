@@ -378,3 +378,17 @@ async def test_a_page_has_one_filled_button_at_most(pages):  # noqa: F811
         if len(said) > 1:
             two.append((name, said))
     assert not two
+
+
+async def test_header_buttons_start_beside_the_title(pages):  # noqa: F811
+    """They used to sit lower the longer the line under the title was."""
+    page, f, js = await pages(samples.chain, "needs")
+    await page.set_viewport_size({"width": 1536, "height": 722})
+    for view in ("needs", "review", "matrix", "guide"):
+        await js.evaluate("v => dispatchEvent(new PopStateEvent('popstate', { state: { view: v, params: {} } }))", view)
+        await expect(f.locator(f"#view[data-view={view}] > header h1")).to_be_visible()
+        gap = await js.evaluate("() => { const h = document.querySelector('#view > header'), y = x => x.getBoundingClientRect().top; return y([...h.children].at(-1)) - y(h.querySelector('h1')) }")
+        assert abs(gap) <= 10, f"{view}: the buttons start {gap} px from the title"
+    row = f.locator(".path li", has_text="Stakeholder requirements")
+    tops = await row.evaluate("li => { const y = n => { const r = document.createRange(); r.selectNodeContents(n); return r.getClientRects()[0].top }; return [y(li.querySelector('.open')), y(li.querySelector('p'))] }")
+    assert abs(tops[0] - tops[1]) <= 6, tops

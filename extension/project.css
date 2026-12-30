@@ -17,7 +17,7 @@ button.skip-link:not(:focus-visible) { min-height: 0; }
 #view { padding: 0 clamp(16px, 2vw, 44px) 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 #view[hidden] { display: none; }
 #view:focus { outline: none; }
-#view > header { padding-inline: 0; padding-block-end: 0; }
+#view > header { padding-inline: 0; padding-block-end: 0; align-items: flex-start; }   /* the buttons beside the title, however long the line under it is */
 .sechead .head-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 @container page (min-width: 1000px) { #view > header { column-gap: 12px; } #view > header:has(.head-acts) > div:first-child { flex: 1 1 23rem; min-width: 0; } #view > header > .head-acts { margin-inline-start: auto; gap: 8px; } }
 #view > header .head-acts { flex: 0 1 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; max-width: 100%; }
@@ -306,7 +306,7 @@ button.card:active { transform: none; }
 .path li::before { content: ''; position: absolute; inset-inline-start: 6px; top: 0; bottom: 0; width: 2px; background: var(--thread); }
 .path li:first-child::before { top: 24px; } .path li:last-child::before { bottom: calc(100% - 24px); }
 .path li::after { content: ''; position: absolute; inset-inline-start: 0; top: 17px; width: 14px; height: 14px; border-radius: 50%; background: var(--thread); }
-.path .open { font-weight: 600; }
+.path h3 { align-items: flex-start; } .path .open { font-weight: 600; }
 .know { margin: 0; display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 3fr); gap: 14px 24px; }
 .know dt { font-weight: 600; } .know dd { margin: 0; max-width: 72ch; }
 @container panel (max-width: 700px) { .path li, .know { grid-template-columns: minmax(0, 1fr); } .know { gap: 2px; } .know dd { margin-bottom: 12px; } }
