@@ -613,7 +613,7 @@ def make_handler(store: Store):
                 m = re.match(rf"^{o}/entities/(\d+)$", path)
                 if m:
                     e = store.E.get(int(m.group(1)))
-                    return self._send(200, [e]) if e else self._send(404, {"message": "no such entity"})
+                    return self._send(200, [e] if e else [])   # seen on 30 Dec 2026: an id that is not there is no error
                 if path == f"{o}/allocate_ids":
                     if store.allocate_method != "GET":
                         return self._send(405, {"message": "Use POST"})

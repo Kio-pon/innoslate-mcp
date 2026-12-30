@@ -169,8 +169,8 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   function renumber() {
     if (!isNew || typed || was.number) return;
     if (place && !place.picked) place.main = into(app, kind, place.docs, chosen);
-    const up = chosen.find(l => l.rel === g.REL.parent), out = outside();
-    number.value = up ? g.inside(g.byId.get(up.to)) : out ? `EXT.${g.count('EXT')}` : partIs(['System']) && !g.rootOf(kind) ? 'AST.1' : place ? place.from() : app.numberIn(kind);
+    const up = chosen.find(l => l.rel === g.REL.parent), out = outside(), now = app.ctx.g;   // now: with what another tab added since
+    number.value = up ? now.inside(now.byId.get(Draft.real(up.to)) ?? g.byId.get(up.to)) : out ? `EXT.${now.count('EXT')}` : partIs(['System']) && !now.rootOf(kind) ? 'AST.1' : place ? place.from() : app.numberIn(kind);
   }
   const partIs = types => kind === 'parts' && !g.ownStyle(kind) && types.includes(type?.selectedOptions[0].textContent), outside = () => partIs(OUTSIDE);
   // every other link, both ways, with Innoslate's own names
@@ -224,7 +224,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   const tries = item && window.Rounds.tries(app, item); if (tries) body.append(tries);
   /* What answers this item, and the ways to add the next one. */
   if (item && (rank(kind) >= 0 || INSIDE[kind])) {
-    const next = window.Chain.CHAIN.filter(k => rank(k) > rank(kind) && window.Chain.linkFor(k, kind)), then = fn => () => { if (dirty) keep(false); else d.close(); if (!d.open) fn(app.ctx.g.byId.get(item.id) ?? item); };
+    const next = window.Chain.CHAIN.filter(k => rank(k) > rank(kind) && window.Chain.linkFor(k, kind)), then = fn => () => { if (dirty) keep(false); else d.close(); if (!d.open) fn(app.ctx.g.byId.get(Draft.real(item.id)) ?? item); };
     const step = INSIDE[kind] ? el('button', { type: 'button', textContent: INSIDE[kind], onclick: then(e => addInside(app, e)) }) : null;
     if (next.length || step) body.append(el('div', { className: 'answers' }, el('span', { className: 'flabel', textContent: 'Next stage' }), refs(app, '', g.follows(item)) ?? el('p', { className: 'small quiet', textContent: 'None yet.' }), el('div', {}, ...next.map(k => el('button', { type: 'button', textContent: `Add ${KINDS[k].one}`, onclick: then(e => app.create(k, [e])) })), step)));
   }
@@ -236,6 +236,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   body.addEventListener('input', touched);
 
   function keep(again) {
+    if (Draft.fresh()) app.refresh(); renumber();
     const words = text.value.trim(), called = name.value.trim() || connector.shortName(words);
     if (!called) { err.textContent = `Write ${K.nameExample ? 'a name' : 'the text'} first.`; (K.nameExample ? name : text).focus(); return; }
     if ([...props, ...more].some(x => x.input.validity && !x.input.validity.valid)) { err.textContent = 'One of those numbers is outside its allowed range.'; return; }
@@ -358,6 +359,7 @@ function numbersOf(app, kind, rows, doc, parent, place) {
 }
 /* Put new items in the draft as one change: filed in their document, linked to what they come from. rows: { name, words, from: [ids], home } */
 function addRows(app, { kind, rows, doc = null, place = null, parent = null }) {
+  if (Draft.fresh()) app.refresh(); rows = rows.map(r => ({ ...r, from: r.from?.map(Draft.real) }));   // another tab may have saved or added something while the window was open
   const K = KINDS[kind], { g, S } = app.ctx, classId = S.classId(K.cls), labels = (K.newLabels ?? []).map(l => S.label(l, classId)).filter(Boolean);
   parent ??= g.ownStyle(kind) ? null : g.rootOf(kind) ?? null;   // scenarios go under the top-level action, parts inside the system
   if (K.doc && !parent) { place ??= window.Homes.plan(app, kind, { doc }); rows = rows.map(r => ({ ...r, home: r.home ?? place.fits(r.from) })); place.watch(() => rows.map(r => r.home).filter(Boolean)); }
@@ -473,7 +475,7 @@ function changesList(app, d) {
 /* An earlier save got no answer, or the page was closed during it. A look at its items tells whether it arrived, and then it leaves the draft. */
 async function arrived(app) {
   const ask = Draft.unsure(); if (!ask.length) return false;
-  const { done, ids } = Draft.landed(await connector.look(ask)); app.made = { ...app.made, ...ids };
+  const { done, ids } = Draft.landed(await connector.look(ask));
   return done && { ids };
 }
 async function save(app) {
@@ -487,7 +489,7 @@ async function save(app) {
   const close = (words, cls, text) => { head.textContent = words; say.className = cls; say.textContent = text; list.replaceChildren(); parted.replaceChildren(); bad.replaceChildren(); then.hidden = go.hidden = true; back.textContent = 'Done'; back.className = 'main'; };
   const finish = async (ids, edits, problems = []) => {
     try { await app.reload(); Draft.rebase(app.ctx.base); } catch { app.refresh(); }   // it is saved, also when the project cannot be read again right now
-    const ok = !problems.length; close(ok ? 'Saved' : 'Saved with differences', ok ? 'good' : 'bad', ok ? 'Saved to Innoslate. Everything read back clean.' : 'A few things came back different from Innoslate. Check them there:');
+    const ok = !problems.length; close(ok ? 'Saved' : 'Saved with differences', ok ? 'good' : 'bad', ok ? 'Saved to Innoslate. Every change arrived.' : 'A few things came back different from Innoslate. Check them there:');
     bad.replaceChildren(...problems.map(t => el('li', { textContent: t })));
     /* A change does not close the comment that asked for it, and whoever wrote it cannot see that it is done. */
     const asked = ok && edits.map(id => app.ctx.g.byId.get(id)).find(e => e && app.ctx.comments.some(c => c.entityId === e.id && !c.resolved));
@@ -508,7 +510,7 @@ async function save(app) {
       then.hidden = !adds.length; then.textContent = adds.length ? `This project has no ${andList(adds.map(n => `"${n}"`))} type yet. Saving adds it for the whole team.` : '';
     }
     catch (e) {
-      if (e.stale && !show.again) { show.again = true; await app.reload(true); Draft.rebase(app.ctx.base); if (e.renumber?.length) Draft.batch(() => { for (const [id, number] of e.renumber) Draft.edit({ id }, { number }); }); app.refresh(); await show(); if (window.Report.held(app)) return; say.className = 'warn'; say.textContent = e.renumber ? e.message : 'Someone edited this project while you were working. Your draft now sits on top of their edits, so give it another look before saving.'; return; }
+      if (e.stale && !show.again) { show.again = true; await app.reload(true); Draft.rebase(app.ctx.base); if (e.renumber?.length) Draft.batch(() => { for (const [id, number] of e.renumber) Draft.edit({ id }, { number }); }); app.refresh(); await show(); if (window.Report.held(app)) return; say.className = 'warn'; say.textContent = e.renumber ? e.message : 'Someone edited this project while you were working. Your draft now includes their changes. Check the list again, then save.'; return; }
       say.className = 'bad'; say.textContent = e.details?.length ? 'Fix before saving:' : connector.saying(e); bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t })));
     }
   };
@@ -519,7 +521,7 @@ async function save(app) {
       else if (!Draft.size()) close('Nothing left to save', 'quiet', 'Your draft is empty now. It was saved or undone in another tab.');
       else {
         const p = part(), { items, problems } = await connector.saveChanges(Draft.forSave(p), token, Draft.sending(p.now)), { ids } = Draft.landed(items, true);
-        app.made = { ...app.made, ...ids }; await finish(ids, edits, problems);
+        await finish(ids, edits, problems);
       }
     } catch (e) {
       if (e.stale) { show.again = false; busy = back.disabled = false; return show(); }

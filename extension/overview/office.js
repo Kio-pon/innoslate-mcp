@@ -819,6 +819,7 @@ function upload(app, wanted = null) {
     foot.replaceChildren(...(rows.length ? [add] : []), Kit.wordBtn('upload', 'Choose another file', start), cancel()); again(); head.focus();
     function put() {
       if (place && loose().some(r => !r.home) && !place.ask()) return;
+      if (Draft.fresh()) app.refresh(); settle(app, kind, rows, place);   // another tab may have taken a number while this window was open
       const classId = S.classId(K.cls), go = rows.filter(r => r.on), made = go.filter(r => r.pick !== 'change'), changed = go.filter(r => r.pick === 'change'), labelsOf = r => uniq([...r.labels, ...(K.newLabels ?? [])]).map(l => S.label(l, classId)).filter(l => l != null);
       Draft.batch(() => {
         const inside = S.relation('decomposes').id;
