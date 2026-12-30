@@ -659,6 +659,14 @@ window.connector = {
     at = { org: m[2], pid: Number(m[3]), api: `${m[1]}/api/v4/o/${m[2]}`, papi: `${m[1]}/api/v4/o/${m[2]}/p/${m[3]}`, home: m[0] };
     return at.home;
   },
+  /* The signed-in person in this project: { role: its name, team: whether somebody else is a Collaborator }. null when Innoslate does not say. Of the person only the username is read, and nothing is kept. */
+  async member() {
+    try {
+      const [me, users, roles] = (await tell({ requests: [`${at.api.split('/o/')[0]}/user`, `${at.papi}/users`, `${at.api}/roles`].map(url => ({ url })) })).map(r => r.status === 200 ? JSON.parse(r.text) : null);
+      const named = u => roles.find(r => r.id === u?.roleId)?.name ?? '';
+      return { role: named(users.find(u => u.username === me.username)), team: users.some(u => u.username !== me.username && named(u) === 'Collaborator') };
+    } catch { return null; }
+  },
   project: async ({ fresh } = {}) => view(await current(fresh)),
   cachedView: () => (known?.home === at?.home ? view(known) : null),
   /* Everything in the project: { project, items, comments, schema }. The same object is returned until something changes. */

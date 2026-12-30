@@ -214,7 +214,8 @@ A "Project overview" button in Innoslate's top bar opens a page over the project
 - One source can fill several documents. Upload a recording or transcript, write down the sentences that matter, and put the user needs from them in one document or in more. You pick the document, or the group of the test plan, and the number and the link follow from it. Until you pick, a check goes with the checks of its level and a subsystem requirement with the subsystem requirements.
 - A new Innoslate project has no document type for notes. The first notes document you save adds the "Notes Document" label to the project, so nobody has to make it in the Schema Editor. The save window says so before you save, and an account that may not change the schema is told who can.
 - Comments can have a person and a date. The words stay in Innoslate, and the person and the date are on a Jira ticket that is made with the comment. The Comments page shows what is open and what is late. The date is also a line in the comment, `To do by 4 January 2027`, for whoever has no Jira. That line is a copy: with Jira connected you see Jira's date, and when the two differ a button updates the comment. Without Jira a comment can still have a date.
-- A View switch above the list of pages opens the dashboard for a student or for an instructor. The instructor starts on Review: comments that came back, what is late, and what changed in each document since the last look. Students can open every page an instructor can.
+- The Review page is where an instructor, a coach or an assistant manager starts. It shows the comments that came back, the team's Jira tickets for questions and risks (late, without an owner, without a date, different from Jira, changed since the last look), who has what, and what changed in each document. One press comments on the item of a ticket, for its owner and with a date. Students can open every other page an instructor can.
+- Home and the Jira page start with the tickets of whoever is signed in, late ones first.
 - Lists, tables, diagrams, single documents and hand-in items download as Word, PDF, Excel or CSV, with where each item comes from and where it goes. The PDF and Word copies explain themselves to a reader who has never used Innoslate. For a gate, the parts you tick go in one file.
 - How it links has three tabs. By user need shows every need as one line and marks where it stops. The traceability matrix links two stages when you click a cell. In numbers counts what is covered.
 - Diagrams shows the pictures Innoslate keeps and draws a diagram from the links where there is none.
@@ -275,7 +276,17 @@ Jira can make a ticket and its answer can still get lost. The extension then loo
 
 ## Student or instructor
 
-The dashboard opens after signing in with Jira. The address of that Jira account decides the view: two letters and five digits at `st.habib.edu.pk` is a student, any address at `habib.edu.pk` or `sse.habib.edu.pk` is an instructor. Every other account gets the student view, with a line that says why. The address itself stays in the background part of the extension and is never saved; the browser keeps only the word "student" or "instructor". It is only a view: what somebody can change is decided by their Innoslate and Jira accounts. A build without a Jira client ID has a switch instead.
+The dashboard opens after signing in with Jira. Which view it is, is decided in one place, `decide()` in `extension/overview/pages/review.js`:
+
+| Address of the Jira account | Role in the open Innoslate project | View |
+| :--- | :--- | :--- |
+| Any at `habib.edu.pk` or `sse.habib.edu.pk` | Any | Review |
+| Two letters and five digits at `st.habib.edu.pk` | Reviewer | Review |
+| The same | Owner, and somebody else there is a Collaborator | Review |
+| The same | Anything else, or Innoslate does not say | Student |
+| Any other, or hidden | Any | Student, with a line that says why |
+
+A student's view therefore follows the project that is open: the same person can coach one team and be a student in another. The role is looked up by its name, read each time the dashboard opens, and not saved. The address stays in the background part of the extension and is never saved. The browser keeps the word "student" or "instructor", and a salted hash of the Jira account ID, only to notice that somebody else signed in: then the marks and typed words of the person before are removed. It is only a view: what somebody can change is decided by their Innoslate and Jira accounts. A build without a Jira client ID has a switch instead.
 
 `view-signin/` is a small server for signing in with a code by email. Nothing uses it any more.
 

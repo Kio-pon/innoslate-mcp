@@ -2,8 +2,8 @@
 // The ticket's address is the first line of the item's text, and the item's address goes on the ticket.
 // The sign-in itself is in ../jira.js, in the background. This file only asks it for things.
 (() => {
-const { $, el, plainBtn, count } = window.OverviewUI;
-const { textOf, title, short, dialog, field, select, wordBtn, day } = window.Kit;
+const { $, el, plainBtn, count, fmtNum } = window.OverviewUI;
+const { textOf, title, short, dialog, field, select, wordBtn, icon, day } = window.Kit;
 const HELD = ['risks', 'issues'];
 
 async function ask(job, more = {}) {
@@ -35,17 +35,24 @@ function settle() { const at = document.activeElement; if (!at || at === documen
 /* asked: the tickets that look was about. One that was made since then is not missing, only not read yet. */
 const stateOf = app => app.state.jira ??= { status: null, tickets: {}, asked: new Set(), at: 0, read: 0, error: '' };
 async function status(app) { const st = stateOf(app); st.status = await ask('status', { home: app.ctx.home }); return st.status; }
-/* Whose sign-in this is, asked once while the page is open. It also decides between the student and the instructor view. */
+/* What is known of the person and their tickets while the page is open. An answer that is still on its way writes into the old state, which nobody looks at any more. */
+const forget = app => { for (const k of ['jira', 'comment', 'comments', 'review', 'said']) delete app.state[k]; };
+/* Whose sign-in this is. When somebody else was signed in before, nothing of theirs stays but the draft, which belongs to the Innoslate project. */
+async function meet(app) { const me = await ask('me', { home: app.ctx?.home }); if (me.other) window.View.unlook(); return me; }
+/* Asked once while the page is open. It also has a say in which view opens. */
 function who(app) {
   const st = stateOf(app);
-  return st.asking ??= ask('me', { cloud: st.status?.use?.site.id }).then(me => { st.who = me; window.View.learn(me.role, app); return me; }, e => { st.asking = null; throw e; });
+  return st.asking ??= meet(app).then(me => {
+    if (stateOf(app) !== st) return me;   // signed out while this was on its way
+    if (me.other) { const { status, asking } = st; forget(app); Object.assign(stateOf(app), { status, asking }); }
+    stateOf(app).who = me; window.View.learn(me.role, app); if (me.other) app.refresh();
+    return me;
+  }, e => { st.asking = null; throw e; });
 }
 /* Signing out closes the dashboard until somebody signs in again. The draft stays. */
-async function signOut(app) {
-  await ask('disconnect');
-  Object.assign(stateOf(app), { picking: false, tickets: {}, read: 0, at: 0, error: '', status: null, who: null, asking: null });
-  window.View.forget(); await app.lock();
-}
+async function signOut(app) { await ask('disconnect'); forget(app); window.View.forget(); await app.lock(); }
+/* Signs in once more, also in the middle of something. */
+async function signIn(app) { await ask('connect'); await window.View.check(); stateOf(app).asking = null; await who(app).catch(() => {}); return status(app); }
 /* Every page that shows a ticket adds where it finds them: a list of items of the project that name one. */
 const namers = [app => HELD.flatMap(k => app.ctx.g.lists[k]).map(ticketOf), app => app.ctx.comments.map(window.Comments.ticketOf)];
 const SHOWS = ['risks', 'jira', 'comments', 'overview', 'review', 'welcome'];
@@ -53,16 +60,18 @@ const SHOWS = ['risks', 'jira', 'comments', 'overview', 'review', 'welcome'];
 async function load(app, now = false) {
   const st = stateOf(app);
   if (st.busy || (!now && Date.now() - st.at < 60000)) return;
+  const over = () => stateOf(app) !== st, since = Date.now();   // over: somebody signed out, or somebody else signed in
   st.busy = true; let news = false;
   try {
     const { connected, use } = await status(app); news = !!use;
     if (connected && use) {
       const host = new URL(use.site.url).host, keys = [...new Set(namers.flatMap(f => f(app)).filter(t => t?.host === host).map(t => t.key))];
       const [tickets] = await Promise.all([keys.length ? ask('tickets', { home: app.ctx.home, keys }) : {}, who(app).catch(e => { if (e.gone) throw e; })]);
-      st.tickets = tickets; st.read = Date.now(); st.asked = new Set(keys);
+      if (over()) return;
+      st.tickets = tickets; st.read = since; st.asked = new Set(keys);
     }
     st.error = '';
-  } catch (e) { news = true; st.error = connector.saying(e, 'Could not read the Jira tickets.'); if (e.gone) st.status = await ask('status', { home: app.ctx.home }).then(s => ({ ...s, connected: false }), () => st.status && { ...st.status, connected: false }); }
+  } catch (e) { if (over()) return; news = true; st.error = connector.saying(e, 'Could not read the Jira tickets.'); if (e.gone) st.status = await ask('status', { home: app.ctx.home }).then(s => ({ ...s, connected: false }), () => st.status && { ...st.status, connected: false }); }
   finally { st.busy = false; st.at = Date.now(); }
   const view = $('view')?.dataset.view;
   if (SHOWS.includes(view) && (news || ['jira', 'welcome'].includes(view))) app.refresh();   // without Jira there is nothing new to draw
@@ -93,6 +102,7 @@ function judge(app, e) {
 }
 const judged = app => HELD.flatMap(k => app.ctx.g.lists[k]).filter(ticketOf).map(e => judge(app, e)).sort((a, b) => a.rank - b.rank || (a.now?.due || '9').localeCompare(b.now?.due || '9') || window.Kit.byNumber(a.e, b.e));
 
+const isMine = (app, r) => { const me = stateOf(app).who?.id; return !!me && r.now?.ownerId === me && !r.now.closed; };
 /* The status in the words of the team's own board, with what Jira counts it as beside it. */
 const STAGE = { new: 'to do', indeterminate: 'in progress', done: 'done' };
 const statusOf = now => { const stage = STAGE[now.stage]; return stage && stage !== now.status.toLowerCase() ? `${now.status} (${stage})` : now.status; };
@@ -117,6 +127,22 @@ function line(app, e) {
     }
   }
   return el('p', { className: 'small jira-line' }, say('quiet', 'Jira '), link, ...parts.filter(Boolean).flatMap(p => [', ', p]));
+}
+
+/* The same ticket on every page: what it is for, then the ticket, its owner and its day. acts: buttons under the name. note: one more quiet line. */
+function row(app, { e, t, now: j, why, look }, { id = 'jt', acts = [], note = '' } = {}) {
+  const cell = (name, ...kids) => el('div', { className: 'jt-cell' }, el('span', { className: 'jt-name small quiet', textContent: name }), el('div', {}, ...kids.filter(Boolean))), said = (tone, textContent) => el('p', { className: tone, textContent }), far = j && farOf(j), key = j?.key ?? t.key;
+  return el('article', { className: 'jt-row', attrs: { 'data-id': String(e.id) } },
+    el('div', { className: 'jt-what' }, icon(app.ctx.g.kind(e)), el('div', {}, el('button', { type: 'button', className: 'open', dir: 'auto', id: `${id}-${e.id}`, textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), why ? el('p', { className: `small line ${look ? 'warn' : 'quiet'}` }, icon('alert'), el('span', { textContent: why })) : null, note ? said('small quiet', note) : null, acts.length ? el('div', { className: 'cm-acts' }, ...acts) : null)),
+    cell('Ticket', el('p', {}, el('a', { href: j ? `${stateOf(app).status.use.site.url}/browse/${j.key}` : t.url, target: '_blank', rel: 'noopener', textContent: key, attrs: { 'aria-label': `Open ${key} in Jira` } })), j?.status ? said(`small ${j.closed ? 'good' : ''}`.trim(), statusOf(j)) : null, j?.sprint ? said('small quiet', sprintOf(j).replace(/^s/, 'S')) : null, j && j.key !== t.key ? said('small quiet', `Was ${t.key}`) : null),
+    cell('Owner', j ? said(j.owner ? '' : j.closed ? 'quiet' : 'warn', j.owner || (j.closed ? 'No owner' : 'No owner yet')) : said('quiet', 'Not known')),
+    cell('Due', j ? said(j.due || j.closed ? 'tabular' : 'warn', j.due ? dayOf(j.due) : j.closed ? 'No date' : 'No date yet') : said('quiet', 'Not known'), far ? said(`small ${far[0]}`, far[1][0].toUpperCase() + far[1].slice(1)) : null));
+}
+/* On Home: the tickets of whoever is signed in, late ones first. Comments have a box of their own there. */
+function panel(app) {
+  const mine = judged(app).filter(r => isMine(app, r)), late = mine.filter(r => isLate(r.now)).length; if (!mine.length) return null;
+  return el('section', { className: 'panel', id: 'my-tickets', attrs: { 'aria-labelledby': 'my-tickets-h' } }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { id: 'my-tickets-h', className: 'panel-head' }, icon('link'), `Your tickets (${fmtNum(mine.length)})`), late ? el('p', { className: 'small bad', textContent: `${fmtNum(late)} late` }) : null), plainBtn('Show your tickets', () => { stateOf(app).tab = 'mine'; app.go('jira'); })),
+    el('div', { className: 'jt' }, el('div', { className: 'jt-body' }, ...mine.slice(0, 3).map(r => row(app, r, { id: 'my' })))));
 }
 
 /* ---------- making tickets ---------- */
@@ -144,7 +170,7 @@ function attach(app, list_, filled) {
   const home = app.ctx.home, d = dialog('wide', 'Create Jira tickets'), head = el('h2', { textContent: items.length === 1 ? 'Create a Jira ticket' : `Create ${items.length} Jira tickets`, tabIndex: -1 });
   const say = el('p', { className: 'quiet', attrs: { role: 'status' }, textContent: filled?.first ?? 'Asking Jira who can own a ticket...' }), list = el('ul', { className: 'jira-rows' });
   const go = el('button', { type: 'button', className: 'main', textContent: items.length === 1 ? 'Create ticket' : 'Create tickets', disabled: true }), back = el('button', { type: 'button', textContent: 'Not now', onclick: () => d.close() });
-  let busy = false, room = null, rows = [];
+  let busy = false, room = null, rows = [], gone = false;
   d.addEventListener('cancel', ev => { if (busy) ev.preventDefault(); });
   d.addEventListener('close', () => { stateOf(app).at = 0; app.refresh(); filled?.done?.(); settle(); });
   d.append(head, say, list, el('div', { className: 'acts' }, go, back)); d.showModal(); head.focus();
@@ -207,26 +233,36 @@ function attach(app, list_, filled) {
       row.done = true; const person = !row.joined && row.who.selectedOptions[0]?.value ? `for ${row.who.selectedOptions[0].textContent}` : '', until = !row.joined && row.due.value ? `by ${dayOf(row.due.value)}` : '';
       tell(ticket.warning ? 'warn' : 'good', ticket.warning || `${[`${ticket.key} is ready`, person, until].filter(Boolean).join(', ')}.`);
     } catch (err) {
+      gone ||= !!err.gone;
       if (err.found || (err.unsure && !key)) return doubt(row, err, number);
-      const words = connector.saying(err, 'Something went wrong. Look at the item in Innoslate before you try again.') + (err.unsure ? ' Try again. Joining the same ticket twice changes nothing.' : '');
+      const words = err.gone ? 'Your Jira sign-in has ended. Sign in, and this goes on from here.' : connector.saying(err, 'Something went wrong. Look at the item in Innoslate before you try again.') + (err.unsure ? ' Try again. Joining the same ticket twice changes nothing.' : '');
       tell('bad', row.ticket ? `${row.ticket.key} is in Jira, but its address is not in Innoslate yet. ${words}` : words);
     }
   }
-  go.onclick = async () => {
-    busy = go.disabled = back.disabled = true; say.className = 'quiet'; say.textContent = 'Working...';
-    try { await app.reload(true); window.Draft.rebase(app.ctx.base); for (const row of rows) if (!row.done) await one(row); }   // one after another, so two items can join the same ticket
+  const start = async () => {
+    busy = go.disabled = back.disabled = true; say.className = 'quiet'; say.textContent = gone ? 'Finish signing in to Jira in the window that opened.' : 'Working...';
+    try {
+      if (gone) { await signIn(app); gone = false; say.textContent = 'Working...'; }
+      await app.reload(true); window.Draft.rebase(app.ctx.base); for (const row of rows) if (!row.done) await one(row); }   // one after another, so two items can join the same ticket
     catch (e) { say.className = 'bad'; say.textContent = connector.saying(e); busy = back.disabled = false; check(); return; }
     const left = rows.filter(r => !r.done).length, odd = rows.some(r => r.note.classList.contains('warn'));
-    busy = back.disabled = false; check(); go.hidden = !left; go.textContent = 'Try again'; back.textContent = left ? 'Close' : 'Done'; if (!left) back.className = 'main';
+    busy = back.disabled = false; check(); go.hidden = !left; go.textContent = gone ? 'Sign in and try again' : 'Try again'; back.textContent = left ? 'Close' : 'Done'; if (!left) back.className = 'main';
     say.className = left ? 'bad' : odd ? 'warn' : 'good'; say.textContent = left ? `${count(left, 'ticket')} still to do.` : odd ? 'Done, but read the note below.' : 'Everything is linked both ways.'; (left && !go.disabled ? go : back).focus();
   };
-  ask('form', { home, items: items.map(x => x.url) }).then(r => {
+  go.onclick = start;
+  const open = () => ask('form', { home, items: items.map(x => x.url) }).then(r => {
     room = r; draw();
     if (r.missing.length) { say.className = 'warn'; say.textContent = `This kind of ticket also needs ${window.Kit.andList(r.missing)}, which can only be filled in Jira. Make the ticket there and join it here, or pick another kind on the Jira page.`; }
     else if (r.must.owner || r.must.due) { say.className = 'quiet'; say.textContent = `Each ticket is made in your name. This kind of ticket needs ${window.Kit.andList([r.must.owner && 'an owner', r.must.due && 'a date to resolve it by'].filter(Boolean))}, so fill that in first.`; }
     else { say.className = 'quiet'; say.textContent = 'Each ticket is made in your name. An owner can be picked later in Jira.'; }
+    if (r.unread) say.textContent += ' Jira did not say who is on the team, so the owner has to be picked there.';
     if (filled?.wait) return; if (filled && !go.disabled) go.click(); else if (filled) say.textContent = `Your comment is in Innoslate, without a ticket so far. ${say.textContent}`;
-  }).catch(e => { say.className = 'bad'; say.textContent = connector.saying(e); });
+  }).catch(e => {
+    say.className = 'bad'; say.textContent = connector.saying(e); if (!e.gone) return;
+    const words = go.textContent; go.textContent = 'Sign in with Jira'; go.disabled = false; say.textContent = 'Your Jira sign-in has ended. Sign in, and this goes on from here.';
+    go.onclick = async () => { go.disabled = true; say.className = 'quiet'; say.textContent = 'Finish signing in to Jira in the window that opened.'; try { await signIn(app); go.textContent = words; go.onclick = start; open(); } catch (x) { say.className = 'bad'; say.textContent = connector.saying(x); go.disabled = false; } };
+  });
+  open();
 }
 
 /* After a save: the open questions and risks that were just added can have their tickets straight away. */
@@ -241,5 +277,5 @@ async function offer(app, ids, beside) {
 /* The dashboard was opened: a sign-in that has not been used for a while is renewed before it ends. */
 ask('awake').catch(() => { /* the pages that show Jira say so themselves */ });
 
-window.Jira = { settle, ask, status, who, signOut, stateOf, ticketOf, addressOf, wordsOf, isOpen, lacking, load, line, attach, offer, statusOf, sprintOf, judged, isLate, daysTo, dayOf, farOf, namers, SHOWS };
+window.Jira = { settle, ask, status, who, meet, signIn, signOut, row, panel, isMine, stateOf, ticketOf, addressOf, wordsOf, isOpen, lacking, load, line, attach, offer, statusOf, sprintOf, judged, isLate, daysTo, dayOf, farOf, namers, SHOWS };
 })();

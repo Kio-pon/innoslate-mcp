@@ -14,18 +14,18 @@ const Welcome = {
   /* Going anywhere else ends it. */
   end(app) { if (!app.state.welcome) return; delete app.state.welcome; keep(KEPT, 'seen'); },
   /* The page in front of the dashboard. done: goes on to it. */
-  gate(host, done) {
+  gate(host, app, done) {
     const { View, Jira } = window, over = View.ended, say = el('p', { attrs: { role: 'status' } }), acts = el('div', { className: 'row-acts' }), go = el('button', { type: 'button', className: 'main', id: 'gate-in', textContent: 'Sign in with Jira' });
     const past = plainBtn('Open it without Jira this time', () => { View.goWithout(); done(); });
     go.onclick = async () => {
       go.disabled = true; say.className = 'quiet'; say.textContent = 'Finish signing in to Jira in the window that opened.';
-      try { await Jira.ask('connect'); await View.check(); await Jira.ask('me').then(me => View.learn(me.role), () => {}); done(); }
+      try { await Jira.ask('connect'); await View.check(); await Jira.meet(app).then(me => View.learn(me.role), () => {}); done(); }
       catch (e) { say.className = 'bad'; say.textContent = connector.saying(e, 'Something went wrong while signing in. Try again.'); acts.append(past); go.disabled = false; go.focus(); }
     };
     acts.replaceChildren(go);
     host.replaceChildren(el('h1', { textContent: over ? 'Sign in with Jira again' : 'Sign in with Jira to open your project', tabIndex: -1 }),
       el('p', { textContent: over ? `Your sign-in ended on ${window.Kit.day(over)}. Atlassian does this after 90 days without use, when your password changes, or when access was removed. Nothing is lost.` : 'Your project is in Innoslate, and who does what by when is in Jira. This dashboard shows both.' }),
-      el('p', { textContent: 'Use the Jira account with your Habib address. The address decides whether the student or the instructor dashboard opens.' }), acts, say,
+      el('p', { textContent: 'Use the Jira account with your Habib address. It decides whether the student view or the review view opens.' }), acts, say,
       el('p', { className: 'small quiet', textContent: 'You sign in on Atlassian\'s own page, so this extension never sees your password. You stay signed in on this computer.' }));
     host.querySelector('h1').focus();
   },
@@ -43,7 +43,7 @@ const next = (app, step) => { if (step === 'jira' && !lacksJira(app)) return lea
 
 const facts = app => [
   ['needs', 'The list on the left is your project', Object.values(app.has).some(Boolean) ? 'Everything your team has made is already there. Grey steps open as you go.' : 'Two steps are open now. The grey ones open as you go.'],
-  window.View.get() === 'instructor' ? ['overview', 'Review shows what needs you', 'Comments that came back, what is late, and what changed since you last looked.'] : ['overview', 'Home tells you what to do next', 'Come back to it whenever you are not sure.'],
+  window.View.get() === 'instructor' ? ['overview', 'Review shows what needs you', 'Comments that came back, late tickets, and what changed since you last looked.'] : ['overview', 'Home tells you what to do next', 'Come back to it whenever you are not sure.'],
   ['save', 'Nothing is saved until you say so', 'Your changes wait on this computer until you press "Preview and save". After that your team sees them in Innoslate.'],
 ];
 function how(app) {

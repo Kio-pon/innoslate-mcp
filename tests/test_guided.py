@@ -169,7 +169,7 @@ async def test_connected_without_a_project_is_not_told_to_sign_in(world):  # noq
     await expect(w.frame.locator("#view")).to_contain_text("Pick your team's Jira project to see it.")
     await expect(w.frame.get_by_role("button", name="Sign in with Jira")).to_have_count(0)
     await w.frame.get_by_role("button", name="Pick a Jira project").first.click()
-    await w.frame.get_by_label("Jira project").wait_for()
+    await w.frame.get_by_role("combobox", name="Jira project").wait_for()
 
 
 async def reopen(w):
@@ -198,7 +198,7 @@ async def test_the_first_visit(world):  # noqa: F811
     await expect(f.get_by_text("Review shows what needs you")).to_be_visible()
     await f.locator("#welcome-start").click()
     await expect(f.get_by_role("heading", name="Pick your team's Jira project", level=1)).to_be_focused()
-    await f.get_by_label("Jira project").select_option("CAP")   # signing in is not enough, the tickets need a place
+    await f.get_by_role("combobox", name="Jira project").select_option("CAP")   # signing in is not enough, the tickets need a place
     await f.locator("#jira-connection").get_by_role("button", name="Use this project").click()
     await expect(f.get_by_role("heading", name="Jira is connected")).to_be_visible()
     await f.get_by_role("button", name="Start", exact=True).click()
