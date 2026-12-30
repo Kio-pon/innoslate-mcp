@@ -455,7 +455,7 @@ function relSetOf(e) {
   return set;
 }
 const same = (a, b) => (a ?? '') === (b ?? '') || JSON.stringify(a) === JSON.stringify(b);
-async function store({ s, items, links, updates = [], unlinks = [] }) {
+async function store({ s, items, links, updates = [], unlinks = [], sending }) {
   const existingIds = [...links, ...unlinks].flatMap(l => [l[0], l[2]]).concat(updates.map(u => u.id)).filter(t => typeof t === 'number');
   const [existing, ids] = await Promise.all([getMany(existingIds), allocate(items.length)]);
   const all = new Map(existing);
@@ -497,8 +497,9 @@ async function store({ s, items, links, updates = [], unlinks = [] }) {
     if (w.ours) e.metadata = { ...e.metadata, [OURS]: sent.ours = JSON.parse(real(JSON.stringify(w.ours))) };
   }
   const payload = [...all.values()];
+  sending?.(Object.fromEntries(items.map((i, n) => [i.key, ids[n].id])));
   const [saved] = await send([{ method: 'POST', url: `${at.api}/entities`, body: JSON.stringify(payload) }]);
-  if (!saved.status) throw problem('Innoslate did not answer, so some of this may already be saved. Reload the project and look before you save again.', { details: [] });
+  if (!saved.status) throw problem('Innoslate did not answer, so some of this may already be saved. Reload the project and look before you save again.', { details: [], unsure: true });
   if (saved.status === 400 && /changed by somebody else/i.test(saved.text)) throw problem('Somebody saved the same item a moment before you. Nothing of yours was saved. Reload and look at their version first.', { stale: true, details: [] });   // two saves at the same moment
   if (saved.status !== 200) throw problem(`Innoslate could not save that (error ${saved.status}).`, { details: [plain(saved.text).slice(0, 300)] });
 
@@ -639,6 +640,10 @@ async function giveLabels(p) {
   p.items = p.items.map(({ asks, ...i }) => asks ? { ...i, labelIds: [...i.labelIds, ...asks.map(name => p.s.label(name, i.classId))] } : i);
 }
 
+/* Whether an item already says all that a change of it says. */
+const says = (e, { html, attrs = {}, drawing: w, ...rest }) => (html === undefined || plain(e.html) === plain(html)) && Object.entries(attrs).every(([k, v]) => same(e.attrs[k], v)) && Object.entries(rest).every(([k, v]) => same(e[k], v))
+  && (!w || (!w.chain || evenly(e.chain) === evenly(w.chain)) && (!w.ours || evenly(e.ours) === evenly(w.ours)) && Object.entries(w.layouts).every(([type, t]) => placesOf(e.diagrams?.[type]?.layout) === placesOf(t)));
+
 async function writeComment(method, c) {
   const [r] = await send([{ method, url: `${at.api}/comments`, body: JSON.stringify([c]) }]);
   if (r.status !== 200) throw problem(r.status ? `Could not post that comment (error ${r.status}).` : 'Innoslate did not answer. Reload the project to see if your comment is there before you post it again.', { unsure: !r.status });
@@ -670,18 +675,26 @@ window.connector = {
     return { key: k, home: at.home, project: k.project, items: k.items, comments: k.comments ?? [], schema: schemaOf(k.schema) }; },
   plain,
   drawnMark,
+  says,
   stepsOf,
   saying,
   shortName,
   toHtml: paragraphs,
   /* adds: the labels the save will make. */
   async previewChanges(c) { const p = await planChanges(c); if (lacking(p).length) await readLabels(p); return { token: p.token, adds: lacking(p).map(a => a.name) }; },
-  async saveChanges(c, token) {
+  /* sending: called with temporary id -> real id right before the items go out. */
+  async saveChanges(c, token, sending) {
     const p = await planChanges(c);
     if (token !== p.token) throw problem('Something changed since this preview loaded. Check the updated preview, then save.', { stale: true });
     await giveLabels(p);
-    const { made, problems } = await commit(p);
-    return { ok: !problems.length, problems, ids: Object.fromEntries(made.map(m => [m.key, m.id])) };
+    const { problems, back } = await commit({ ...p, sending });
+    return { ok: !problems.length, problems, items: [...back.values()].map(slim) };
+  },
+  /* These items as Innoslate has them this moment, without the ones that are not there. */
+  async look(ids) {
+    const rows = await send(ids.map(id => ({ url: `${at.api}/entities/${id}` })));
+    if (rows.some(r => !r.status || r.status >= 500)) throw problem('Innoslate did not answer. Check your internet connection, then try again.', { unsure: true });
+    return rows.map(one).filter(Boolean).map(slim);
   },
   /* ---------- the project as it was ---------- */
   /* The named copies of documents that Innoslate keeps, and the items of one of them as they were. */

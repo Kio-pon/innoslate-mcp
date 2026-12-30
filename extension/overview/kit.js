@@ -469,21 +469,40 @@ function changesList(app, d) {
   for (const [list, what] of [[d.link.filter(l => !l.quiet), 'Link'], [d.unlink, 'Unlink']]) for (const l of list) { const a = get(l.a), b = get(l.b); if (a && b) rows.push(el('li', {}, el('span', { className: 'num', textContent: what }), el('p', { dir: 'auto', textContent: `${short(a)} ${S.relationName(l.rel)} ${title(b)}` }))); }
   return rows;
 }
+/* An earlier save got no answer, or the page was closed during it. A look at its items tells whether it arrived, and then it leaves the draft. */
+async function arrived(app) {
+  const ask = Draft.unsure(); if (!ask.length) return false;
+  const { done, ids } = Draft.landed(await connector.look(ask)); app.made = { ...app.made, ...ids };
+  return done && { ids };
+}
 async function save(app) {
   const d = dialog('wide', 'Preview and save'), head = el('h2', { textContent: 'Check your changes before saving', tabIndex: -1 }), say = el('p', { attrs: { role: 'status' } }), bad = el('ul', { className: 'issues bad' }), list = el('ul', { className: 'list' }), then = el('p', { hidden: true }), parted = el('div', { className: 'parted' });
   const go = el('button', { type: 'button', className: 'main', textContent: 'Save to Innoslate' }), back = el('button', { type: 'button', textContent: 'Keep editing', onclick: () => d.close() });
   d.append(head, say, then, bad, parted, list, el('div', { className: 'acts' }, go, back));
   /* refused: set once Innoslate did not let this account add a type. From then on the window saves what can do without it, and shows what waits. */
-  let token = null, busy = false, refused = null;
+  let token = null, busy = false, refused = null, late = '';
   const part = () => refused ? Draft.part(refused.refused, app.ctx.g.REL) : { now: Draft.data() }, types = () => andList(refused.refused.map(a => `"${a.name}"`));
   d.addEventListener('cancel', ev => { if (busy) ev.preventDefault(); });
+  const close = (words, cls, text) => { head.textContent = words; say.className = cls; say.textContent = text; list.replaceChildren(); parted.replaceChildren(); bad.replaceChildren(); then.hidden = go.hidden = true; back.textContent = 'Done'; back.className = 'main'; };
+  const finish = async (ids, edits, problems = []) => {
+    try { await app.reload(); Draft.rebase(app.ctx.base); } catch { app.refresh(); }   // it is saved, also when the project cannot be read again right now
+    const ok = !problems.length; close(ok ? 'Saved' : 'Saved with differences', ok ? 'good' : 'bad', ok ? 'Saved to Innoslate. Everything read back clean.' : 'A few things came back different from Innoslate. Check them there:');
+    bad.replaceChildren(...problems.map(t => el('li', { textContent: t })));
+    /* A change does not close the comment that asked for it, and whoever wrote it cannot see that it is done. */
+    const asked = ok && edits.map(id => app.ctx.g.byId.get(id)).find(e => e && app.ctx.comments.some(c => c.entityId === e.id && !c.resolved));
+    const next = ok && window.NextSteps(app)[0], onward = refused ? `What needs the ${types()} type is still in your draft. Save it when the project owner has added the type.` : asked ? `The comment on ${asked.number || title(asked)} is still open. When this change answers it, press Resolve under the comment.` : next ? `Next: ${next.title}.` : '';
+    then.textContent = onward; then.hidden = !onward;
+    window.Jira.offer(app, Object.values(ids), back);
+  };
   const show = async () => {
     const p = part(), rows = changesList(app, p.now);
-    if (refused) { head.textContent = 'Some changes have to wait'; go.textContent = 'Save the rest'; parted.replaceChildren(el('h3', { textContent: `Stays in your draft until ${types()} is added` }), el('ul', { className: 'list' }, ...changesList(app, p.later)), el('h3', { textContent: 'Can be saved now' })); }
-    list.replaceChildren(...rows); go.disabled = then.hidden = true; bad.replaceChildren();
+    if (refused) { head.textContent = 'Some changes have to wait'; parted.replaceChildren(el('h3', { textContent: `Stays in your draft until ${types()} is added` }), el('ul', { className: 'list' }, ...changesList(app, p.later)), el('h3', { textContent: 'Can be saved now' })); }
+    go.textContent = refused ? 'Save the rest' : 'Save to Innoslate'; list.replaceChildren(...rows); go.disabled = then.hidden = true; bad.replaceChildren();
     const both = window.Report.held(app); if (both) { say.className = 'warn'; say.textContent = both.say; go.hidden = true; back.textContent = both.button; back.className = 'main'; back.onclick = () => { d.close(); both.go(); }; return back.focus(); }   // a text two people changed
-    say.className = refused ? 'warn' : 'quiet'; say.textContent = refused ? refused.message : `${count(rows.length, 'change')} ready to save. Nothing goes to Innoslate until you save.`;
+    say.className = refused ? 'warn' : 'quiet'; say.textContent = refused ? refused.message : `${late}${count(rows.length, 'change')} ready to save. Nothing goes to Innoslate until you save.`;
     try {
+      const came = await arrived(app);
+      if (came) { if (!Draft.size()) return await finish(came.ids, []); await app.reload(); Draft.rebase(app.ctx.base); late = 'Your last save did arrive. '; return show(); }
       let adds; ({ token, adds } = await connector.previewChanges(Draft.forSave(p))); go.disabled = false;
       then.hidden = !adds.length; then.textContent = adds.length ? `This project has no ${andList(adds.map(n => `"${n}"`))} type yet. Saving adds it for the whole team.` : '';
     }
@@ -492,26 +511,26 @@ async function save(app) {
       say.className = 'bad'; say.textContent = e.details?.length ? 'Fix before saving:' : connector.saying(e); bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t })));
     }
   };
-  go.onclick = async () => {
-    busy = go.disabled = back.disabled = true; say.className = 'quiet'; say.textContent = 'Saving to Innoslate and reading it all back...';
+  const send = async () => {
     try {
-      const p = part(), changes = Draft.forSave(p), r = await connector.saveChanges(changes, token);
-      app.made = { ...app.made, ...r.ids }; Draft.clear(r.ids, p.later); await app.reload(); Draft.rebase(app.ctx.base);
-      head.textContent = r.ok ? 'Saved' : 'Saved with differences'; list.replaceChildren(); parted.replaceChildren(); go.hidden = true;
-      say.className = r.ok ? 'good' : 'bad'; say.textContent = r.ok ? 'Saved to Innoslate. Everything read back clean.' : 'A few things came back different from Innoslate. Check them there:';
-      bad.replaceChildren(...r.problems.map(t => el('li', { textContent: t }))); back.textContent = 'Done'; back.className = 'main';
-      /* A change does not close the comment that asked for it, and whoever wrote it cannot see that it is done. */
-      const asked = r.ok && changes.update.map(u => app.ctx.g.byId.get(u.id)).find(e => e && app.ctx.comments.some(c => c.entityId === e.id && !c.resolved));
-      const next = r.ok && window.NextSteps(app)[0], onward = refused ? `What needs the ${types()} type is still in your draft. Save it when the project owner has added the type.` : asked ? `The comment on ${asked.number || title(asked)} is still open. When this change answers it, press Resolve under the comment.` : next ? `Next: ${next.title}.` : '';
-      then.textContent = onward; then.hidden = !onward;
-      window.Jira.offer(app, Object.values(r.ids), back);
+      Draft.fresh(); const edits = Draft.data().update.map(u => u.id), came = await arrived(app);
+      if (came) await finish(came.ids, edits);
+      else if (!Draft.size()) close('Nothing left to save', 'quiet', 'Your draft is empty now. It was saved or undone in another tab.');
+      else {
+        const p = part(), { items, problems } = await connector.saveChanges(Draft.forSave(p), token, Draft.sending(p.now)), { ids } = Draft.landed(items, true);
+        app.made = { ...app.made, ...ids }; await finish(ids, edits, problems);
+      }
     } catch (e) {
       if (e.stale) { show.again = false; busy = back.disabled = false; return show(); }
       if (e.refused && Draft.size(Draft.part(e.refused, app.ctx.g.REL).now)) { refused = e; busy = back.disabled = false; await show(); return head.focus(); }
-      then.hidden = true; say.className = 'bad'; say.textContent = connector.saying(e, 'The save stopped halfway. Open the items in Innoslate to see what arrived before you save again.'); bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t }))); go.disabled = false;
+      const unsure = e.unsure || !e.told; if (unsure) go.textContent = 'Try again';
+      then.hidden = true; say.className = 'bad'; say.textContent = unsure ? `${e.told ? 'Innoslate did not answer' : 'The save stopped halfway'}, so this may already be saved. Your draft is still here. "Try again" first looks at what arrived, so nothing is saved twice.` : e.message; bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t }))); go.disabled = false;
+      if (!e.told) console.error(e);
     }
     busy = back.disabled = false; (go.hidden ? back : go).focus();
   };
+  /* One tab saves at a time. The next one then finds the draft as the first left it. */
+  go.onclick = () => { busy = go.disabled = back.disabled = true; say.className = 'quiet'; say.textContent = 'Saving to Innoslate and reading it all back...'; return navigator.locks.request('project-save:' + app.ctx.home, send); };
   d.showModal(); head.focus();
   await show();
 }
@@ -570,5 +589,5 @@ const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.butt
   b.className = 'icon-btn' + (top ? ' box' : ''); b.replaceChildren(b.querySelector('svg')); b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, field, select, area, picker, dialog, form, several, linesOf, addRows, into, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, record, save, commentsBox, linkGroups, relId, byNumber, TONE };
+window.Kit = { FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, record, save, commentsBox, linkGroups, relId, byNumber, TONE };
 })();

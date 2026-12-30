@@ -165,9 +165,10 @@ function drafted(n) {
 }
 function bar() {
   const n = Draft.size(), lost = Draft.lost();
+  const full = Draft.unkept() ? el('p', { className: 'warn', textContent: 'This browser cannot keep your draft. Save before you close this page.' }) : null;
   $('bar').hidden = !n && !lost; document.body.classList.toggle('has-bar', !!(n || lost));
   if (lost) return $('bar').firstChild.replaceChildren(el('p', { className: 'warn', textContent: `${count(lost, 'change')} from an older draft could not be opened.${n ? ` The other ${fmtNum(n)} ${n === 1 ? 'is' : 'are'} still here.` : ''}` }), el('button', { type: 'button', textContent: 'OK', onclick: () => { Draft.seen(); bar(); } }));
-  if (n) $('bar').firstChild.replaceChildren(...[el('p', { textContent: drafted(n) }),
+  if (n) $('bar').firstChild.replaceChildren(...[el('p', { textContent: drafted(n) }), full,
     Draft.canUndo() && view !== 'draw' ? el('button', { type: 'button', textContent: 'Undo', onclick: () => { Draft.undo(); app.refresh(); announce('Undone.'); } }) : null, el('button', { type: 'button', className: 'main', id: 'save', textContent: 'Preview and save', onclick: app.save })].filter(Boolean));
 }
 
@@ -198,6 +199,7 @@ async function load(fresh) {
   try {
     if (!home) { await window.View.ready; if (window.View.locked) return gate(); home = await connector.address(); Draft.open(home); const q = new URLSearchParams(location.search); view = q.get('view') ?? window.View.home(); params = Object.fromEntries(q); }
     const first = !app.model;
+    if (first) await window.Kit.arrived(app).catch(() => {});   // the save window looks once more
     app.model = await connector.model({ fresh });
     if (first || fresh) { window.Report.settle(app.model); Draft.rebase(app.model.items); }
     rebuild();
@@ -217,6 +219,8 @@ $('back').onclick = () => connector.leave(null);
 $('menu').onclick = () => menu(!$('pages').classList.contains('open'));
 $('skip').onclick = () => $('view').focus();
 $('retry').onclick = () => { $('retry').hidden = true; $('cmsg').className = ''; $('cmsg').textContent = 'Loading project...'; load(true); };
+/* The other tab wrote to the draft. Fewer changes than before means that it saved them, so what is new in the project is read too. */
+addEventListener('storage', () => { const n = Draft.size(); if (app.ctx && Draft.fresh()) Draft.size() < n ? app.reload().catch(app.refresh) : app.refresh(); });
 addEventListener('popstate', ev => { const q = new URLSearchParams(location.search); view = ev.state?.view ?? q.get('view') ?? window.View.home(); params = ev.state?.params ?? Object.fromEntries(q); if (app.ctx) show(true); });
 addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); $('find').querySelector('input')?.focus(); } });
 load(false);

@@ -1,11 +1,14 @@
 // Everything the student has changed but not saved. Pages show the project with these changes on top; nothing here reaches Innoslate until the save.
 (() => {
-const EMPTY = { create: [], update: [], link: [], unlink: [], seq: 0 };
-let d = structuredClone(EMPTY), past = [], place = '', lost = 0;
+const EMPTY = { create: [], update: [], link: [], unlink: [], seq: 0, sent: {} };   // sent: temporary id -> the id it has in Innoslate, if the last save arrived
+let d = structuredClone(EMPTY), past = [], place = '', lost = 0, kept = null, unkept = false;   // kept: what this browser has stored, as far as this page knows. unkept: it would not take the last change
 
 const isNew = id => typeof id === 'string';
 const size = (x = d) => x.create.length + x.update.length + x.link.filter(l => !l.quiet).length + x.unlink.length;
-function store() { try { size() ? localStorage.setItem(place, JSON.stringify(d)) : localStorage.removeItem(place); } catch { /* private window: the draft lives as long as the page */ } }
+function store() {
+  const now = size() ? JSON.stringify(d) : null;
+  try { now ? localStorage.setItem(place, now) : localStorage.removeItem(place); kept = now; unkept = false; } catch { unkept = !!now; }   // full, or a private window: the draft lives as long as the page, and the bar says so
+}
 /* What each entry of a kept draft must look like. A draft from another version of the extension, or a damaged one, keeps the entries that still make sense. */
 const end = v => typeof v === 'string' || Number.isFinite(v), ends = l => end(l?.a) && end(l?.b) && Number.isFinite(l.rel) && Number.isFinite(l.back), object = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const drawing = w => w === undefined || object(w) && object(w.layouts) && Object.values(w.layouts).every(t => typeof t === 'string') && typeof w.from === 'string' && (w.chain === undefined || object(w.chain));
@@ -15,16 +18,24 @@ const FITS = {
   link: ends, unlink: ends,
 };
 function read() {
-  d = structuredClone(EMPTY); lost = 0;
-  let kept = null;
+  d = structuredClone(EMPTY); lost = 0; kept = null;
   try { kept = localStorage.getItem(place); } catch { return; }
   if (!kept) return;
   let was; try { was = JSON.parse(kept); } catch { was = null; }
   for (const k in FITS) { const list = Array.isArray(was?.[k]) ? was[k] : []; d[k] = list.filter(FITS[k]); lost += list.length - d[k].length; }
   if (!was || (!size() && !lost)) lost ||= was && Object.keys(FITS).every(k => Array.isArray(was[k])) ? 0 : 1;
   d.seq = Math.max(0, Number(was?.seq) || 0, ...d.create.map(c => Number(c.key.split(':')[1]) || 0));
+  if (object(was?.sent)) d.sent = Object.fromEntries(Object.entries(was.sent).filter(([, id]) => Number.isFinite(id)));
   if (lost) try { localStorage.setItem(place + ':unread', kept); } catch { /* nowhere to put it */ }
 }
+/* Another tab may have changed or saved the draft. Every change begins from what is stored, so no tab overwrites another. While the browser refuses to store, only this page has all of it. */
+function fresh() {
+  let now; try { now = localStorage.getItem(place); } catch { return false; }
+  if (now === kept || unkept) return false;
+  const { seq } = d; read(); d.seq = Math.max(d.seq, seq); past = []; return true;
+}
+/* An earlier state of the draft. What went to Innoslate since then stays known. */
+function restore(was) { const { seq, sent } = d; d = JSON.parse(was); d.seq = Math.max(d.seq, seq); d.sent = sent; }
 let open = 0;   // inside a batch: one step to undo and one write, however many changes
 const remember = was => { past.push(was); if (past.length > 100) past.shift(); };
 /* The item as its drawing in the draft leaves it. */
@@ -33,20 +44,38 @@ function drawn(e) {
   if (w.chain) { e.chain = w.chain; e.steps = window.connector.stepsOf(w.chain); } if (w.ours) e.ours = w.ours;
   e.diagrams = { ...e.diagrams }; for (const [type, layout] of Object.entries(w.layouts)) e.diagrams[type] = { image: null, modified: null, ...e.diagrams[type], layout };
 }
-function change(fn) { if (open) return void fn(); remember(JSON.stringify(d)); fn(); store(); }
+function change(fn) { if (open) return void fn(); fresh(); remember(JSON.stringify(d)); fn(); store(); }
 
 const Draft = {
   isNew, size,
   open(home) { place = 'project-draft:' + home; past = []; read(); },
   /* How many changes of a kept draft could not be opened. */
+  unkept: () => unkept, fresh,
   lost: () => lost, seen() { lost = 0; store(); },
   canUndo: () => past.length > 0,
-  undo() { if (past.length) { d = JSON.parse(past.pop()); store(); } },
-  /* After a save. ids: temporary id -> the real one, of what was saved. later: what had to wait, which is the whole draft now.
-     A key is never used twice, so nothing can be filed under an item that took the place of another. */
-  clear(ids = {}, later = EMPTY) {
-    const { seq } = d, real = l => ({ ...l, a: ids[l.a] ?? l.a, b: ids[l.b] ?? l.b });
-    d = { create: later.create.map(c => ({ ...c, waited: true })), update: later.update, link: later.link.map(real), unlink: later.unlink.map(real), seq }; past = []; store();
+  undo() { fresh(); if (past.length) { restore(past.pop()); store(); } },
+  /* A save begins. now: the part of the draft that goes out. Gives back what the save calls with the ids its new items get, right before it is sent.
+     All of it stays in the draft, marked, until it is known to have arrived. The page can be closed in between. */
+  sending(now) {
+    const out = new Set(Object.keys(FITS).flatMap(k => now[k])); for (const k in FITS) for (const x of d[k]) if (out.has(x)) x.sent = true; else delete x.sent;
+    store(); return ids => { fresh(); d.sent = ids; store(); };
+  },
+  /* The items to look at to know whether an earlier save arrived. None when every save was answered. */
+  unsure: () => [...new Set([...Object.values(d.sent), ...d.update.filter(u => u.sent).map(u => u.id), ...[...d.link, ...d.unlink].filter(l => l.sent).flatMap(l => [l.a, l.b])])].filter(id => !isNew(id)),
+  /* Takes out of the draft what is in Innoslate now. items: those items as they were read back. sure: Innoslate confirmed the save. Without that, a new item that is there says that all of the save arrived, because Innoslate saves all or nothing.
+     What was changed after it was sent stays, as a change of the saved item. Gives { done, ids }: whether the save arrived, and temporary id -> real id. */
+  landed(items, sure = false) {
+    fresh();
+    const { says } = window.connector, byId = new Map(items.map(e => [e.id, e])), ids = Object.fromEntries(Object.entries(d.sent).filter(([, id]) => sure || byId.has(id))), all = sure || Object.keys(ids).length > 0;
+    const real = l => ({ ...l, a: ids[l.a] ?? l.a, b: ids[l.b] ?? l.b }), tied = l => !!byId.get(l.a)?.rels.some(r => r.relationId === l.rel && r.targetId === l.b), out = (l, so) => l.sent && !isNew(l.a) && !isNew(l.b) && (all || so);
+    const since = d.create.filter(c => c.key in ids && !c.sent).flatMap(c => {
+      const id = ids[c.key], e = byId.get(id), set = Object.fromEntries(['number', 'name', 'html', 'attrs', ...(c.asks ? [] : ['labelIds'])].filter(k => !e || !says(e, { [k]: c[k] })).map(k => [k, c[k]]));
+      return Object.keys(set).length ? [{ id, version: e?.version, set }] : [];
+    });
+    const next = { create: d.create.filter(c => !(c.key in ids)).map(c => all ? { ...c, waited: true } : c), update: [...d.update.filter(u => !(u.sent && (all || byId.has(u.id) && says(byId.get(u.id), u.set)))), ...since], link: d.link.map(real).filter(l => !out(l, tied(l))), unlink: d.unlink.map(real).filter(l => !out(l, !tied(l))) };
+    const done = all || !Object.keys(d.sent).length && !Object.keys(FITS).some(k => next[k].some(x => x.sent));
+    if (done) { d = { ...next, seq: d.seq, sent: {} }; past = []; store(); }   // a key is never used twice, so nothing can be filed under an item that took the place of another
+    return { done, ids };
   },
   /* Innoslate refused to add some labels: { now, later }. What asks for one waits, with the new items inside it and every link to those. The rest can be saved now.
      refused: [{ name, classId }]. REL: the ids of the links that say where an item is kept. */
@@ -62,8 +91,8 @@ const Draft = {
   /* Several changes that belong together, undone in one step. step: false for what the dashboard puts right by itself, which is no step of the student. */
   batch(fn, step = true) {
     if (open) return fn();
-    const before = JSON.stringify(d); open++;
-    try { fn(); } catch (e) { d = JSON.parse(before); throw e; } finally { open--; }
+    fresh(); const before = JSON.stringify(d); open++;
+    try { fn(); } catch (e) { restore(before); throw e; } finally { open--; }
     if (step) remember(before); store();
   },
   add(item) {   // { classId, number, name, html, labelIds, asks, attrs } -> its temporary id. asks: names of labels the project does not have yet
@@ -74,16 +103,16 @@ const Draft = {
   edit(item, set) {
     change(() => {
       const c = d.create.find(c => c.key === item.id);
-      if (c) return void Object.assign(c, set, { attrs: { ...c.attrs, ...set.attrs } });
+      if (c) { delete c.sent; return void Object.assign(c, set, { attrs: { ...c.attrs, ...set.attrs } }); }
       let u = d.update.find(u => u.id === item.id);
       if (!u) d.update.push(u = { id: item.id, version: item.version, set: {} });
-      Object.assign(u.set, set, set.attrs ? { attrs: { ...u.set.attrs, ...set.attrs } } : {});
+      delete u.sent; Object.assign(u.set, set, set.attrs ? { attrs: { ...u.set.attrs, ...set.attrs } } : {});
     });
   },
   /* quiet: a link that only files a new item in its document, so it is not counted as a change of its own. */
   link(from, rel, to, back, quiet = false, of) {   // of: what the link itself says, like Trigger
     const same = l => (l.a === from && l.rel === rel && l.b === to) || (l.a === to && l.rel === back && l.b === from);
-    change(() => { const n = d.unlink.length; d.unlink = d.unlink.filter(l => !same(l)); const had = d.link.find(same); if (had) { if (of) had.of = of; } else if (d.unlink.length === n || of) d.link.push({ a: from, rel, b: to, back, quiet, ...(of && { of }) }); });
+    change(() => { const n = d.unlink.length; d.unlink = d.unlink.filter(l => !same(l)); const had = d.link.find(same); if (had) { if (of) { had.of = of; delete had.sent; } } else if (d.unlink.length === n || of) d.link.push({ a: from, rel, b: to, back, quiet, ...(of && { of }) }); });
   },
   unlink(from, rel, to, back) {
     const same = l => (l.a === from && l.rel === rel && l.b === to) || (l.a === to && l.rel === back && l.b === from);
@@ -94,9 +123,10 @@ const Draft = {
   /* For the drawing page, which writes all it has changed on top of the draft it began with. joined: one more letter of the same word, so one step to undo. */
   mark: () => JSON.stringify(d),
   redraw(mark, fn, joined) { if (joined && past.length) { const first = past.pop(); this.batch(() => { this.back(mark); fn(); }); past.pop(); remember(first); } else this.batch(() => { this.back(mark); fn(); }); },
-  back(mark) { change(() => { const { seq } = d; d = JSON.parse(mark); d.seq = Math.max(d.seq, seq); }); },
+  back(mark) { change(() => restore(mark)); },
   /* After somebody else changed an item: keep what the student typed, on top of the new version. */
   rebase(items) {
+    fresh();
     const byId = new Map(items.map(e => [e.id, e])), there = id => isNew(id) || byId.has(id);
     d.update = d.update.filter(u => byId.has(u.id)); for (const u of d.update) u.version = byId.get(u.id).version;
     d.link = d.link.filter(l => there(l.a) && there(l.b)); d.unlink = d.unlink.filter(l => there(l.a) && there(l.b));

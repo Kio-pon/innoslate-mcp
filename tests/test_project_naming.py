@@ -220,7 +220,7 @@ async def test_both_saved_at_the_same_moment(pages):  # noqa: F811
     s.save = save_beside_a_teammate
     r = await js.evaluate("async () => { const c = Draft.forSave(); return connector.saveChanges(c, (await connector.previewChanges(c)).token); }")
     assert r["problems"] == ['teammate used SYS.1.4 for "Store the log" at the same moment, so two items now have that number. Open "Check the project" to give one of them the next free number.']
-    await js.evaluate("() => { Draft.clear(); }")
+    await js.evaluate("() => { while (Draft.canUndo()) Draft.undo(); }")
     await js.evaluate(GRAPH)
     assert [x[2] for v in (await js.evaluate(FOUND)).values() for x in v if x[0] == "taken"] == ["SYS.1.5"], "the fix is ready"
 
