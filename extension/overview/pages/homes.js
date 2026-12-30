@@ -2,7 +2,7 @@
 // a new one is only made when the student adds the items. Used by the item form, the paste window, the upload window and the Documents page.
 (() => {
 const { el, count, fmtNum } = window.OverviewUI;
-const { KINDS } = window.Chain;
+const { KINDS } = window.Chain, { Draft } = window;
 const { title, short, textOf, nameOf, select, field, dialog, wordBtn, into } = window.Kit;
 
 /* A name to learn from, for the second document of a kind. */
@@ -42,8 +42,10 @@ function plan(app, kind, { doc = null, name = '', none = '', also = [], links = 
   /* Numbers in the order the documents were made, so two new ones never get the same. */
   const live = m => m.key === main || m.key === held || used().includes(m.key);
   const next = (of, given) => grouped ? app.newGroup(kind, given).number : app.newDocNumber(kind, of, given), numberOf = (of, before) => next(of, before.filter(live).reduce((given, m) => [...given, next(m.of, given)], []));
-  const number = k => { const m = planned(k); return m ? numberOf(m.of, made.slice(0, made.indexOf(m))) : g.byId.get(idOf(k))?.number ?? ''; };
+  const number = k => { const m = planned(k); return m ? numberOf(m.of, made.slice(0, made.indexOf(m))) : now(k)?.number ?? ''; };
   const idOf = k => /^new:/.test(k) ? k : Number(k);
+  /* While this window is open another tab can save a document, or make the one that is planned here. */
+  const now = k => app.ctx.g.byId.get(Draft.real(idOf(k))) ?? g.byId.get(idOf(k)), come = m => m && !m.home && app.ctx.g.docsFor(kind, false).find(d => key(d.name) === key(m.name) && !docs.some(x => Draft.real(x.id) === d.id));
   const say = k => { const m = planned(k); return m ? `${number(k)} ${m.name.trim()}`.trim() : k === '' ? none : title(g.byId.get(idOf(k))); };
   const kinds = () => ['new', ...(K.doc.also ?? []).map(([pre]) => 'doc:' + pre)];
   const offer = of => [of, `${New}: ${numberOf(of, made)}${first(of) ? ' ' + plain(of) : ''}`];
@@ -82,7 +84,7 @@ function plan(app, kind, { doc = null, name = '', none = '', also = [], links = 
     watch(rows, keep = rows) { used = rows; kept = keep; },
     redraw() { sweep(); top.fill(); },
     /* The first free number in a document. The tests of an older project are numbered across their suites. */
-    from(k = main) { return !apart ? app.numberIn(kind, k === '' ? undefined : planned(k)?.of ?? idOf(k)) : g.nextNumber(kind, k === '' ? null : planned(k) ? { number: number(k) } : g.byId.get(idOf(k)) ?? null); },
+    from(k = main) { const d = come(planned(k)); return !apart ? app.numberIn(kind, k === '' ? undefined : d ? d.id : planned(k)?.of ?? Draft.real(idOf(k))) : app.ctx.g.nextNumber(kind, k === '' ? null : d || (planned(k) ? { number: number(k) } : now(k) ?? null)); },
     /* Gives out the numbers of a list of new items, one for each call. Two documents that share a row of numbers never give the same one. */
     counter() { const at = new Map(), rows = new Map(); return (k = main) => { if (!at.has(k)) { const m = /^(.*?)(\d+)$/.exec(homes.from(k)); if (m && !rows.has(m[1])) rows.set(m[1], { stem: m[1], n: Number(m[2]) }); at.set(k, m ? rows.get(m[1]) : null); } return at.get(k); }; },
     /* The numbers of a list of new items. where: the document of each one. */
@@ -101,7 +103,7 @@ function plan(app, kind, { doc = null, name = '', none = '', also = [], links = 
     plan(name, of = 'new') { return fresh(of, name).key; },
     /* Where an item goes: { id, rel }, the document or group and the link that puts it there. One that does not exist yet is made now. Call it inside Draft.batch. */
     put(k = main) {
-      const m = planned(k); if (!m) return k === '' ? null : app.homeFor(kind, idOf(k));
+      const m = planned(k), d = come(m); if (d) return app.homeFor(kind, d.id); if (!m) return k === '' ? null : app.homeFor(kind, Draft.real(idOf(k)));
       if (!m.home) { m.home = app.homeFor(kind, m.of, { number: number(k), name: m.name.trim() || plain(m.of), plan: testPlan, ...(source ? { source } : {}) }); testPlan = m.home.plan ?? null; }
       return m.home;
     },

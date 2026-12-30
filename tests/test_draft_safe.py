@@ -7,7 +7,7 @@ import pytest
 from page_list import go
 from playwright.async_api import expect
 from project_pages import pages, save  # noqa: F401  the fixture
-from samples import chain
+from samples import chain, empty
 
 ALPHA, BETA, GAMMA = "Supervisors need a loud alarm.", "Operators need gloves that fit the tablet.", "Cleaners need to know when the floor is free."
 
@@ -120,6 +120,99 @@ async def test_both_tabs_save_at_once(pages):  # noqa: F811
     await expect(one.locator("#bar")).to_contain_text("1 user need in draft")
     await save(one)
     assert [copies(page, t) for t in (ALPHA, BETA, GAMMA)] == [1, 1, 1]
+
+
+def once(page, *texts: str) -> None:
+    """Each is there once, and no two items have one number."""
+    numbers = [e["number"] for e in page.store.E.values() if e["number"]]
+    assert [copies(page, t) for t in texts] == [1] * len(texts) and len(set(numbers)) == len(numbers), sorted(numbers)
+
+
+async def open_form(f, text: str):
+    await go(f, "needs")
+    await f.locator("#view").get_by_role("button", name="Add user need", exact=True).first.click()
+    sheet = f.locator("dialog.sheet[open]")
+    await sheet.locator("textarea").first.fill(text)
+    return sheet
+
+
+@pytest.mark.parametrize("project", [chain, empty])
+@pytest.mark.parametrize("saves", [False, True])
+async def test_a_form_left_open_takes_no_number_twice(pages, saves, project):  # noqa: F811
+    """The other tab adds a need, or adds and saves it, while the form is open here. In an empty project it also makes the document that this form was going to make."""
+    page, one, _ = await pages(project, "needs")
+    other, two = await second_tab(page)
+    sheet = await open_form(one, ALPHA)
+    await add(two, BETA)
+    if saves:
+        await save(two)
+        await expect(one.locator("#view")).to_contain_text(BETA)
+        await expect(one.locator("#bar")).to_be_hidden()
+    else:
+        await expect(one.locator("#bar")).to_contain_text("1 user need in draft")
+    await sheet.get_by_role("button", name="Add user need", exact=True).click()
+    await save(one)
+    once(page, ALPHA, BETA)
+    s = page.store
+    homes = {r["targetId"] for e in s.E.values() if ALPHA in e["description"] or BETA in e["description"] for r in e["rels"] if r["relationId"] == s.rel["sourced by"]}
+    assert len(homes) == 1
+
+
+async def test_a_list_left_open_takes_no_number_twice(pages):  # noqa: F811
+    page, one, _ = await pages(chain, "needs")
+    other, two = await second_tab(page)
+    await one.locator("#view").get_by_role("button", name="Add several").click()
+    box = one.locator("dialog.several[open]")
+    await box.locator("textarea").first.fill(f"{ALPHA}\n{GAMMA}")
+    await expect(box.get_by_role("button", name="Add 2 user needs")).to_be_enabled()
+    await add(two, BETA)
+    await expect(one.locator("#bar")).to_contain_text("1 user need in draft")
+    await box.get_by_role("button", name="Add 2 user needs").click()
+    await save(one)
+    once(page, ALPHA, BETA, GAMMA)
+
+
+async def test_a_form_left_open_follows_what_was_saved(pages):  # noqa: F811
+    """A form that links to a new need, and the form of that need itself, both open while the other tab saves the need."""
+    page, one, _ = await pages(chain, "needs")
+    other, two = await second_tab(page)
+    await add(one, ALPHA)
+    row = one.locator("#view article.row", has_text=ALPHA)
+    await row.get_by_role("button").first.click()
+    sheet = one.locator("dialog.sheet[open]")
+    await sheet.get_by_role("button", name="Add stakeholder requirement", exact=True).click()
+    sheet = one.locator("dialog.sheet[open]", has=one.get_by_role("heading", name="New stakeholder requirement"))
+    await sheet.locator("textarea").first.fill("The system shall sound an alarm of 90 dB.")
+    await save(two)
+    await expect(one.locator("#bar")).to_be_hidden()
+    await sheet.get_by_role("button", name="Add stakeholder requirement", exact=True).click()
+    await add(two, BETA)
+    await expect(one.locator("#bar")).to_contain_text("2 new items in draft")
+    row = one.locator("#view article.row", has_text=BETA)
+    await go(one, "needs")
+    await row.get_by_role("button").first.click()
+    sheet = one.locator("dialog.sheet[open]")
+    await sheet.locator("textarea").first.fill(GAMMA)
+    await save(two)
+    await expect(one.locator("#bar")).to_be_hidden()
+    await sheet.get_by_role("button", name="Save to draft", exact=True).click()
+    await expect(one.locator("#bar")).to_contain_text("1 change in draft")
+    await save(one)
+    s = page.store
+    [need] = [e for e in s.E.values() if ALPHA in e["description"]]
+    [asks] = [e for e in s.E.values() if "90 dB" in e["description"]]
+    assert (s.rel["traced from"], need["id"]) in {(r["relationId"], r["targetId"]) for r in asks["rels"]}
+    once(page, ALPHA, GAMMA)
+    assert copies(page, BETA) == 0
+
+
+async def test_a_browser_that_blocks_locks_still_saves(pages):  # noqa: F811
+    page, f, js = await pages(chain, "needs")
+    await js.evaluate("() => { window.asked = 0; navigator.locks.request = () => { asked++; return Promise.reject(new DOMException('Blocked.', 'SecurityError')); }; }")
+    await add(f, ALPHA)
+    await save(f)
+    await expect(f.locator("#bar")).to_be_hidden()
+    assert await js.evaluate("asked") == 1 and copies(page, ALPHA) == 1 and len(page.store.posts) == 1
 
 
 async def unanswered(pages, arrives: bool):  # noqa: F811

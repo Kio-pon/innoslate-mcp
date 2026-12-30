@@ -248,6 +248,32 @@ def test_a_teammate_changed_the_diagram(e):
     assert "Check the clock" in pathlib.Path(d.value.path()).read_text(); e.p.get_by_role("button", name="Drop it").click(); expect(e.box("Check the clock")).to_have_count(0); expect(e.p.locator("#bar")).to_be_hidden()
     e.p.get_by_role("button", name="Bring it back").click(); expect(e.box("Check the clock")).to_be_visible()
 
+def lost(e):
+    """Saves, and the answer never comes. Innoslate did store it. Then back to the drawing."""
+    entities = re.compile("/entities$"); page = e.p.page
+    def swallow(route):
+        if route.request.method != "POST": return route.continue_()
+        route.fetch(); route.abort()
+    page.route(entities, swallow); d = e.p.locator("dialog[open]"); d.get_by_role("button", name="Save to Innoslate").click(); expect(d.get_by_role("button", name="Try again")).to_be_enabled(); page.unroute(entities); e.back()
+
+@pytest.mark.parametrize("new", [False, True])
+def test_drawn_on_after_a_lost_answer(e, new):
+    """What was drawn since is saved on top of what had arrived, and nobody else is blamed for it. new: the scenario itself was new too."""
+    if new:
+        e.p.locator("[data-page=diagrams]").click(); e.p.get_by_role("button", name="New diagram").click(); d = e.p.locator("dialog[open]"); d.get_by_label("Name").fill("The power goes out"); d.get_by_role("button", name="Start drawing").click(); expect(e.p.get_by_role("heading", name="The power goes out")).to_be_visible()
+    else: e.open(1)
+    root = "The power goes out" if new else "The Wi-Fi is down"
+    e.p.locator(".dw-stage").focus(); e.key("s"); e.name("Switch to the battery"); e.preview(); lost(e)
+    e.p.locator(".dw-stage").focus(); e.key("s"); e.name("Tell the supervisor"); e.p.locator("#save").click(); d = e.p.locator("dialog[open]"); expect(d).to_contain_text("Your last save did arrive."); expect(d.get_by_role("button", name="Save to Innoslate")).to_be_enabled(); e.save()
+    e.p.reload(); e.p.wait_for_selector(".dw-stage svg"); eq(e.words(root).split(", then ")[-2:], ["Switch to the battery", "Tell the supervisor"])
+    for n in (root, "Switch to the battery", "Tell the supervisor"): eq(sum(x["name"] == n for x in e.p.fake.store.E.values()), 1, n)
+    assert "new:" not in json.dumps(list(e.p.fake.store.E.values()))
+
+def test_only_taken_off_after_a_lost_answer(e):
+    """No new item is in that save, so only the drawing can tell that it arrived."""
+    e.open(0); before = e.words("A machine stops at night").split(", then "); e.box(before[0]).locator(".body").first.click(); e.key("Delete"); e.preview(); lost(e)
+    e.box(before[1]).locator(".body").first.click(); e.key("Delete"); e.preview(); e.save(); eq(e.order("A machine stops at night").split(", then "), before[2:])
+
 def test_left_unsaved(e):
     e.open(0); e.drop("Step", e.line("o::1"), "Check the clock"); e.p.reload(); e.p.wait_for_selector(".dw-stage svg"); expect(e.box("Check the clock")).to_be_visible(); expect(e.p.locator("#bar")).to_contain_text("in draft"); e.p.locator("[data-page=overview]").click(); e.p.locator("[data-page=diagrams]").click(); e.p.locator("#bar").get_by_role("button", name="Undo")
 

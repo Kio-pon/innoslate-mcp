@@ -413,7 +413,7 @@ function wanted(app) {
 window.Drawing = { start, kinds, waits, goTo, wanted, edit: (app, item, type) => app.go('draw', { item: item.id, type: typeOf(app, item, type) }) };
 window.Views = Object.assign(window.Views ?? {}, {
   draw(host, app, { item, type } = {}) {
-    const there = i => app.ctx.items.find(e => e.id === i), id = there(item) ? item : app.made?.[item] ?? Number(item), e = there(id), kind = WHAT[type] ?? 'action'; window.Kit.on('diagrams');
+    const there = i => app.ctx.items.find(e => e.id === i), id = there(item) ? item : Number(Draft.real(item)), e = there(id), kind = WHAT[type] ?? 'action'; window.Kit.on('diagrams');
     if (e && id !== item && String(id) !== String(item)) { const q = new URLSearchParams(location.search); q.set('item', id); history.replaceState({ view: 'draw', params: { item: id, type } }, '', `?${q}${location.hash}`); }   // saved just now: a reload finds it by its real id
     if (e) return draw(host, app, { item: id, type: kind });
     host.append(pageHead('Diagrams', 'This diagram is not in the project any more.', wordBtn('back', 'All diagrams', () => app.go('diagrams'))));
