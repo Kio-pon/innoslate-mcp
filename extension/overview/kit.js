@@ -24,7 +24,7 @@ const short = e => e.number || nameOf(e) || 'Untitled item';
 const ownName = e => { const t = textOf(e).toLowerCase(), n = e.name.trim(); return n && !t.startsWith(n.toLowerCase()) && !t.includes(n.toLowerCase().slice(0, 40)) ? n : ''; };
 const MARKS = { new: 'Draft (new)', changed: 'Draft (edited)', linked: 'Draft (link changed)' };
 const mark = e => e.draft ? el('span', { className: 'small warn', textContent: MARKS[e.draft] }) : null;
-const TONE = { Passed: 'good', Failed: 'bad', Blocked: 'bad', 'In Progress': 'warn', 'Not Run': 'quiet' };
+const TONE = { Passed: 'good', Failed: 'bad', Blocked: 'warn', 'In Progress': 'warn', 'Not Run': 'quiet' };
 const statusText = s => el('span', { className: 'status ' + (TONE[s] ?? 'quiet'), textContent: s });
 const field = (label, input, hint) => { const id = input.id ||= 'f' + Math.random().toString(36).slice(2, 9); return el('div', { className: 'field' }, el('label', { htmlFor: id, textContent: label }), input, hint ? el('p', { className: 'small quiet', id: id + '-h', textContent: hint }) : null); };
 const select = (choices, value, props = {}) => { const s = el('select', props, ...choices.map(c => new Option(c[1], c[0]))); s.value = String(value ?? ''); if (s.selectedIndex < 0) s.selectedIndex = 0; return s; };

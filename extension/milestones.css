@@ -10,8 +10,9 @@
 
 /* Rounds of testing */
 .rd-list { list-style: none; margin: 0; padding: 0; } .rd-list > li { display: grid; grid-template-columns: minmax(200px, 5fr) minmax(120px, 4fr) minmax(200px, 6fr); gap: 4px 24px; align-items: center; padding: 10px 0; border-top: 1px solid var(--rule); } .rd-list > li:first-child { border-top: 0; padding-top: 0; }
-.rd-list h3 { font-size: 1rem; } .rd-list > .rd-more { display: block; } .rd-name { min-width: 0; } .rd-offer { flex-wrap: wrap; }
-.rd-tries .rd-list > li { grid-template-columns: minmax(120px, 2fr) minmax(84px, 1fr) minmax(0, 5fr); align-items: baseline; } .rd-tries .rd-name { display: grid; } .rd-tries .rd-list p { margin: 0; }
+.rd-list h3 { font-size: 1rem; } .rd-list > .rd-more { display: block; } .rd-more .plain { margin-inline-start: -6px; } .rd-name { min-width: 0; } .rd-offer { flex-wrap: wrap; }
+.rd-tries .rd-list > li { grid-template-columns: minmax(120px, 2fr) minmax(84px, 1fr) minmax(0, 5fr); align-items: baseline; } .rd-tries .rd-list { margin-top: 6px; } .rd-tries .rd-name { display: grid; } .rd-tries .rd-list p { margin: 0; }
+dialog.rd-ask[open] { display: grid; gap: 14px; } dialog.rd-ask .acts { margin-top: 4px; }
 .rd-steps { margin: 0; padding-inline-start: 24px; display: grid; gap: 4px; }
 @container panel (max-width: 640px) { .rd-list > li { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .rd-tries .rd-list > li { grid-template-columns: minmax(0, 1fr) max-content; } .rd-tries .rd-list p { grid-column: 1 / -1; } }

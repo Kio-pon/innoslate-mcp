@@ -138,7 +138,7 @@ function suites(app, kind) {
 }
 /* Innoslate makes the round. The dashboard says what that does to the live plan before it sends anybody there. */
 function ask(app, kind) {
-  const { g } = app.ctx, all = suites(app, kind), n = window.Draft.size(), d = window.Kit.dialog('', 'Make a test round');
+  const { g } = app.ctx, all = suites(app, kind), n = window.Draft.size(), d = window.Kit.dialog('rd-ask', 'Make a test round');
   const pick = all.length > 1 ? select(all.map(s => [s.id, title(s)]), all[0].id, { onchange: () => draw() }) : null, suite = () => all.find(s => String(s.id) === pick?.value) ?? all[0], what = el('p'), steps = el('ol', { className: 'rd-steps' });
   const go = main => el('button', { type: 'button', className: main ? 'main' : '', textContent: main ? 'Open in Innoslate' : 'Go without saving', onclick: () => app.openIn(suite()) });
   function draw() {
