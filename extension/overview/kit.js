@@ -477,10 +477,13 @@ async function save(app) {
   d.addEventListener('cancel', ev => { if (busy) ev.preventDefault(); });
   const show = async () => {
     const rows = changesList(app);
-    list.replaceChildren(...rows); go.disabled = true; bad.replaceChildren();
+    list.replaceChildren(...rows); go.disabled = then.hidden = true; bad.replaceChildren();
     const both = window.Report.held(app); if (both) { say.className = 'warn'; say.textContent = both.say; go.hidden = true; back.textContent = both.button; back.className = 'main'; back.onclick = () => { d.close(); both.go(); }; return back.focus(); }   // a text two people changed
     say.className = 'quiet'; say.textContent = `${count(rows.length, 'change')} ready to save. Nothing goes to Innoslate until you save.`;
-    try { ({ token } = await connector.previewChanges(Draft.forSave())); go.disabled = false; }
+    try {
+      let adds; ({ token, adds } = await connector.previewChanges(Draft.forSave())); go.disabled = false;
+      then.hidden = !adds.length; then.textContent = adds.length ? `This project has no ${andList(adds.map(n => `"${n}"`))} type yet. Saving adds it for the whole team.` : '';
+    }
     catch (e) {
       if (e.stale && !show.again) { show.again = true; await app.reload(true); Draft.rebase(app.ctx.base); if (e.renumber?.length) Draft.batch(() => { for (const [id, number] of e.renumber) Draft.edit({ id }, { number }); }); app.refresh(); await show(); if (window.Report.held(app)) return; say.className = 'warn'; say.textContent = e.renumber ? e.message : 'Someone edited this project while you were working. Your draft now sits on top of their edits, so give it another look before saving.'; return; }
       say.className = 'bad'; say.textContent = e.details?.length ? 'Fix before saving:' : connector.saying(e); bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t })));
@@ -501,7 +504,7 @@ async function save(app) {
       window.Jira.offer(app, Object.values(r.ids), back);
     } catch (e) {
       if (e.stale) { show.again = false; busy = back.disabled = false; return show(); }
-      say.className = 'bad'; say.textContent = connector.saying(e, 'The save stopped halfway. Open the items in Innoslate to see what arrived before you save again.'); bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t }))); go.disabled = false;
+      then.hidden = true; say.className = 'bad'; say.textContent = connector.saying(e, 'The save stopped halfway. Open the items in Innoslate to see what arrived before you save again.'); bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t }))); go.disabled = false;
     }
     busy = back.disabled = false; (go.hidden ? back : go).focus();
   };

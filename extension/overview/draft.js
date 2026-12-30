@@ -10,7 +10,7 @@ function store() { try { size() ? localStorage.setItem(place, JSON.stringify(d))
 const end = v => typeof v === 'string' || Number.isFinite(v), ends = l => end(l?.a) && end(l?.b) && Number.isFinite(l.rel) && Number.isFinite(l.back), object = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const drawing = w => w === undefined || object(w) && object(w.layouts) && Object.values(w.layouts).every(t => typeof t === 'string') && typeof w.from === 'string' && (w.chain === undefined || object(w.chain));
 const FITS = {
-  create: c => typeof c?.key === 'string' && Number.isFinite(c.classId) && ['number', 'name', 'html'].every(k => typeof c[k] === 'string') && Array.isArray(c.labelIds) && object(c.attrs) && drawing(c.drawing),
+  create: c => typeof c?.key === 'string' && Number.isFinite(c.classId) && ['number', 'name', 'html'].every(k => typeof c[k] === 'string') && Array.isArray(c.labelIds) && (c.asks === undefined || Array.isArray(c.asks) && c.asks.every(n => typeof n === 'string')) && object(c.attrs) && drawing(c.drawing),
   update: u => Number.isFinite(u?.id) && object(u.set) && (!('attrs' in u.set) || object(u.set.attrs)) && (!('labelIds' in u.set) || Array.isArray(u.set.labelIds)) && drawing(u.set.drawing),
   link: ends, unlink: ends,
 };
@@ -50,7 +50,7 @@ const Draft = {
     try { fn(); } catch (e) { d = JSON.parse(before); throw e; } finally { open--; }
     if (step) remember(before); store();
   },
-  add(item) {   // { classId, number, name, html, labelIds, attrs } -> its temporary id
+  add(item) {   // { classId, number, name, html, labelIds, asks, attrs } -> its temporary id. asks: names of labels the project does not have yet
     const key = item.key ?? `new:${d.seq + 1}`;
     change(() => { d.seq = Math.max(d.seq, Number(key.slice(4))); d.create.push({ labelIds: [], attrs: {}, html: '', ...item, key }); });
     return key;

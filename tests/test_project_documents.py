@@ -74,8 +74,8 @@ async def test_one_transcript_fills_two_documents(pages):  # noqa: F811
     assert len(page.store.files) - 1 == 1 and ends(page, notes, "sourced by") == {file["id"]}
     assert ends(page, item(page, "UN.1.1"), "traced from") == {item(page, "EX.1.1")["id"]} and ends(page, item(page, "UN.2.2"), "traced from") == {item(page, "EX.1.5")["id"]}
     assert not ends(page, first, "sourced by") and not ends(page, second, "sourced by")
-    # Innoslate lists no document without a document label, and a blank project has none for notes
-    assert all("Requirements Document" in labels(page, d) for d in (notes, first, second))
+    # Innoslate lists no document without a document label. The one for notes is made with the first notes document
+    assert labels(page, notes) == ["Notes Document"] and all(labels(page, d) == ["Requirements Document"] for d in (first, second))
 
     # after a reload: the file is still a file, each document is alone in its own copy, and "Show" keeps them apart
     await page.reload()

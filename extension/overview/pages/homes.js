@@ -131,8 +131,8 @@ function plan(app, kind, { doc = null, name = '', none = '', also = [], links = 
 
 /* A document in the draft. It carries a document label, because the Documents page in Innoslate lists nothing without one. */
 function make(app, kind, { number, name, source = null }) {
-  const { S } = app.ctx, artifact = S.classId('Artifact'), label = S.label(KINDS[kind].doc.label, artifact) ?? S.label('Requirements Document', artifact);
-  const id = window.Draft.add({ classId: artifact, number, name, labelIds: [label].filter(Boolean) });
+  const { S } = app.ctx, artifact = S.classId('Artifact'), D = KINDS[kind].doc, own = S.label(D.label, artifact), asks = own == null && D.make, label = own ?? (asks ? null : S.label('Requirements Document', artifact));
+  const id = window.Draft.add({ classId: artifact, number, name, labelIds: [label].filter(Boolean), ...(asks && { asks: [D.label] }) });
   if (source) { const rel = S.relation('sourced by').id; window.Draft.link(id, rel, source.id, S.back(rel)); }
   return id;
 }

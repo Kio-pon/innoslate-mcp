@@ -101,7 +101,7 @@ function schemaOf(raw) {
       relCache.set(key, res);
       return res;
     },
-    label: (name, id) => { const n = norm(name); return labelsList.find(l => norm(l.name) === n && fits(l, id))?.id; },
+    label: (name, id) => { const own = labelsList.filter(l => fits(l, id)), n = norm(name), bare = v => norm(v).replaceAll(' ', ''); return (own.find(l => norm(l.name) === n) ?? own.find(l => bare(l.name) === bare(n)))?.id; },   // typed by hand in some projects, so "NotesDocument" is found too
     labels: id => labelsList.filter(l => fits(l, id)).map(l => l.name).sort(),
     property: (name, id) => { const n = norm(name), f = family(id); return propsList.find(p => norm(p.name) === n && f.includes(p.classId))?.id; },
     propertyId: name => { const n = norm(name); return propsList.find(p => norm(p.name) === n && p.classId == null)?.id ?? propsList.find(p => norm(p.name) === n)?.id; },   // a property of a link belongs to no class
@@ -549,7 +549,7 @@ async function commit(p) {
 }
 
 /* ---------- any change to any item, for the project pages ----------
-   changes: { create: [{ key, classId, number, name, html, labelIds, attrs }], update: [{ id, version, set: { number, name, html, labelIds, attrs } }],
+   changes: { create: [{ key, classId, number, name, html, labelIds, asks, attrs }], update: [{ id, version, set: { number, name, html, labelIds, attrs } }],
               link: [[from, relationId, to]], unlink: [[from, relationId, to]] }   from and to are ids, or keys of items being created */
 let behind = null;   // what the page last read, and what the project is now
 async function planChanges({ create = [], update = [], link = [], unlink = [] }) {
@@ -572,7 +572,7 @@ async function planChanges({ create = [], update = [], link = [], unlink = [] })
     if (!c.name?.trim()) wrong.push(`${c.number || 'A new item'} needs a name.`);
     if (c.labelIds?.some(l => !labelOk(l, c.classId))) wrong.push(`${title} has a label not allowed for its type.`);
     checkAttrs(c.attrs, title);
-    return { key: c.key, classId: c.classId, number: text(c.number), name: text(c.name), description: c.html ?? '', labelIds: c.labelIds ?? [], attrs: c.attrs ?? {}, ...(c.controlType && { controlType: c.controlType }), ...(c.branches && { branches: c.branches }), ...(c.drawing && { drawing: c.drawing }) };
+    return { key: c.key, classId: c.classId, number: text(c.number), name: text(c.name), description: c.html ?? '', labelIds: c.labelIds ?? [], attrs: c.attrs ?? {}, ...(c.asks && { asks: c.asks }), ...(c.controlType && { controlType: c.controlType }), ...(c.branches && { branches: c.branches }), ...(c.drawing && { drawing: c.drawing }) };
   });
   const keys = new Map(items.map(i => [i.key, i]));
   /* The number of a section of the stage report says which section it is, so it never moves on to the next free one. Whoever comes second reads the project again and adds to the item that is there. */
@@ -610,6 +610,32 @@ async function planChanges({ create = [], update = [], link = [], unlink = [] })
   return { s, items, updates, links, unlinks, token: JSON.stringify([at.pid, items, updates, links, unlinks]) };
 }
 
+/* ---------- a label the project does not have yet ----------
+   A new item asks for it by name (asks). Innoslate offers an Artifact label as a document type when its name ends in " Document". */
+const lacking = p => [...new Map(p.items.flatMap(i => (i.asks ?? []).map(name => [`${i.classId} ${name}`, { name, classId: i.classId }]))).values()].filter(a => p.s.label(a.name, a.classId) == null);
+/* A new label is no change of an item, so the list of changes does not tell of it. known stays the same object: its items are not read again here. */
+async function readLabels(p) { const schema = await get(`${at.papi}/schema`); p.s = schemaOf(schema); if (known) { known.schema = schema; remember(known); } }
+/* Gives every item the labels it asks for, and makes the missing ones. Called before the items are saved, so a refusal leaves nothing half done. */
+async function giveLabels(p) {
+  let left = lacking(p);
+  if (left.length) {
+    const names = left.map(a => `"${a.name}"`).join(' and '), safe = 'Nothing was saved and your draft is still here.';
+    const post = async (url, body) => {
+      let r; try { [r] = await send([{ method: 'POST', url, ...(body && { body: JSON.stringify(body) }) }]); }
+      catch (e) { throw e.reconnect ? e : problem(`This project has no ${names} type yet, and your Innoslate account is not allowed to add it. Ask the project owner to add it in Innoslate: Schema Editor, Labels, New Label, class Artifact. ${safe}`); }   // without reconnect it is a 403
+      if (r.status !== 200) throw problem(`${r.status ? `Innoslate could not add the ${names} type (error ${r.status}).` : 'Innoslate did not answer.'} ${safe} Try again.`);
+      return r;
+    };
+    const ids = JSON.parse((await post(`${at.api}/allocate_ids?type=label&count=${left.length}`)).text);
+    await readLabels(p); left = lacking(p);   // right before making one: a teammate may have just done it
+    if (left.length) {
+      await post(`${at.papi}/schema`, { classes: [], relations: [], labels: left.map((a, i) => ({ ...ids[i], projectId: at.pid, isHidden: false, isLinkedLabel: false, name: a.name, classIds: [a.classId] })), properties: [] });
+      await readLabels(p); if (lacking(p).length) throw problem(`Innoslate did not keep the ${names} type. ${safe} Try again.`);
+    }
+  }
+  p.items = p.items.map(({ asks, ...i }) => asks ? { ...i, labelIds: [...i.labelIds, ...asks.map(name => p.s.label(name, i.classId))] } : i);
+}
+
 async function writeComment(method, c) {
   const [r] = await send([{ method, url: `${at.api}/comments`, body: JSON.stringify([c]) }]);
   if (r.status !== 200) throw problem(r.status ? `Could not post that comment (error ${r.status}).` : 'Innoslate did not answer. Reload the project to see if your comment is there before you post it again.', { unsure: !r.status });
@@ -645,10 +671,12 @@ window.connector = {
   saying,
   shortName,
   toHtml: paragraphs,
-  async previewChanges(c) { return { token: (await planChanges(c)).token }; },
+  /* adds: the labels the save will make. */
+  async previewChanges(c) { const p = await planChanges(c); if (lacking(p).length) await readLabels(p); return { token: p.token, adds: lacking(p).map(a => a.name) }; },
   async saveChanges(c, token) {
     const p = await planChanges(c);
     if (token !== p.token) throw problem('Something changed since this preview loaded. Check the updated preview, then save.', { stale: true });
+    await giveLabels(p);
     const { made, problems } = await commit(p);
     return { ok: !problems.length, problems, ids: Object.fromEntries(made.map(m => [m.key, m.id])) };
   },
