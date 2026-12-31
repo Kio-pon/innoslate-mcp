@@ -291,7 +291,10 @@ async def test_a_double_click_on_the_way_back(pages):  # noqa: F811
     page, f, js = await pages(samples.chain, "functions")
     home = page.url
     await under(page, js)
-    await page.get_by_role("button", name="Back to the dashboard").dblclick()
+    b = await page.get_by_role("button", name="Back to the dashboard").bounding_box()
+    await page.mouse.click(b["x"] + 80, b["y"] + 18)
+    await page.wait_for_timeout(150)
+    await page.mouse.click(b["x"] + 80, b["y"] + 18)
     await under(page, js, "montecarlo")
     await expect(page.get_by_role("heading", name="Monte Carlo Simulator")).to_be_visible()
     await page.wait_for_timeout(600)
