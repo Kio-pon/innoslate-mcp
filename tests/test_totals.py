@@ -145,7 +145,8 @@ async def test_a_number_is_typed_changed_and_put_back_to_one(pages):  # noqa: F8
     await expect(f.locator(f"[data-id='{i['odd']}']")).to_contain_text('"a few" is not a whole number, so these are not counted.')
     await expect(row).to_contain_text("Inside C.1 and C.2. The total counts all of them.")
     await expect(row).to_contain_text("3 in the whole product: 300 g")
-    await expect(f.locator(f"[data-id='{i['arm']}']")).to_contain_text("Only for a part inside something.")
+    await expect(f.locator(f"[data-id='{i['arm']}'] .am-count")).to_have_text("How many1")   # nothing holds it, so there is no box
+    await expect(f.locator("#view")).to_contain_text("To say that there are more of a part, put it inside another part first.")
     for wrong in ("0", "-1", "2.5", "four", "1..2"):
         await base.fill(wrong)
         await k.press("Tab")
@@ -183,6 +184,34 @@ async def test_a_number_is_typed_changed_and_put_back_to_one(pages):  # noqa: F8
     assert [many(page.store, i[a], i[b]) for a, b in (("motor", "base"), ("motor", "arm"), ("odd", "arm"))] == [["1", "1"]] * 3   # Innoslate keeps the old number when none is sent
     await expect(row).to_contain_text("2 in the whole product: 200 g")
     await expect(f.locator("#view")).not_to_contain_text("a few")
+
+
+async def test_a_loose_part_goes_into_the_system_with_its_number(pages):  # noqa: F811
+    """Many projects have a plain list of parts. The number needs a link to stand on, and the system is where such a part already counts."""
+    def fill(store):
+        i = tree(store, ("sys", "AST.1", "Rover"), ("wheel", "C.1", "Wheel"), ("lamp", "C.2", "Lamp"))
+        weigh(store, i["wheel"], "100")
+        return i
+    page, f, js = await pages(fill, "amounts")
+    i, k = page.ids, page.keyboard
+    wheel, row = f.get_by_role("textbox", name="How many of C.1 Wheel in AST.1 Rover"), f.locator(f"[data-id='{i['wheel']}']")
+    await expect(wheel).to_have_value("1")
+    await expect(f.locator("#view")).not_to_contain_text("put it inside another part first")
+    await wheel.fill("1")
+    await k.press("Tab")
+    await expect(f.locator("#bar")).to_be_hidden()   # looking changes nothing
+    await wheel.fill("4")
+    await k.press("Tab")
+    await expect(row).to_contain_text("4 in the whole product: 400 g")
+    await expect(f.locator("[data-total=weight]")).to_contain_text("400 g")
+    await f.locator("#save").click()
+    await expect(f.locator("dialog[open]")).to_contain_text("AST.1 Rover. How many: 4")
+    await f.get_by_role("button", name="Keep editing").click()
+    await expect(f.locator("dialog")).to_have_count(0)
+    await save(f)
+    assert many(page.store, i["wheel"], i["sys"]) == ["4", "4"]
+    assert not any(r["targetId"] == i["sys"] for r in page.store.E[i["lamp"]]["rels"])   # the part nobody typed at stays as it was
+    await expect(wheel).to_have_value("4")
 
 
 async def test_innoslate_leaves_out_half_a_number_without_a_word(pages):  # noqa: F811

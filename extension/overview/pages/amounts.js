@@ -125,13 +125,13 @@ function amounts(host, app, params) {
       said: (part, was) => was ? `${W.title} of ${short(part)}: ${was}. Total: ${T.say(what, t.whole(what))}.` : `${W.title} of ${short(part)} emptied.` });
     cell.append(input, notes); return { cell, say: calm };
   }
-  /* How many, one box for each thing the part is inside. */
+  /* How many, one box for each thing the part is inside. A part that is in nothing yet belongs to the system, and a number typed there says so. Without a system there is nothing that could hold the number. */
   function howMany(p) {
-    const cell = cellOf('count'), places = t.places(p), says = [];
-    if (!places.length && p !== t.root) cell.append(el('p', { className: 'small quiet am-none', textContent: 'Only for a part inside something.' }));
-    for (const { in: q } of places) {
+    const cell = cellOf('count'), places = t.places(p), says = [], loose = !places.length && p !== t.root;
+    if (loose && !t.root) cell.append(el('p', { className: 'quiet am-none', textContent: '1' }));
+    for (const { in: q } of loose && t.root ? [{ in: t.root }] : places) {
       const key = `count-${p.id}-${q.id}`, notes = notesOf(key), place = x => t.places(x).find(y => y.in === now(app, q.id));
-      const { input, calm } = entry(p, { key, what: 'count', label: `How many of ${title(p)} in ${title(q)}`, text: x => tally(place(x)), read: T.many, back: v => fmtNum(v.n), put: (part, v) => putMany(app, part, now(app, q.id), v.n), notes,
+      const { input, calm } = entry(p, { key, what: 'count', label: `How many of ${title(p)} in ${title(q)}`, text: x => { const at = place(x); return at ? tally(at) : '1'; }, read: T.many, back: v => fmtNum(v.n), put: (part, v) => putMany(app, part, now(app, q.id), v.n), notes,
         say: () => { const x = now(app, p.id), at = x && place(x); notes.replaceChildren(...(at && at.n == null ? [line(unclear(at))] : [])); }, said: (part, was) => `${was} of ${short(part)} in ${short(q)}.` });
       cell.append(...(places.length > 1 ? [el('span', { className: 'small quiet', dir: 'auto', textContent: `In ${q.number || nameOf(q)}`, attrs: { 'aria-hidden': 'true' } })] : []), input, notes); says.push(calm);
     }
@@ -174,7 +174,7 @@ function amounts(host, app, params) {
   }
   const out = t.outside;
   host.append(sums, el('div', { className: 'bar' }, tabs, units), el('div', { className: 'panel am-panel' }, el('div', { className: 'am-row am-head small quiet', attrs: { 'aria-hidden': 'true' } }, el('span', { textContent: 'Part' }), ...heads(t).map(w => el('span', { textContent: ONE[w] })), el('span', { textContent: 'Added up' })), body),
-    el('p', { className: 'small quiet', textContent: `Something that weighs or costs nothing, such as software, gets a 0. ${out.length ? `Not counted, because ${out.length === 1 ? 'it is' : 'they are'} outside the system: ${andList([...out.slice(0, 3).map(title), ...(out.length > 3 ? [`${fmtNum(out.length - 3)} more`] : [])])}.` : ''}` }));
+    el('p', { className: 'small quiet', textContent: `Something that weighs or costs nothing, such as software, gets a 0. ${t.mult != null && !t.root && t.rows.some(x => !t.places(x.p).length) ? 'To say that there are more of a part, put it inside another part first. ' : ''}${out.length ? `Not counted, because ${out.length === 1 ? 'it is' : 'they are'} outside the system: ${andList([...out.slice(0, 3).map(title), ...(out.length > 3 ? [`${fmtNum(out.length - 3)} more`] : [])])}.` : ''}` }));
   draw();
 }
 /* The totals and the table, for a file. */
