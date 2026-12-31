@@ -156,7 +156,7 @@ async def test_the_view_follows_the_project_that_is_open(ready):  # noqa: F811
     """Coach of one team, student in another."""
     w = ready
     w.store.members = {PID: {USER: 3, "teammate": 2}, OTHER: {USER: 2, "teammate": 2}}
-    for pid, heading, says in ((PID, "Review", "you are a Reviewer"), (OTHER, "Project overview", "Student view"), (PID, "Review", "you are a Reviewer")):
+    for pid, heading, says in ((PID, "Review", "you are a Reviewer"), (OTHER, PROJECT, "Student view"), (PID, "Review", "you are a Reviewer")):
         await w.page.goto(w.innoslate.project_url.replace(f"/p/{PID}", f"/p/{pid}"))
         await w.page.get_by_role("button", name="Project overview").click()
         await expect(w.frame.locator(".view-as")).to_contain_text(says)
