@@ -26,12 +26,13 @@ function problems(app, e, wording) {
   return list;
 }
 /* What a card of a subsystem requirement says besides its text: the type, which subsystem meets it, and where its number comes from. What is missing here is what Missing links looks for. */
+const typed = (g, e) => g.labels(e).some(l => PAGES.subsystem.labels.includes(l));
 const lacks = (app, id, e) => window.Gaps.find(app).find(x => x.rule.id === id && x.e === e);
 function shared(app, e) {
   const { g } = app.ctx, met = [...new Set([...g.carriers(e), ...linkedBy(app, e, { rel: 'satisfied by', kinds: ['functions', 'connections'] })])], from = window.Linked.sourcesOf(g, e, ['studies', 'files']), names = l => l.map(x => el('button', { type: 'button', className: 'ref', dir: 'auto', textContent: title(x), onclick: () => app.edit(x) })).flatMap((b, i) => i ? [', ', b] : [b]);
   const line = (word, list) => list.length ? el('p', { className: 'small refs' }, el('span', { className: 'quiet', textContent: word + ' ' }), ...names(list)) : null;
   const gap = (id, words, label) => { const x = lacks(app, id, e); return x ? el('p', { className: 'line small warn' }, el('span', { textContent: words }), iconBtn('link', `Link ${short(e)} to ${label}`, () => x.rule.fix(app, e), { tip: 'Link it', className: 'go small-btn' })) : null; };
-  return { type: g.labels(e).filter(l => KINDS.system.labels.includes(l)).join(', '), lines: [line('Met by', met), gap('A5', 'No subsystem', 'the subsystem that meets it'), line('Number from', from), gap('B10', 'No source for the number', 'where its number comes from')].filter(Boolean) };
+  return { type: g.labels(e).filter(l => KINDS.system.labels.includes(l)).join(', '), lines: [typed(g, e) ? null : el('p', { className: 'line small warn' }, el('span', { textContent: 'No type' }), iconBtn('edit', `Set the type of ${short(e)}`, () => window.Kit.review.editAt(app, e, 'Type'), { tip: 'Set the type', className: 'go small-btn' })), line('Met by', met), gap('A5', 'No subsystem', 'the subsystem that meets it'), line('Number from', from), gap('B10', 'No source for the number', 'where its number comes from')].filter(Boolean) };
 }
 /* What comes after an item, what is missing, and what can be done with it. Both views use this. */
 function about(app, page, e, wording) {
@@ -121,7 +122,7 @@ function stage(page) {
       ...(kind === 'needs' ? [['loose', 'No evidence', e => g.leaves([e]).length && !g.grounded(e)]] : []),
       ...(next ? [['open', sub ? 'No subsystem' : kind === 'system' ? 'No function or part' : `No ${KINDS[next].one}`, open]] : []),
       ...(kind === 'requirements' || kind === 'system' ? [['unchecked', 'No check', e => g.leaves([e]).length && !g.reaches(e, g.CHECKED)]] : []),
-      ...(sub ? [['number', 'Number with no source', e => !!lacks(app, 'B10', e)]] : []),
+      ...(sub ? [['type', 'No type', e => !typed(g, e)], ['number', 'Number with no source', e => !!lacks(app, 'B10', e)]] : []),
       ...(isTest(kind) ? [['waiting', 'Not run', e => shows(e) === 'Not Run'], ['held', 'Blocked or in progress', e => !['Passed', 'Failed', 'Not Run', ''].includes(shows(e))], ['failed', 'Failed', e => shows(e) === 'Failed'], ['passed', 'Passed', e => shows(e) === 'Passed'], ['again', 'Not run since the last round', e => leaf(e) && !!g.result(e).round],
         ['proof', 'Passed, no evidence', e => shows(e) === 'Passed' && !sourced(e)], ['unready', 'No setup or expected result', e => leaf(e) && ['Set Up', 'Expected Result'].some(n => !g.attr(e, n))]] : []),
       ...(kind === 'parts' && ['tests', 'validation'].some(k => g.lists[k].some(e => ['Passed', 'Failed'].includes(shows(e)))) ? [['undrawn', 'No design file', e => !g.isOutside(e) && !g.isSystem(e) && !sourced(e)]] : []),   // once something has been built and tried

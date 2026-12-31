@@ -183,7 +183,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     asked();
   }
   /* A list of people asks something else than a list of what they said. */
-  function asked() { const [ask, example] = Object.entries(K.doc?.asks ?? {}).find(([p]) => number.value.startsWith(p + '.'))?.[1] ?? [words().ask ?? 'Text', words().example]; textField.querySelector('label').textContent = ask; text.placeholder = example ? 'Example: ' + example : ''; if (isNew) { d.setAttribute('aria-label', `New ${words().one}`); head.textContent = `New ${words().one}`; about.textContent = what ?? words().what; add.textContent = `Add ${words().one}`; } }
+  function asked() { const [ask, example] = Object.entries(K.doc?.asks ?? {}).find(([p]) => number.value.startsWith(p + '.'))?.[1] ?? [words().ask ?? 'Text', words().example]; textField.querySelector('label').textContent = ask; text.placeholder = example ? 'Example: ' + example : ''; if (isNew) { d.setAttribute('aria-label', `New ${words().one}`); head.textContent = `New ${words().one}`; about.textContent = what ?? words().what; add.textContent = `Add ${words().one}`; } types(); }
   const partIs = types => kind === 'parts' && !g.ownStyle(kind) && types.includes(type?.selectedOptions[0].textContent), outside = () => partIs(OUTSIDE);
   // every other link, both ways, with Innoslate's own names
   const restBox = el('div', { className: 'links' });
@@ -216,7 +216,14 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   if (isNew) was.labelIds = [...new Set([...was.labelIds, ...(K.newLabels ?? []).map(n => S.label(n, classId)).filter(Boolean)])];
   const labelIds = (K.labels ?? []).map(n => [S.label(n, classId), n]).filter(l => l[0] != null), worn = labelIds.filter(l => was.labelIds.includes(l[0])), now = worn[0]?.[0] ?? '';
   const type = labelIds.length && worn.length < 2 ? select([['', 'Not set'], ...labelIds], isNew && kind === 'requirements' && !now ? labelIds[0][0] : now) : null;   // an item with two types keeps both, as boxes below
-  const ticks = S.labels(classId).map(n => [S.label(n, classId), n]).filter(([id]) => !type || !labelIds.some(l => l[0] === id)).map(([id, n]) => { const box = el('input', { type: 'checkbox', checked: was.labelIds.includes(id) }); return { id, box, row: el('label', {}, box, el('span', { textContent: n })) }; });
+  /* A subsystem requirement has three types to pick from, and what it is written from says which. A type it already has stays. */
+  const typeOn = ([id, n]) => (words().labels ?? []).includes(n) || was.labelIds.includes(id); let typePicked = false; type?.addEventListener('change', () => { typePicked = true; });
+  function types() {
+    if (!type || kind !== 'system') return;
+    const has = k => chosen.some(l => g.kind(g.byId.get(l.to)) === k), usual = !isNew || now || words().level !== 3 ? null : has('connections') ? 'Interface Requirement' : has('functions') ? 'Functional Requirement' : null, on = labelIds.filter(typeOn), value = typePicked ? type.value : String(labelIds.find(l => l[1] === usual)?.[0] ?? now);
+    type.replaceChildren(new Option('Not set', ''), ...on.map(([id, n]) => new Option(n, id))); type.value = on.some(l => String(l[0]) === value) ? value : '';
+  }
+  const ticks = S.labels(classId).map(n => [S.label(n, classId), n]).filter(l => !labelIds.some(x => x[0] === l[0]) || !type && typeOn(l)).map(([id, n]) => { const box = el('input', { type: 'checkbox', checked: was.labelIds.includes(id) }); return { id, box, row: el('label', {}, box, el('span', { textContent: n })) }; });
   const labelsNow = () => [...was.labelIds.filter(l => !ticks.some(t => t.id === l) && !(type && labelIds.some(x => x[0] === l))), ...(type?.value ? [Number(type.value)] : []), ...ticks.filter(t => t.box.checked).map(t => t.id)];
   for (const box of [type, ...ticks.map(t => t.box)]) box?.addEventListener('change', checkWording);
   const labelBox = ticks.length ? el('fieldset', { className: 'ticks' }, el('legend', { textContent: 'Labels in Innoslate' }), ...ticks.map(t => t.row)) : null;

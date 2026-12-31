@@ -60,7 +60,7 @@ const KINDS = {
 /* A page that lists part of a kind. Subsystem requirements are system requirements one level down (graph.levelOf), written once the parts are known.
    level: the documents its new items go in, see LEVEL_DOC. */
 const PAGES = {
-  subsystem: { ...KINDS.system, kind: 'system', level: 3, title: 'Subsystem requirements', one: 'subsystem requirement', many: 'subsystem requirements',
+  subsystem: { ...KINDS.system, kind: 'system', level: 3, labels: REQUIREMENT_TYPES.slice(0, 3), title: 'Subsystem requirements', one: 'subsystem requirement', many: 'subsystem requirements',
     what: 'What each subsystem shall do, so that together they meet the system requirements.',
     ask: 'What shall the subsystem do, with a number you can measure?', example: 'The alert server shall send each alert within 1 second of a machine stop.' },
 };
