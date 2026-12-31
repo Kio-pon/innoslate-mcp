@@ -142,7 +142,7 @@ function jira(job, more) { try { const value = JOBS[job](more ?? {}); keep(); re
 
 const chrome = { runtime: { id: 'practice', getURL: page => new URL(page, location.href).href, sendMessage: async m => structuredClone(m.jira ? jira(m.jira, m.with) : { value: innoslate(m.pass) }) } };
 Object.defineProperty(window, 'chrome', { value: chrome });
-/* Who is looking: 'student' or 'instructor'. For the guides. */
-window.Practice = { as(role) { S.jira.role = role; keep(); } };
+/* For the guides. as: who is looking, 'student' or 'instructor'. id: the item with that number. */
+window.Practice = { as(role) { S.jira.role = role; keep(); }, id: number => Object.values(S.items).find(e => number && e.number === number)?.id };
 if (!sessionStorage.getItem(KEPT)) keep();
 })();

@@ -22,7 +22,7 @@ Demo.guide({
   page: 'User needs',                      // a heading of the list: one of PARTS in player.js
   title: 'Write a user need',              // reads on from "How do I..."
   why: 'Everything later links back to a need.',   // or a list of paragraphs
-  start: {},                               // { page: 'risks', params: { item: 12 }, as: 'instructor' }. Empty: Home, as a student
+  start: {},                               // { page: 'draw', params: { item: 'ACT.1.1', type: 'action' }, as: 'instructor' }. Empty: Home, as a student
   steps: [
     { do: 'click', at: '[data-page=needs]', say: 'Open User needs.' },
     { do: 'type', at: { role: 'textbox', name: 'What do they need?' }, text: 'Operators need gloves.', say: 'Write who needs what.' },
@@ -43,7 +43,7 @@ Demo.guide({
 
 - `{ role, name }`: what a screen reader calls it. Roles: button, link, textbox, select, checkbox, radio, heading, option, window, region. The name is the whole name, or a pattern.
 - Add `in` (another `at`) to search inside something, `nth: 0` when several are meant to fit.
-- A CSS selector such as `'#save'` or `'[data-page=needs]'` when there is no good name.
+- A CSS selector such as `'#save'` or `'[data-page=needs]'` when there is no good name, or `{ css: '.dw-box', name: /Send the alert/ }` for both.
 - With a window open, only that window is searched. Exactly one place has to fit, otherwise the step fails and says what it found.
 - Name a place so that it still fits when somebody types other words than yours in "Let me try".
 

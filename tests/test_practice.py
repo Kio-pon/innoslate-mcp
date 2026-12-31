@@ -216,3 +216,14 @@ async def test_files_come_out(opened):
         async with page.expect_download() as got:
             await frame.locator(":popover-open").get_by_role("button", name=kind).click()
         assert Path(await (await got.value).path()).read_bytes().startswith(first)
+
+
+async def test_a_guide_can_drag_and_start_on_one_item(opened):
+    page, frame = await opened()
+    await page.evaluate("""Demo.guide({ id: 'drag', page: 'Diagrams', title: 'Drag', why: 'x', start: { page: 'draw', params: { item: 'ACT.1.1', type: 'action' } }, ends: 'x',
+        steps: [{ do: 'drag', at: { css: '.dw-box', name: /Notice the stop/ }, to: { css: '.dw-box', name: /Confirm the alert/ }, onto: 'Confirm the alert', say: 'Put it last.' }] })""")
+    await page.evaluate("Demo.open('drag')")
+    assert (await page.evaluate("Demo.place()"))["call"] == 'Drag this to "Confirm the alert"'
+    await expect(frame.locator("#bar")).to_be_hidden()
+    await page.evaluate("Demo.next()")
+    await expect(frame.locator("#bar")).to_contain_text("in draft")

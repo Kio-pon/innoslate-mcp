@@ -21,12 +21,14 @@ let frame = null; const win = () => frame.contentWindow, doc = () => frame.conte
 async function load({ page = '', params = {}, as = 'student' } = {}, fresh = true) {
   frame?.remove();   // it writes down what it knows as it goes, so it goes first
   if (fresh) { for (const k of Object.keys(sessionStorage)) if (!theirs.includes(k)) sessionStorage.removeItem(k); }
-  const q = new URLSearchParams({ ...(page && { view: page }), ...params }), mine = frame = el('iframe', { className: 'loading', title: 'Project dashboard, practice project' });
-  const src = `overview.html${q.size ? '?' + q : ''}${location.hash === '#dark' ? '#dark' : ''}`, there = () => new Promise(done => { mine.onload = done; });
-  let ready = there(); mine.src = src; stage.append(mine); await ready;
+  const mine = frame = el('iframe', { className: 'loading', title: 'Project dashboard, practice project' });
+  const q = new URLSearchParams({ ...(page && { view: page }), ...params }), ready = new Promise(done => { mine.onload = done; });
+  mine.src = `overview.html${q.size ? '?' + q : ''}${location.hash === '#dark' ? '#dark' : ''}`; stage.append(mine); await ready;
   if (!mine.contentDocument) { mine.remove(); stage.textContent = 'The practice project cannot run from a file on the computer, because the browser keeps such files apart. Open it from a web server.'; throw LEFT; }
   const here = panel.contains(document.activeElement);
-  if (fresh && as !== 'student') { mine.contentWindow.Practice.as(as); ready = there(); mine.contentWindow.location.reload(); await ready; }
+  /* Who is looking, and which item a number stands for, is only known once the project is there. Then it opens again. */
+  const { Practice } = mine.contentWindow, item = fresh && Practice.id(params.item);
+  if (fresh && (as !== 'student' || item)) { Practice.as(as); return load({ page, params: { ...params, ...(item && { item }) } }, false); }
   mine.onload = watch;   // the dashboard can load itself again
   watch(); mine.classList.remove('loading');
   for (let i = 0; mine === frame && i < 200 && (doc().getElementById('work')?.hidden ?? true); i++) await sleep(25);
@@ -41,7 +43,7 @@ const labelText = l => { const c = l.cloneNode(true); c.querySelectorAll('input,
 const nameOf = n => clean(n.getAttribute('aria-label') || (n.getAttribute('aria-labelledby') ?? '').split(' ').map(id => doc().getElementById(id)?.textContent).join(' ')) || clean([...n.labels ?? []].map(labelText).join(' ')) || (n.matches('dialog, section, article') ? clean(n.querySelector('h1, h2, h3')?.textContent) : clean(n.textContent) || n.title || n.placeholder || '');
 const seen = n => n.getClientRects().length > 0 && n.checkVisibility({ visibilityProperty: true });
 const fits = (n, name) => name === undefined || (name instanceof RegExp ? name.test(nameOf(n)) : nameOf(n) === name);
-const sayAt = at => typeof at === 'string' ? at : `${at.role}${at.name === undefined ? '' : ` "${at.name}"`}${at.in ? ` in ${sayAt(at.in)}` : ''}`;
+const sayAt = at => typeof at === 'string' ? at : `${at.role ?? at.css}${at.name === undefined ? '' : ` "${at.name}"`}${at.in ? ` in ${sayAt(at.in)}` : ''}`;
 /* at: a CSS selector, or { role, name, in, nth }. With a window open only what is in it counts, as for a person. -> { n } or { why } */
 function locate(at) {
   if (!doc()?.body) return { why: 'The page is still loading.' };
@@ -78,9 +80,10 @@ async function perform(step, n, each) {
     n.focus({ preventScroll: true }); n.value = o.value; fire(n, 'Event', 'input'); fire(n, 'Event', 'change');
   } else if (step.do === 'drag') {
     const to = locate(step.to); if (!to.n) throw new Error(to.why);
-    const a = spot(n), b = spot(to.n); fire(n, 'PointerEvent', 'pointerdown', { ...a, buttons: 1 });
-    for (let i = 1; i <= 8; i++) { fire(n, 'PointerEvent', 'pointermove', { ...a, buttons: 1, clientX: a.clientX + (b.clientX - a.clientX) * i / 8, clientY: a.clientY + (b.clientY - a.clientY) * i / 8 }); await each?.(); }
-    fire(to.n, 'PointerEvent', 'pointerup', b);
+    const a = spot(n), b = spot(to.n), under = p => doc().elementFromPoint(p.clientX, p.clientY) ?? doc().body;   // a press can draw the page anew, so the moves go to whatever is there now
+    fire(n, 'PointerEvent', 'pointerdown', { ...a, buttons: 1 });
+    for (let i = 1; i <= 8; i++) { const p = { ...a, buttons: 1, clientX: a.clientX + (b.clientX - a.clientX) * i / 8, clientY: a.clientY + (b.clientY - a.clientY) * i / 8 }; fire(under(p), 'PointerEvent', 'pointermove', p); await each?.(); }
+    fire(under(b), 'PointerEvent', 'pointerup', b);
   } else if (step.do !== 'look') throw new Error(`"${step.do}" is not something a step can do.`);
 }
 const picked = (step, n) => step.do === 'pick' && !!option(n, step.option)?.selected;
