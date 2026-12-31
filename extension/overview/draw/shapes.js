@@ -98,7 +98,7 @@ function reach(d, l, sysml) {
 const HANDLE = new Set(['step', 'or', 'loop', 'flow', 'part', 'outside', 'actor', 'oval']);
 function paint(s, d, { look = 'lml', picked = new Set(), live = true, name = 'Diagram' } = {}) {
   const sysml = look === 'sysml', { view } = d, svg = node('svg', { xmlns: SVG, viewBox: `${view.x} ${view.y} ${Math.ceil(view.w)} ${Math.ceil(view.h)}`, 'font-family': family || getComputedStyle(document.body).fontFamily, role: live ? 'group' : 'img', 'aria-label': name });
-  const under = node('g'), mid = node('g', { fill: 'none' }), top = node('g'), over = node('g', { class: 'over' });
+  const under = node('g'), mid = node('g', { fill: 'none' }), top = node('g');
   if (d.heading) { const r = s.items[s.root], text = wrap(`${s.kind === 'action' ? 'act [activity]' : 'ibd [block]'} ${r.name || r.number}`, 'lane', view.w - 60, 1), w = wide(text) + 26, x = view.x + 6, y = view.y + 6; under.append(node('rect', { x, y, width: view.w - 12, height: view.h - 12, fill: 'none', stroke: 'var(--field)', 'stroke-width': 1.25 }), node('path', { d: `M${x},${y + 24} H${x + w - 10} L${x + w},${y + 14} V${y}`, fill: 'none', stroke: 'var(--field)', 'stroke-width': 1.25 }), ...words(text, x + 8, y + 4, 'start')); }
   if (d.frame) under.append(node('rect', { x: d.frame.x, y: d.frame.y, width: d.frame.w, height: d.frame.h, rx: sysml ? 0 : 8, fill: 'none', stroke: 'var(--field)', 'stroke-width': 1.25 }), ...words(wrap([s.items[s.root].number, s.items[s.root].name].filter(Boolean).join(' '), 'strong', d.frame.w - 30, 2), d.frame.x + d.frame.w / 2, d.frame.y + 10));
   for (const b of d.bands) { const part = b.part != null ? s.items[b.part] : null, on = picked.has(b.key); under.append(node('g', { class: 'dw-lane' + (on ? ' on' : ''), 'data-key': b.key }, node('rect', { class: 'body', x: b.x, y: b.y, width: b.w, height: b.h, rx: sysml ? 0 : 6, fill: 'var(--ground)', stroke: on ? 'var(--thread)' : 'var(--rule)', 'stroke-width': on ? 2 : 1 }), ...words(wrap(part ? part.name || part.number || 'No name yet' : 'Somebody', 'lane', b.w - 20, 1), b.x + 10, b.y + 6, 'start'))); }
@@ -118,9 +118,9 @@ function paint(s, d, { look = 'lml', picked = new Set(), live = true, name = 'Di
   for (const b of d.boxes.values()) {
     const on = picked.has(b.key), g = node('g', { class: `dw-box ${b.kind}${on ? ' on' : ''}`, 'data-key': b.key, ...(live ? { tabindex: -1, role: 'button', 'aria-pressed': on, 'aria-label': sayBox(s, b) } : {}) }, shape(s, b, sysml));
     top.append(g);
-    if (live && HANDLE.has(b.kind)) { const y = b.kind === 'actor' ? b.cy - 20 : b.kind === 'flow' || s.kind !== 'action' ? b.cy : b.cy + b.h / 2, x = b.kind === 'flow' || s.kind !== 'action' ? b.cx + (b.kind === 'actor' ? 30 : b.w / 2) : b.cx + b.w / 2 - 22; over.append(node('g', { class: 'dw-handle', 'data-from': b.key }, node('circle', { cx: x, cy: y, r: 13, fill: 'transparent' }), node('circle', { class: 'dot', cx: x, cy: y, r: 6, fill: 'var(--fill)', stroke: 'var(--sheet)', 'stroke-width': 2 }))); }
+    if (live && HANDLE.has(b.kind)) { const y = b.kind === 'actor' ? b.cy - 20 : b.kind === 'flow' || s.kind !== 'action' ? b.cy : b.cy + b.h / 2, x = b.kind === 'flow' || s.kind !== 'action' ? b.cx + (b.kind === 'actor' ? 30 : b.w / 2) : b.cx + b.w / 2 - 22; top.append(node('g', { class: 'dw-handle', 'data-from': b.key }, node('circle', { cx: x, cy: y, r: 13, fill: 'transparent' }), node('circle', { class: 'dot', cx: x, cy: y, r: 6, fill: 'var(--fill)', stroke: 'var(--sheet)', 'stroke-width': 2 }))); }
   }
-  svg.append(under, mid, top, over); return svg;
+  svg.append(under, mid, top); return svg;
 }
 
 /* A file for a report is always in the light colours, with the colours written out, because other programs do not know ours. */
