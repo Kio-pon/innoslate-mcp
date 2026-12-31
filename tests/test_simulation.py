@@ -294,9 +294,10 @@ async def test_a_double_click_on_the_way_back(pages):  # noqa: F811
     home = page.url
     await under(page, js)
     b = await page.get_by_role("button", name="Back to the dashboard").bounding_box()
-    for pause in (0, 100, 150):
-        await page.wait_for_timeout(pause)
-        await page.mouse.click(b["x"] + 80, b["y"] + 18)
+    await page.mouse.click(b["x"] + 80, b["y"] + 18)
+    assert await page.locator("iframe").evaluate("f => f.style.pointerEvents") == "none"
+    await page.mouse.click(b["x"] + 80, b["y"] + 18)
+    await expect(page.locator("iframe")).not_to_have_css("pointer-events", "none")
     await under(page, js, "montecarlo")
     await expect(page.get_by_role("heading", name="Monte Carlo Simulator")).to_be_visible()
     await page.wait_for_timeout(600)

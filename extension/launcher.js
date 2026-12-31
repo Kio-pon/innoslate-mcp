@@ -64,7 +64,7 @@ function open(back) {
 function close() { document.body.inert = false; cover?.remove(); cover = null; prefetched = null; dropBar()?.remove(); place(); button.focus(); }
 
 /* ---------- one of Innoslate's own screens, with the dashboard waiting behind a thin bar ---------- */
-const ROLL = 400;   // milliseconds until the dashboard covers Innoslate again
+const ROLL = 600;   // milliseconds until the dashboard covers Innoslate again, and a double click is over
 const NOTE = 'overview-bar';   // kept for this tab, so the bar is still there after a reload
 const at = url => new URL(url).pathname === location.pathname, projectOf = url => /^\/[^/]+\/p\/\d+/.exec(new URL(url).pathname)?.[0];
 /* note: { url: the screen, words: what the bar says there, back: the page of the dashboard, from: where Innoslate was before } */
