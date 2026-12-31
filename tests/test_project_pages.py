@@ -398,3 +398,25 @@ async def test_nothing_says_null(pages):  # noqa: F811
     await f.locator(f".tr[data-id='{page.ids['bare']}']").get_by_role("button", name="Record result").click()
     for part in ("#bar", "dialog[open]"):
         assert "null" not in await f.locator(part).inner_text()
+
+
+async def test_a_pick_leaves_the_fields_below_free(pages):  # noqa: F811
+    """After a pick the field waits for another one. Its list only opens again when somebody asks for it."""
+    page, frame, _ = await pages(samples.chain, "risks")
+    await frame.locator("#view").get_by_role("button", name="Add risk", exact=True).first.click()
+    sheet = frame.locator("dialog.sheet[open]")
+    find = sheet.get_by_role("combobox").first
+    await find.click()
+    await expect(sheet.locator(".pick-list:not([hidden])")).to_have_count(1)
+    await sheet.get_by_role("option").first.click()
+    find = sheet.get_by_role("combobox").first
+    await expect(find).to_be_focused()
+    await expect(sheet.locator(".pick-list:not([hidden])")).to_have_count(0)
+    await page.keyboard.type("C")
+    await expect(sheet.locator(".pick-list:not([hidden])")).to_have_count(1)
+
+
+async def test_the_kind_of_an_item_is_said_once(pages):  # noqa: F811
+    _, frame, _ = await pages(samples.chain, "all")
+    said = [t.lower().split(", ") for t in await frame.locator("#view .rows p.small.quiet").all_inner_texts()]
+    assert len(said) > 5 and not [t for t in said if len(set(t)) != len(t)], said

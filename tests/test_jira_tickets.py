@@ -416,7 +416,7 @@ async def test_a_required_field_of_the_jira_project(ready):
     mine = w.jira.seed_issue("CAP", "Made in Jira")
     await w.frame.locator(f"#jira-{w.ids['iss']}").click()
     d = w.frame.locator("dialog[open]")
-    await expect(d).to_contain_text("This kind of ticket also needs Team Label, which this page can't fill that in.")
+    await expect(d).to_contain_text("This kind of ticket also needs Team Label, and this page can't fill that in.")
     create, join = d.get_by_role("button", name="Create ticket"), d.get_by_label("Or link an open ticket")
     await expect(create).to_be_disabled()
     await d.get_by_label("Resolve by").fill("2027-01-15")
@@ -470,7 +470,7 @@ async def test_the_picker_says_which_kinds_of_ticket_jira_would_refuse(world):
     await expect(kind).to_have_value("3")   # the first one that works
     await expect(page).not_to_contain_text("this page can't fill that in")
     await kind.select_option("2")
-    await expect(page).to_contain_text("Planned Task also needs Components and Parent, which this page can't fill that in.")
+    await expect(page).to_contain_text("Planned Task also needs Components and Parent, and this page can't fill that in.")
     await w.frame.get_by_role("button", name="Use this project").click()
     await expect(page).to_contain_text("as Planned Task.")
     await w.frame.get_by_role("button", name="Change project").click()

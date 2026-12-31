@@ -105,7 +105,7 @@ ROLES = {"Owner": 1, "Collaborator": 2, "Reviewer": 3, "Viewer": 4}
 
 @pytest.mark.parametrize("mine, others, says", [
     ("Reviewer", ["Owner", "Collaborator"], "Review view, because you're a Reviewer of this project in Innoslate."),
-    ("Reviewer", [], "Review view, because you are a Reviewer"),
+    ("Reviewer", [], "Review view, because you're a Reviewer"),
     ("Owner", ["Collaborator"], "Review view, because you're the Owner of this project in Innoslate."),
     ("Owner", [], "Student view, because nobody else works in this project yet."),   # a practice project
     ("Owner", ["Viewer", "Reviewer"], "Student view, because nobody else works in this project yet."),
@@ -131,7 +131,7 @@ async def test_a_role_is_known_by_its_name(world):  # noqa: F811
     w.store.members[PID] = {USER: 3, "other": 7}
     await expect((await w.open("overview")).locator(".view-as")).to_have_text("Student view")
     w.store.members[PID] = {USER: 7}
-    await expect((await w.open("overview")).locator(".view-as")).to_contain_text("you are a Reviewer")
+    await expect((await w.open("overview")).locator(".view-as")).to_contain_text("you're a Reviewer")
 
 
 async def test_a_staff_address_wins_over_any_role(world):  # noqa: F811
@@ -148,7 +148,7 @@ async def test_the_first_collaborator_comes_while_the_dashboard_is_open(world): 
     w.store.members[PID]["teammate"] = 2
     await w.page.goto(w.innoslate.project_url)
     await w.page.get_by_role("button", name="Project overview").click()
-    await expect(f.locator(".view-as")).to_contain_text("you are the Owner")
+    await expect(f.locator(".view-as")).to_contain_text("you're the Owner")
     await expect(f.get_by_role("heading", name="Review", exact=True)).to_be_visible()   # and it opens on the page a coach starts with
 
 
@@ -156,7 +156,7 @@ async def test_the_view_follows_the_project_that_is_open(ready):  # noqa: F811
     """Coach of one team, student in another."""
     w = ready
     w.store.members = {PID: {USER: 3, "teammate": 2}, OTHER: {USER: 2, "teammate": 2}}
-    for pid, heading, says in ((PID, "Review", "you are a Reviewer"), (OTHER, PROJECT, "Student view"), (PID, "Review", "you are a Reviewer")):
+    for pid, heading, says in ((PID, "Review", "you're a Reviewer"), (OTHER, PROJECT, "Student view"), (PID, "Review", "you're a Reviewer")):
         await w.page.goto(w.innoslate.project_url.replace(f"/p/{PID}", f"/p/{pid}"))
         await w.page.get_by_role("button", name="Project overview").click()
         await expect(w.frame.locator(".view-as")).to_contain_text(says)
@@ -169,7 +169,7 @@ async def test_a_member_list_that_answers_late(ready):  # noqa: F811
     w.store.members[PID] = {USER: 3}
     w.store.silent = ["/users", 1]   # the first try gets no answer, the second one does
     f = await w.open("overview")
-    await expect(f.locator(".view-as")).to_contain_text("you are a Reviewer", timeout=40000)
+    await expect(f.locator(".view-as")).to_contain_text("you're a Reviewer", timeout=40000)
     await expect(f.get_by_role("heading", name="Review", exact=True)).to_be_visible()
 
 

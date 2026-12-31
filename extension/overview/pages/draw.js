@@ -164,7 +164,11 @@ function draw(host, app, params) {
     const box = el('textarea', { className: 'dw-name', value, dir: 'auto', maxLength: 250, attrs: { 'aria-label': ans ? 'Answer on this path' : 'Name' } }); box.style.cssText = `left:${x - w * Math.max(1, zoom) / 2}px;top:${y - h * Math.max(1, zoom) / 2}px;width:${w * Math.max(1, zoom)}px;height:${h * Math.max(1, zoom)}px;font-size:${14 * k2}px`;
     let over = false; const end = (keep, back = true) => { if (over) return; over = true; editing = null; const text = b?.note ? box.value.trim() : box.value.replace(/\s+/g, ' ').trim(); box.remove(); if (keep && text !== value) commit(ans ? M.flow.namePath(now, ans.path, text) : b?.note ? { ...now, notes: now.notes.map(n => n.id === b.note.id ? { ...n, text } : n) } : M.withItem(now, id, { name: text }), 'Name changed.'); if (back) (svg.querySelector(`[data-key="${CSS.escape(k)}"]`) ?? stage).focus({ preventScroll: true }); };
     editing = () => end(true, false);
-    box.onblur = ev => { const fields = () => [...side.querySelectorAll('input, textarea, select')], to = fields().indexOf(ev.relatedTarget); end(true, false); if (to >= 0) setTimeout(() => fields()[to]?.focus()); };   // the name draws the panel anew, so the field somebody clicked is a new one
+    box.onblur = ev => {   // the name draws the panel anew, so what somebody clicked there is a new one
+      const all = () => [...side.querySelectorAll('input, textarea, select, button')], was = ev.relatedTarget, to = all().indexOf(was); end(true, false); if (to < 0 || was.isConnected) return;
+      if (!was.matches('button')) return void setTimeout(() => all()[to]?.focus());
+      addEventListener('pointerup', up => { const now_ = all()[to]; if (now_?.textContent === was.textContent && now_.contains(document.elementFromPoint(up.clientX, up.clientY))) now_.click(); }, { once: true });
+    };
     box.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter' && !(b?.note && ev.shiftKey)) { ev.preventDefault(); end(true); } else if (ev.key === 'Escape') { ev.preventDefault(); end(false); } else if (ev.key === 'Tab') { ev.preventDefault(); end(true); } };
     hold.append(box); box.focus({ preventScroll: true }); box.select();
   }

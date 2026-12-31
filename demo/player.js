@@ -269,7 +269,15 @@ function draw() {
 }
 const back = me => Object.assign(button('Back', () => play(me.guide, me.mode, me.n - 1, { paused: me.mode === 'show' })), { disabled: !me.n });
 const pace = () => { const s = el('select', { onchange: () => { speed = Number(s.value); } }, ...[['.6', 'Slow'], ['1', 'Normal'], ['2', 'Fast']].map(([v, t]) => new Option(t, v))); s.value = String(speed).replace(/^0/, ''); return s; };
-async function doIt(me) { clearTimeout(typing); const n = me.n; try { await advance(me); if (me.n === n + 1) { me.passes = false; help(); aim(me); } } catch (e) { stuck(me, e); } }
+/* A press here must not take the keyboard out of the page: an open list would close, and a name being typed would end. */
+panel.addEventListener('mousedown', ev => { if (run?.mode === 'try' && !run.over && ev.target.closest('button')) ev.preventDefault(); });
+async function doIt(me) {
+  clearTimeout(typing); const n = me.n;
+  try {
+    try { await advance(me); } catch (e) { if (e === LEFT || !byKeys) throw e; me = await setUp(me.guide, me.mode, n); if (!me) return; await advance(me); }   // pressed with the keyboard, which had to leave the page
+    if (me.n === n + 1) { me.passes = false; help(); aim(me); }
+  } catch (e) { stuck(me, e); }
+}
 
 /* ---------- for the tests, and for the script that makes the Word document ---------- */
 window.Demo = {

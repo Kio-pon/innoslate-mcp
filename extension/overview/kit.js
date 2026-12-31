@@ -169,7 +169,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
       const optional = x !== groups[0] || kind === 'needs';
       if (optional && !have.length && !x.kinds.some(k => g.lists[k].length)) return null;   // nothing to pick yet
       return el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: x.word + (optional ? ' (optional)' : '') }), have.length ? el('ul', { className: 'linked' }, ...have) : null,
-        picker({ label: `${x.word}: find ${x.kinds.map(k => KINDS[k].one).join(' or ')}`, items: () => x.kinds.flatMap(k => g.lists[k]).filter(e => e !== item && !chosen.some(l => l.rel === x.id && l.to === e.id) && !existing.some(l => l.rel === x.id && l.to === e.id && !dropped.has(l))), onPick: e => { if (x.id === g.REL.parent) chosen.splice(0, chosen.length, ...chosen.filter(l => !l.usual)); chosen.push({ rel: x.id, to: e.id }); touched(); drawLinks(); linkBox.querySelector(`[aria-label^="${x.word}:"]`)?.focus(); } }));
+        picker({ label: `${x.word}: find ${x.kinds.map(k => KINDS[k].one).join(' or ')}`, items: () => x.kinds.flatMap(k => g.lists[k]).filter(e => e !== item && !chosen.some(l => l.rel === x.id && l.to === e.id) && !existing.some(l => l.rel === x.id && l.to === e.id && !dropped.has(l))), onPick: e => { if (x.id === g.REL.parent) chosen.splice(0, chosen.length, ...chosen.filter(l => !l.usual)); chosen.push({ rel: x.id, to: e.id }); touched(); drawLinks(); const next = linkBox.querySelector(`[aria-label^="${x.word}:"]`); next?.focus(); next?.onblur(); } }));   // ready for another one, without its list over the fields below
     });
     linkBox.replaceChildren(...mine.filter(Boolean)); linkBox.hidden = !linkBox.childElementCount; renumber();
   }

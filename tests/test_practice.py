@@ -262,3 +262,17 @@ async def test_the_inside_of_a_part_is_not_called_a_context_diagram(opened):
     page, frame = await opened()
     await page.evaluate("Demo.load({ page: 'draw', params: { item: 'C.1', type: 'parts' } })")
     await expect(frame.locator("#view")).to_contain_text("Input and output diagram of C.1.")
+
+
+@pytest.mark.parametrize("by", ["mouse", "keyboard"])
+async def test_do_it_for_me_goes_on_inside_an_open_list(opened, by):
+    """The button is outside the dashboard. A list there closes when the keyboard leaves it, and the next step picks from it."""
+    page, frame = await opened()
+    await page.get_by_role("button", name="Ask a teammate to change something").click()
+    await page.get_by_role("button", name="Let me try").click()
+    for n in range(1, 6):
+        await at(page, n)
+        go = page.get_by_role("button", name="Do it for me")
+        await (go.click() if by == "mouse" else go.press("Enter"))
+    await at(page, 6)
+    await expect(frame.locator("dialog[open]")).to_contain_text("SR.1.2")

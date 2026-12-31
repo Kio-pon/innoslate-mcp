@@ -307,6 +307,10 @@ def test_a_field_beside_the_drawing_takes_the_first_click(e):
     e.open(0); e.p.mouse.click(*e.tool("Step")); expect(e.p.locator(".dw-name")).to_be_focused(); e.p.keyboard.type("Check the clock"); e.p.mouse.click(*e.middle(e.p.get_by_role("combobox", name="Add to: Done by")))
     done = e.p.get_by_role("combobox", name="Add to: Done by"); expect(done).to_be_focused(); expect(e.box("Check the clock")).to_be_visible(); e.p.keyboard.type("x"); expect(done).to_have_value("x")
 
+def test_a_button_beside_the_drawing_takes_the_first_click(e):
+    e.open(0); e.p.mouse.click(*e.tool("Step")); expect(e.p.locator(".dw-name")).to_be_focused(); e.p.keyboard.type("Check the clock"); e.p.mouse.click(*e.middle(e.p.get_by_role("button", name="New input", exact=True)))
+    expect(e.box("Check the clock")).to_be_visible(); expect(e.p.locator(".dw-name")).to_have_count(1); expect(e.p.locator(".dw-name")).to_be_focused()   # the new input waits for its name, and there is one of it
+
 def test_no_line_between_two_outsiders(e):
     """Innoslate would not show it, so the editor says so and saves nothing."""
     e.open(2); e.pull("EXT.1", "Night supervisor"); expect(e.p.locator(".dw-news")).to_contain_text("Both boxes are outside the system."); expect(e.p.locator("#bar")).to_be_hidden()
