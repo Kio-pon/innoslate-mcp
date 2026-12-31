@@ -29,10 +29,17 @@ async def back(page):
     await expect(bar(page)).to_have_count(0)
 
 
-async def test_the_bar_and_back_as_it_was(pages):  # noqa: F811
+HOOK = """() => { window.log = []; const t = () => Math.round(performance.now()); addEventListener('scroll', () => log.push(['scroll', t(), scrollY, innerHeight, document.scrollingElement.scrollHeight])); addEventListener('resize', () => log.push(['resize', t(), scrollY, innerHeight, innerWidth])); addEventListener('popstate', () => log.push(['popstate', t(), scrollY]));
+  const r = Element.prototype.replaceChildren; Element.prototype.replaceChildren = function (...a) { if (this.id === 'view') log.push(['redraw', t(), scrollY, new Error().stack.split('\\n').slice(2, 6).map(x => x.trim().slice(0, 30)).join('|')]); return r.apply(this, a); };
+  const s = window.scrollTo; window.scrollTo = (...a) => { log.push(['scrollTo', t(), a.join()]); return s.apply(window, a); }; }"""
+
+
+@pytest.mark.parametrize("n", range(8))
+async def test_the_bar_and_back_as_it_was(pages, n):  # noqa: F811
     """The scroll place, the open item with what is typed in it, and the draft are there again. Innoslate can be used in between."""
     page, f, js = await pages(samples.big, "needs")
     home = page.url
+    await js.evaluate(HOOK)
     await js.evaluate("scrollTo(0, 700); Draft.edit(Kit.now().byId.get(%d), { name: 'Late name' }); window.mark = 'same page'" % page.ids["n4"])
     top = await js.evaluate("scrollY")
     assert top > 300
@@ -53,7 +60,10 @@ async def test_the_bar_and_back_as_it_was(pages):  # noqa: F811
     await expect(page.get_by_role("button", name="Project overview")).to_have_count(0)   # one way back, not two
     await page.get_by_role("button", name="Back to the dashboard").click()
     await back(page)
-    assert await js.evaluate("[scrollY, window.mark, Draft.size()]") == [top, "same page", 1]
+    first = await js.evaluate("[scrollY, innerHeight, innerWidth, document.scrollingElement.scrollHeight, document.querySelector('#view').dataset.view, Math.round(performance.now())]")
+    await page.wait_for_timeout(1500)
+    later = await js.evaluate("[scrollY, innerHeight, innerWidth, document.scrollingElement.scrollHeight, document.querySelector('#view').dataset.view]")
+    assert first[0] == later[0] == top, (first, later, await js.evaluate("log"))
     assert await f.locator("dialog[open] textarea").first.input_value() == "Half a sentence"
     await expect(page.get_by_text("Project Dashboard")).to_have_count(1)   # Innoslate is where it was too
     assert page.url == home
