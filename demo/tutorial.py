@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
 
 from docx import Document
@@ -149,6 +150,7 @@ def write(guides: list[dict], out: Path, numbers: dict[str, int]):
     s = doc.sections[0]
     s.page_width, s.page_height, s.left_margin, s.right_margin, s.top_margin, s.bottom_margin = Cm(21), Cm(29.7), Cm(2.5), Cm(2.5), Cm(2.2), Cm(2.2)
     doc.core_properties.title, doc.core_properties.author, doc.core_properties.comments = TITLE, "", ""
+    doc.core_properties.created = doc.core_properties.modified = datetime.now(timezone.utc)
     for name, size, before, after in (("Normal", 10.5, 0, 6), ("Title", 24, 0, 6), ("Heading 1", 18, 0, 8), ("Heading 2", 13, 20, 4), ("Heading 3", 12, 12, 4)):
         st = doc.styles[name]
         st.font.name, st.font.size, st.font.color.rgb, st.font.bold = "Arial", Pt(size), INK, name != "Normal"
