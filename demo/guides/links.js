@@ -30,7 +30,7 @@ Demo.guide({
     { do: 'click', at: '[data-tab=measures]', say: 'Go to the numbers.' },
     { do: 'click', at: '#add', say: 'Add one.' },
     { do: 'type', at: { role: 'textbox', name: 'Name' }, text: 'Delivery time', say: 'Name the number.' },
-    { do: 'type', at: { role: 'textbox', name: 'Limit (must reach)' }, text: '3', say: 'Write the value the design has to reach.' },
+    { do: 'type', at: { role: 'textbox', name: 'Limit' }, text: '3', say: 'Write the value the design has to reach.' },
     { do: 'type', at: { role: 'textbox', name: 'Goal' }, text: '1', say: 'Write the value you hope for.' },
     { do: 'type', at: { role: 'textbox', name: 'Current value' }, text: '2.2', say: 'Write what you have now.' },
     { do: 'type', at: { role: 'textbox', name: 'Units' }, text: 's', say: 'Write the unit.' },
