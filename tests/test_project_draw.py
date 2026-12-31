@@ -208,6 +208,17 @@ def test_both_notations(e):
 def test_lane_follows_its_boxes(e):
     e.open(0); band = lambda: e.p.evaluate("() => { const s = DrawModel.open(Practice.raws(), Practice.S, Practice.id('A machine stops at night'), 'action').state, x = DrawModel.steps(s).find(y => s.items[y.n.item]?.name === 'Turn on the warning light').n.sid, a = DrawLayout.run(s), b = DrawLayout.run({ ...s, pos: { ['s:' + x]: [0, 200] } }), y = d => { const h = d.boxes.get('s:' + x).cy; return d.bands.some(q => q.y < h - 30 && q.y + q.h > h + 30); }; return [y(a), y(b)]; }"); eq(band(), [True, True])
 
+def test_a_lane_has_room_around_its_steps(e):
+    """The frame of who does it used to end on the edge of the step, and the first steps of two lanes did not stand under each other."""
+    e.open(1); e.drop("Same time", e.line("o::0")); both = [l for l in e.lines() if l.endswith(":0") and l != "o::0"]
+    e.drop("Step", e.line(both[0]), "Look at the machine"); e.drop("Step", e.line(both[1]), "Turn on the siren")
+    e.p.locator(".dw-box.bar").first.click(position={"x": 8, "y": 6}); who = e.p.get_by_label("Who does this path"); who.nth(0).select_option(label="EXT.2 Night supervisor"); who.nth(1).select_option(label="AST.1.2 Controller")
+    e.drop("Input or output", e.body("Look at the machine", dx=-20), "Machine log"); e.key("Escape")
+    e.shot("lanes")
+    room = e.p.evaluate("""() => { const at = n => n.getBBox(), steps = [...document.querySelectorAll('.dw-box:not(.bar)')].filter(n => /Look at|Turn on/.test(n.textContent)).map(n => at(n.querySelector('.body')));
+      return [...document.querySelectorAll('.dw-lane')].map(l => { const b = at(l.querySelector('.body')), s = steps.find(s => s.y > b.y && s.y < b.y + b.height), t = at(l.querySelector('text')); return { below: b.y + b.height - s.y - s.height, name: s.y - t.y - t.height, x: s.x } }) }""")
+    eq(len(room), 2); assert all(r["below"] >= 14 and r["name"] >= 6 for r in room), room; assert abs(room[0]["x"] - room[1]["x"]) < 1, room
+
 def test_drawio_answers_apart(e):
     """In the draw.io file each answer has its own place, and each line keeps its way."""
     e.open(0); x = e.p.evaluate("() => DrawFiles.toDrawio(DrawModel.open(Practice.raws(), Practice.S, Practice.id('A machine stops at night'), 'action').state, 'x')")

@@ -2,7 +2,7 @@
 // All places are middles of boxes. No page access here.
 window.DrawLayout = (() => {
 const M = window.DrawModel;
-const W = 164, H = 80, GAP = 40, PITCH = W + GAP, FW = 142, FH = 44, ROW = 26, BAR = 12, DOT = 44, LANE = 26, ANSWER = 96, EDGE = 28;
+const W = 164, H = 80, GAP = 40, PITCH = W + GAP, FW = 142, FH = 44, ROW = 26, BAR = 12, DOT = 44, LANE = 26, ROOM = 8, SIDE = 18, ANSWER = 96, EDGE = 28;
 
 const box = (key, kind, cx, cy, w, h, more) => ({ key, kind, cx, cy, w, h, ...more });
 const sides = b => ({ l: b.cx - b.w / 2, r: b.cx + b.w / 2, t: b.cy - b.h / 2, b: b.cy + b.h / 2 });
@@ -66,12 +66,13 @@ function layoutSteps(s) {
     items.forEach((m, i) => { cols[i].push(...(before.get(m.n.sid) ?? [])); cols[i + 1].push(...(after.get(m.n.sid) ?? [])); });
     const wide = FW / 2 - GAP / 2 + 6;   // how far an input or output reaches past the first or last box
     const l = cols[0].length ? GAP / 2 + wide + FW / 2 : 0, r = seq.length && cols.at(-1).length ? GAP / 2 + wide + FW / 2 : 0;
-    const up = Math.max(28, ...items.map(m => m.up)) + (lane ? LANE : 0), lows = cols.map((_, i) => items[i - 1]?.paths ? items[i - 1].down : H / 2), down = Math.max(28, ...items.map(m => m.down), ...cols.map((c, i) => c.length ? lows[i] + 22 + c.length * (FH + 12) : 0));
+    const up = Math.max(28, ...items.map(m => m.up)) + (lane ? LANE + ROOM : 0), lows = cols.map((_, i) => items[i - 1]?.paths ? items[i - 1].down : H / 2), down = Math.max(28, ...items.map(m => m.down), ...cols.map((c, i) => c.length ? lows[i] + 22 + c.length * (FH + 12) : 0)) + (lane ? SIDE : 0);
     return { items, cols, l, r, lows, up, down, w: seq.length ? l + items.reduce((n, m) => n + m.w, 0) + GAP * (items.length - 1) + r : 150 };
   };
   const group = n => {
     const par = n.type === 'PARALLEL' || n.type === 'SYNC', paths = n.paths.map(p => ({ p, ...size(p.seq, p.lane != null || p.laneGid) })), loop = n.type === 'LOOP';
     if (loop && paths[0]) paths[0].up += 22;
+    if (par) { const l = Math.max(...paths.map(q => q.l)); for (const q of paths) if (q.p.seq.length) { q.w += l - q.l; q.l = l; } }   // the first steps of all paths stand under each other
     let y = 0; for (const q of paths) { q.y = y + q.up; y += q.up + q.down + ROW; } const mid = paths.length ? (paths[0].y + paths.at(-1).y) / 2 : 0, inner = Math.max(150, ...paths.map(q => q.w));
     const head = par ? BAR : W, lead = par ? 34 : ANSWER, tail = 40, foot = par ? BAR : 26;
     return { n, paths, par, loop, head, lead, inner, tail, foot, w: head + lead + inner + tail + foot, up: Math.max(H / 2, mid), down: Math.max(H / 2, y - ROW - mid), mid, midX: head / 2 };
@@ -84,7 +85,7 @@ function layoutSteps(s) {
         const top = y - m.mid, lines = m.paths.map(q => top + q.y), tall = m.par ? Math.max(70, (lines.at(-1) ?? y) - (lines[0] ?? y) + 64) : H, mid = m.par && lines.length ? (lines[0] + lines.at(-1)) / 2 : y;
         put(box('s:' + n.sid, m.par ? 'bar' : n.type === 'LOOP' ? 'loop' : 'or', at + m.head / 2, mid, m.head, tall, { n, item: n.item }));
         put(box('e:' + n.sid, m.par ? 'bar' : 'join', at + m.w - m.foot / 2, mid, m.foot, m.par ? tall : 26, { n, end: true }));
-        m.paths.forEach((q, i) => { const px = at + m.head + m.lead, part = q.p.lane; if (part != null || q.p.laneGid) bands.push({ key: 'p:' + q.p.id, path: q.p.id, part, sid: n.sid, x: px - 18, y: lines[i] - q.up, w: m.inner + 36, h: q.up + q.down }); place(q, px, lines[i], true); });
+        m.paths.forEach((q, i) => { const px = at + m.head + m.lead, part = q.p.lane; if (part != null || q.p.laneGid) bands.push({ key: 'p:' + q.p.id, path: q.p.id, part, sid: n.sid, x: px - SIDE, y: lines[i] - q.up, w: m.inner + 2 * SIDE, h: q.up + q.down }); place(q, px, lines[i], true); });
       } else put(box('s:' + n.sid, n.raw ? 'raw' : 'step', at + W / 2, y, W, H, { n, item: n.item }));
       at += m.w; edges.push(at); at += GAP;
     }
@@ -99,7 +100,7 @@ function layoutSteps(s) {
 
   /* what is not a box itself moves along with the boxes it belongs to */
   const shift = sid => s.pos['s:' + sid] ?? [0, 0]; for (const { n } of M.steps(s)) for (const p of n.paths ?? []) pathY.set(p.id, pathY.get(p.id) + shift(n.sid)[1]);
-  for (const b of bands) { const mine = [...inside.get(b.path)].filter(k => boxes.has(k)); if (![...mine, 's:' + b.sid].some(k => s.pos[k])) continue; if (!mine.length) { b.x += shift(b.sid)[0]; b.y += shift(b.sid)[1]; continue; } const q = mine.map(k => sides(boxes.get(k))), l = Math.min(...q.map(o => o.l)), t = Math.min(...q.map(o => o.t)); Object.assign(b, { x: l - 18, y: t - LANE - 6, w: Math.max(...q.map(o => o.r)) - l + 36, h: Math.max(...q.map(o => o.b)) - t + LANE + 20 }); }
+  for (const b of bands) { const mine = [...inside.get(b.path)].filter(k => boxes.has(k)); if (![...mine, 's:' + b.sid].some(k => s.pos[k])) continue; if (!mine.length) { b.x += shift(b.sid)[0]; b.y += shift(b.sid)[1]; continue; } const q = mine.map(k => sides(boxes.get(k))), l = Math.min(...q.map(o => o.l)), t = Math.min(...q.map(o => o.t)); Object.assign(b, { x: l - SIDE, y: t - LANE - ROOM, w: Math.max(...q.map(o => o.r)) - l + 2 * SIDE, h: Math.max(...q.map(o => o.b)) - t + LANE + ROOM + SIDE }); }
   /* the lines where paths split and meet reach as far as the paths do, also when somebody dragged a path away */
   for (const { n } of M.steps(s)) if (n.type === 'PARALLEL' || n.type === 'SYNC') for (const last of [false, true]) { const ys = n.paths.map(p => { const m = p.seq.at(last ? -1 : 0); return m ? boxes.get((last && m.paths ? 'e:' : 's:') + m.sid).cy : pathY.get(p.id); }), b = boxes.get((last ? 'e:' : 's:') + n.sid); if (ys.length) { b.cy = (Math.min(...ys) + Math.max(...ys)) / 2; b.h = Math.max(70, Math.max(...ys) - Math.min(...ys) + 64); } }
 
