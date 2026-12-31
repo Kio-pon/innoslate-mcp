@@ -32,7 +32,7 @@
 .dw-line { cursor: pointer; } .dw-line.aim .body { stroke: var(--thread); stroke-width: 4; }
 .dw-answer { cursor: text; } .dw-lane { cursor: pointer; }
 .dw-handle { cursor: crosshair; opacity: 0; touch-action: none; }
-.dw-stage:not(:has(.dw-box:hover, .dw-handle:hover)) .dw-box.on ~ .dw-handle { opacity: 0; }
+.dw-box:is(:hover, :focus-visible, .on) + .dw-handle, .dw-handle:hover { opacity: 1; }
 .dw-spot { pointer-events: none; } .dw-busy, .dw-busy * { user-select: none; }
 .dw-ghost { position: fixed; inset: 0 auto auto 0; z-index: 30; display: flex; align-items: center; gap: 8px; max-width: 300px; padding: 6px 10px; border: 1px solid var(--thread); border-radius: 6px; background: var(--raised); font-size: .9375rem; line-height: 1.3; pointer-events: none; box-shadow: 0 6px 18px var(--shade); }
 @media (hover: hover) { .dw-box:hover .body { stroke: var(--thread); } .dw-line:hover .body { stroke: var(--thread); } .dw-answer:hover rect { fill: var(--hover); } .dw-box.bar:hover .body { stroke: var(--thread); } }

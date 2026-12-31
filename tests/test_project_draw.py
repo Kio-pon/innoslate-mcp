@@ -296,6 +296,17 @@ def test_context(e):
     e.save(); e.p.reload(); e.p.wait_for_selector(".dw-stage svg"); expect(e.box("Factory clock")).to_be_visible()
     e.box("Factory clock").locator(".body").click(); e.key("Delete"); g = e.preview(); eq(g["Off this diagram, kept in the project"], ["EXT.4 Factory clock, Time of day"]); eq(len(g["Links taken away"]), 3); e.save()
 
+def test_the_blue_dot_can_be_seen(e):
+    """The page says to pull it, so it shows on the box under the mouse and on the picked one."""
+    e.open(3); dot = e.p.locator(f'.dw-handle[data-from="{e.box("Controller").get_attribute("data-key")}"]'); e.p.mouse.move(2, 2); expect(dot).to_have_css("opacity", "0")
+    e.p.mouse.move(*e.body("Controller")); expect(dot).to_have_css("opacity", "1"); e.p.mouse.move(2, 2); expect(dot).to_have_css("opacity", "0")
+    e.box("Controller").locator(".body").click(); e.p.mouse.move(2, 2); expect(dot).to_have_css("opacity", "1")
+
+def test_a_field_beside_the_drawing_takes_the_first_click(e):
+    """Writing the name down draws the panel anew, which used to swallow the click that ended the name."""
+    e.open(0); e.p.mouse.click(*e.tool("Step")); expect(e.p.locator(".dw-name")).to_be_focused(); e.p.keyboard.type("Check the clock"); e.p.mouse.click(*e.middle(e.p.get_by_role("combobox", name="Add to: Done by")))
+    done = e.p.get_by_role("combobox", name="Add to: Done by"); expect(done).to_be_focused(); expect(e.box("Check the clock")).to_be_visible(); e.p.keyboard.type("x"); expect(done).to_have_value("x")
+
 def test_no_line_between_two_outsiders(e):
     """Innoslate would not show it, so the editor says so and saves nothing."""
     e.open(2); e.pull("EXT.1", "Night supervisor"); expect(e.p.locator(".dw-news")).to_contain_text("Both boxes are outside the system."); expect(e.p.locator("#bar")).to_be_hidden()

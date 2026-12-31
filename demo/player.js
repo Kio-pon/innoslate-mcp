@@ -61,18 +61,26 @@ async function find(step, wait = 5000) {
   for (const end = Date.now() + wait; ; await sleep(40)) { const r = locate(step.at); if (r.n && !(r.n.disabled && step.do !== 'look')) return r; if (Date.now() > end) throw new Error(r.why ?? `${sayAt(step.at)} is there but cannot be pressed yet.`); }
 }
 const boxOf = n => { const f = frame.getBoundingClientRect(), b = n.getBoundingClientRect(); return { x: f.x + b.x, y: f.y + b.y, width: b.width, height: b.height }; };
-const inView = n => { const b = n.getBoundingClientRect(), top = doc().getElementById('leave')?.offsetHeight ?? 0, foot = n.closest('dialog, #bar') ? 0 : doc().getElementById('bar')?.offsetHeight ?? 0; if (b.top < top + 8 || b.bottom > win().innerHeight - foot - 8) n.scrollIntoView({ block: b.height > win().innerHeight * .6 ? 'start' : 'center', behavior: 'instant' }); };
+/* Something that stays in place, such as the buttons at the foot of a window, can lie over it. */
+const under = p => doc().elementFromPoint(p.clientX, p.clientY) ?? doc().body;
+const hidden = (n, b) => [b.y + b.height / 2, b.bottom - 2].some(y => { const over = under({ clientX: b.x + b.width / 2, clientY: y }); return !n.contains(over) && !over.contains(n); });
+const inView = n => { const b = n.getBoundingClientRect(), top = doc().getElementById('leave')?.offsetHeight ?? 0, foot = n.closest('dialog, #bar') ? 0 : doc().getElementById('bar')?.offsetHeight ?? 0; if (b.top < top + 8 || b.bottom > win().innerHeight - foot - 8 || b.left < 0 || b.right > win().innerWidth || n.closest('dialog') && hidden(n, b)) n.scrollIntoView({ block: b.height > win().innerHeight * .6 ? 'start' : 'center', behavior: 'instant' }); };
 
 /* ---------- doing a step ---------- */
 const fire = (n, Kind, type, more) => n.dispatchEvent(new (win()[Kind])(type, { bubbles: true, cancelable: true, composed: true, view: win(), ...more }));
 const spot = n => { const b = n.getBoundingClientRect(); return { clientX: b.x + b.width / 2, clientY: b.y + b.height / 2, button: 0, pointerId: 1, isPrimary: true, pointerType: 'mouse' }; };
-function press(n) { const at = spot(n); fire(n, 'PointerEvent', 'pointerdown', { ...at, buttons: 1 }); fire(n, 'MouseEvent', 'mousedown', { ...at, buttons: 1 }); n.focus?.({ preventScroll: true }); fire(n, 'PointerEvent', 'pointerup', at); fire(n, 'MouseEvent', 'mouseup', at); n.click(); }
+function press(n) {   // the press can draw the page anew, so what comes after it goes to whatever is there then
+  const at = spot(n); fire(n, 'PointerEvent', 'pointerdown', { ...at, buttons: 1 });
+  if (n.ownerSVGElement) return fire(under(at), 'PointerEvent', 'pointerup', at);
+  fire(n, 'MouseEvent', 'mousedown', { ...at, buttons: 1 }); n.focus?.({ preventScroll: true }); fire(n, 'PointerEvent', 'pointerup', at); fire(n, 'MouseEvent', 'mouseup', at); fire(n, 'MouseEvent', 'click', { ...at, detail: 1 });   // n.click() looks like the Enter key
+}
 const option = (n, name) => [...n.options].find(o => name instanceof RegExp ? name.test(clean(o.text)) : clean(o.text) === name);
 /* each: called between two letters. Without it the text is there at once. */
 async function perform(step, n, each) {
   if (step.do === 'click') press(n);
   else if (step.do === 'type') {
-    n.focus({ preventScroll: true }); n.value = '';
+    n.focus({ preventScroll: true }); if (!n.isConnected) { n = (await find(step)).n; n.focus({ preventScroll: true }); }   // leaving the field before it can draw this one anew
+    n.value = '';
     if (each) for (let i = 1; i <= step.text.length; i++) { n.value = step.text.slice(0, i); fire(n, 'InputEvent', 'input'); await each(); } else { n.value = step.text; fire(n, 'InputEvent', 'input'); }
     fire(n, 'Event', 'change');
   } else if (step.do === 'pick') {
@@ -80,7 +88,8 @@ async function perform(step, n, each) {
     n.focus({ preventScroll: true }); n.value = o.value; fire(n, 'Event', 'input'); fire(n, 'Event', 'change');
   } else if (step.do === 'drag') {
     const to = locate(step.to); if (!to.n) throw new Error(to.why);
-    const a = spot(n), b = spot(to.n), under = p => doc().elementFromPoint(p.clientX, p.clientY) ?? doc().body;   // a press can draw the page anew, so the moves go to whatever is there now
+    inView(to.n); to.n.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });   // on a small screen the place can be further down or to the side
+    const a = spot(n), b = spot(to.n);
     fire(n, 'PointerEvent', 'pointerdown', { ...a, buttons: 1 });
     for (let i = 1; i <= 8; i++) { const p = { ...a, buttons: 1, clientX: a.clientX + (b.clientX - a.clientX) * i / 8, clientY: a.clientY + (b.clientY - a.clientY) * i / 8 }; fire(under(p), 'PointerEvent', 'pointermove', p); await each?.(); }
     fire(under(b), 'PointerEvent', 'pointerup', b);
@@ -92,7 +101,7 @@ function callOf(step, n, first) {
   if (first) return 'Press "Pages"';
   if (picked(step, n)) return `"${clean(n.selectedOptions[0].text)}" is picked already`;
   const name = step.call ?? (typeof step.at.name === 'string' ? step.at.name : clean(n.getAttribute('aria-label') || n.querySelector('span')?.textContent || n.textContent)).slice(0, 80);
-  return { click: `Press "${name}"`, type: `Type here:\n${step.text}`, pick: `Pick "${step.option instanceof RegExp ? clean(option(n, step.option)?.text) : step.option}"`, drag: `Drag this to "${step.onto ?? ''}"`, look: step.call ?? 'Look here' }[step.do];
+  return { click: /^the /.test(name) ? `Press ${name}` : `Press "${name}"`, type: `Type here:\n${step.text}`, pick: `Pick "${step.option instanceof RegExp ? clean(option(n, step.option)?.text) : step.option}"`, drag: `Drag this to "${step.onto ?? ''}"`, look: step.call ?? 'Look here' }[step.do];
 }
 
 /* ---------- pointing ---------- */
@@ -200,7 +209,7 @@ function tried(me, ev) {
     else if (ev.type === 'pointerdown' && !touches(ev, n) && n.value.trim()) did(me);   // whoever goes on without waiting has finished typing
   } else if (step.do === 'pick') {
     if (ev.type === 'change' && touches(ev, n)) option(n, step.option)?.selected ? did(me) : help(`You picked "${clean(n.selectedOptions[0]?.text)}". ${callOf(step, n)} for this step.`);
-  } else if (step.do === 'drag') { const to = locate(step.to).n; if (ev.type === 'pointerup' && to) { const b = to.getBoundingClientRect(); if (ev.clientX >= b.left && ev.clientX <= b.right && ev.clientY >= b.top && ev.clientY <= b.bottom) setTimeout(() => did(me)); } }
+  } else if (step.do === 'drag' || step.do === 'click' && n.ownerSVGElement) { const to = locate(step.to ?? step.at).n; if (ev.type === 'pointerup' && to) { const b = to.getBoundingClientRect(); if (ev.clientX >= b.left && ev.clientX <= b.right && ev.clientY >= b.top && ev.clientY <= b.bottom) setTimeout(() => did(me)); } }
   else if (step.do === 'click' && ev.type === 'click') {
     if (touches(ev, n)) return void setTimeout(() => run === me && did(me));
     const other = ev.target.closest?.('button, a, summary, select, input, textarea'); if (other && !(other.labels && n.closest('label')?.contains(other))) setTimeout(() => {
