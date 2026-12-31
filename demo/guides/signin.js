@@ -4,7 +4,7 @@ Demo.guide({
   start: { page: 'jira' },
   steps: [
     { do: 'click', at: { role: 'button', name: 'Disconnect Jira' }, say: 'Sign out first.' },
-    { do: 'click', at: '#jira-out', say: 'Your draft and your tickets stay.' },
+    { do: 'click', at: '#jira-out', say: 'Confirm it.' },
     { do: 'click', at: '#gate-in', say: 'Sign in with the other account.' },
   ],
   ends: 'In your own project, the sign-in page of Atlassian opens in a new window.',

@@ -64,7 +64,7 @@ const boxOf = n => { const f = frame.getBoundingClientRect(), b = n.getBoundingC
 /* Something that stays in place, such as the buttons at the foot of a window, can lie over it. */
 const under = p => doc().elementFromPoint(p.clientX, p.clientY) ?? doc().body;
 const hidden = (n, b) => [b.y + b.height / 2, b.bottom - 2].some(y => { const over = under({ clientX: b.x + b.width / 2, clientY: y }); return !n.contains(over) && !over.contains(n); });
-const inView = n => { const b = n.getBoundingClientRect(), top = doc().getElementById('leave')?.offsetHeight ?? 0, foot = n.closest('dialog, #bar') ? 0 : doc().getElementById('bar')?.offsetHeight ?? 0; if (b.top < top + 8 || b.bottom > win().innerHeight - foot - 8 || n.closest('dialog') && hidden(n, b)) n.scrollIntoView({ block: b.height > win().innerHeight * .6 ? 'start' : 'center', behavior: 'instant' }); };
+const inView = n => { const b = n.getBoundingClientRect(), top = doc().getElementById('leave')?.offsetHeight ?? 0, foot = n.closest('dialog, #bar') ? 0 : doc().getElementById('bar')?.offsetHeight ?? 0; if (b.top < top + 8 || b.bottom > win().innerHeight - foot - 8 || b.left < 0 || b.right > win().innerWidth || n.closest('dialog') && hidden(n, b)) n.scrollIntoView({ block: b.height > win().innerHeight * .6 ? 'start' : 'center', behavior: 'instant' }); };
 
 /* ---------- doing a step ---------- */
 const fire = (n, Kind, type, more) => n.dispatchEvent(new (win()[Kind])(type, { bubbles: true, cancelable: true, composed: true, view: win(), ...more }));
@@ -88,6 +88,7 @@ async function perform(step, n, each) {
     n.focus({ preventScroll: true }); n.value = o.value; fire(n, 'Event', 'input'); fire(n, 'Event', 'change');
   } else if (step.do === 'drag') {
     const to = locate(step.to); if (!to.n) throw new Error(to.why);
+    inView(to.n); to.n.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });   // on a small screen the place can be further down or to the side
     const a = spot(n), b = spot(to.n);
     fire(n, 'PointerEvent', 'pointerdown', { ...a, buttons: 1 });
     for (let i = 1; i <= 8; i++) { const p = { ...a, buttons: 1, clientX: a.clientX + (b.clientX - a.clientX) * i / 8, clientY: a.clientY + (b.clientY - a.clientY) * i / 8 }; fire(under(p), 'PointerEvent', 'pointermove', p); await each?.(); }
