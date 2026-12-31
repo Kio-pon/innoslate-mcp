@@ -1,6 +1,6 @@
 Demo.guide({
   id: 'functions-write', page: 'Functions', title: 'Write a function for a requirement',
-  why: 'A function is one job the system does. Which part does it comes later.',
+  why: 'A function is one job the system does, whatever part does it.',
   start: {},
   steps: [
     { do: 'click', at: '[data-page=functions]', say: 'Open Functions.' },

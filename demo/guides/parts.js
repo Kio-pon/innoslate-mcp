@@ -43,7 +43,7 @@ Demo.guide({
   steps: [
     { do: 'click', at: '[data-page=parts]', say: 'Open Parts.' },
     { do: 'click', at: { role: 'button', name: 'Weight and cost' }, say: 'Open the third tab.' },
-    { do: 'type', at: { role: 'textbox', name: /^How many of C\.1\.1/ }, text: '2', say: 'One sensor now has two batteries.' },
+    { do: 'type', at: { role: 'textbox', name: /^How many of C\.1\.1/ }, text: '2', say: 'Write how many batteries are in one sensor.' },
     { do: 'type', at: { role: 'textbox', name: /^Weight of C\.2/ }, text: '1.5 kg', say: 'Write what one weighs, with the unit.' },
     { do: 'type', at: { role: 'textbox', name: /^Cost of C\.2/ }, text: 'Rs 18000', say: 'Write what one costs.' },
     { do: 'look', at: '[data-total=weight] .am-total', call: 'The total weight', say: 'The total counts each part as often as it is in the product.' },
@@ -58,7 +58,7 @@ Demo.guide({
     { do: 'click', at: { role: 'button', name: 'Weight and cost' }, say: 'Open the third tab.' },
     { do: 'click', at: { role: 'button', name: 'Set a limit for the total weight' }, call: 'Set limit', say: 'Start with the weight.' },
     { do: 'type', at: { role: 'textbox', name: /^Limit \(must reach\)/ }, text: '2', say: 'Write the most it may weigh.' },
-    { do: 'look', at: { role: 'textbox', name: 'Units' }, call: 'kg', say: 'The limit is in this unit. Change it when yours is another.' },
+    { do: 'look', at: { role: 'textbox', name: 'Units' }, call: 'kg', say: 'Check the unit.' },
     { do: 'click', at: { role: 'button', name: 'Add measure' }, say: 'Add it.' },
   ],
 });

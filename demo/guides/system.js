@@ -7,7 +7,7 @@ Demo.guide({
     { do: 'click', at: { role: 'button', name: /^Add system requirement for SR\.1\.3/, nth: 0 }, call: '+', say: 'SR.1.3 has none yet. Write one.' },
     { do: 'type', at: '#cp-text', text: 'The system shall store the name and the time with each confirmed alert.', say: 'Write one thing the system shall do.' },
     { do: 'click', at: { role: 'button', name: 'Add', in: '.it.write' }, say: 'Add it.' },
-    { do: 'type', at: '#cp-text', text: 'The system shall keep each confirmation for at least 12 months.', say: 'Write the next one. Most requirements need two or three.' },
+    { do: 'type', at: '#cp-text', text: 'The system shall keep each confirmation for at least 12 months.', say: 'Write the next one.' },
     { do: 'click', at: { role: 'button', name: 'Add', in: '.it.write' }, say: 'Add it.' },
   ],
 });

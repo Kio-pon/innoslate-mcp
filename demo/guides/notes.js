@@ -1,4 +1,29 @@
 Demo.guide({
+  id: 'notes-file', page: 'Evidence and notes', title: 'Upload a file and take sentences out of it',
+  why: 'Do this after every interview, visit or meeting. User needs link to these sentences.',
+  start: {},
+  steps: [
+    { do: 'click', at: '[data-page=documents]', say: 'Open Documents and files.' },
+    { do: 'look', at: { role: 'button', name: 'Upload files' }, say: 'Put the recording or transcript here.' },
+    { do: 'click', at: { role: 'button', name: 'Write down what ART.1 INT_Night-shift says', nth: 0 }, say: 'This transcript is uploaded, but nobody has written down what it says.' },
+    { do: 'type', at: { role: 'textbox', name: 'Notes' }, text: 'I walk the whole floor to find out which machine stopped.\nI cannot hear the alarm with my ear protection on.', say: 'Copy the sentences that matter, one on each line.' },
+    { do: 'click', at: { role: 'button', name: 'Add 2 notes' }, say: 'Add them.' },
+    { do: 'click', at: '[data-page=notes]', say: 'Open Evidence and notes to see them.' },
+  ],
+});
+Demo.guide({
+  id: 'notes-stakeholder', page: 'Evidence and notes', title: 'Add somebody to the list of stakeholders',
+  why: 'Gate 2 asks for everybody the project affects, also people who never use the system.',
+  start: {},
+  steps: [
+    { do: 'click', at: '[data-page=notes]', say: 'Open Evidence and notes.' },
+    { do: 'click', at: { role: 'button', name: /^Add note to SD\.1/ }, call: '+', say: 'Find the list of stakeholders.' },
+    { do: 'type', at: { role: 'textbox', name: 'What did the source say?' }, text: 'Repairs the machines and wants to know why they stop.', say: 'Write what the project has to do with them.' },
+    { do: 'type', at: { role: 'textbox', name: 'Short name' }, text: 'Maintenance crew', say: 'Write who it is.' },
+    { do: 'click', at: { role: 'button', name: 'Add note' }, say: 'Add it.' },
+  ],
+});
+Demo.guide({
   id: 'notes-two-documents', page: 'Evidence and notes', title: 'Take needs for two documents out of one interview',
   why: 'A supervisor and an operator spoke in one interview. Write down what they said once, as notes. Then write a need for each note and choose its document: UN.1 for the supervisor, UN.2 for the operator.',
   start: {},
@@ -27,29 +52,4 @@ Demo.guide({
     { do: 'look', at: '#view .rows > :has([aria-label^="Open UN.2 "])', call: 'One interview, two documents', say: 'UN.1 and UN.2 each have their own Download button.' },
   ],
   ends: 'Both needs link back to the same interview.',
-});
-Demo.guide({
-  id: 'notes-file', page: 'Evidence and notes', title: 'Upload a file and take sentences out of it',
-  why: 'Do this after every interview, visit or meeting. User needs link to these sentences.',
-  start: {},
-  steps: [
-    { do: 'click', at: '[data-page=documents]', say: 'Open Documents and files.' },
-    { do: 'look', at: { role: 'button', name: 'Upload files' }, say: 'Put the recording or transcript here.' },
-    { do: 'click', at: { role: 'button', name: 'Write down what ART.1 INT_Night-shift says', nth: 0 }, say: 'This transcript is uploaded, but nobody has written down what it says.' },
-    { do: 'type', at: { role: 'textbox', name: 'Notes' }, text: 'I walk the whole floor to find out which machine stopped.\nI cannot hear the alarm with my ear protection on.', say: 'Copy the sentences that matter, one on each line.' },
-    { do: 'click', at: { role: 'button', name: 'Add 2 notes' }, say: 'Add them.' },
-    { do: 'click', at: '[data-page=notes]', say: 'Open Evidence and notes to see them.' },
-  ],
-});
-Demo.guide({
-  id: 'notes-stakeholder', page: 'Evidence and notes', title: 'Add somebody to the list of stakeholders',
-  why: 'Gate 2 asks for everybody the project affects, also people who never use the system.',
-  start: {},
-  steps: [
-    { do: 'click', at: '[data-page=notes]', say: 'Open Evidence and notes.' },
-    { do: 'click', at: { role: 'button', name: /^Add note to SD\.1/ }, call: '+', say: 'Find the list of stakeholders.' },
-    { do: 'type', at: { role: 'textbox', name: 'What did the source say?' }, text: 'Repairs the machines and wants to know why they stop.', say: 'Write what the project has to do with them.' },
-    { do: 'type', at: { role: 'textbox', name: 'Short name' }, text: 'Maintenance crew', say: 'Write who it is.' },
-    { do: 'click', at: { role: 'button', name: 'Add note' }, say: 'Add them.' },
-  ],
 });

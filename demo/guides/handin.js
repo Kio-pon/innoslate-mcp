@@ -16,7 +16,7 @@ Demo.guide({
     { do: 'click', at: '[data-page=handin]', say: 'Open What to hand in.' },
     { do: 'click', at: '#gate-2', call: 'Gate 2', say: 'Pick the gate.' },
     { do: 'click', at: { role: 'button', name: 'One file for this gate' }, say: 'See what goes in the file.' },
-    { do: 'click', at: { role: 'checkbox', name: /^1\.2/ }, call: '1.2 Context diagram and scenarios', say: 'Leave out what the reviewers should not get yet.' },
+    { do: 'click', at: { role: 'checkbox', name: /^1\.1/ }, call: '1.1 Stakeholders and user needs', say: 'Leave out what the reviewers should not get yet.' },
     { do: 'look', at: { role: 'button', name: 'Download Word' }, call: 'Word or PDF', say: 'Download the file here.' },
   ],
 });
