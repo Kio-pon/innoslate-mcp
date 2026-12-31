@@ -85,6 +85,14 @@ async def test_recording_a_result_is_a_button_with_words(pages):  # noqa: F811
     await expect(f.locator(".slot").first).to_have_text("Add stakeholder requirement")
 
 
+async def test_the_later_steps_have_room_for_their_words(pages):  # noqa: F811
+    """On a small laptop they stood beside their button in a column of one word."""
+    page, f, _ = await pages(samples.chain, "overview")
+    for width in (900, 1200, 1366):
+        await page.set_viewport_size({"width": width, "height": 722})
+        assert (await f.locator(".next-rest .next-copy").first.bounding_box())["width"] >= 180, width
+
+
 async def test_a_pressed_filter_keeps_the_focus(pages):  # noqa: F811
     page, f, js = await pages(samples.chain, "requirements")
     await f.get_by_role("button", name="No check (1)").focus()
