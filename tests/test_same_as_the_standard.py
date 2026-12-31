@@ -54,9 +54,10 @@ def awkward(store):
     return i
 
 
-# What we leave out or add on purpose. A13: an empty document of the template is no fault, and a risk about nothing is told by its own row. B12: a TBD without a question is on A9.
+# What we leave out or add on purpose. A13: an empty document of the template is no fault, and a risk about nothing is told by its own row.
+# B10: a requirement is always sourced by its own document in Innoslate, so the search as written cannot see a missing study. Ours looks for a study or a file.
 # M15: an action nobody performs is on C9. The faulty samples say their checks by number only, so their label does not put them on A1 or B11.
-ON_PURPOSE = {"faulty": {"A1", "A2", "A13", "B10", "B11", "B12"}, "awkward": {"A13", "M15"}}
+ON_PURPOSE = {"faulty": {"A1", "A2", "A13", "B10", "B11"}, "awkward": {"A13", "B10", "M15"}}
 
 
 async def differs(pages, fill):

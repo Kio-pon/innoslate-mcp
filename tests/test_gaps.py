@@ -28,7 +28,7 @@ async def test_every_row_finds_its_own_fault_once(pages):  # noqa: F811
     page, f, js = await pages(standard.faulty, "guide")
     await js.evaluate(APP)
     faults, found = page.ids["faults"], await js.evaluate(FOUND)
-    assert {r: [e for x, e, *_ in found if x == r] for r in {x[0] for x in found}} == {r: [e] for r, e in faults.items()}
+    assert {r: sorted(e for x, e, *_ in found if x == r) for r in {x[0] for x in found}} == {r: [e] for r, e in faults.items()} | {"B12": sorted([faults["A9"], faults["B12"]])}   # a TBD nobody asks about is still a TBD
     assert set(faults) == set(await js.evaluate("() => Gaps.RULES.map(r => r.id)")), "a row without a fault is not tested"
     where = {r: (b, d) for r, _, b, d in found}
     assert where["B4"] == ("level1", 2) and where["B6"] == ("connections", 4) and where["B8"] == ("level2", 4) and where["A5"] == ("level3", 0)
@@ -38,8 +38,8 @@ async def test_every_row_finds_its_own_fault_once(pages):  # noqa: F811
     now, everything = [r for r in faults if r.startswith("A")], f.locator(".gp-list [data-rule]")
     await expect(f.locator("#gp-h")).to_have_text(f"Everything: {len(now)} missing links due now")
     assert await everything.count() == len(now)
-    await f.get_by_role("button", name=f"By the final architecture ({len(faults)})").click()
-    assert sorted(await js.evaluate("[...document.querySelectorAll('.gp-list [data-rule]')].map(n => `${n.dataset.rule} ${n.dataset.id}`)")) == sorted(f"{r} {e}" for r, e in faults.items())
+    await f.get_by_role("button", name=f"By the final architecture ({len(faults) + 1})").click()
+    assert sorted(await js.evaluate("[...document.querySelectorAll('.gp-list [data-rule]')].map(n => `${n.dataset.rule} ${n.dataset.id}`)")) == sorted([*(f"{r} {e}" for r, e in faults.items()), f"B12 {faults['A9']}"])
     await f.locator("#gp-parts").click()
     assert set(await js.evaluate("[...document.querySelectorAll('.gp-list [data-rule]')].map(n => n.dataset.rule)")) == {"A10", "A14", "M7", "M9"}
     await expect(f.locator("#gp-parts")).to_have_attribute("aria-pressed", "true")
