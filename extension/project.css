@@ -283,7 +283,7 @@ button.card:active { transform: none; }
 .table table { width: 100%; border-collapse: collapse; }
 .table :is(th, td) { padding: 10px 16px 10px 0; border-top: 1px solid var(--rule); text-align: start; vertical-align: baseline; font-weight: 400; min-width: 84px; overflow-wrap: anywhere; }
 .table thead th { border: 0; padding-block: 0 8px; color: var(--quiet); font-size: .9375rem; }
-.table tbody th { min-width: 220px; }
+.table tbody th { min-width: 220px; } .table td > p { min-width: 180px; }
 @container panel (max-width: 640px) { .gauge { grid-template-columns: minmax(0, 1fr); } .gauge .row-actions { justify-content: flex-start; } }
 
 /* ---------- weight and cost ---------- */
