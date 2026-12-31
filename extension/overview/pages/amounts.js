@@ -22,13 +22,13 @@ function typed(app, what, text, o) {
   const v = T.read(what, text); if (v.wrong !== 'unit') return v;
   const was = o?.values[0]; return T.read(what, text, was && !was.wrong ? was.unit : usual(app, what));
 }
-const refuse = (what, v) => v.wrong === 'below' ? `Write 0 or more.` : v.wrong === 'unknown' ? `"${v.said}" is not a unit that can be added. Write it like ${EXAMPLE[what]}.` : `Write a number and its unit, like ${EXAMPLE[what]}.`;
+const refuse = (what, v) => v.wrong === 'below' ? 'Write 0 or more.' : v.wrong === 'unknown' ? `"${v.said}" is not a unit that can be added. Write it like ${EXAMPLE[what]}.` : `Write a number and its unit, like ${EXAMPLE[what]}.`;
 /* Puts a value in the draft. part: the item as it is now, or { id, name } of one that is made in the same step. v: null empties it. */
 function put(app, part, what, v) {
   const { S } = app.ctx, t = T.of(app.ctx), item = part.rels ? held(t.own(part, what)) : null, W = WHAT[what], classId = item?.classId ?? S.classId(W.cls), set = {}, prop = (n, x) => { const id = S.property(n, classId); if (id != null) set[id] = x; };
   if (!v) { if (!item) return; if (window.Draft.isNew(item.id)) return window.Draft.drop(item.id); prop(W.value, what === 'cost' ? null : ''); return window.Draft.edit(item, { attrs: set }); }
   prop(W.value, what === 'cost' ? v.n : String(v.n)); prop('Units', v.unit); if (what === 'cost') prop('Rate', v.per ? 'Per Hour' : 'Fixed');
-  if (item) return window.Draft.edit(item, { attrs: set });
+  if (item) { for (const k in set) if (String(item.attrs[k] ?? '') === String(set[k])) delete set[k]; if (Object.keys(set).length) window.Draft.edit(item, { attrs: set }); return; }   // the preview names only what is different
   const id = window.Draft.add({ classId, number: '', name: called(what, nameOf(part)), attrs: set }); window.Draft.link(id, t.rel[what].id, part.id, t.rel[what].back, true);
 }
 const called = (what, name) => `${WHAT[what].title} of ${name}`.slice(0, 200);

@@ -149,6 +149,11 @@ async def test_typing_in_the_table_with_the_keyboard(pages):  # noqa: F811
     await motor.focus()
     await k.press("Escape")
     await expect(motor).to_have_value("1.2 kg")
+    await old.fill("heavy")
+    await k.press("Tab")
+    await old.fill("about 3 kg")   # back to what Innoslate has: that is no mistake and no change
+    await k.press("Tab")
+    await expect(old).not_to_have_attribute("aria-invalid", "true")
     await save(f)
     assert held(page.store, i["motor"], "Characteristic") == [{"Value": "1.2", "Units": "kg"}]
     assert held(page.store, i["bolt"], "Characteristic") == [{"Value": "250", "Units": "g"}]
@@ -157,9 +162,15 @@ async def test_typing_in_the_table_with_the_keyboard(pages):  # noqa: F811
     names = {e["name"] for e in page.store.E.values()}
     assert {"Weight of Motor", "Weight of Bolt", "Cost of Bolt"} <= names
     await expect(motor).to_have_value("1.2 kg")   # read back from Innoslate
-    await motor.fill("3")
+    await f.get_by_label("Unit of a weight typed without one").select_option("lb")
+    await motor.fill("3")   # it was in kg, so it stays in kg
     await k.press("Enter")
     await expect(motor).to_have_value("3 kg")
+    await f.locator("#save").click()
+    await expect(f.locator("dialog[open]")).to_contain_text('Value: "1.2" to "3"')
+    await expect(f.locator("dialog[open]")).not_to_contain_text("Units")   # only what is different
+    await f.get_by_role("button", name="Keep editing").click()
+    await expect(f.locator("dialog")).to_have_count(0)
     await bolt.fill("")
     await k.press("Enter")
     await expect(f.get_by_role("button", name="No weight (1)")).to_be_visible()
@@ -199,6 +210,30 @@ async def test_weight_and_cost_on_the_form_of_a_part(pages):  # noqa: F811
     await f.get_by_role("button", name="Save to draft").click()
     await save(f)
     assert "Weight of Motion sensor" in {e["name"] for e in page.store.E.values()}
+
+
+async def test_a_second_tab_and_a_part_with_two_weights(pages):  # noqa: F811
+    def fill(store):
+        i = tree(store, ("a", "C.1", "Arm"), ("b", "C.2", "Base"))
+        i["w1"] = weigh(store, i["a"], "1", "kg"); i["w2"] = weigh(store, i["a"], "2", "kg")
+        return i
+    page, f, js = await pages(fill, "amounts")
+    await expect(f.get_by_role("textbox", name="Weight of C.1 Arm")).to_have_count(0)   # nobody can say which one a box would mean
+    await expect(f.locator("#view")).to_contain_text("Not counted, because this part has 2 weights.")
+    await f.get_by_role("button", name="Open Weight of it: 1 kg").click()
+    await f.locator("dialog[open]").get_by_label("Value", exact=True).fill("")
+    await f.get_by_role("button", name="Save to draft").click()
+    await expect(f.get_by_role("textbox", name="Weight of C.1 Arm")).to_have_value("2 kg")   # the empty one no longer counts
+    base = f.get_by_role("textbox", name="Weight of C.2 Base")
+    await base.focus()
+    await page.keyboard.type("5")
+    # another tab empties the draft, and its storage event has not come yet
+    await js.evaluate("() => { const k = Object.keys(localStorage).find(k => k.startsWith('project-draft:') && !/:(made|unread)$/.test(k)); localStorage.removeItem(k); }")
+    await page.keyboard.press("Tab")
+    await expect(base).to_have_value("5 kg")
+    await save(f)
+    assert held(page.store, page.ids["b"], "Characteristic") == [{"Value": "5", "Units": "kg"}]
+    assert len(held(page.store, page.ids["a"], "Characteristic")) == 2 and "" not in [x.get("Value") for x in held(page.store, page.ids["a"], "Characteristic")]
 
 
 async def test_no_parts_yet(pages):  # noqa: F811
