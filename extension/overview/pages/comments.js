@@ -149,7 +149,7 @@ function trouble(app) { const J = window.Jira, st = J.stateOf(app); return st.er
 function brief(app, r) {
   const { c, e } = r, acts = row(app, r).querySelector('.cm-acts'), said = facts(app, c, true), old = r.old ? el('p', { className: `small ${r.day ? 'warn' : 'quiet'}`, textContent: r.old }) : null;
   return el('article', { className: 'jt-row cm brief', attrs: { 'data-comment': String(c.id) } }, icon('comment'),
-    el('div', {}, el('p', {}, el('span', { className: 'cm-words', dir: 'auto', textContent: wordsOf(c).trim() }), ' ', el('span', { className: 'small quiet' }, `${c.by || 'Somebody'} on `, e ? el('button', { type: 'button', className: 'ref', dir: 'auto', textContent: title(e), onclick: () => app.edit(e, { focus: 'comments' }) }) : onWhat(e), c.date ? `, ${day(c.date)}` : '')), ...[said, old].filter(Boolean)), acts);
+    el('div', {}, el('p', {}, el('span', { className: 'cm-words', dir: 'auto', textContent: wordsOf(c).trim() }), e ? el('button', { type: 'button', className: 'ref small', dir: 'auto', textContent: title(e), onclick: () => app.edit(e, { focus: 'comments' }) }) : el('span', { className: 'small quiet', textContent: `On ${onWhat(e)}` }), el('span', { className: 'small quiet', textContent: `${c.by || 'Somebody'}${c.date ? `, ${day(c.date)}` : ''}` })), ...[said, old].filter(Boolean)), acts);
 }
 /* On Home, under "Your project so far", while there is a comment to work on. */
 function panel(app) {
