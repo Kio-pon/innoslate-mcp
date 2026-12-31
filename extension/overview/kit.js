@@ -102,7 +102,7 @@ function dialog(className, label) {
 
 /* ---------- fields that come from Innoslate's schema ---------- */
 const EDITABLE = new Set(['TEXT', 'BIG_TEXT', 'NUMBER', 'PERCENT', 'ENUMERATION', 'BOOLEAN', 'URI', 'DURATION']);
-const FIELD_WORDS = { 'Set Up': 'Setup', 'Expected Result': 'Expected result', 'Actual Result': 'Actual result', Rationale: 'Why? (or where this number comes from)', Probability: 'Probability (%)', Consequence: 'Impact (%)', 'Consequence Description': 'What happens if it goes wrong', Justification: 'Why did you pick this?', Assumptions: 'Assumptions', 'Threshold Value': 'Limit (must reach)', 'Objective Value': 'Goal', 'Projected Value': 'Current value' };
+const FIELD_WORDS = { 'Set Up': 'Setup', 'Expected Result': 'Expected result', 'Actual Result': 'Actual result', Rationale: 'Why? (or where this number comes from)', Probability: 'Probability (%)', Consequence: 'Impact (%)', 'Consequence Description': 'What happens if it goes wrong', Justification: 'Why did you pick this?', Assumptions: 'Assumptions', 'Threshold Value': 'Limit', 'Objective Value': 'Goal', 'Projected Value': 'Current value' };
 function propInput(p, value) {
   let input, read;
   if (p.type === 'ENUMERATION') { input = select([['', 'Not set'], ...(p.typeParameters?.choices ?? []).map(c => [c, c])], value ?? ''); read = () => input.value || null; }
@@ -179,7 +179,10 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     if (place && !place.picked) place.main = into(app, kind, place.docs, chosen);
     const up = chosen.find(l => l.rel === g.REL.parent), out = outside(), now = app.ctx.g;   // now: with what another tab added since
     number.value = up ? now.inside(now.byId.get(Draft.real(up.to)) ?? g.byId.get(up.to)) : out ? `EXT.${now.count('EXT')}` : partIs(['System']) && !now.rootOf(kind) ? 'AST.1' : place ? place.from() : app.numberIn(kind);
+    asked();
   }
+  /* A list of people asks something else than a list of what they said. */
+  function asked() { const [ask, example] = Object.entries(K.doc?.asks ?? {}).find(([p]) => number.value.startsWith(p + '.'))?.[1] ?? [K.ask ?? 'Text', K.example]; textField.querySelector('label').textContent = ask; text.placeholder = example ? 'Example: ' + example : ''; }
   const partIs = types => kind === 'parts' && !g.ownStyle(kind) && types.includes(type?.selectedOptions[0].textContent), outside = () => partIs(OUTSIDE);
   // every other link, both ways, with Innoslate's own names
   const restBox = el('div', { className: 'links' });
@@ -219,6 +222,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
 
   const nameField = field(K.nameExample ? 'Name' : 'Short name', name, K.nameExample ? 'Example: ' + K.nameExample : 'Leave blank to fill from the first few words.');
   const textField = el('div', { className: 'field', hidden: formatted }, field(K.ask ?? 'Text', text), notes);
+  asked();
   const fields = props.map(x => field(FIELD_WORDS[x.p.name] ?? x.p.name, x.input)), amounts = kind === 'parts' ? window.Amounts.fields(app, item) : null;
   drawLinks(); drawRest();
   body.append(

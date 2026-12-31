@@ -253,3 +253,16 @@ async def test_no_answer_is_no_refusal(pages, fault, words):  # noqa: F811
     await expect(frame.locator("dialog[open]")).to_contain_text(words)
     await expect(frame.get_by_role("button", name="Save the rest")).to_have_count(0)
     assert not page.store.posts and len(await js.evaluate("() => Draft.data().create")) == 4
+
+
+async def test_a_person_is_not_asked_what_they_said(pages):  # noqa: F811
+    _, frame, _ = await pages(with_label("Notes Document"), "overview")
+    await go(frame, "notes", every=True)
+    await frame.locator("#view").get_by_role("button", name="Add note", exact=True).first.click()
+    sheet = frame.locator("dialog.sheet[open]")
+    await expect(sheet.get_by_label("What did the source say?")).to_be_visible()
+    where = sheet.get_by_label("Document", exact=True)
+    await where.select_option(label=next(t for t in await where.locator("option").all_text_contents() if "Stakeholders" in t))
+    text = sheet.get_by_label("What does the project have to do with them?")
+    await expect(text).to_have_attribute("placeholder", "Example: Decides what happens when a machine stops.")
+    await expect(sheet.get_by_label("What did the source say?")).to_have_count(0)

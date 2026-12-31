@@ -57,7 +57,7 @@ Demo.guide({
     { do: 'click', at: '[data-page=parts]', say: 'Open Parts.' },
     { do: 'click', at: { role: 'button', name: 'Weight and cost' }, say: 'Open the third tab.' },
     { do: 'click', at: { role: 'button', name: 'Set a limit for the total weight' }, call: 'Set limit', say: 'Start with the weight.' },
-    { do: 'type', at: { role: 'textbox', name: /^Limit \(must reach\)/ }, text: '2', say: 'Write the most it may weigh.' },
+    { do: 'type', at: { role: 'textbox', name: 'Limit' }, text: '2', say: 'Write the most it may weigh.' },
     { do: 'look', at: { role: 'textbox', name: 'Units' }, call: 'kg', say: 'Check the unit.' },
     { do: 'click', at: { role: 'button', name: 'Add measure' }, say: 'Add it.' },
   ],

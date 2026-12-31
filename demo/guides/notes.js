@@ -18,7 +18,7 @@ Demo.guide({
   steps: [
     { do: 'click', at: '[data-page=notes]', say: 'Open Evidence and notes.' },
     { do: 'click', at: { role: 'button', name: /^Add note to SD\.1/ }, call: '+', say: 'Find the list of stakeholders.' },
-    { do: 'type', at: { role: 'textbox', name: 'What did the source say?' }, text: 'Repairs the machines and wants to know why they stop.', say: 'Write what the project has to do with them.' },
+    { do: 'type', at: { role: 'textbox', name: 'What does the project have to do with them?' }, text: 'Repairs the machines and wants to know why they stop.', say: 'Write what the project has to do with them.' },
     { do: 'type', at: { role: 'textbox', name: 'Short name' }, text: 'Maintenance crew', say: 'Write who it is.' },
     { do: 'click', at: { role: 'button', name: 'Add note' }, say: 'Add it.' },
   ],
