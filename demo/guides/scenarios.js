@@ -8,6 +8,6 @@ Demo.guide({
     { do: 'type', at: '#cp-name', text: 'A manager reads the summary on Monday', say: 'Say what happens in one line.' },
     { do: 'type', at: '#cp-text', text: 'Starts when the week is over, ends when the manager knows which machine cost the most time.', say: 'Write where it starts and where it ends.' },
     { do: 'click', at: { role: 'button', name: 'Add', in: '.it.write' }, say: 'Add it.' },
-    { do: 'click', at: { role: 'button', name: /^Open diagram for .* A manager reads/ }, call: 'the diagram icon', say: 'Draw its steps.' },
   ],
+  ends: 'Its steps go in an action diagram, on the page Diagrams.',
 });
