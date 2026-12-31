@@ -30,7 +30,7 @@ function nextSteps(app, kind) {
   const by = new Map(), at = k => { const i = ORDER.indexOf(k); return i < 0 ? ORDER.length : i; };
   for (const x of window.Gaps.grouped(window.Gaps.find(app).filter(x => here(g.kind(x.e), x.rule.fix.adds)))) { const k = ['B4', 'B6'].includes(x.rule.id) ? `${x.rule.id}.${x.due}` : x.rule.id; if (!by.has(k)) by.set(k, x); }
   for (const k of Object.keys(FIRST)) if (here(k) && g.lists.needs.length && !app.has[k] && window.Flow.ready(app.has, k)) by.set(k, null);
-  const draw = window.Drawing.wanted(app); if (g.lists.needs.length) for (const k in draw) if (here(k === 'steps' ? 'scenarios' : '')) by.set(k, null);
+  const draw = window.Diagrams.wanted(app); if (g.lists.needs.length) for (const k in draw) if (here(k === 'steps' ? 'scenarios' : '')) by.set(k, null);
   for (const [k, x] of [...by].sort((a, b) => at(a[0]) - at(b[0]))) {
     if (draw[k]) { out.push(draw[k]); continue; }
     if (!x) { out.push({ title: FIRST[k][0], note: FIRST[k][1], button: k === 'studies' ? 'Open trade studies' : `Add ${KINDS[k].one}`, go: () => k === 'studies' ? app.go(k) : app.create(k) }); continue; }

@@ -49,40 +49,27 @@ async def test_the_next_step_follows_the_course(pages):  # noqa: F811
     await expect(f.locator("#view .it-foot .warn")).to_have_count(0)
 
 
-async def test_each_kind_of_diagram_opens_when_its_time_has_come(pages):  # noqa: F811
-    """With one need there is a context diagram and a scenario to draw. The others say what is missing, on the page and in the window."""
+async def test_diagrams_are_drawn_in_innoslate(pages):  # noqa: F811
+    """Home and the page open Innoslate's own editor under a bar that says what to press, and the page knows the new diagram on the way back."""
     page, f, _ = await pages(one_need, "overview")
-    await expect(f.locator("#next-list li", has_text="Draw the context diagram as things are today")).to_have_count(1)
-    await go(f, "diagrams")
-    ways = f.locator(".dg-way")
-    assert [x.replace("\n\n", "\n").split("\n")[-1] for x in await ways.all_inner_texts()] == ["Draw", "Draw", "Opens when you have a function. Go to functions", "Opens when you have a scenario. Go to scenarios"]
-    await ways.filter(has_text="Context diagram").get_by_role("button", name="Draw").click()
-    d = f.get_by_role("dialog", name="New diagram")
-    await d.get_by_label("What to draw").select_option(label="Inside a part")
-    await expect(d).to_contain_text("Opens when you have a function.")
-    await expect(d.get_by_role("button", name="Start drawing")).to_be_disabled()
-    await d.get_by_label("What to draw").select_option(label="Context diagram")
-    await expect(d.get_by_label("Name")).to_have_value("Context Diagram for As-is Architecture")
-    await d.get_by_role("button", name="Start drawing").click()
-    await expect(f.locator("#pages [aria-current]")).to_have_attribute("data-page", "diagrams")
-    await f.locator(".dw-stage").focus()
-    for name in ("Machine", "Supervisor"):
-        await f.locator(".dw-palette button", has_text="Person or thing").click()
-        await f.locator(".dw-name").fill(name)
-        await f.locator(".dw-name").press("Enter")
-    await go(f, "overview")   # it is begun, so Home goes on to the second one
-    await expect(f.locator("#next-list")).not_to_contain_text("as things are today")
+    bar = page.get_by_role("region", name="Project overview")
+    asks = f.locator("#next-list li", has_text="Draw the context diagram as things are today")
+    await asks.get_by_role("button", name="Draw in Innoslate").click()
+    await expect(bar).to_contain_text('Choose "Create Diagram", then Physical I/O Diagram. Number OCD.1, name "Context Diagram for As-is Architecture".')
+    assert page.url.endswith("/diagrams")
+    store = page.store
+    frame = store.add("Asset", "OCD.1", "Context Diagram for As-is Architecture")   # drawn there
+    out = store.add("Asset", "EXT.1", "Supervisor", labels=["Personnel"], links=[("decomposes", frame)])
+    store.save([store.E[frame], store.E[out]], "teammate")
+    await page.get_by_role("button", name="Back to the dashboard").click()
     await expect(f.locator("#next-list li", has_text="Draw the context diagram with your system in it")).to_have_count(1)
+    await expect(f.locator("#next-list")).not_to_contain_text("as things are today")
 
 
-async def test_diagrams_wait_for_the_first_need(pages):  # noqa: F811
-    """An old address opens the page before its time. It says one thing once, with one way on."""
-    _, f, inner = await pages(samples.empty, "overview")
-    await inner.evaluate("dispatchEvent(new PopStateEvent('popstate', { state: { view: 'diagrams', params: {} } }))")
-    await expect(f.get_by_role("heading", name="Opens when you have a user need")).to_be_visible()
-    assert await f.locator("#view button").all_inner_texts() == ["Go to user needs"]
-    await f.locator("#view .main").click()
-    await expect(f.get_by_role("heading", name="User needs", level=1)).to_be_visible()
+async def test_an_old_address_of_the_drawing_page_opens_home(pages):  # noqa: F811
+    _, f, inner = await pages(samples.empty, "needs")
+    await inner.evaluate("dispatchEvent(new PopStateEvent('popstate', { state: { view: 'draw', params: { item: 1, type: 'action' } } }))")
+    await expect(f.locator("#pages [aria-current]")).to_have_attribute("data-page", "overview")
 
 
 async def test_a_page_seen_while_empty_asks_for_the_right_thing_later(pages):  # noqa: F811

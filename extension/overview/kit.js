@@ -480,14 +480,12 @@ function changesList(app, d) {
   const { g, S, base } = app.ctx, old = new Map(base.map(e => [e.id, e])), get = id => g.byId.get(id) ?? old.get(id), rows = [];
   const row = (what, e, ...lines) => rows.push(el('li', {}, el('span', { className: 'num', textContent: what }), el('div', {}, el('p', { dir: 'auto', textContent: title(e) }), ...lines.filter(Boolean).map(l => el('p', { className: 'small quiet', dir: 'auto', textContent: l })))));
   const say = v => v == null || v === '' ? 'empty' : typeof v === 'object' ? `${v.value} ${String(v.units ?? '').toLowerCase()}` : String(v);
-  const names = ids => ids.map(l => S.labelNames.get(l)).join(', ') || 'none', drawing = id => { const e = get(id), said = e && window.DrawSave.about(app, id); if (said?.length) row('Draw', e, ...said); };
+  const names = ids => ids.map(l => S.labelNames.get(l)).join(', ') || 'none';
   for (const c of d.create) { const e = get(c.key); if (e) row('Add', e, textOf(e) !== e.name ? textOf(e) : '', ...Object.entries(c.attrs).map(([k, v]) => `${S.propertyName(k)}: ${S.propertyById(Number(k))?.type === 'FILE' ? 'attached' : say(v)}`)); }
   for (const u of d.update) {
     const o = old.get(u.id); if (!o) continue;
-    if (u.set.drawing) drawing(u.id); if (Object.keys(u.set).every(k => k === 'drawing')) continue;
     row('Edit', o, ...['number', 'name'].filter(k => k in u.set).map(k => `${k === 'name' ? 'Name' : 'Number'}: "${o[k]}" to "${u.set[k]}"`), 'html' in u.set ? `Text: "${textOf(o)}" to "${connector.plain(u.set.html)}"` : '', u.set.labelIds ? `Labels: ${names(o.labelIds)} to ${names(u.set.labelIds)}` : '', ...Object.entries(u.set.attrs ?? {}).map(([k, v]) => `${S.propertyName(k)}: "${say(o.attrs[k])}" to "${say(v)}"`));
   }
-  for (const c of d.create) if (c.drawing) drawing(c.key);
   /* A link that is in Innoslate already is here for what it says now, such as how many. */
   const before = l => old.get(l.a)?.rels.find(r => r.relationId === l.rel && r.targetId === l.b), told = l => Object.entries(l.of ?? {}).filter(([, v]) => typeof v === 'string').map(([k, v]) => [S.propertyName(k) === 'Multiplicity' ? 'How many' : S.propertyName(k), before(l)?.attrs?.[k] || (S.propertyName(k) === 'Multiplicity' ? '1' : 'empty'), v]);
   for (const [list, what] of [[d.link.filter(l => !l.quiet), 'Link'], [d.unlink, 'Unlink']]) for (const l of list) { const a = get(l.a), b = get(l.b), says = told(l); if (a && b && what === 'Link' && says.length && before(l)) row('Edit', a, ...says.map(([k, was, v]) => `${k} in ${title(b)}: "${was}" to "${v}"`)); else if (a && b) rows.push(el('li', {}, el('span', { className: 'num', textContent: what }), el('p', { dir: 'auto', textContent: `${short(a)} ${S.relationName(l.rel)} ${title(b)}${says.map(([k, , v]) => `. ${k}: ${v}`).join('')}` }))); }

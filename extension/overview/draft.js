@@ -1,6 +1,6 @@
 // Everything the student has changed but not saved. Pages show the project with these changes on top; nothing here reaches Innoslate until the save.
 (() => {
-const EMPTY = { create: [], update: [], link: [], unlink: [], seq: 0, sent: {}, went: {} };   // sent: temporary id -> the id it has in Innoslate, if the last save arrived. went: id -> the drawing that save had of it
+const EMPTY = { create: [], update: [], link: [], unlink: [], seq: 0, sent: {} };   // sent: temporary id -> the id it has in Innoslate, if the last save arrived
 let made = {};   // temporary id -> { id, version } of what this browser saved. A window that was open in another tab meanwhile still has the temporary one
 let d = structuredClone(EMPTY), past = [], place = '', lost = 0, kept = null, unkept = false;   // kept: what this browser has stored, as far as this page knows. unkept: it would not take the last change
 
@@ -12,10 +12,9 @@ function store() {
 }
 /* What each entry of a kept draft must look like. A draft from another version of the extension, or a damaged one, keeps the entries that still make sense. */
 const end = v => typeof v === 'string' || Number.isFinite(v), ends = l => end(l?.a) && end(l?.b) && Number.isFinite(l.rel) && Number.isFinite(l.back), object = v => !!v && typeof v === 'object' && !Array.isArray(v);
-const drawing = w => w === undefined || object(w) && object(w.layouts) && Object.values(w.layouts).every(t => typeof t === 'string') && typeof w.from === 'string' && (w.chain === undefined || object(w.chain));
 const FITS = {
-  create: c => typeof c?.key === 'string' && Number.isFinite(c.classId) && ['number', 'name', 'html'].every(k => typeof c[k] === 'string') && Array.isArray(c.labelIds) && (c.asks === undefined || Array.isArray(c.asks) && c.asks.every(n => typeof n === 'string')) && object(c.attrs) && drawing(c.drawing),
-  update: u => Number.isFinite(u?.id) && object(u.set) && (!('attrs' in u.set) || object(u.set.attrs)) && (!('labelIds' in u.set) || Array.isArray(u.set.labelIds)) && drawing(u.set.drawing),
+  create: c => typeof c?.key === 'string' && Number.isFinite(c.classId) && ['number', 'name', 'html'].every(k => typeof c[k] === 'string') && Array.isArray(c.labelIds) && (c.asks === undefined || Array.isArray(c.asks) && c.asks.every(n => typeof n === 'string')) && object(c.attrs),
+  update: u => Number.isFinite(u?.id) && object(u.set) && (!('attrs' in u.set) || object(u.set.attrs)) && (!('labelIds' in u.set) || Array.isArray(u.set.labelIds)),
   link: ends, unlink: ends,
 };
 const last = () => Math.max(0, ...Object.keys(made).map(k => Number(k.split(':')[1]) || 0));   // no key is used twice, also when the draft was empty in between
@@ -28,11 +27,12 @@ function read() {
   try { kept = localStorage.getItem(place); } catch { return; }
   if (!kept) return;
   let was; try { was = JSON.parse(kept); } catch { was = null; }
+  /* An earlier version could draw. Its items and links stay, the places of the boxes go. */
+  for (const c of was?.create ?? []) if (object(c)) { delete c.drawing; delete c.controlType; delete c.branches; } if (Array.isArray(was?.update)) { for (const u of was.update) if (object(u?.set)) delete u.set.drawing; was.update = was.update.filter(u => !object(u?.set) || Object.keys(u.set).length); }
   for (const k in FITS) { const list = Array.isArray(was?.[k]) ? was[k] : []; d[k] = list.filter(FITS[k]); lost += list.length - d[k].length; }
   if (!was || (!size() && !lost)) lost ||= was && Object.keys(FITS).every(k => Array.isArray(was[k])) ? 0 : 1;
   d.seq = Math.max(last(), Number(was?.seq) || 0, ...d.create.map(c => Number(c.key.split(':')[1]) || 0));
   if (object(was?.sent)) d.sent = Object.fromEntries(Object.entries(was.sent).filter(([, id]) => Number.isFinite(id)));
-  if (object(was?.went)) d.went = Object.fromEntries(Object.entries(was.went).filter(([, w]) => object(w) && drawing(w)));
   if (lost) try { localStorage.setItem(place + ':unread', kept); } catch { /* nowhere to put it */ }
 }
 /* Another tab may have changed or saved the draft. Every change begins from what is stored, so no tab overwrites another. While the browser refuses to store, only this page has all of it. */
@@ -42,15 +42,9 @@ function fresh() {
   const { seq } = d; read(); d.seq = Math.max(d.seq, seq); past = []; return true;
 }
 /* An earlier state of the draft. What went to Innoslate since then stays known. */
-function restore(was) { const { seq, sent, went } = d; d = JSON.parse(was); d.seq = Math.max(d.seq, seq); d.sent = sent; d.went = went; }
+function restore(was) { const { seq, sent } = d; d = JSON.parse(was); d.seq = Math.max(d.seq, seq); d.sent = sent; }
 let open = 0;   // inside a batch: one step to undo and one write, however many changes
 const remember = was => { past.push(was); if (past.length > 100) past.shift(); };
-/* The item as its drawing in the draft leaves it. */
-function drawn(e) {
-  const w = e.drawing; if (!w) return;
-  if (w.chain) { e.chain = w.chain; e.steps = window.connector.stepsOf(w.chain); } if (w.ours) e.ours = w.ours;
-  e.diagrams = { ...e.diagrams }; for (const [type, layout] of Object.entries(w.layouts)) e.diagrams[type] = { image: null, modified: null, ...e.diagrams[type], layout };
-}
 function change(fn) { if (open) return void fn(); fresh(); remember(JSON.stringify(d)); fn(); store(); }
 
 const Draft = {
@@ -65,34 +59,26 @@ const Draft = {
      All of it stays in the draft, marked, until it is known to have arrived. The page can be closed in between. */
   sending(now) {
     const out = new Set(Object.keys(FITS).flatMap(k => now[k])); for (const k in FITS) for (const x of d[k]) if (out.has(x)) x.sent = true; else delete x.sent;
-    d.went = Object.fromEntries(now.update.filter(u => u.set.drawing).map(u => [u.id, u.set.drawing]));
     store(); return ids => { fresh(); d.sent = ids; store(); };
   },
   /* The items to look at to know whether an earlier save arrived. None when every save was answered. */
-  unsure: () => [...new Set([...Object.values(d.sent), ...Object.keys(d.went).map(Number), ...d.update.filter(u => u.sent).map(u => u.id), ...[...d.link, ...d.unlink].filter(l => l.sent).flatMap(l => [l.a, l.b])])].filter(id => !isNew(id)),
+  unsure: () => [...new Set([...Object.values(d.sent), ...d.update.filter(u => u.sent).map(u => u.id), ...[...d.link, ...d.unlink].filter(l => l.sent).flatMap(l => [l.a, l.b])])].filter(id => !isNew(id)),
   /* Takes out of the draft what is in Innoslate now. items: those items as they were read back. sure: Innoslate confirmed the save. Without that, a new item that is there says that all of the save arrived, because Innoslate saves all or nothing.
      What was changed after it was sent stays, as a change of the saved item. Gives { done, ids }: whether the save arrived, and temporary id -> real id. */
   landed(items, sure = false) {
     fresh();
-    const { says, drawnMark } = window.connector, byId = new Map(items.map(e => [e.id, e])), ids = Object.fromEntries(Object.entries(d.sent).filter(([, id]) => sure || byId.has(id))), all = sure || Object.keys(ids).length > 0;
+    const { says } = window.connector, byId = new Map(items.map(e => [e.id, e])), ids = Object.fromEntries(Object.entries(d.sent).filter(([, id]) => sure || byId.has(id))), all = sure || Object.keys(ids).length > 0;
     const moved = l => ({ ...l, a: ids[l.a] ?? l.a, b: ids[l.b] ?? l.b }), tied = l => !!byId.get(l.a)?.rels.some(r => r.relationId === l.rel && r.targetId === l.b && Object.entries(l.of ?? {}).every(([k, v]) => typeof v !== 'string' || r.attrs?.[k] === v)), out = (l, so) => l.sent && !isNew(l.a) && !isNew(l.b) && (all || so);
-    /* A drawing names its boxes in text, with the temporary ids of the new ones. */
-    const named = v => JSON.parse(JSON.stringify(v).replace(/"new:\d+(?=\\*")/g, k => byId.get(ids[k.slice(1)])?.gid ? '"' + byId.get(ids[k.slice(1)]).gid : k));
     const since = d.create.filter(c => c.key in ids && !c.sent).flatMap(c => {
-      const id = ids[c.key], e = byId.get(id), set = Object.fromEntries(['number', 'name', 'html', 'attrs', ...(c.asks ? [] : ['labelIds']), ...(c.branches ? ['branches'] : [])].filter(k => !e || !says(e, { [k]: c[k] })).map(k => [k, c[k]]));
-      if (e && c.drawing && !says(e, { drawing: named(c.drawing) })) set.drawing = { ...c.drawing, from: drawnMark(e) };
+      const id = ids[c.key], e = byId.get(id), set = Object.fromEntries(['number', 'name', 'html', 'attrs', ...(c.asks ? [] : ['labelIds'])].filter(k => !e || !says(e, { [k]: c[k] })).map(k => [k, c[k]]));
       return Object.keys(set).length ? [{ id, version: e?.version, set }] : [];
     });
-    /* A drawing that went on after it was sent goes on from the one that arrived, or it would look as if somebody else had changed it. */
-    const came = id => { const e = byId.get(Number(id)); return !!e && says(e, { drawing: named(d.went[id]) }); };
-    for (const u of d.update) if (u.set.drawing && !u.sent && d.went[u.id] && came(u.id)) u.set.drawing.from = drawnMark(byId.get(u.id));
     const next = { create: d.create.filter(c => !(c.key in ids)).map(c => all ? { ...c, waited: true } : c), update: [...d.update.filter(u => !(u.sent && (all || byId.has(u.id) && says(byId.get(u.id), u.set)))), ...since], link: d.link.map(moved).filter(l => !out(l, tied(l))), unlink: d.unlink.map(moved).filter(l => !out(l, !tied(l))) };
-    const done = all || !Object.keys(d.sent).length && !Object.keys(FITS).some(k => next[k].some(x => x.sent)) && Object.keys(d.went).every(came);
+    const done = all || !Object.keys(d.sent).length && !Object.keys(FITS).some(k => next[k].some(x => x.sent));
     if (done) {
-      for (const x of [...next.create, ...next.update.map(u => u.set)]) if (x.drawing) x.drawing = named(x.drawing);
       Object.assign(made, Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, { id, version: byId.get(id)?.version }])));
       try { localStorage.setItem(place + ':made', JSON.stringify(Object.fromEntries(Object.entries(made).slice(-500)))); } catch { /* only this page knows then */ }   // before the draft, because that is what the other tab waits for
-      d = { ...next, seq: d.seq, sent: {}, went: {} }; past = []; store();
+      d = { ...next, seq: d.seq, sent: {} }; past = []; store();
     }
     return { done, ids };
   },
@@ -144,10 +130,6 @@ const Draft = {
   },
   drop(key) { change(() => { d.create = d.create.filter(c => c.key !== key); d.link = d.link.filter(l => l.a !== key && l.b !== key); }); },
   data: () => d,
-  /* For the drawing page, which writes all it has changed on top of the draft it began with. joined: one more letter of the same word, so one step to undo. */
-  mark: () => JSON.stringify(d),
-  redraw(mark, fn, joined) { if (joined && past.length) { const first = past.pop(); this.batch(() => { this.back(mark); fn(); }); past.pop(); remember(first); } else this.batch(() => { this.back(mark); fn(); }); },
-  back(mark) { change(() => restore(mark)); },
   /* After somebody else changed an item: keep what the student typed, on top of the new version. */
   rebase(items) {
     fresh();
@@ -161,8 +143,8 @@ const Draft = {
   apply(items) {
     if (!size()) return items;
     const all = new Map(items.map(e => [e.id, e])), touch = (id, mark) => { const e = all.get(id); if (e) { const c = { ...e, rels: e.rels.slice(), draft: e.draft ?? mark }; all.set(id, c); return c; } };
-    for (const c of d.create) { const e = { ...c, id: c.key, gid: c.key, rels: [], draft: 'new' }; drawn(e); all.set(c.key, e); }
-    for (const u of d.update) { const e = touch(u.id, 'changed'); if (e) Object.assign(e, u.set, { attrs: { ...e.attrs, ...u.set.attrs } }), drawn(e); }
+    for (const c of d.create) { const e = { ...c, id: c.key, gid: c.key, rels: [], draft: 'new' }; all.set(c.key, e); }
+    for (const u of d.update) { const e = touch(u.id, 'changed'); if (e) Object.assign(e, u.set, { attrs: { ...e.attrs, ...u.set.attrs } }); }
     for (const l of d.link) if (all.has(l.a) && all.has(l.b)) { const put = (e, relationId, targetId) => { e.rels = e.rels.filter(r => r.relationId !== relationId || r.targetId !== targetId); e.rels.push({ relationId, targetId, ...(l.of && { attrs: l.of }) }); }; put(touch(l.a, l.quiet ? undefined : 'linked'), l.rel, l.b); put(touch(l.b), l.back, l.a); }
     for (const l of d.unlink) for (const [a, r, b, m] of [[l.a, l.rel, l.b, 'linked'], [l.b, l.back, l.a]]) { const e = touch(a, m); if (e) e.rels = e.rels.filter(x => x.relationId !== r || x.targetId !== b); }
     return [...all.values()];

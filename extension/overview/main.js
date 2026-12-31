@@ -25,8 +25,8 @@ const app = {
     window.Kit.form(app, { kind, links, preset, doc });
   },
   record: test => window.Kit.record(app, test),
-  save: done => { if (stale) app.refresh(); window.DrawSave.settle(app); window.Kit.save(app, done); },
-  /* The drawing page writes to the draft at every step. The bar follows at once, the rest of the page when it is needed. The stage report does the same at every letter. counted: something new is in the draft, so the bar needs to know what it is. */
+  save: done => { if (stale) app.refresh(); window.Kit.save(app, done); },
+  /* The stage report writes to the draft at every letter. The bar follows at once, the rest of the page when it is needed. counted: something new is in the draft, so the bar needs to know what it is. */
   wrote(counted) { stale = true; if (counted) rebuild(); bar(); },
   /* doc is an id, 'new' for the usual document of that kind, or 'doc:SUBSYS' for one of its others. */
   newDoc(kind, doc = 'new') {
@@ -108,7 +108,7 @@ function countNumbers(items) {
   try { localStorage.setItem(key, JSON.stringify([...now].map(([stem, x]) => [stem, ...x]))); } catch { /* it lasts as long as the page */ }
 }
 
-let stale = false, leave = null;
+let stale = false;
 function rebuild() {
   stale = false;
   const m = app.model; window.Report.settle(m); const items = Draft.apply(m.items);
@@ -166,20 +166,21 @@ function bar() {
   $('bar').hidden = !n && !lost; document.body.classList.toggle('has-bar', !!(n || lost));
   if (lost) return $('bar').firstChild.replaceChildren(el('p', { className: 'warn', textContent: `Couldn't open ${count(lost, 'change')} from an older draft.${n ? ` The other ${fmtNum(n)} ${n === 1 ? 'is' : 'are'} still here.` : ''}` }), el('button', { type: 'button', textContent: 'OK', onclick: () => { Draft.seen(); bar(); } }));
   if (n) $('bar').firstChild.replaceChildren(...[el('p', { textContent: drafted(n) }), full,
-    Draft.canUndo() && view !== 'draw' ? el('button', { type: 'button', textContent: 'Undo', onclick: () => { Draft.undo(); app.refresh(); announce('Undone.'); } }) : null, el('button', { type: 'button', className: 'main', id: 'save', textContent: 'Preview and save', onclick: () => app.save() })].filter(Boolean));
+    Draft.canUndo() ? el('button', { type: 'button', textContent: 'Undo', onclick: () => { Draft.undo(); app.refresh(); announce('Undone.'); } }) : null, el('button', { type: 'button', className: 'main', id: 'save', textContent: 'Preview and save', onclick: () => app.save() })].filter(Boolean));
   foot();
 }
 
 /* One page that cannot be drawn must not take the others with it. */
 const failed = e => el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h1', { textContent: "Couldn't open this page", tabIndex: -1 }), el('p', { textContent: connector.saying(e, "This page couldn't read something in the project. Your draft is still here and nothing changed in Innoslate. The other pages still work.") }), el('button', { type: 'button', className: 'main', textContent: 'Reload project', onclick: () => load(true) })));
 function show(entering) {
-  leave?.(); leave = null; if (stale) rebuild();
-  const page = VIEWS[view] ? view : window.View.home(), main = $('view'), y = scrollY;
+  if (stale) rebuild();
+  if (!VIEWS[view]) { view = window.View.home(); params = {}; }   // an address of a page that is gone
+  const page = view, main = $('view'), y = scrollY;
   if (page !== 'welcome') window.Welcome.end(app);
   pages(); bar();
   window.Kit.on(page);
   const was = document.activeElement?.closest?.('#view'), title = was && document.activeElement.tagName === 'H1', keep = was ? document.activeElement.id : ''; main.replaceChildren(); main.dataset.view = page;
-  try { const after = VIEWS[page](main, app, params); if (page === 'draw') leave = after; } catch (e) { main.replaceChildren(failed(e)); }
+  try { VIEWS[page](main, app, params); } catch (e) { main.replaceChildren(failed(e)); }
   const t = tabs(); if (t) main.prepend(t);
   if (keep) $(keep)?.focus(); else if (title) main.querySelector('h1')?.focus({ preventScroll: true });
   if (entering) { $('pages').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); scrollTo(0, 0); main.querySelector('h1')?.focus({ preventScroll: true }); } else scrollTo(0, y);
