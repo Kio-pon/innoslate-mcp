@@ -6,7 +6,7 @@ Demo.guide({
     { do: 'click', at: '[data-page=needs]', say: 'Open User needs.' },
     { do: 'click', at: '#add', say: 'Start a new one.' },
     { do: 'type', at: { role: 'textbox', name: 'What do they need?' }, text: 'Operators need to report a false alert.', say: 'Write who needs what, in everyday words.' },
-    { do: 'click', at: { role: 'button', name: 'Change where it comes from' }, call: 'Where it comes from', say: 'Say who told you.' },
+    { do: 'click', at: { role: 'button', name: 'Change where it comes from' }, call: 'the pencil', say: 'Say who told you.' },
     { do: 'click', at: { role: 'checkbox', name: /^SD\.1\.2/ }, call: 'SD.1.2 Operator', say: 'Tick the note or the person.' },
     { do: 'click', at: { role: 'button', name: 'Done' }, say: 'Go back to the need.' },
     { do: 'click', at: { role: 'button', name: 'Add', in: '.it.write' }, say: 'Add it.' },
