@@ -57,7 +57,6 @@ function read(app, again) {
 /* Not under somebody's hands: it waits until they are done typing or close the window. */
 function redraw(app) {
   const at = document.activeElement;
-  if (document.getElementById('view').dataset.view === 'draw') return app.wrote(false);
   if (document.querySelector('dialog[open], :popover-open') || at?.closest('#view') && at.matches('input, textarea, select, [contenteditable]')) return void setTimeout(() => redraw(app), 600);
   app.refresh();
 }

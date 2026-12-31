@@ -103,11 +103,13 @@ async def test_the_list_shows_every_diagram_in_its_group(pages):
 async def test_an_empty_project_says_what_comes_first(pages):
     page, frame, inner = await pages(empty, "diagrams")
     assert await frame.locator("#view .main").count() == 1
+    assert await frame.locator(".dg-way h3").all_text_contents() == ["Context diagram", "Action diagram", "Physical I/O diagram"]
     await inner.evaluate("dispatchEvent(new PopStateEvent('popstate', { state: { view: 'diagrams', params: { item: 'parts' } } }))")   # an old address, or everything undone
-    await frame.get_by_text("Nothing to draw yet.").wait_for()
+    await frame.get_by_text("Nothing is drawn yet.").wait_for()
     await frame.get_by_role("button", name="All diagrams").click()
-    await frame.get_by_role("button", name="Draw: Action diagram").click()   # these tests show all pages, so an empty project can start with a scenario
-    await expect(frame.get_by_role("dialog", name="New diagram").get_by_label("Name")).to_be_visible()
+    await frame.get_by_role("button", name="Draw in Innoslate: Action diagram").click()
+    await expect(page.get_by_role("region", name="Project overview")).to_contain_text("then Action Diagram")
+    assert page.url.endswith("/diagrams")
 
 
 async def test_one_action_diagram(pages):
@@ -157,31 +159,11 @@ async def test_one_action_diagram(pages):
     await stage.locator(f"[data-id='{ids['a2']}'].dg-hit").click()
     await frame.get_by_role("dialog", name="F.4.2 Decide who to tell").get_by_role("button", name="Close").click()
 
-    # say who does a step, then add the next one: both wait in the draft and show in the drawing
-    await side.get_by_role("button", name="Choose who for F.4.2 Decide who to tell").click()
-    await frame.get_by_label("Done by").select_option(label="C.2 Alert server")
-    await frame.get_by_role("button", name="Next", exact=True).click()
-    await stage.get_by_text("Done by Alert server").wait_for()
-    await side.get_by_role("button", name="Add next step").click()
-    sheet = frame.get_by_role("dialog", name="New function")
-    await sheet.get_by_label("Name", exact=True).fill("Write it in the log")
-    await sheet.get_by_role("button", name="Add function").click()
-    await stage.get_by_text("Write it in the log").wait_for()
-    assert await side.locator("ol .open").last.text_content() == "F.4.5 Write it in the log"
-    await side.get_by_role("button", name="Add input or output").click()
-    await frame.get_by_label("Sent by").select_option(label="F.4.3 Send the alert")
-    await frame.get_by_label("Used by").select_option(label="F.4.3 Send the alert")
-    await frame.get_by_role("button", name="Next", exact=True).click()
-    await frame.get_by_text("Pick two different steps.").wait_for()
-    await frame.get_by_label("Used by").select_option(label="F.4.4 Confirm the alert")
-    await frame.get_by_role("button", name="Next", exact=True).click()
-    sheet = frame.get_by_role("dialog", name="New input or output")
-    await sheet.get_by_label("Name", exact=True).fill("Alert number")
-    await sheet.get_by_role("button", name="Add input or output").click()
-    await stage.get_by_text("Alert number").wait_for()
-    assert await inner.evaluate(CROWDED) == []
-    await frame.get_by_role("button", name="Arrange in Innoslate").click()
-    await page.wait_for_url(re.compile(rf"/diagrams/action/{ids['top']}$"))
+    # the page reads and checks. The drawing itself is changed in Innoslate only
+    assert await side.get_by_role("button", name=re.compile("^(Add|Choose who|Connect)")).count() == 0
+    await frame.get_by_role("button", name="Draw in Innoslate").click()
+    await expect(page.get_by_role("region", name="Project overview")).to_contain_text('Draw F.4 Handle a machine stop. Press "Save" there, then come back.')
+    assert page.url.endswith(f"/diagrams/action/{ids['top']}")
 
 
 async def test_parts_around_the_system(pages):
@@ -215,15 +197,9 @@ async def test_parts_around_the_system(pages):
     assert await inner.evaluate(CROWDED) == []
     await page.set_viewport_size({"width": 1360, "height": 860})
 
-    # one more connection
-    await side.get_by_role("button", name="Add connection").click()
-    await frame.get_by_label("To", exact=True).select_option(label="C.1 Vibration sensor")
-    await frame.get_by_role("button", name="Next", exact=True).click()
-    sheet = frame.get_by_role("dialog", name="New connection")
-    await sheet.get_by_label("Name", exact=True).fill("Sensor cable")
-    await sheet.get_by_role("button", name="Add connection").click()
-    await svg.get_by_text("Sensor cable").wait_for()
-    assert await inner.evaluate(CROWDED) == []
+    await frame.get_by_role("button", name="Draw in Innoslate").click()
+    await expect(page.get_by_role("region", name="Project overview")).to_contain_text("Draw C.3 Alert system.")
+    assert page.url.endswith(f"/diagrams/physicalio/{page.ids['sys']}")
 
 
 async def test_a_crowded_project_stays_readable(pages):

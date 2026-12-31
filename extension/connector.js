@@ -187,18 +187,11 @@ function stepsOf(first) {
   walk(first);
   return out;
 }
-/* What a drawing is made of, beside the links: the order of the steps with its paths, the answers of a choice, the places of the boxes, and our own notes. drawing-model.js reads it. */
-const DRAWN = ['LML_ACTION', 'LML_PHYSICAL_INPUT_OUTPUT_DIAGRAM', 'SYSML_USE_CASE'], OURS = 'overview:drawing';
-const drawnOf = e => ({ gid: e.globalId, ...(e.controlStep && { steps: stepsOf(e.controlStep), chain: e.controlStep }), ...(e.controlType && e.controlType !== 'SERIAL' && { controlType: e.controlType }), ...(e.branches?.length && { branches: e.branches }), ...(e.metadata?.[OURS] && { ours: e.metadata[OURS] }) });
-/* The same drawing gives the same text, whatever order Innoslate writes the names and the paths in. */
-const evenly = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).filter(([, y]) => y != null && !(typeof y === 'object' && !Object.keys(y).length)).sort(([a], [b]) => a < b ? -1 : 1)) : x) ?? '';
-const placesOf = t => { try { return evenly(JSON.parse(t)); } catch { return t ?? ''; } };
-/* A short mark of the drawing an item has now. A drawing remembers the mark it began with, so a save can tell that somebody else changed it. */
-function drawnMark(e) { let h = 5381; const t = evenly(e?.chain ?? null) + DRAWN.map(k => placesOf(e?.diagrams?.[k]?.layout)).join('|') + evenly(e?.ours ?? null); for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return `${t.length}.${h}`; }
+const drawnOf = e => ({ gid: e.globalId, ...(e.controlStep && { steps: stepsOf(e.controlStep) }), ...(e.controlType && e.controlType !== 'SERIAL' && { controlType: e.controlType }) });
 const slim = e => ({ id: e.id, ...drawnOf(e), classId: e.classId, number: e.number ?? '', name: e.name ?? '', html: e.description ?? '', labelIds: e.labelIds ?? [], attrs: e.attrs ?? {},
   rels: (e.rels ?? []).map(r => ({ relationId: r.relationId, targetId: r.targetId, ...(r.attrs && Object.keys(r.attrs).length && { attrs: r.attrs }) })), created: e.created, modified: e.modified, modifiedBy: e.modifiedBy, version: e.version,
   /* The diagrams Innoslate has drawn of this item, by type: the key of the picture it keeps of each. */
-  diagrams: Object.fromEntries(Object.entries(e.diagrams ?? {}).map(([type, d]) => [type, { image: d?.imageId ?? null, modified: d?.modified ?? null, ...(DRAWN.includes(type) && d?.layout && { layout: d.layout }) }])) });
+  diagrams: Object.fromEntries(Object.entries(e.diagrams ?? {}).map(([type, d]) => [type, { image: d?.imageId ?? null, modified: d?.modified ?? null }])) });
 const FIRST = ['Artifact', 'Statement', 'Action', 'Asset'];   // nearly every project has these, so their first page is asked for together with the schema
 const classQuery = name => /\W/.test(name) ? `class:"${name}"` : `class:${name}`;
 
@@ -464,8 +457,8 @@ async function store({ s, items, links, updates = [], unlinks = [], sending }) {
   const all = new Map(existing);
   const relSets = new Map();
   for (const e of existing.values()) relSets.set(e, relSetOf(e));
-  items.forEach(({ key, drawing, ...e }, i) => {
-    const obj = { id: ids[i].id, globalId: ids[i].globalId, projectId: at.pid, ...e, rels: [], controlType: e.controlType ?? 'SERIAL', branches: e.branches ?? [], diagrams: {},
+  items.forEach(({ key, ...e }, i) => {
+    const obj = { id: ids[i].id, globalId: ids[i].globalId, projectId: at.pid, ...e, rels: [], controlType: 'SERIAL', branches: [], diagrams: {},
       isArchived: false, isLocked: false, isRedacted: false, createdIn: 0, modifiedIn: 0, linkedLabelId: 0 };
     all.set(key, obj);
     relSets.set(obj, new Set());
@@ -475,7 +468,7 @@ async function store({ s, items, links, updates = [], unlinks = [], sending }) {
     if (!e) throw problem(`${u.was} was deleted while you were working. Nothing was saved.`, { stale: true, details: [] });
     if (e.isLocked) throw problem(`${u.was} is locked in Innoslate. Unlock it there first. Nothing was saved.`, { details: [] });
     if (u.version != null && e.version != null && e.version !== u.version) throw problem(`${e.modifiedBy || 'Somebody'} edited ${u.was} while you were working. Nothing was saved. Reload and look at their version first.`, { stale: true, details: [] });
-    const { attrs, drawing, ...rest } = u.set;
+    const { attrs, ...rest } = u.set;
     Object.assign(e, rest, { attrs: { ...e.attrs, ...attrs } });
   }
   // Innoslate refuses a link that is not written, or not removed, on both of its ends in the same save.
@@ -491,14 +484,6 @@ async function store({ s, items, links, updates = [], unlinks = [], sending }) {
     else if (of) { const r = e.rels.find(r => r.relationId === id && r.targetId === other.id); r.attrs = { ...r.attrs, ...of }; }
   });
   const removed = ends(unlinks, (e, id, other) => { e.rels = (e.rels ?? []).filter(r => r.relationId !== id || r.targetId !== other.id); });
-  /* Now every new item has its id, so the drawings can name them. */
-  const real = t => t.replace(/"(new:\d+)"/g, (m, k) => all.has(k) ? JSON.stringify(all.get(k).globalId) : m), drawn = [];
-  for (const [id, w] of [...items.map(i => [i.key, i.drawing]), ...updates.map(u => [u.id, u.set.drawing])]) if (w) {
-    const e = all.get(id), sent = { layouts: Object.entries(w.layouts ?? {}).map(([type, t]) => [type, real(t)]) }; drawn.push([e, sent]);
-    if (w.chain) e.controlStep = sent.chain = JSON.parse(real(JSON.stringify(w.chain)));
-    for (const [type, layout] of sent.layouts) e.diagrams = { ...e.diagrams, [type]: { ...(e.diagrams?.[type]?.imageId && { imageId: e.diagrams[type].imageId }), layout, modified: Date.now() } };
-    if (w.ours) e.metadata = { ...e.metadata, [OURS]: sent.ours = JSON.parse(real(JSON.stringify(w.ours))) };
-  }
   const payload = [...all.values()];
   sending?.(Object.fromEntries(items.map((i, n) => [i.key, ids[n].id])));
   const [saved] = await send([{ method: 'POST', url: `${at.api}/entities`, body: JSON.stringify(payload) }]);
@@ -522,12 +507,6 @@ async function store({ s, items, links, updates = [], unlinks = [], sending }) {
   };
   for (const e of made) compare(e.id, `${e.number} ${e.name}`, e);
   for (const u of updates) compare(u.id, u.was, u.set);
-  for (const [e, sent] of drawn) {
-    const got = back.get(e.id), say = t => problems.push(`${e.number} ${e.name}: ${t}`.trim()); if (!got) continue;
-    if (sent.chain && evenly(got.controlStep) !== evenly(sent.chain)) say('the order of the steps differs');
-    if (sent.layouts.some(([type, t]) => placesOf(got.diagrams?.[type]?.layout) !== placesOf(t))) say('the places of the boxes differ');
-    if (sent.ours && evenly(got.metadata?.[OURS]) !== evenly(sent.ours)) say('the notes on the drawing differ');
-  }
   const holds = ({ rel, a, b }) => [backRelSets.get(a.id)?.has(rel.id + ':' + b.id), backRelSets.get(b.id)?.has(rel.back + ':' + a.id)];
   for (const l of added) if (!holds(l).every(Boolean)) problems.push(`${l.a.number} ${l.name} ${l.b.number}: link missing`);
   /* Innoslate answers that all is well when it leaves out what a link says, so that is compared too. Only text: a yes or no may come back in another form. */
@@ -582,7 +561,7 @@ async function planChanges({ create = [], update = [], link = [], unlink = [], l
     if (!c.name?.trim()) wrong.push(`${c.number || 'A new item'} needs a name.`);
     if (c.labelIds?.some(l => !labelOk(l, c.classId))) wrong.push(`${title} has a label that isn't allowed for its type.`);
     checkAttrs(c.attrs, title);
-    return { key: c.key, classId: c.classId, number: text(c.number), name: text(c.name), description: c.html ?? '', labelIds: c.labelIds ?? [], attrs: c.attrs ?? {}, ...(c.asks && { asks: c.asks }), ...(c.controlType && { controlType: c.controlType }), ...(c.branches && { branches: c.branches }), ...(c.drawing && { drawing: c.drawing }) };
+    return { key: c.key, classId: c.classId, number: text(c.number), name: text(c.name), description: c.html ?? '', labelIds: c.labelIds ?? [], attrs: c.attrs ?? {}, ...(c.asks && { asks: c.asks }) };
   });
   const keys = new Map(items.map(i => [i.key, i]));
   /* The number of a section of the stage report says which section it is, so it never moves on to the next free one. Whoever comes second reads the project again and adds to the item that is there. */
@@ -595,7 +574,6 @@ async function planChanges({ create = [], update = [], link = [], unlink = [], l
     const was = `${e.number} ${e.name}`.trim();
     if (e.version !== u.version) throw problem(`${e.modifiedBy || 'Somebody'} edited ${was} since you loaded the project. Undo your edit to see their version.`, { stale: true });
     if ('name' in u.set && !u.set.name.trim()) wrong.push(`${was} needs a name.`);
-    if (u.set.drawing && u.set.drawing.from !== drawnMark(e)) throw problem(`${e.modifiedBy || 'Somebody'} changed the diagram of ${was} while you were drawing. Nothing was saved, and your drawing is still here. Open it to download or drop it.`, { details: [`${e.modifiedBy || 'Somebody'} changed the diagram of ${was} while you were drawing. Nothing was saved, and your drawing is still here. Open it to download or drop it.`] });
     checkAttrs(u.set.attrs, was);
     updates.push({ id: u.id, version: u.version, was, set: described(u.set) });
   }
@@ -647,8 +625,7 @@ async function giveLabels(p) {
 }
 
 /* Whether an item already says all that a change of it says. */
-const says = (e, { html, attrs = {}, drawing: w, ...rest }) => (html === undefined || plain(e.html) === plain(html)) && Object.entries(attrs).every(([k, v]) => same(e.attrs[k], v)) && Object.entries(rest).every(([k, v]) => same(e[k], v))
-  && (!w || (!w.chain || evenly(e.chain) === evenly(w.chain)) && (!w.ours || evenly(e.ours) === evenly(w.ours)) && Object.entries(w.layouts).every(([type, t]) => placesOf(e.diagrams?.[type]?.layout) === placesOf(t)));
+const says = (e, { html, attrs = {}, ...rest }) => (html === undefined || plain(e.html) === plain(html)) && Object.entries(attrs).every(([k, v]) => same(e.attrs[k], v)) && Object.entries(rest).every(([k, v]) => same(e[k], v));
 
 async function writeComment(method, c) {
   const [r] = await send([{ method, url: `${at.api}/comments`, body: JSON.stringify([c]) }]);
@@ -688,7 +665,6 @@ window.connector = {
     if (notes && JSON.stringify(notes) !== JSON.stringify(k.comments)) remember(k = { ...k, comments: notes });
     return { key: k, home: at.home, project: k.project, items: k.items, comments: k.comments ?? [], schema: schemaOf(k.schema) }; },
   plain,
-  drawnMark,
   says,
   stepsOf,
   saying,

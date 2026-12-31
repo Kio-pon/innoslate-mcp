@@ -86,13 +86,6 @@ async function perform(step, n, each) {
   } else if (step.do === 'pick') {
     const o = option(n, step.option); if (!o) throw new Error(`"${step.option}" is not in the list: ${[...n.options].map(x => clean(x.text)).join(' | ')}`);
     n.focus({ preventScroll: true }); n.value = o.value; fire(n, 'Event', 'input'); fire(n, 'Event', 'change');
-  } else if (step.do === 'drag') {
-    const to = locate(step.to); if (!to.n) throw new Error(to.why);
-    inView(to.n); to.n.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });   // on a small screen the place can be further down or to the side
-    const a = spot(n), b = spot(to.n);
-    fire(n, 'PointerEvent', 'pointerdown', { ...a, buttons: 1 });
-    for (let i = 1; i <= 8; i++) { const p = { ...a, buttons: 1, clientX: a.clientX + (b.clientX - a.clientX) * i / 8, clientY: a.clientY + (b.clientY - a.clientY) * i / 8 }; fire(under(p), 'PointerEvent', 'pointermove', p); await each?.(); }
-    fire(under(b), 'PointerEvent', 'pointerup', b);
   } else if (step.do !== 'look') throw new Error(`"${step.do}" is not something a step can do.`);
 }
 const picked = (step, n) => step.do === 'pick' && !!option(n, step.option)?.selected;
@@ -101,7 +94,7 @@ function callOf(step, n, first) {
   if (first) return 'Press "Pages"';
   if (picked(step, n)) return `"${clean(n.selectedOptions[0].text)}" is picked already`;
   const name = step.call ?? (typeof step.at.name === 'string' ? step.at.name : clean(n.getAttribute('aria-label') || n.querySelector('span')?.textContent || n.textContent)).slice(0, 80);
-  return { click: /^the /.test(name) ? `Press ${name}` : `Press "${name}"`, type: `Type here:\n${step.text}`, pick: `Pick "${step.option instanceof RegExp ? clean(option(n, step.option)?.text) : step.option}"`, drag: `Drag this to "${step.onto ?? ''}"`, look: step.call ?? 'Look here' }[step.do];
+  return { click: /^the /.test(name) ? `Press ${name}` : `Press "${name}"`, type: `Type here:\n${step.text}`, pick: `Pick "${step.option instanceof RegExp ? clean(option(n, step.option)?.text) : step.option}"`, look: step.call ?? 'Look here' }[step.do];
 }
 
 /* ---------- pointing ---------- */
@@ -209,7 +202,7 @@ function tried(me, ev) {
     else if (ev.type === 'pointerdown' && !touches(ev, n) && n.value.trim()) did(me);   // whoever goes on without waiting has finished typing
   } else if (step.do === 'pick') {
     if (ev.type === 'change' && touches(ev, n)) option(n, step.option)?.selected ? did(me) : help(`You picked "${clean(n.selectedOptions[0]?.text)}". ${callOf(step, n)} for this step.`);
-  } else if (step.do === 'drag' || step.do === 'click' && n.ownerSVGElement) { const to = locate(step.to ?? step.at).n; if (ev.type === 'pointerup' && to) { const b = to.getBoundingClientRect(); if (ev.clientX >= b.left && ev.clientX <= b.right && ev.clientY >= b.top && ev.clientY <= b.bottom) setTimeout(() => did(me)); } }
+  } else if (step.do === 'click' && n.ownerSVGElement) { const to = locate(step.at).n; if (ev.type === 'pointerup' && to) { const b = to.getBoundingClientRect(); if (ev.clientX >= b.left && ev.clientX <= b.right && ev.clientY >= b.top && ev.clientY <= b.bottom) setTimeout(() => did(me)); } }
   else if (step.do === 'click' && ev.type === 'click') {
     if (touches(ev, n)) return void setTimeout(() => run === me && did(me));
     const other = ev.target.closest?.('button, a, summary, select, input, textarea'); if (other && !(other.labels && n.closest('label')?.contains(other))) setTimeout(() => {

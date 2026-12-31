@@ -186,9 +186,12 @@ def steps(store):
     return i
 
 
+def duration_key(page):
+    return next(str(p["id"]) for p in page.store.schema["properties"] if p["name"] == "Duration" and p["classId"] == page.store.class_id["Action"])
+
+
 def duration(page, item):
-    prop = next(str(p["id"]) for p in page.store.schema["properties"] if p["name"] == "Duration" and p["classId"] == page.store.class_id["Action"])
-    return page.store.E[item]["attrs"].get(prop)
+    return page.store.E[item]["attrs"].get(duration_key(page))
 
 
 async def asked(f, words):
@@ -252,44 +255,29 @@ async def test_a_diagram_without_a_choice(pages):  # noqa: F811
     assert page.url.endswith(f"/discrete/action/{page.ids['plain']}")
 
 
-async def test_simulate_on_the_drawing_page(pages):  # noqa: F811
-    """A step drawn a moment ago is named as missing, a duration typed for it survives the next change of the drawing, and a new diagram waits for a save."""
+async def test_simulate_what_is_only_in_the_draft(pages):  # noqa: F811
+    """A step that is not saved yet is named, and a duration typed for it is kept with it."""
     page, f, js = await pages(steps, "diagrams")
-    view = "(a) => dispatchEvent(new PopStateEvent('popstate', { state: { view: 'draw', params: { item: a, type: 'action' } } }))"
-    empty = next(e["id"] for e in page.store.E.values() if e["name"] == "Nothing in it yet")
-    await js.evaluate(view, empty)
-    await f.get_by_role("button", name="Simulate").click()
-    d = f.locator("dialog.sm[open]")
-    await expect(d).to_contain_text("There are no steps in this diagram yet.")
-    await expect(d.get_by_role("button", name=re.compile("Run it"))).to_have_count(0)
-    await d.get_by_role("button", name="Close").click()
-
-    async def drawn(name):
-        await f.locator(".dw-stage").focus()
-        await page.keyboard.press("s")
-        await f.locator(".dw-name").fill(name)
-        await page.keyboard.press("Enter")
-        await expect(f.locator(".dw-name")).to_have_count(0)
-
-    await drawn("Wake the guard")
-    await f.get_by_role("button", name="Simulate").click()
-    await expect(d.get_by_text("Your draft has changes to this diagram")).to_be_visible()
-    await d.get_by_label(re.compile("Duration of .*Wake the guard")).fill("2")
-    await js.evaluate("document.querySelector('.dw-stage').id = 'old'")
-    await d.get_by_label(re.compile("Duration of .*Wake the guard")).press("Tab")
-    await expect(d.get_by_label(re.compile("Unit for .*Wake the guard"))).to_be_focused()
-    assert await js.evaluate("document.getElementById('old')") is None   # drawn again before the window closes, not after
-    await d.get_by_role("button", name="Close").click()
-    await drawn("Call the guard")
-    kept = await js.evaluate("Draft.data().create.map(c => [c.name, Object.values(c.attrs)])")
-    assert sorted(kept) == [["Call the guard", []], ["Wake the guard", [{"units": "HOURS", "value": 2}]]]
-    new = await js.evaluate("Draft.add({ classId: Kit.now().byId.get(%d).classId, number: 'ACT.9', name: 'Only here' })" % empty)
-    await js.evaluate(view, new)
-    await drawn("First step")
-    await f.get_by_role("button", name="Simulate").click()
+    d, root = f.locator("dialog.sm[open]"), page.ids["plain"]
+    add = "([to, name]) => { const g = Kit.now(), up = g.schema.relation('decomposes'), id = Draft.add({ classId: g.schema.classId('Action'), number: 'ACT.9', name }); if (to) Draft.link(id, up.id, to, up.back); return id; }"
+    await js.evaluate(add, [root, "Wake the guard"])
+    new = await js.evaluate(add, [None, "Only here"])
+    await js.evaluate(add, [new, "First step"])
+    await f.locator("[data-page=overview]").click()
+    await f.locator("#reload").click()
+    await expect(f.locator("#bar")).to_contain_text("in draft")
+    await f.locator("[data-page=diagrams]").click()
+    await f.get_by_role("button", name=re.compile("^Simulate ACT.9 Only here")).click()
     await expect(d.get_by_text("This diagram is only in your draft.")).to_be_visible()
     await expect(d.get_by_role("button", name="Run it once")).to_be_disabled()
     await expect(d.get_by_role("button", name="Run it 100 times")).to_be_disabled()
+    await d.get_by_role("button", name="Close").click()
+    await f.get_by_role("button", name=re.compile("^Simulate ACT.2 ")).click()
+    await expect(d.get_by_text("Your draft has changes to this diagram")).to_be_visible()
+    await d.get_by_label(re.compile("Duration of .*Wake the guard")).fill("2")
+    await d.get_by_label(re.compile("Duration of .*Wake the guard")).press("Tab")
+    await expect(d.get_by_label(re.compile("Unit for .*Wake the guard"))).to_be_focused()
+    assert await js.evaluate("Draft.data().create.find(c => c.name === 'Wake the guard').attrs") == {duration_key(page): {"units": "HOURS", "value": 2}}
 
 
 async def test_a_double_click_on_the_way_back(pages):  # noqa: F811

@@ -18,7 +18,6 @@ from innoslate_mcp.lint import RULES, UNIT  # noqa: E402
 
 
 PAGES = sorted(f"pages/{p.name}" for p in (HERE / "overview" / "pages").glob("*.js"))
-DRAWING = [f"draw/{n}.js" for n in ("model", "layout", "shapes", "save", "files")]   # the diagram editor. Its page is pages/draw.js
 
 
 def for_firefox(manifest: dict) -> dict:
@@ -63,10 +62,10 @@ def build(out: Path = HERE / "dist", for_tests: bool = False, jira: dict | None 
     overview_html = (HERE / "overview.html").read_text(encoding="utf-8")
     overview_parts = [
         (HERE / "overview" / name).read_text(encoding="utf-8")
-        for name in ("ui.js", "icons.js", "chain.js", "flow.js", "totals.js", "graph.js", "naming.js", "draft.js", "kit.js", "jira.js", "office.js", *DRAWING, *PAGES, "main.js")
+        for name in ("ui.js", "icons.js", "chain.js", "flow.js", "totals.js", "graph.js", "naming.js", "draft.js", "kit.js", "jira.js", "office.js", *PAGES, "main.js")
     ]
     (out / "overview.html").write_text(overview_html, encoding="utf-8")
-    for f in ("overview.css", "project.css", "decide.css", "diagrams.css", "review.css", "write.css", "office.css", "jira.css", "gaps.css", "draw.css", "milestones.css", "report.css"):
+    for f in ("overview.css", "project.css", "decide.css", "diagrams.css", "review.css", "write.css", "office.css", "jira.css", "gaps.css", "milestones.css", "report.css"):
         shutil.copyfile(HERE / f, out / f)
     if (HERE / "vendor").is_dir():   # open-source libraries, each with its licence, loaded only when a file is made or read
         shutil.copytree(HERE / "vendor", out / "vendor")

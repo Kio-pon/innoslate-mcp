@@ -229,41 +229,6 @@ async def test_files_come_out(opened):
         assert Path(await (await got.value).path()).read_bytes().startswith(first)
 
 
-async def test_a_guide_can_drag_and_start_on_one_item(opened):
-    page, frame = await opened()
-    await page.evaluate("""Demo.guide({ id: 'drag', page: 'Diagrams', title: 'Drag', why: 'x', start: { page: 'draw', params: { item: 'ACT.1.1', type: 'action' } }, ends: 'x',
-        steps: [{ do: 'drag', at: { css: '.dw-box', name: /Notice the stop/ }, to: { css: '.dw-box', name: /Confirm the alert/ }, onto: 'Confirm the alert', say: 'Put it last.' }] })""")
-    await page.evaluate("Demo.open('drag')")
-    assert (await page.evaluate("Demo.place()"))["call"] == 'Drag this to "Confirm the alert"'
-    await expect(frame.locator("#bar")).to_be_hidden()
-    await page.evaluate("Demo.next()")
-    await expect(frame.locator("#bar")).to_contain_text("in draft")
-
-
-async def test_a_guide_can_press_a_box_and_a_tool_once(opened):
-    """A box in a drawing is a shape without a click of its own, and a tool adds a second step when a press looks like the Enter key."""
-    page, frame = await opened()
-    await page.evaluate("""Demo.guide({ id: 'press', page: 'Diagrams', title: 'Press', why: 'x', start: { page: 'draw', params: { item: 'ACT.1.1', type: 'action' } },
-        steps: [{ do: 'click', at: { css: '.dw-box', name: /Send the alert/ }, say: 'Pick it.' }, { do: 'click', at: { role: 'button', name: 'Step' }, say: 'Add one.' }] })""")
-    await page.evaluate("Demo.open('press')")
-    await page.evaluate("Demo.next()")
-    await expect(frame.get_by_role("button", name="Take away Alert server")).to_be_visible()
-    await page.evaluate("Demo.next()")
-    await expect(frame.locator(".dw-box[aria-label*='no name yet']")).to_have_count(1)
-    await page.get_by_role("button", name="Stop").click()
-    await page.locator("[data-guide=press]").click()
-    await page.get_by_role("button", name="Let me try").click()
-    await at(page, 1)
-    await frame.locator(".dw-box", has_text="Send the alert").click()
-    await at(page, 2)
-
-
-async def test_the_inside_of_a_part_is_not_called_a_context_diagram(opened):
-    page, frame = await opened()
-    await page.evaluate("Demo.load({ page: 'draw', params: { item: 'C.1', type: 'parts' } })")
-    await expect(frame.locator("#view")).to_contain_text("Input and output diagram of C.1.")
-
-
 @pytest.mark.parametrize("by", ["mouse", "keyboard"])
 async def test_do_it_for_me_goes_on_inside_an_open_list(opened, by):
     """The button is outside the dashboard. A list there closes when the keyboard leaves it, and the next step picks from it."""
