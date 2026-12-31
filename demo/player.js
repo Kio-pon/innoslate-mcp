@@ -77,7 +77,8 @@ const option = (n, name) => [...n.options].find(o => name instanceof RegExp ? na
 async function perform(step, n, each) {
   if (step.do === 'click') press(n);
   else if (step.do === 'type') {
-    n.focus({ preventScroll: true }); n.value = '';
+    n.focus({ preventScroll: true }); if (!n.isConnected) { n = (await find(step)).n; n.focus({ preventScroll: true }); }   // leaving the field before it can draw this one anew
+    n.value = '';
     if (each) for (let i = 1; i <= step.text.length; i++) { n.value = step.text.slice(0, i); fire(n, 'InputEvent', 'input'); await each(); } else { n.value = step.text; fire(n, 'InputEvent', 'input'); }
     fire(n, 'Event', 'change');
   } else if (step.do === 'pick') {
