@@ -237,7 +237,7 @@ async def test_risk_matrix(pages):  # noqa: F811
     await f.locator("dialog[open]").get_by_role("button", name="Save to draft").click()
     await expect(f.locator("#rk-0-1")).to_contain_text("R.1")
     assert await js.evaluate("document.activeElement.dataset.tip") == "Edit"
-    assert await js.evaluate("[...document.querySelectorAll('[aria-labelledby=iss-h] .row .num')].map(n => n.textContent)") == ["ISS.3", "ISS.2", "ISS.1"]
+    assert await js.evaluate("[...document.querySelectorAll('[aria-labelledby=iss-h] .row .num')].map(n => n.textContent)") == ["ISS.2", "ISS.3", "ISS.1"]   # open first, and the one nobody touched for longest on top
     await expect(f.locator("[aria-labelledby=iss-h]")).to_contain_text("About SR.1.1 Alert within 5 seconds")
 
 

@@ -82,24 +82,24 @@ function riskRow(app, r) {
 }
 
 /* ---------- open questions ---------- */
-const PRIORITY = ['Critical', 'Serious', 'Moderate', 'Minor', 'Negligible'], URGENT = ['Critical', 'Serious'];
+const URGENT = ['Critical', 'Serious'];
 function questions(app) {
   const { g } = app.ctx, K = KINDS.issues, list = el('div', { className: 'rows' });
-  const at = e => { const n = PRIORITY.indexOf(g.attr(e, 'Priority')); return n < 0 ? PRIORITY.length : n; }, done = e => !g.isOpen(e);
-  const all = g.lists.issues.slice().sort((a, b) => done(a) - done(b) || at(a) - at(b) || byNumber(a, b)), left = all.filter(e => !done(e)).length;
+  const done = e => !g.isOpen(e);   // the one nobody has touched for longest comes first
+  const all = g.lists.issues.slice().sort((a, b) => done(a) - done(b) || (a.modified ?? Infinity) - (b.modified ?? Infinity) || byNumber(a, b)), left = all.filter(e => !done(e)).length;
   const box = el('section', { className: 'panel', attrs: { 'aria-labelledby': 'iss-h' } },
     el('div', { className: 'sechead' }, el('div', {}, el('h2', { id: 'iss-h', textContent: K.title }), el('p', { className: 'small quiet', textContent: all.length ? `${left} of ${count(all.length, 'question')} open` : K.what })), el('div', { className: 'head-acts' }, ...window.Kit.fileIcons(app, 'issues', () => all), window.Kit.wordBtn('plus', 'Add open question', () => app.create('issues'), { id: 'add-issue' }))), list);
   renderPaged(list, all, el('p', { textContent: `Example: ${K.example}` }), e => {
     const priority = g.attr(e, 'Priority'), settled = g.settledBy(e), status = g.standing(e);
     return row({ id: e.id, text: wordsOf(e) === nameOf(e) ? '' : wordsOf(e),
-      name: [openBtn(app, e), said(done(e) ? 'good' : 'quiet', status), priority ? said(!done(e) && URGENT.includes(priority) ? 'bad' : 'quiet', `${priority} priority`) : null, mark(e)],
+      name: [openBtn(app, e), said(done(e) ? 'good' : 'quiet', status), priority ? said(!done(e) && URGENT.includes(priority) ? 'bad' : 'quiet', `${priority} priority`) : null, !done(e) && e.modified ? said('quiet', `last changed ${window.Kit.day(e.modified)}`) : null, mark(e)],
       acts: [editBtn(app, e)], side: [linkEdit(app, e, 'About', 'caused by', reach('issues', 'caused by'), '', 'What is this question about?'), linkLine(app, 'Settled by', settled), window.Jira.line(app, e)] });
   }, { onAnnounce: app.announce });
   return box;
 }
 
 window.Views = Object.assign(window.Views ?? {}, { risks(host, app) {
-  const { g } = app.ctx, K = KINDS.risks, st = app.state.risks ??= { cell: '', at: '4-4' };
+  const { g } = app.ctx, K = KINDS.risks, st = app.state.risks ??= { cell: '', at: '4-4', bare: false };
   window.Jira.load(app);
   host.append(window.Kit.pageHead('Risks and open questions', K.what, ...window.Kit.fileIcons(app, 'risks', () => all.length ? shown().map(r => r.e) : [], { top: true }), window.Kit.wordBtn('plus', 'Add risk', () => app.create('risks'), { className: g.lists.risks.length ? 'main' : '', id: 'add' })));
   const all = g.lists.risks.map(e => read(g, e)), live = all.filter(r => r.open && r.rated).sort((a, b) => b.p * b.c - a.p * a.c), unrated = all.filter(r => r.open && !r.rated), closed = all.filter(r => !r.open);
@@ -108,7 +108,7 @@ window.Views = Object.assign(window.Views ?? {}, { risks(host, app) {
     return;
   }
 
-  const head = el('h2', { id: 'rk-h' }), showAll = plainBtn('Show all risks', () => pick('')),
+  const head = el('h2', { id: 'rk-h' }), showAll = plainBtn('Show all risks', () => pick('')), alone = plainBtn('', () => { st.bare = !st.bare; draw(); app.announce(`Showing ${count(shown().length, 'risk')}.`); }),
     here = window.Kit.wordBtn('plus', 'Add risk here', () => { const [p, c] = st.cell.split('-').map(n => Number(n) * 20 + 10), id = n => app.ctx.S.property(n, app.ctx.S.classId('Risk')); app.create('risks', [], { attrs: { [id('Probability')]: p, [id('Consequence')]: c } }); }, { id: 'add-here' }), list = el('div', { className: 'rows' });
   const pick = cell => {
     const was = st.cell; st.cell = cell && cell !== was ? cell : '';
@@ -117,11 +117,13 @@ window.Views = Object.assign(window.Views ?? {}, { risks(host, app) {
     draw(); app.announce(`Showing ${count(shown().length, 'risk')}.`);
     if (st.cell && matchMedia('(max-width: 1180px)').matches) app.jumpTo('rk-h');   // the list is far below the matrix there
   };
-  const shown = () => st.cell ? live.filter(r => r.cell === st.cell) : [...live, ...unrated, ...closed];
+  const less = relId(app.ctx.S, 'mitigated by'), bare = r => !r.e.rels.some(l => l.relationId === less);
+  const shown = () => (st.cell ? live.filter(r => r.cell === st.cell) : [...live, ...unrated, ...closed]).filter(r => !st.bare || bare(r));
   const draw = () => {
     const rows = shown();
-    showAll.hidden = here.hidden = !st.cell; head.textContent = st.cell ? `${sayCell(st.cell)}: ${count(rows.length, 'risk')}` : `All risks (${rows.length})`;
-    renderPaged(list, rows, el('p', { className: 'quiet', textContent: 'No open risks in this cell.' }), r => riskRow(app, r), { onAnnounce: app.announce });
+    showAll.hidden = here.hidden = !st.cell; head.textContent = st.cell ? `${sayCell(st.cell)}: ${count(rows.length, 'risk')}` : st.bare ? `Nothing reduces these risks (${rows.length})` : `All risks (${rows.length})`;
+    alone.hidden = !st.bare && !all.some(bare); alone.textContent = st.bare ? 'Show the others too' : `Nothing reduces it (${all.filter(bare).length})`; alone.setAttribute('aria-pressed', String(st.bare));
+    renderPaged(list, rows, el('p', { className: 'quiet', textContent: st.bare && !st.cell ? 'Something reduces every risk.' : 'No open risks in this cell.' }), r => riskRow(app, r), { onAnnounce: app.announce });
   };
   const many = k => live.filter(r => r.level === k).length;
   host.append(el('div', { className: 'rk-page' }, el('section', { className: 'panel rk-top', attrs: { 'aria-label': 'Risk matrix' } }, matrix(st, live, pick),
@@ -130,7 +132,7 @@ window.Views = Object.assign(window.Views ?? {}, { risks(host, app) {
       el('p', { className: 'small quiet', textContent: 'Pick a cell to see only the risks in that range.' }),
       unrated.length ? el('div', {}, el('h3', { textContent: 'Unrated' }), el('p', { className: 'small quiet', textContent: `${unrated.length === 1 ? 'This risk needs' : 'These risks need'} a probability and an impact before ${unrated.length === 1 ? 'it goes' : 'they go'} in the matrix.` }), linkLine(app, '', unrated.map(r => r.e))) : null,
       closed.length ? el('p', { className: 'small quiet', textContent: `${count(closed.length, 'risk')} hidden from the matrix because ${closed.length === 1 ? 'it is' : 'they are'} settled or closed.` }) : null)),
-  el('section', { className: 'panel', attrs: { 'aria-labelledby': 'rk-h' } }, el('div', { className: 'sechead' }, head, el('div', { className: 'head-acts' }, showAll, here)), list)), questions(app));
+  el('section', { className: 'panel', attrs: { 'aria-labelledby': 'rk-h' } }, el('div', { className: 'sechead' }, head, el('div', { className: 'head-acts' }, alone, showAll, here)), list)), questions(app));
   draw();
 } });
 Object.assign(window.Kit, { linked, linkLine, linkEdit, openBtn, editBtn });

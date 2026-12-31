@@ -49,6 +49,8 @@ const source = (app, e) => app.ctx.g.lists.notes.length ? editAt(app, e, 'links'
 const have = (n, one, many, rest) => `${count(n, one + ' has', many + ' have')} ${rest}`;
 const tested = g => ['tests', 'validation'].flatMap(k => g.leaves(g.lists[k]));   // a test that only holds others has their result, not one of its own
 const missing = (kind, next, by) => g => next.some(k => g.lists[k].length) ? g.coverage(kind, by).missing : [];   // only once the next stage has been started
+/* What stands behind a test or a part: the file it is sourced by. */
+const sourced = (g, S, e) => { const by = relId(S, 'sourced by'); return e.rels.some(r => r.relationId === by && g.kind(g.byId.get(r.targetId) ?? {}) === 'files'); };
 const FINDINGS = [
   ['failed', 1, n => `${count(n, 'test')} failed`, 'Reviewers ask about these first. Fix the cause, run the test again and record the new result.', 'Record result', (app, e) => app.record(e),
     g => tested(g).filter(e => g.result(e).status === 'Failed').map(e => [e, `${g.result(e).round ? `In ${g.result(e).round}. ` : ''}${g.result(e).actual}`.trim()])],
@@ -76,6 +78,12 @@ const FINDINGS = [
     g => [...g.lists.tests, ...g.lists.validation].filter(e => !said(g, e, 'Expected Result'))],
   ['bare', 2, n => have(n, 'test', 'tests', 'a result but no record of what happened'), 'Write down what you saw or measured.', 'Record result', (app, e) => app.record(e),
     g => tested(g).filter(e => ['Passed', 'Failed'].includes(g.status(e)) && !said(g, e, 'Actual Result'))],
+  ['setup', 2, n => have(n, 'test', 'tests', 'no setup'), 'Write what has to be ready before the run, so somebody else can repeat it.', 'Add setup', edit('Setup'),
+    g => g.strict ? tested(g).filter(e => !said(g, e, 'Set Up')) : []],
+  ['proof', 2, n => `${count(n, 'test')} passed with no evidence`, 'Upload the log, photo or signed sheet of the run and link it.', 'Add evidence', add('files'),
+    (g, S) => g.strict ? tested(g).filter(e => g.result(e).status === 'Passed' && !sourced(g, S, e)) : []],
+  ['unasked', 2, n => `${count(n, 'failed or blocked test has', 'failed or blocked tests have')} no open question`, 'Add one the same day, so somebody finds out why.', 'Add question', add('issues'),
+    g => g.strict ? tested(g).filter(e => ['Failed', 'Blocked'].includes(g.result(e).status) && !e.rels.some(r => g.kind(g.byId.get(r.targetId) ?? {}) === 'issues')) : []],
   ['idle', 2, n => `${count(n, 'check or test is', 'checks and tests are')} not linked to a requirement or need`, 'Nobody can tell what these prove.', 'Link it', edit('links'),
     g => ['checks', 'tests', 'validation'].flatMap(k => g.leaves(g.lists[k]).filter(e => g.alone(e)))],
   ['backwards', 2, n => `${count(n, 'link points', 'links point')} the wrong way`, 'Innoslate reads a link in one direction, so its own reports get these wrong.', 'Turn it round', null, backwards],

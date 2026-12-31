@@ -101,13 +101,18 @@ function stage(kind) {
     const view = both ? st.view ?? (apart ? 'list' : viewed() ?? 'linked') : 'list', turn = v => { st.view = v; st.shown = 0; try { localStorage.setItem(VIEW, v); } catch { /* it lasts as long as the page */ } app.refresh(); document.getElementById(`view-${v}`)?.focus(); };
     const open = e => g.leaves([e]).length && !g.reaches(e, g.NEXT[kind] ?? []);
     const leaf = e => g.leaves([e]).length > 0, shows = e => leaf(e) ? g.result(e).status : '';   // a test that only holds others has no result of its own
+    const by = window.Kit.relId(app.ctx.S, 'sourced by'), sourced = e => e.rels.some(r => r.relationId === by && g.kind(g.byId.get(r.targetId) ?? {}) === 'files');
+    /* The groups of the test plan are its phases. */
+    const phases = isTest(kind) ? [...new Set(all.map(e => g.groupOf(e)).filter(Boolean))].sort(window.Kit.byNumber) : [], within = (e, id) => String(g.groupOf(e)?.id) === id;
     const filters = [['all', 'All', () => true],
       ...(from.length ? [['alone', 'Not linked', e => rank(kind) < 0 ? !window.Linked.sourcesOf(g, e, from).length : g.alone(e)]] : []),
       ...(all.some(g.unfilled) ? [['blank', 'Never filled in', g.unfilled]] : []),
       ...(kind === 'needs' ? [['loose', 'No evidence', e => g.leaves([e]).length && !g.grounded(e)]] : []),
       ...(next ? [['open', kind === 'system' ? 'No function or part' : `No ${KINDS[next].one}`, open]] : []),
       ...(kind === 'requirements' || kind === 'system' ? [['unchecked', 'No check', e => g.leaves([e]).length && !g.reaches(e, g.CHECKED)]] : []),
-      ...(isTest(kind) ? [['waiting', 'Not run', e => shows(e) === 'Not Run'], ['held', 'Blocked or in progress', e => !['Passed', 'Failed', 'Not Run', ''].includes(shows(e))], ['failed', 'Failed', e => shows(e) === 'Failed'], ['passed', 'Passed', e => shows(e) === 'Passed'], ['again', 'Not run since the last round', e => leaf(e) && !!g.result(e).round]] : []),
+      ...(isTest(kind) ? [['waiting', 'Not run', e => shows(e) === 'Not Run'], ['held', 'Blocked or in progress', e => !['Passed', 'Failed', 'Not Run', ''].includes(shows(e))], ['failed', 'Failed', e => shows(e) === 'Failed'], ['passed', 'Passed', e => shows(e) === 'Passed'], ['again', 'Not run since the last round', e => leaf(e) && !!g.result(e).round],
+        ['proof', 'Passed, no evidence', e => shows(e) === 'Passed' && !sourced(e)], ['unready', 'No setup or expected result', e => leaf(e) && ['Set Up', 'Expected Result'].some(n => !g.attr(e, n))]] : []),
+      ...(kind === 'parts' && ['tests', 'validation'].some(k => g.lists[k].some(e => ['Passed', 'Failed'].includes(shows(e)))) ? [['undrawn', 'No design file', e => !g.isOutside(e) && !g.isSystem(e) && !sourced(e)]] : []),   // once something has been built and tried
       ...(all.some(e => e.draft) ? [['draft', 'In draft', e => e.draft]] : [])].filter(f => !(kind === 'needs' && f[0] === 'alone'));
     const drawn = ['functions', 'scenarios', 'parts', 'connections'].includes(kind);
     const bare = !all.length && !(both && view === 'linked');   // then the button in the middle of the page is the one to press
@@ -136,13 +141,15 @@ function stage(kind) {
     const own = K.doc && !app.grouped(kind), docs = [...new Set([...all.map(g.docOf).filter(Boolean), ...(own ? g.docsFor(kind, false) : [])])].sort(g.byLevel);
     if (st.doc !== 'all' && !docs.some(d => String(d.id) === st.doc)) st.doc = 'all';
     const doc = docs.length > 1 ? select([['all', 'All documents'], ...docs.map(d => [d.id, title(d)])], st.doc, { attrs: { 'aria-label': 'Document' } }) : null;
+    if (!phases.some(p => String(p.id) === st.phase)) st.phase = 'all';
+    const phase = phases.length > 1 ? select([['all', 'All phases'], ...phases.map(p => [p.id, title(p)])], st.phase, { attrs: { 'aria-label': 'Phase' } }) : null;
     let wording = new Map(), hits = all; const shown = () => hits, gaps = both && view === 'linked' ? window.Linked.gapCount(app, kind, src) : 0;
     const draw = told => {
       const button = (id, label, n) => el('button', { type: 'button', textContent: `${label} (${fmtNum(n)})`, onclick: () => { st.filter = id; st.shown = 0; draw(true); tabs.querySelector('[aria-pressed=true]').focus(); }, attrs: { 'aria-pressed': String(st.filter === id) } });
-      tabs.replaceChildren(...filters.map(([id, label, test]) => [id, label, all.filter(test).length]).filter(([id, , n]) => n || id === 'all' || id === st.filter).map(f => button(...f)));
+      tabs.replaceChildren(...filters.map(([id, label, test]) => [id, label, all.filter(e => test(e) && (st.phase === 'all' || within(e, st.phase))).length]).filter(([id, , n]) => n || id === 'all' || id === st.filter).map(f => button(...f)));
       if (gaps || st.filter === 'gaps') tabs.children[0].after(button('gaps', `${KINDS[src].title} with none`, gaps));
       const test = (filters.find(f => f[0] === st.filter) ?? filters[0])[2], words = st.query.toLowerCase().split(/\s+/).filter(Boolean);
-      hits = all.filter(e => test(e) && (st.doc === 'all' || String(g.docOf(e)?.id) === st.doc) && words.every(w => (title(e) + ' ' + textOf(e)).toLowerCase().includes(w)));
+      hits = all.filter(e => test(e) && (st.phase === 'all' || within(e, st.phase)) && (st.doc === 'all' || String(g.docOf(e)?.id) === st.doc) && words.every(w => (title(e) + ' ' + textOf(e)).toLowerCase().includes(w)));
       const idle = own && st.filter === 'all' && !words.length ? docs.filter(d => (st.doc === 'all' || String(d.id) === st.doc) && !all.some(e => g.docOf(e) === d)) : [];
       /* Beside what they come from, the items of one document stand in several places. So the documents are named above them, and picking one shows it alone. */
       const inside = d => all.filter(e => g.docOf(e) === d).length, lone = docs.find(d => String(d.id) === st.doc);
@@ -152,11 +159,12 @@ function stage(kind) {
     };
     let timer;
     search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { st.query = search.value; st.shown = 0; draw(true); }, 150); };
+    if (phase) phase.onchange = () => { st.phase = phase.value; st.shown = 0; draw(true); };
     if (doc) doc.onchange = () => { st.doc = doc.value; st.shown = 0; draw(true); };
     const views = both ? el('div', { className: 'views', attrs: { role: 'group', 'aria-label': 'View' } }, ...[['linked', 'Beside what they come from'], ['list', 'As a list']].map(([v, words]) => iconBtn(v, words, () => turn(v), { id: `view-${v}`, attrs: { 'aria-pressed': String(v === view) } }))) : null;
     const lone = from.length && !both && kind !== 'needs' ? { title: `Add ${andList(from.map(k => KINDS[k].many)).replace(' and ', ' or ')}, so ${all.length === 1 ? `this ${K.one} has` : `these ${K.many} have`} something to come from`, button: `Add ${KINDS[src].one}`, go: () => app.create(src) } : null;
     const loose = apart && view === 'list' ? { title: `None of the ${fmtNum(all.length)} ${K.many} is linked to ${andList(from.map(k => `a ${KINDS[k].one}`)).replace(' and ', ' or ').replace(/\ba (?=[aeio])/g, 'an ')} yet`, button: 'Link them', go: () => turn('linked') } : null;
-    host.append(nextHere(app, kind, lone ?? loose), ...(isTest(kind) ? window.Rounds.section(app, kind) : []), el('div', { className: 'bar' }, tabs, el('div', { className: 'controls-end' }, doc, own ? wordBtn('documents', 'New document', () => window.Homes.create(app, { kind, then: id => { if (view === 'linked') { st.doc = String(id); app.refresh(); } app.create(kind, [], undefined, id); } })) : null, all.length > 8 ? search : null, views)), list);
+    host.append(nextHere(app, kind, lone ?? loose), ...(isTest(kind) ? window.Rounds.section(app, kind) : []), el('div', { className: 'bar' }, tabs, el('div', { className: 'controls-end' }, phase, doc, own ? wordBtn('documents', 'New document', () => window.Homes.create(app, { kind, then: id => { if (view === 'linked') { st.doc = String(id); app.refresh(); } app.create(kind, [], undefined, id); } })) : null, all.length > 8 ? search : null, views)), list);
     draw();
     if (K.wording) connector.check({ rows: all.map(e => ({ text: textOf(e), rationale: '1', need: '1' })) }).then(({ rows }) => {
       wording = new Map(all.map((e, i) => [e.id, g.unfilled(e) ? [] : window.Kit.faults(rows[i])]));
