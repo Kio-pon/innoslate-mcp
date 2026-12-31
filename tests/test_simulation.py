@@ -274,7 +274,10 @@ async def test_simulate_on_the_drawing_page(pages):  # noqa: F811
     await f.get_by_role("button", name="Simulate").click()
     await expect(d.get_by_text("Your draft has changes to this diagram.")).to_be_visible()
     await d.get_by_label(re.compile("Duration of .*Wake the guard")).fill("2")
+    await js.evaluate("document.querySelector('.dw-stage').id = 'old'")
     await d.get_by_label(re.compile("Duration of .*Wake the guard")).press("Tab")
+    await expect(d.get_by_label(re.compile("Unit for .*Wake the guard"))).to_be_focused()
+    assert await js.evaluate("document.getElementById('old')") is None   # drawn again before the window closes, not after
     await d.get_by_role("button", name="Close").click()
     await drawn("Call the guard")
     kept = await js.evaluate("Draft.data().create.map(c => [c.name, Object.values(c.attrs)])")

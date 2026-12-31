@@ -13,8 +13,7 @@ const isHour = v => Number(v?.value) === 1 && v.units === 'HOURS';   // what Inn
 
 function ask(app, id) {
   app.wrote(true);   // the drawing page leaves the project behind the draft until somebody needs it
-  const d = dialog('wide sm', 'Simulate'), { Draft } = window; let typed = false;
-  d.addEventListener('close', () => { if (typed) app.refresh(); });   // the drawing page begins again from the draft, with these times in it
+  const d = dialog('wide sm', 'Simulate'), { Draft } = window;
   const draw = () => {
     const now = () => app.ctx.items.find(e => e.id === Draft.real(id)), root = now(); if (!root) return d.close();
     const { g, S } = app.ctx, all = inside(g, g.byId.get(root.id) ?? root), steps = all.filter(e => !g.children(e).some(c => all.includes(c))), key = S.property('Duration', root.classId);
@@ -29,7 +28,7 @@ function ask(app, id) {
       f.input.addEventListener('change', () => {
         bad.hidden = n.validity.valid; n.setAttribute('aria-invalid', String(!n.validity.valid)); if (!n.validity.valid) return;
         const is = app.ctx.items.find(x => x.id === e.id); if (JSON.stringify(f.read()) === JSON.stringify(timeOf(is) ?? null)) return;
-        Draft.edit(is, { attrs: { [key]: f.read() } }); typed = true; app.wrote(true); state();
+        Draft.edit(is, { attrs: { [key]: f.read() } }); app.wrote(true); app.refresh(); state();   // the drawing below begins again from the draft at once. Left as it was, its next change would take this time out again
       });
       return el('li', {}, el('span', { textContent: title(e), dir: 'auto' }), f.input, bad);
     };
