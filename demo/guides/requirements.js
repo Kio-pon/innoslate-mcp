@@ -10,14 +10,13 @@ Demo.guide({
   ],
 });
 Demo.guide({
-  id: 'requirements-details', page: 'Stakeholder requirements', title: 'Give a requirement a reason and a status',
+  id: 'requirements-details', page: 'Stakeholder requirements', title: 'Give a requirement a reason',
   why: 'Reviewers ask where every number comes from.',
   start: {},
   steps: [
     { do: 'click', at: '[data-page=requirements]', say: 'Open Stakeholder requirements.' },
     { do: 'click', at: { role: 'button', name: /^Edit SR\.1\.1/ }, call: 'the pencil', say: 'Edit the requirement.' },
     { do: 'type', at: { role: 'textbox', name: /^Why\?/ }, text: 'The supervisor said that a stop of more than 5 seconds jams the belt.', say: 'Write the reason and who gave it.' },
-    { do: 'pick', at: { role: 'select', name: 'Status' }, option: 'In Review', say: 'Your team should read it now.' },
     { do: 'click', at: { role: 'button', name: 'Save to draft' }, say: 'Keep the change.' },
   ],
 });

@@ -5,7 +5,7 @@ Demo.guide({
   steps: [
     { do: 'click', at: '[data-page=needs]', say: 'Open User needs.' },
     { do: 'click', at: '#add', say: 'Start a new one.' },
-    { do: 'type', at: { role: 'textbox', name: 'What do they need?' }, text: 'Operators need to report a false alert.', say: 'Write who needs what, in everyday words.' },
+    { do: 'type', at: { role: 'textbox', name: 'What do they need?' }, text: 'The operator can report a false alert.', say: 'Write what the person can do.' },
     { do: 'click', at: { role: 'button', name: 'Change where it comes from' }, call: 'the pencil', say: 'Say who told you.' },
     { do: 'click', at: { role: 'checkbox', name: /^SD\.1\.2/ }, call: 'SD.1.2 Operator', say: 'Tick the note or the person.' },
     { do: 'click', at: { role: 'button', name: 'Done' }, say: 'Go back to the need.' },
@@ -53,7 +53,7 @@ Demo.guide({
   steps: [
     { do: 'click', at: '[data-page=needs]', say: 'Open the page it is on.' },
     { do: 'click', at: { role: 'button', name: /^Edit UN\.1\.3/ }, call: 'the pencil', say: 'Edit it.' },
-    { do: 'type', at: { role: 'textbox', name: 'What do they need?' }, text: 'Supervisors need to see who confirmed each alert, and when.', say: 'Write the new text.' },
+    { do: 'type', at: { role: 'textbox', name: 'What do they need?' }, text: 'The supervisor can see who confirmed each alert, and when.', say: 'Write the new text.' },
     { do: 'click', at: { role: 'button', name: 'Save to draft' }, say: 'Keep the change.' },
   ],
 });
@@ -68,7 +68,7 @@ Demo.guide({
     { do: 'look', at: { role: 'textbox', name: 'Number' }, call: 'The number is already there', say: 'This one is UN.2. Its needs will be UN.2.1, UN.2.2 and so on.' },
     { do: 'click', at: { role: 'button', name: 'Add document' }, say: 'Add the document. A window for its first need opens.' },
     { do: 'pick', at: { role: 'select', name: 'Document' }, option: /^UN\.2 /, say: 'Choose the document the need goes in.' },
-    { do: 'type', at: { role: 'textbox', name: 'What do they need?' }, text: 'Operators need to notice an alert while they wear ear protection.', say: 'Write who needs what. Leave out how the system will do it, that goes in the requirements.' },
+    { do: 'type', at: { role: 'textbox', name: 'What do they need?' }, text: 'The operator can notice an alert while wearing ear protection.', say: 'Write what the person can do. How the system does it goes in the requirements.' },
     { do: 'click', at: { role: 'button', name: 'Add user need' }, say: 'Add the need.' },
     { do: 'click', at: '#save', say: 'Both are still a draft on your computer. Open the preview.' },
     { do: 'click', at: { role: 'button', name: 'Save to Innoslate' }, say: 'Check the list, then save it.' },

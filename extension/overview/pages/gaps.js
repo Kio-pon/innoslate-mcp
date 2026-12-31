@@ -81,7 +81,7 @@ const RULES = [
   ['M9', 4, n => tell(n, 'has no requirements of its own', 'have no requirements of their own'), 'Write what it has to do.', 'Add requirement', add('system'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 3))],
   ['M12', 4, n => tell(n, 'is', 'are') + ' not met by any chosen part', 'Link the part you picked for it.', 'Link it', edit('Met by'),
     x => x.level(3).filter(e => x.labelled(e, 'Performance Requirement') && !x.ends(e).some(([, t]) => x.chosen(t)))],
-  ['B11', 5, n => tell(n, 'has', 'have') + ' no test', 'The plan is there, but no test follows it.', (g, e) => `Add ${KINDS[runOf(g, e)].one}`, Object.assign((app, e) => app.create(runOf(app.ctx.g, e), [e]), { adds: 'tests' }), x => x.leaf(x.kinds('checks')).filter(e => !x.has(e, 'tests', 'validation'))],
+  ['B11', 5, n => tell(n, 'has', 'have') + ' no test', 'Link it to the run that closes it. One run can close many checks.', (g, e) => `Add ${KINDS[runOf(g, e)].one}`, Object.assign((app, e) => app.create(runOf(app.ctx.g, e), [e]), { adds: 'tests' }), x => x.leaf(x.kinds('checks')).filter(e => !x.has(e, 'tests', 'validation'))],
   ['B12', 5, n => tell(n, 'still says', 'still say') + ' TBD', 'Every number has to be there before you build.', 'Write it', (app, e) => app.edit(e), x => x.kinds(...WRITTEN).filter(e => x.tbd(e) && x.direct(e, 'issues'))],   // without a question it is on A9 already
 ].map(([id, due, name, why, button, fix, find]) => ({ id, due, name, why, button, fix, find }));
 /* Where a block holds more than one kind of thing, a rule says which one it means. */

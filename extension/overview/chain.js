@@ -13,14 +13,14 @@ const METHODS = ['Test', 'Analysis', 'Demonstration', 'Inspection', 'Modeling & 
 const REQ_DOC = { label: 'Requirements Document', link: 'sourced by' }, SUITE = { label: 'Test Suite', link: 'references' };
 const KINDS = {
   needs: { title: 'User needs', one: 'user need', many: 'user needs', cls: 'Statement', prefix: 'UN', doc: { ...REQ_DOC, name: 'User Needs Document' },
-    what: 'What people need, in everyday words. Later stages link back to these.',
-    ask: 'What do they need?', example: 'Supervisors need to know when a machine stops.' },
+    what: 'What each person can do once their problem is solved. It names no solution and no number.',
+    ask: 'What do they need?', example: 'The supervisor can tell that a machine has stopped without walking to it.' },
   requirements: { title: 'Stakeholder requirements', one: 'stakeholder requirement', many: 'stakeholder requirements', cls: 'Requirement', prefix: 'SR', doc: { ...REQ_DOC, name: 'Stakeholder Requirements Document' },
     what: 'What the system shall do for a user need. One sentence, one "shall".',
-    ask: 'What shall the system do?', example: 'The system shall alert the supervisor within 5 seconds of a machine stopping.', fields: ['Rationale', 'Status'], labels: REQUIREMENT_TYPES, wording: true },
+    ask: 'What shall the system do?', example: 'The system shall alert the supervisor within 5 seconds of a machine stopping.', fields: ['Rationale'], unasked: ['Status'], labels: REQUIREMENT_TYPES, wording: true },
   system: { title: 'System requirements', one: 'system requirement', many: 'system requirements', cls: 'Requirement', prefix: 'SYS', doc: { ...REQ_DOC, name: 'System Requirements Document', also: [['SUBSYS', 'Subsystem Requirements Document']], old: ['FR', 'SSR'] },
     what: 'Each stakeholder requirement turned into a target you can design for and test.',
-    ask: 'What shall the system do, with a number you can measure?', example: 'The system shall detect a machine stop within 2 seconds.', fields: ['Rationale', 'Status'], labels: REQUIREMENT_TYPES, wording: true },
+    ask: 'What shall the system do, with a number you can measure?', example: 'The system shall detect a machine stop within 2 seconds.', fields: ['Rationale'], unasked: ['Status'], labels: REQUIREMENT_TYPES, wording: true },
   functions: { title: 'Functions', one: 'function', many: 'functions', cls: 'Action', prefix: 'ACT.1.1', inside: true,
     what: 'What the system does. Start each name with a verb. The steps inside a function make up its action diagram.',
     ask: 'What does this function do?', example: 'Compare the sensor reading with the limit.', nameExample: 'Detect a machine stop' },

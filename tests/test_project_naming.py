@@ -56,6 +56,21 @@ def teammate(store, cls, number, name, text="", links=()) -> int:
     return eid
 
 
+def bound(store) -> dict:
+    """A user need that binds like a requirement does, beside one that says what the person can do."""
+    i, a = samples.chain(store), store.add
+    for n, words in enumerate(["The operator shall read alerts at night.", "The operator can read alerts at night."], 7):
+        i[f"w{n}"] = a("Statement", f"UN.1.{n}", f"Night {n}", words, links=[("sourced by", i["un"])])
+    return i
+
+
+async def test_a_need_that_binds_is_told_and_one_that_says_what_a_person_can_do_is_not(pages):  # noqa: F811
+    page, f, js = await pages(bound, "check")
+    await expect(f.locator("#ck-binds")).to_contain_text("1 user need is written like a requirement")
+    await expect(f.locator("#ck-binds")).to_contain_text('Says "shall"')
+    await expect(f.locator("#ck-binds")).not_to_contain_text("Night 8")
+
+
 async def test_each_problem_is_found_with_its_fix(pages):  # noqa: F811
     page, f, js = await pages(untidy, "check")
     await js.evaluate(GRAPH)

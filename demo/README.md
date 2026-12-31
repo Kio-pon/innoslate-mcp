@@ -25,7 +25,7 @@ Demo.guide({
   start: {},                               // { page: 'draw', params: { item: 'ACT.1.1', type: 'action' }, as: 'instructor' }. Empty: Home, as a student
   steps: [
     { do: 'click', at: '[data-page=needs]', say: 'Open User needs.' },
-    { do: 'type', at: { role: 'textbox', name: 'What do they need?' }, text: 'Operators need gloves.', say: 'Write who needs what.' },
+    { do: 'type', at: { role: 'textbox', name: 'What do they need?' }, text: 'The operator can report a false alert.', say: 'Write what the person can do.' },
   ],
   ends: 'It stays a draft until you save it.',   // one sentence, or leave it out
 });

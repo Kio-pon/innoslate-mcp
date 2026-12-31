@@ -6,7 +6,7 @@ const { pageHead } = window.Kit;
 
 /* [what this stage asks, what one student wrote] */
 const STORY = {
-  needs: ['What do users need, in their own words?', 'Supervisors need to know when a machine stops.'],
+  needs: ['What does each person want to be able to do?', 'The supervisor can tell that a machine has stopped without walking to it.'],
   requirements: ['What shall the system do for them, with a number you can measure?', 'The system shall alert the supervisor within 5 seconds of a machine stopping.'],
   system: ['What target do you design for?', 'The system shall detect a machine stop within 2 seconds.'],
   functions: ['What does the system do to make that happen?', 'Detect a machine stop by comparing sensor vibration with a threshold.'],
