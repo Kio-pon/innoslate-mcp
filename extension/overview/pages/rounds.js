@@ -113,13 +113,13 @@ function folded(name, lines, few, all) {
 /* Above the tests: each round with its counts, then the live plan. Without a round, only the way to make one, once there is a result to keep. */
 function section(app, kind) {
   const { g } = app.ctx, K = KINDS[kind], rounds = on(app, kind), can = suites(app, kind).length && window.View.get() !== 'instructor', make = () => ask(app, kind);
-  const unread = st.closed ? el('p', { className: 'line small warn' }, window.Kit.icon('alert'), el('span', { textContent: 'Innoslate did not show the test rounds, so results from before the last round may be missing here.' }), plainBtn('Try again', () => { read(app, true).then(() => { if (st.closed) app.announce('The test rounds could still not be read.'); }); })) : null;
+  const unread = st.closed ? el('p', { className: 'line small warn' }, window.Kit.icon('alert'), el('span', { textContent: "Couldn't read the test rounds from Innoslate, so results from before the last round may be missing here." }), plainBtn('Try again', () => { read(app, true).then(() => { if (st.closed) app.announce("Still couldn't read the test rounds."); }); })) : null;
   if (!rounds.length) return [unread, can && !st.closed ? el('p', { className: 'line small rd-offer' }, el('span', { textContent: 'Testing again after a fix? Keep these results as a round first.' }), plainBtn('Make a round', make)) : null].filter(Boolean);
   const many = new Set(rounds.map(r => r.suite)).size > 1, tests = g.leaves(g.lists[kind]), now = tally(tests.map(g.status)), again = tests.some(e => ran(g.status(e)));
   const line = (name, small, parts, words) => el('li', {}, el('div', { className: 'rd-name' }, el('h3', { dir: 'auto', textContent: name }), el('p', { className: 'small quiet', dir: 'auto', textContent: small })), parts.length ? strip(parts) : el('span'), el('p', { className: 'tabular', textContent: words }));
   const lines = rounds.map(r => {
     const suite = many && g.byId.get(Number(r.suite)), gone = r.tests?.filter(t => !g.byId.has(t.id)).length, parts = tally((r.tests ?? []).map(t => t.status));
-    return line(r.name, [`${day(r.date)}${r.by ? `, by ${r.by}` : ''}`, suite && title(suite), gone && `${count(gone, 'test')} deleted since`].filter(Boolean).join('. '), parts, r.tests ? sayTally(parts) : 'Innoslate did not show its results.');
+    return line(r.name, [`${day(r.date)}${r.by ? `, by ${r.by}` : ''}`, suite && title(suite), gone && `${count(gone, 'test')} deleted since`].filter(Boolean).join('. '), parts, r.tests ? sayTally(parts) : "Couldn't read its results from Innoslate.");
   });
   const change = sentence(moved(g, tests), buttons(app));
   return [el('section', { className: 'panel rd', attrs: { 'aria-labelledby': 'rd-h' } }, el('div', { className: 'sechead' }, el('h2', { id: 'rd-h', textContent: 'Test rounds' }), can ? el('div', { className: 'head-acts' }, wordBtn('plus', 'Make a round', make)) : null), change.length ? el('p', {}, ...change) : null, unread,
@@ -130,7 +130,7 @@ function tries(app, e) {
   const { g } = app.ctx, each = st.list.flatMap(r => (r.tests ?? []).filter(t => t.id === e.id).map(t => [r, t])); if (!each.length) return null;
   const all = runs(g, e), short = all.filter((x, i) => x.status !== all[i - 1]?.status).map(x => say(x.status)).join(', then ');
   return el('div', { className: 'field rd-tries' }, el('span', { className: 'flabel', textContent: 'Results so far' }), el('p', { textContent: all.length ? `${short}.${all.at(-1).label ? ` Not run since ${all.at(-1).label}.` : ''}` : 'Not run in any round yet.' }),
-    folded('rd-list', each.map(([r, t]) => el('li', {}, el('div', { className: 'rd-name' }, el('b', { dir: 'auto', textContent: r.name }), el('span', { className: 'small quiet', textContent: day(r.date) })), statusText(t.status), el('p', { className: t.actual ? '' : 'quiet', dir: 'auto', textContent: t.actual || (ran(t.status) ? 'Nothing was written down.' : '') }))), 4, {}));
+    folded('rd-list', each.map(([r, t]) => el('li', {}, el('div', { className: 'rd-name' }, el('b', { dir: 'auto', textContent: r.name }), el('span', { className: 'small quiet', textContent: day(r.date) })), statusText(t.status), el('p', { className: t.actual ? '' : 'quiet', dir: 'auto', textContent: t.actual || (ran(t.status) ? 'Nobody wrote down what happened.' : '') }))), 4, {}));
 }
 /* While recording a new result: what happened the last time. */
 const last = (g, e) => { const r = g.result(e); return r.round ? el('p', { className: 'quiet', dir: 'auto', textContent: `Last time: ${g.sayResult(e)}${r.actual ? `. ${r.actual}` : ''}` }) : null; };
@@ -149,13 +149,13 @@ function ask(app, kind) {
   const go = main => el('button', { type: 'button', className: main ? 'main' : '', textContent: main ? 'Open in Innoslate' : 'Go without saving', onclick: () => app.openIn(suite()) });
   function draw() {
     const s = suite(), next = st.list.filter(r => r.suite === String(s.id)).length + 1;
-    what.textContent = `A round keeps every test of ${title(s)} with its result, so you can test again and show both.`;
+    what.textContent = `A round keeps every test in ${title(s)} with its result, so you can test again and show both.`;
     steps.replaceChildren(...['In Innoslate, choose "More", then "New Test Cycle".', `Name it, for example "Round ${next}", and press "Create".`, 'Come back with "Project overview" in the top bar.'].map(t => el('li', { textContent: t })));
   }
   draw();
   d.append(...[el('h2', { textContent: 'Make a test round' }), what, pick ? field('Test plan or suite', pick) : null,
-    el('p', { className: 'warn', textContent: 'Innoslate then clears the live plan without asking: every status goes back to Not Run, and what you typed as actual result is removed. The round keeps both, and you can read them here.' }), steps,
-    n ? el('p', { className: 'bad', attrs: { role: 'alert' }, textContent: `You have ${count(n, 'change')} in draft. Save first, because the round only keeps what is saved in Innoslate.` }) : null,
+    el('p', { className: 'warn', textContent: 'Innoslate then clears the live plan without asking. Every status goes back to Not Run, and the actual results you typed are removed. The round keeps both, and you can read them here.' }), steps,
+    n ? el('p', { className: 'bad', attrs: { role: 'alert' }, textContent: `You have ${count(n, 'change')} in draft. Save first, because the round only keeps what's saved in Innoslate.` }) : null,
     el('div', { className: 'acts' }, ...(n ? [el('button', { type: 'button', className: 'main', textContent: 'Preview and save', onclick: () => { d.close(); app.save(); } }), go(false)] : [go(true)]), el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() }))].filter(Boolean));
   d.showModal();
 }
@@ -165,7 +165,7 @@ function ask(app, kind) {
 const HEADS = ['Test round', 'Test in these rounds'], TITLE = 'Test rounds';
 /* [name, column titles, rows, , sentence]. tests: the ones the file is about. kind: count all of that kind, also the ones deleted since. */
 function tables(app, tests, kind) {
-  const { g } = app.ctx, ids = new Set(tests.map(e => e.id)), rounds = (kind ? on(app, kind) : st.list.map(r => ({ ...r, tests: r.tests?.filter(t => ids.has(t.id)) }))).filter(r => !r.tests || r.tests.length), note = (st.closed || !st.done) && tests.length ? [[TITLE, ['Note'], [['Innoslate did not show the test rounds of this project, so results from before the last round may be missing in this file.']]]] : [];
+  const { g } = app.ctx, ids = new Set(tests.map(e => e.id)), rounds = (kind ? on(app, kind) : st.list.map(r => ({ ...r, tests: r.tests?.filter(t => ids.has(t.id)) }))).filter(r => !r.tests || r.tests.length), note = (st.closed || !st.done) && tests.length ? [[TITLE, ['Note'], [["Couldn't read this project's test rounds from Innoslate, so results from before the last round may be missing in this file."]]]] : [];
   if (!rounds.length) return note;
   const heads = tally(rounds.flatMap(r => (r.tests ?? []).map(t => t.status))).map(p => p[0]), many = new Set(rounds.map(r => r.suite)).size > 1, suite = r => { const s = g.byId.get(Number(r.suite)); return s ? title(s) : ''; };
   const told = tests.map(e => [e, had(e).map(t => [t.label, t.status, t.actual])]).filter(x => x[1].length), live = e => ran(g.status(e)) ? [['Now', g.status(e), runs(g, e).at(-1).actual]] : [];

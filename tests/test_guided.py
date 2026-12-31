@@ -62,7 +62,7 @@ async def test_each_kind_of_diagram_opens_when_its_time_has_come(pages):  # noqa
     assert [x.replace("\n\n", "\n").split("\n")[-1] for x in await ways.all_inner_texts()] == ["Draw", "Draw", "Opens when you have a function. Go to functions", "Opens when you have a scenario. Go to scenarios"]
     await ways.filter(has_text="Context diagram").get_by_role("button", name="Draw").click()
     d = f.get_by_role("dialog", name="New diagram")
-    await d.get_by_label("What to draw").select_option(label="Inside of a part")
+    await d.get_by_label("What to draw").select_option(label="Inside a part")
     await expect(d).to_contain_text("Opens when you have a function.")
     await expect(d.get_by_role("button", name="Start drawing")).to_be_disabled()
     await d.get_by_label("What to draw").select_option(label="Context diagram")
@@ -142,7 +142,7 @@ async def test_show_all_pages_and_a_start_in_the_middle(pages):  # noqa: F811
     await page.goto(page.url)
     _, f, _ = await pages.again("checks")   # and this browser remembers
     assert await closed(f) == []
-    await f.get_by_role("button", name="Show only what I need now").click()
+    await f.get_by_role("button", name="Show fewer pages").click()
     assert len(await closed(f)) == 8
 
 

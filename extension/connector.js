@@ -10,7 +10,7 @@ const numCmp = new Intl.Collator('en', { numeric: true }).compare;
 const byNumber = (a, b) => numCmp(a.number || '~', b.number || '~') || a.id - b.id;
 /* An error whose message is written for the student. Any other error is a fault of ours, and its message is never shown. */
 const problem = (message, extra) => Object.assign(new Error(message), { told: true }, extra);
-function saying(e, otherwise = 'Something went wrong on this page. Your draft is still here and Innoslate was not changed.') {
+function saying(e, otherwise = 'Something went wrong on this page. Your draft is still here and nothing changed in Innoslate.') {
   if (e?.told) return e.message;
   console.error(e);
   return otherwise;
@@ -22,22 +22,22 @@ const tab = chrome.tabs?.getCurrent();
 /* Firefox gives a page that is shown inside a website no tabs, so there the background passes the message on (background.js). */
 const pass = async message => { const r = await chrome.runtime.sendMessage({ pass: message }); if (!r) throw new Error('nobody answered'); return r.value; };
 async function tell(message) {
-  try { return await (tab ? chrome.tabs.sendMessage((await tab).id, message) : pass(message)); } catch { throw problem('Innoslate is not responding. Go back to Innoslate and reload.', { reconnect: true }); }
+  try { return await (tab ? chrome.tabs.sendMessage((await tab).id, message) : pass(message)); } catch { throw problem("Innoslate didn't answer. Go back to Innoslate and reload.", { reconnect: true }); }
 }
 async function send(requests) {
   const rows = await tell({ requests });
   if (rows.some(r => r.status === 401)) throw problem('Your Innoslate login expired. Sign in again and reopen this page. Your draft is still here.', { reconnect: true });
   if (rows.some(r => r.status === 403)) {
     if (requests.some(r => r.method)) throw problem('Your Innoslate account can read this project but not change it, so nothing was saved. Your draft is still here. Ask the project owner to let you edit.');
-    throw problem('Your Innoslate account is not allowed to open this. Sign in with another account, or ask the project owner for access.', { reconnect: true });
+    throw problem("Your Innoslate account can't open this. Sign in with another account, or ask the project owner for access.", { reconnect: true });
   }
   return rows;
 }
 async function get(url) {
   const [r] = await send([{ url }]);
-  if (!r.status) throw problem('Innoslate did not answer. Check your internet connection, then try again.');
+  if (!r.status) throw problem("Innoslate didn't answer. Check your internet connection, then try again.");
   if (r.status !== 200) throw problem(`Innoslate returned error ${r.status}. Try again.`);
-  try { return JSON.parse(r.text); } catch { throw problem('Innoslate sent an answer this page cannot read. Reload Innoslate, check that you are signed in, and try again.', { reconnect: true }); }
+  try { return JSON.parse(r.text); } catch { throw problem("Innoslate sent an answer this page can't read. Reload Innoslate, check that you're signed in, and try again.", { reconnect: true }); }
 }
 const one = r => { const j = r.status === 200 && JSON.parse(r.text); return Array.isArray(j) ? j[0] : j || undefined; };
 async function getMany(ids) {
@@ -90,7 +90,7 @@ function schemaOf(raw) {
   const s = {
     classId(name) {
       const c = classByName.get(norm(name));
-      if (!c) throw problem(`This Innoslate project does not have "${name}".`);
+      if (!c) throw problem(`This Innoslate project doesn't have "${name}".`);
       return c.id;
     },
     relation(name) {
@@ -98,7 +98,7 @@ function schemaOf(raw) {
       let res = relCache.get(key);
       if (res) return res;
       const r = relByName.get(key);
-      if (!r) throw problem(`This Innoslate project does not have "${name}".`);
+      if (!r) throw problem(`This Innoslate project doesn't have "${name}".`);
       res = { id: r.id, back: idOf(r.inverseId ?? r.inverse) ?? relByInv.get(r.id) };
       relCache.set(key, res);
       return res;
@@ -358,12 +358,12 @@ function singleFindings(t, hasRationale) {
   let shalls = 0;
   if (low.includes('shall')) { SHALL_RE.lastIndex = 0; while (SHALL_RE.exec(t)) shalls++; }
   if (!shalls) add('error', 'missing "shall"');
-  else if (shalls > 1) add('error', `has ${shalls} "shall" statements; split into ${shalls} requirements`);
+  else if (shalls > 1) add('error', `has "shall" ${shalls} times; split it into ${shalls} requirements`);
   if (t.includes(';') || (SENT_CHECK_RE.test(t) && t.split(SENT_SPLIT_RE).filter(x => x.trim()).length > 1)) add('error', 'use one sentence per requirement');
-  if (shalls && COMPOUND_RE.test(t)) add('warning', '"and"/"or" may combine two requirements; split them if they are tested separately');
+  if (shalls && COMPOUND_RE.test(t)) add('warning', '"and"/"or" may combine two requirements; split them if you\'d test them separately');
   let words = 1;
   for (let i = 0; i < t.length; i++) if (t.charCodeAt(i) === 32) words++;
-  if (words > 40) add('warning', `${words} words; trim it under 40`);
+  if (words > 40) add('warning', `${words} words; cut it to 40 or fewer`);
   for (let i = 0; i < COMPILED_RULES.length; i++) {
     const [re, level, why] = COMPILED_RULES[i], m = re.exec(low);
     if (m) add(level, `'${m[0]}': ${why}`);
@@ -373,7 +373,7 @@ function singleFindings(t, hasRationale) {
       UNIT_RE.lastIndex = 0;
       for (let m; (m = UNIT_RE.exec(t));) add('warning', `Say under "Why?" where "${m[0]}" comes from. If nobody knows yet, write TBD.`);
     }
-    if (low.includes('tbd') && TBD_RE.test(low)) add('warning', 'TBD has no rationale; track it with an open question');
+    if (low.includes('tbd') && TBD_RE.test(low)) add('warning', 'TBD has no rationale; add an open question for it');
   }
   if (!START_RE.test(low)) add('warning', 'start with the subject ("The system shall ...") or a condition ("When ..., the system shall ...")');
   const key = (NON_ASCII_RE.test(low) ? low.replace(KEY_RE, ' ') : low.replace(ASCII_KEY_RE, ' ')).trim();
@@ -387,7 +387,7 @@ function findings(t, rationale, seen, number, need) {
   const dup = seen.has(key);
   if (!dup) seen.set(key, number);
   if (need && !dup) return base;
-  const out = need ? base.slice() : [{ level: 'error', text: 'select a user need to link to' }, ...base];
+  const out = need ? base.slice() : [{ level: 'error', text: 'pick a user need to link to' }, ...base];
   if (dup) out.push({ level: 'error', text: 'duplicate of ' + seen.get(key) });
   return out;
 }
@@ -502,9 +502,9 @@ async function store({ s, items, links, updates = [], unlinks = [], sending }) {
   const payload = [...all.values()];
   sending?.(Object.fromEntries(items.map((i, n) => [i.key, ids[n].id])));
   const [saved] = await send([{ method: 'POST', url: `${at.api}/entities`, body: JSON.stringify(payload) }]);
-  if (!saved.status) throw problem('Innoslate did not answer, so some of this may already be saved. Reload the project and look before you save again.', { details: [], unsure: true });
-  if (saved.status === 400 && /changed by somebody else/i.test(saved.text)) throw problem('Somebody saved the same item a moment before you. Nothing of yours was saved. Reload and look at their version first.', { stale: true, details: [] });   // two saves at the same moment
-  if (saved.status !== 200) throw problem(`Innoslate could not save that (error ${saved.status}).`, { details: [plain(saved.text).slice(0, 300)] });
+  if (!saved.status) throw problem("Innoslate didn't answer, so some of this may already be saved. Reload the project and look before you save again.", { details: [], unsure: true });
+  if (saved.status === 400 && /changed by somebody else/i.test(saved.text)) throw problem('Somebody saved the same item just before you. Nothing of yours was saved. Reload and look at their version first.', { stale: true, details: [] });   // two saves at the same moment
+  if (saved.status !== 200) throw problem(`Innoslate couldn't save that (error ${saved.status}).`, { details: [plain(saved.text).slice(0, 300)] });
 
   // Read everything back and compare it with what was sent, in parallel with checking project changes.
   const written = payload.map(e => e.id);
@@ -540,7 +540,7 @@ async function allocate(count) {
   if (!count) return [];
   const [r] = await send([{ method: 'POST', url: `${at.api}/allocate_ids?type=entity&count=${count}` }]);
   const ids = r.status === 200 ? JSON.parse(r.text) : [];
-  if (ids.length < count) throw problem(r.status ? `Innoslate could not create new item IDs (error ${r.status}). Nothing was saved.` : 'Innoslate did not answer. Nothing was saved. Check your internet connection, then try again.', { details: [] });
+  if (ids.length < count) throw problem(r.status ? `Innoslate couldn't add the new items (error ${r.status}). Nothing was saved.` : "Innoslate didn't answer. Nothing was saved. Check your internet connection, then try again.", { details: [] });
   return ids;
 }
 /* Save a plan, then keep what was read back. If anything is unclear, forget what is known so the next look is a fresh one. */
@@ -568,9 +568,9 @@ async function planChanges({ create = [], update = [], link = [], unlink = [], l
   const checkAttrs = (attrs, title) => {
     for (const [k, v] of Object.entries(attrs ?? {})) {
       const p = s.propertyById(k);
-      if (!p) wrong.push(`${title} uses a field not found in this Innoslate project.`);
+      if (!p) wrong.push(`${title} uses a field this Innoslate project doesn't have.`);
       else if (v == null || v === '') continue;
-      else if (p.type === 'ENUMERATION' && !p.typeParameters?.choices?.includes(v)) wrong.push(`${title}: "${v}" is not a valid option for ${p.name}.`);
+      else if (p.type === 'ENUMERATION' && !p.typeParameters?.choices?.includes(v)) wrong.push(`${title}: "${v}" isn't an option for ${p.name}.`);
       else if (['PERCENT', 'NUMBER', 'DATETIME'].includes(p.type) && !Number.isFinite(v)) wrong.push(`${title}: ${p.name} must be a number.`);
       else if (p.type === 'PERCENT' && (v < 0 || v > 100)) wrong.push(`${title}: ${p.name} must be between 0 and 100.`);
     }
@@ -578,9 +578,9 @@ async function planChanges({ create = [], update = [], link = [], unlink = [], l
   const described = ({ html, ...rest }) => html === undefined ? rest : { ...rest, description: html };
   const items = create.map(c => {
     const title = `${c.number} ${c.name}`.trim();
-    if (!s.className(c.classId)) wrong.push(`${title} uses a class not found in this Innoslate project.`);
+    if (!s.className(c.classId)) wrong.push(`${title} uses a class this Innoslate project doesn't have.`);
     if (!c.name?.trim()) wrong.push(`${c.number || 'A new item'} needs a name.`);
-    if (c.labelIds?.some(l => !labelOk(l, c.classId))) wrong.push(`${title} has a label not allowed for its type.`);
+    if (c.labelIds?.some(l => !labelOk(l, c.classId))) wrong.push(`${title} has a label that isn't allowed for its type.`);
     checkAttrs(c.attrs, title);
     return { key: c.key, classId: c.classId, number: text(c.number), name: text(c.name), description: c.html ?? '', labelIds: c.labelIds ?? [], attrs: c.attrs ?? {}, ...(c.asks && { asks: c.asks }), ...(c.controlType && { controlType: c.controlType }), ...(c.branches && { branches: c.branches }), ...(c.drawing && { drawing: c.drawing }) };
   });
@@ -595,7 +595,7 @@ async function planChanges({ create = [], update = [], link = [], unlink = [], l
     const was = `${e.number} ${e.name}`.trim();
     if (e.version !== u.version) throw problem(`${e.modifiedBy || 'Somebody'} edited ${was} since you loaded the project. Undo your edit to see their version.`, { stale: true });
     if ('name' in u.set && !u.set.name.trim()) wrong.push(`${was} needs a name.`);
-    if (u.set.drawing && u.set.drawing.from !== drawnMark(e)) throw problem(`${e.modifiedBy || 'Somebody'} changed the diagram of ${was} while you were drawing. Nothing was saved, and your drawing is still here. Open it to download it or to drop it.`, { details: [`${e.modifiedBy || 'Somebody'} changed the diagram of ${was} while you were drawing. Your drawing is still here and nothing was saved. Open it to download it or to drop it.`] });
+    if (u.set.drawing && u.set.drawing.from !== drawnMark(e)) throw problem(`${e.modifiedBy || 'Somebody'} changed the diagram of ${was} while you were drawing. Nothing was saved, and your drawing is still here. Open it to download or drop it.`, { details: [`${e.modifiedBy || 'Somebody'} changed the diagram of ${was} while you were drawing. Nothing was saved, and your drawing is still here. Open it to download or drop it.`] });
     checkAttrs(u.set.attrs, was);
     updates.push({ id: u.id, version: u.version, was, set: described(u.set) });
   }
@@ -603,8 +603,8 @@ async function planChanges({ create = [], update = [], link = [], unlink = [], l
   const links = link.filter(([a, rel, b, of]) => {
     const from = end(a), to = end(b);
     if (!from || !to) throw problem('An item you linked is no longer in the project. Undo that link and check again.', { stale: true });
-    if (a === b) wrong.push(`${from.number || from.name} cannot be linked to itself.`);
-    else if (s.allowed(from.classId, to.classId)?.includes(rel) === false) wrong.push(`Innoslate does not allow a "${s.relationName(rel)}" link from ${from.number || from.name} to ${to.number || to.name}.`);
+    if (a === b) wrong.push(`${from.number || from.name} can't be linked to itself.`);
+    else if (s.allowed(from.classId, to.classId)?.includes(rel) === false) wrong.push(`Innoslate doesn't allow a "${s.relationName(rel)}" link from ${from.number || from.name} to ${to.number || to.name}.`);
     return !!of || !has(a, rel, b);
   });
   const unlinks = unlink.filter(([a, rel, b]) => byId.has(a) && byId.has(b) && has(a, rel, b));
@@ -615,7 +615,7 @@ async function planChanges({ create = [], update = [], link = [], unlink = [], l
   const both = takenSince(behind?.before ?? project, project, [...[...create, ...later].filter(c => !c.fixed).map(c => [c.key, text(c.number), c.waited]), ...updates.map(u => [u.id, u.set.number])].filter(w => w[1]));
   if (both) {
     const { taken, moved } = both, now = moved.map(m => m[2]);
-    throw problem(`${taken.slice(0, 2).map(tookIt).join(' and ')}${taken.length > 2 ? `, and ${taken.length - 2} more numbers are taken too` : ''}.${!now.length ? '' : now.length === 1 ? ` Yours is ${now[0]} now.` : ` Your ${now.length} items moved on to ${now[0]} up to ${now.at(-1)}.`} Nothing is saved yet.`, { stale: true, renumber: moved.map(m => [m[0], m[2]]) });
+    throw problem(`${taken.slice(0, 2).map(tookIt).join(' and ')}${taken.length > 2 ? `, and ${taken.length - 2} more numbers are taken too` : ''}.${!now.length ? '' : now.length === 1 ? ` Yours is ${now[0]} now.` : ` Your ${now.length} items now have the numbers ${now[0]} to ${now.at(-1)}.`} Nothing is saved yet.`, { stale: true, renumber: moved.map(m => [m[0], m[2]]) });
   }
   return { s, items, updates, links, unlinks, token: JSON.stringify([at.pid, items, updates, links, unlinks]) };
 }
@@ -632,15 +632,15 @@ async function giveLabels(p) {
     const names = left.map(a => `"${a.name}"`).join(' and '), safe = 'Nothing was saved and your draft is still here.';
     const post = async (url, body) => {
       let r; try { [r] = await send([{ method: 'POST', url, ...(body && { body: JSON.stringify(body) }) }]); }
-      catch (e) { throw e.reconnect ? e : problem(`This project has no ${names} type yet, and your Innoslate account is not allowed to add it. Ask the project owner to add it in Innoslate: Schema Editor, Labels, New Label, class Artifact. ${safe}`, { refused: left }); }   // without reconnect it is a 403
-      if (r.status !== 200) throw problem(`${r.status ? `Innoslate could not add the ${names} type (error ${r.status}).` : 'Innoslate did not answer.'} ${safe} Try again.`);
+      catch (e) { throw e.reconnect ? e : problem(`This project has no ${names} type yet, and your Innoslate account isn't allowed to add it. Ask the project owner to add it in Innoslate: Schema Editor, Labels, New Label, class Artifact. ${safe}`, { refused: left }); }   // without reconnect it is a 403
+      if (r.status !== 200) throw problem(`${r.status ? `Innoslate couldn't add the ${names} type (error ${r.status}).` : "Innoslate didn't answer."} ${safe} Try again.`);
       return r;
     };
     const ids = JSON.parse((await post(`${at.api}/allocate_ids?type=label&count=${left.length}`)).text);
     await readLabels(p); left = lacking(p);   // right before making one: a teammate may have just done it
     if (left.length) {
       await post(`${at.papi}/schema`, { classes: [], relations: [], labels: left.map((a, i) => ({ ...ids[i], projectId: at.pid, isHidden: false, isLinkedLabel: false, name: a.name, classIds: [a.classId] })), properties: [] });
-      await readLabels(p); if (lacking(p).length) throw problem(`Innoslate did not keep the ${names} type. ${safe} Try again.`);
+      await readLabels(p); if (lacking(p).length) throw problem(`Innoslate didn't keep the ${names} type. ${safe} Try again.`);
     }
   }
   p.items = p.items.map(({ asks, ...i }) => asks ? { ...i, labelIds: [...i.labelIds, ...asks.map(name => p.s.label(name, i.classId))] } : i);
@@ -652,7 +652,7 @@ const says = (e, { html, attrs = {}, drawing: w, ...rest }) => (html === undefin
 
 async function writeComment(method, c) {
   const [r] = await send([{ method, url: `${at.api}/comments`, body: JSON.stringify([c]) }]);
-  if (r.status !== 200) throw problem(r.status ? `Could not post that comment (error ${r.status}).` : 'Innoslate did not answer. Reload the project to see if your comment is there before you post it again.', { unsure: !r.status });
+  if (r.status !== 200) throw problem(r.status ? `Couldn't post that comment (error ${r.status}).` : "Innoslate didn't answer. Reload the project to see if your comment is there before you post it again.", { unsure: !r.status });
   const all = await comments(), k = await current(); if (all) remember({ ...k, comments: all });
   return one(r);
 }
@@ -707,7 +707,7 @@ window.connector = {
   /* These items as Innoslate has them this moment, without the ones that are not there. */
   async look(ids) {
     const rows = await send(ids.map(id => ({ url: `${at.api}/entities/${id}` })));
-    if (rows.some(r => !r.status || r.status >= 500)) throw problem('Innoslate did not answer. Check your internet connection, then try again.', { unsure: true });
+    if (rows.some(r => !r.status || r.status >= 500)) throw problem("Innoslate didn't answer. Check your internet connection, then try again.", { unsure: true });
     return rows.map(one).filter(Boolean).map(slim);
   },
   /* ---------- the project as it was ---------- */
@@ -745,7 +745,7 @@ window.connector = {
     for (let i = 0; i < bytes.length; i += 32768) raw += String.fromCharCode(...bytes.subarray(i, i + 32768));
     const r = await tell({ upload: { url: `${at.papi}/files`, name: file.name, type: file.type, data: btoa(raw) } });
     if (!r) throw problem('The extension updated. Reload it in chrome://extensions, reload Innoslate, and upload again.');
-    if (r.status !== 200) throw problem(r.status ? `Could not upload ${file.name} (error ${r.status}).` : `Innoslate did not answer, so ${file.name} was not uploaded. Try again.`);
+    if (r.status !== 200) throw problem(r.status ? `Couldn't upload ${file.name} (error ${r.status}).` : `Innoslate didn't answer, so ${file.name} wasn't uploaded. Try again.`);
     return [].concat(JSON.parse(r.text))[0].key;
   },
   fileInfo: async keys => { const rows = keys.length ? await send(keys.map(k => ({ url: `${at.api}/files/${encodeURIComponent(k)}` }))) : []; return new Map(keys.map((k, i) => [k, one(rows[i])]).filter(([, f]) => f)); },

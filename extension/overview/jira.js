@@ -72,7 +72,7 @@ async function load(app, now = false) {
       st.tickets = tickets; st.read = since; st.asked = new Set(keys);
     }
     st.error = '';
-  } catch (e) { if (over()) return; news = true; st.error = connector.saying(e, 'Could not read the Jira tickets.'); if (e.gone) st.status = await ask('status', { home: app.ctx.home }).then(s => ({ ...s, connected: false }), () => st.status && { ...st.status, connected: false }); }
+  } catch (e) { if (over()) return; news = true; st.error = connector.saying(e, "Couldn't read the Jira tickets."); if (e.gone) st.status = await ask('status', { home: app.ctx.home }).then(s => ({ ...s, connected: false }), () => st.status && { ...st.status, connected: false }); }
   finally { st.busy = false; st.at = Date.now(); }
   const view = $('view')?.dataset.view;
   if (SHOWS.includes(view) && (news || ['jira', 'welcome'].includes(view))) app.refresh();   // without Jira there is nothing new to draw
@@ -94,7 +94,7 @@ function farOf(now) {
 /* One line per item with a ticket. rank: what is most pressing comes first, and up to 4 it needs a look. shut: settled here and closed there. */
 function judge(app, e) {
   const st = stateOf(app), t = ticketOf(e), open = isOpen(app, e), here = st.status?.use && t.host === new URL(st.status.use.site.url).host, now = here ? st.tickets[t.key] : null, is = (rank, why = '', more) => ({ e, t, now, open, here, rank, why, look: rank < 5, shut: false, ...more });
-  if (!here) return is(7, 'On another Jira site, so its status is not shown here.', { shut: !open });
+  if (!here) return is(7, "On another Jira site, so its status isn't shown here.", { shut: !open });
   if (!st.asked.has(t.key)) return is(8, '', { shut: !open });
   if (!now) return is(1, 'Not found in Jira, or hidden from your account.');
   if (now.closed) return open ? is(2, 'Closed in Jira, still open here. Link the decision that settled it, or reopen the ticket.') : is(9, '', { shut: true });
@@ -117,7 +117,7 @@ function line(app, e) {
   const parts = [];
   if (on && t.host !== new URL(st.status.use.site.url).host) parts.push(say('quiet', 'on another Jira site'));
   else if (st.status?.use && !st.status.connected) parts.push(say('quiet', 'connect Jira to see who owns it'));
-  else if (st.error && !st.read) parts.push(say('warn', 'could not be read from Jira just now'));
+  else if (st.error && !st.read) parts.push(say('warn', "couldn't be read from Jira just now"));
   else if (on && st.asked.has(t.key)) {
     const now = st.tickets[t.key];
     if (!now) parts.push(say('warn', 'not found in Jira, or hidden from your account'));
@@ -167,7 +167,7 @@ async function writeAddress(app, id, url) {
 
 /* What a ticket can be made for: an open question or a risk here, a comment in pages/comments.js. now: how it is in the project at this moment. refuse: why it cannot have a ticket yet. */
 const thing = (app, e) => ({ id: e.id, label: title(e), url: app.address(e), ticketOf, gone: 'This item is no longer in the project.', now: () => app.ctx.base.find(x => x.id === e.id),
-  refuse: now => window.Draft.data().update.some(u => u.id === e.id) ? 'It has unsaved changes. Save your draft first, then make the ticket.' : now.number ? '' : 'Give it a number first. The ticket starts with it.',
+  refuse: now => window.Draft.data().update.some(u => u.id === e.id) ? 'It has unsaved changes. Save your draft first, then create the ticket.' : now.number ? '' : "Give it a number first. The ticket's title starts with it.",
   item: now => ({ number: now.number, name: window.Kit.nameOf(now), text: wordsOf(now), url: app.address(now) }), write: url => writeAddress(app, e.id, url) });
 
 const STAYS = ' What you picked in this window stays.';   // said when the sign-in is over: signing in from here goes on where it stopped
@@ -186,8 +186,8 @@ function attach(app, list_, filled) {
     rows = items.map(x => {
       const who = select([['', room.must.owner ? 'Pick an owner' : 'No owner yet'], ...room.people.map(p => [p.id, p.name])], ''), due = el('input', { type: 'date' }), join = el('input', { type: 'text', autocomplete: 'off', placeholder: 'CAP-12, or its address' });
       const note = el('p', { className: 'small', attrs: { role: 'status' } }), was = room.open[x.url], again = el('input', { type: 'checkbox' }), sure = el('label', { className: 'jira-again', hidden: true }, again, el('span'));
-      if (was) { note.className = 'small warn'; note.textContent = was.key ? `${was.key} was made earlier. Only its address is still missing here.` : 'Jira did not answer the last time. This looks in Jira first, so that no second ticket is made.'; }
-      const asks = el('div', { className: 'jira-asks' }, ...(was?.key ? [] : [room.owner ? field('Owner', who) : null, room.due ? field('Resolve by', due) : null, field('Or join an open ticket', join)].filter(Boolean)));
+      if (was) { note.className = 'small warn'; note.textContent = was.key ? `${was.key} was already created. Only its link is missing here.` : "Jira didn't answer last time. This looks in Jira first, so you don't get a second ticket."; }
+      const asks = el('div', { className: 'jira-asks' }, ...(was?.key ? [] : [room.owner ? field('Owner', who) : null, room.due ? field('Resolve by', due) : null, field('Or link an open ticket', join)].filter(Boolean)));
       list.append(el('li', {}, el('p', { dir: 'auto', textContent: x.label }), asks, note, sure));
       who.required = room.must.owner; due.required = room.must.due;
       const row = { x, who, due, join, note, asks, again, sure, made: !!was?.key, ticket: null, done: false };
@@ -205,11 +205,11 @@ function attach(app, list_, filled) {
     const { note, join, again, sure } = row, { site, project } = stateOf(app).status.use, link = (textContent, href) => el('a', { href, target: '_blank', rel: 'noopener', textContent });
     again.checked = false; sure.hidden = false; note.className = 'small bad';
     if (err.found) {
-      join.value = err.found.key; sure.lastChild.textContent = `${err.found.key} is about something else. Make a new ticket.`;
-      note.replaceChildren(`${err.message} Look at `, link(err.found.key, err.found.url), '. If it is about the same thing, press Try again to join it.');
+      join.value = err.found.key; sure.lastChild.textContent = `${err.found.key} is about something else. Create a new ticket.`;
+      note.replaceChildren(`${err.message} Look at `, link(err.found.key, err.found.url), '. If it\'s about the same thing, press "Try again" to link it.');
     } else {
-      sure.lastChild.textContent = `I looked in Jira, and ${number} has no ticket there. Make a new one.`;
-      note.replaceChildren(`${err.message} It can still turn up. `, link('Look in Jira', `${site.url}/issues/?${new URLSearchParams({ jql: `project = "${project.key}" ORDER BY created DESC` })}`), '. If it is there, type it above, then press Try again.');
+      sure.lastChild.textContent = `I looked in Jira, and ${number} has no ticket there. Create a new one.`;
+      note.replaceChildren(`${err.message} It can still turn up. `, link('Look in Jira', `${site.url}/issues/?${new URLSearchParams({ jql: `project = "${project.key}" ORDER BY created DESC` })}`), '. If it\'s there, type it above, then press "Try again".');
     }
   }
   async function one(row, second = false) {
@@ -218,7 +218,7 @@ function attach(app, list_, filled) {
     if (!now) { tell('bad', x.gone); return; }
     if (there) {
       row.done = true; row.asks.remove(); row.sure.remove();
-      if (row.ticket && row.ticket.key !== there.key) tell('warn', row.joined ? `Somebody else linked it to ${there.key} at the same moment. ${x.called ? `The link on ${row.ticket.key} in Jira is one too many.` : `Take ${number} out of the title of ${row.ticket.key} in Jira.`}` : `Somebody else made ${there.key} for it at the same moment. ${row.ticket.key} is one too many, so close it in Jira.`); else tell('good', `It already has ${there.key}.`);
+      if (row.ticket && row.ticket.key !== there.key) tell('warn', row.joined ? `Somebody else linked it to ${there.key} at the same moment. ${x.called ? `The link on ${row.ticket.key} in Jira is one too many, so remove it there.` : `Remove ${number} from the title of ${row.ticket.key} in Jira.`}` : `Somebody else created ${there.key} for it at the same moment. ${row.ticket.key} is one too many, so close it in Jira.`); else tell('good', `It already has ${there.key}.`);
       return;
     }
     const no = x.refuse(now); if (no) { tell('bad', no); return; }
@@ -227,13 +227,13 @@ function attach(app, list_, filled) {
       if (!row.ticket) {
         const item = x.item(now);
         const host = /^https?:\/\/([^/]+)/i.exec(typed)?.[1].toLowerCase(), ours = new URL(stateOf(app).status.use.site.url).host;
-        if (typed && !key) { tell('bad', 'That is not a ticket. Type something like CAP-12.'); row.join.focus(); return; }
-        if (host && host !== ours) { tell('bad', `That ticket is on another Jira site. Tickets of this project are on ${ours}.`); row.join.focus(); return; }
+        if (typed && !key) { tell('bad', "That isn't a ticket. Type something like CAP-12."); row.join.focus(); return; }
+        if (host && host !== ours) { tell('bad', `That ticket is on another Jira site. This project uses ${ours}.`); row.join.focus(); return; }
         tell('quiet', 'Talking to Jira...');
         row.joined = !!key; row.ticket = key ? await ask('join', { home, item, key }) : await ask('create', { home, item, owner: row.who.value, due: row.due.value, room, again });
       }
       const { ticket } = row;
-      row.asks.remove(); row.sure.remove(); tell('quiet', `Writing the address of ${ticket.key} to Innoslate...`);
+      row.asks.remove(); row.sure.remove(); tell('quiet', `Linking ${ticket.key} in Innoslate...`);
       try { await x.write(ticket.url, row.joined ? '' : row.due.value); }
       catch (err) { if (!err.stale || second) throw err; await app.reload(true); window.Draft.rebase(app.ctx.base); return await one(row, true); }   // somebody changed it in the meantime, so look at it again
       await ask('written', { url: x.url }).catch(() => {});
@@ -242,8 +242,8 @@ function attach(app, list_, filled) {
     } catch (err) {
       gone ||= !!err.gone;
       if (err.found || (err.unsure && !key)) return doubt(row, err, number);
-      const words = connector.saying(err, 'Something went wrong. Look at the item in Innoslate before you try again.') + (err.gone ? STAYS : '') + (err.unsure ? ' Try again. Joining the same ticket twice changes nothing.' : '');
-      tell('bad', row.ticket ? `${row.ticket.key} is in Jira, but its address is not in Innoslate yet. ${words}` : words);
+      const words = connector.saying(err, 'Something went wrong. Check the item in Innoslate before you try again.') + (err.gone ? STAYS : '') + (err.unsure ? ' Try again. Linking the same ticket twice changes nothing.' : '');
+      tell('bad', row.ticket ? `${row.ticket.key} is in Jira, but its link isn't saved in Innoslate yet. ${words}` : words);
     }
   }
   const start = async () => {
@@ -259,11 +259,11 @@ function attach(app, list_, filled) {
   go.onclick = start;
   const open = () => ask('form', { home, items: items.map(x => x.url) }).then(r => {
     room = r; draw();
-    if (r.missing.length) { say.className = 'warn'; say.textContent = `This kind of ticket also needs ${window.Kit.andList(r.missing)}, which can only be filled in Jira. Make the ticket there and join it here, or pick another kind on the Jira page.`; }
-    else if (r.must.owner || r.must.due) { say.className = 'quiet'; say.textContent = `Each ticket is made in your name. This kind of ticket needs ${window.Kit.andList([r.must.owner && 'an owner', r.must.due && 'a date to resolve it by'].filter(Boolean))}, so fill that in first.`; }
-    else { say.className = 'quiet'; say.textContent = 'Each ticket is made in your name. An owner can be picked later in Jira.'; }
-    if (r.unread) say.textContent += ' Jira did not say who is on the team, so the owner has to be picked there.';
-    if (filled?.wait) return; if (filled && !go.disabled) go.click(); else if (filled) say.textContent = `Your comment is in Innoslate, without a ticket so far. ${say.textContent}`;
+    if (r.missing.length) { say.className = 'warn'; say.textContent = `This kind of ticket also needs ${window.Kit.andList(r.missing)}, and this page can't fill that in. Create the ticket in Jira and link it here, or pick another kind on the Jira page.`; }
+    else if (r.must.owner || r.must.due) { say.className = 'quiet'; say.textContent = `Each ticket is created in your name. This kind of ticket needs ${window.Kit.andList([r.must.owner && 'an owner', r.must.due && 'a date to resolve it by'].filter(Boolean))}, so fill that in first.`; }
+    else { say.className = 'quiet'; say.textContent = 'Each ticket is created in your name. You can pick an owner later in Jira.'; }
+    if (r.unread) say.textContent += " Jira didn't say who's on the team, so pick the owner there.";
+    if (filled?.wait) return; if (filled && !go.disabled) go.click(); else if (filled) say.textContent = `Your comment is in Innoslate, but it has no ticket yet. ${say.textContent}`;
   }).catch(e => {
     say.className = 'bad'; say.textContent = connector.saying(e); if (!e.gone) return;
     const words = go.textContent; go.textContent = 'Sign in with Jira'; go.disabled = false;

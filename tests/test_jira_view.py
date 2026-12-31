@@ -66,14 +66,14 @@ async def test_nothing_is_read_before_the_sign_in(door):  # noqa: F811
 async def test_a_day_on_which_jira_does_not_work(door):  # noqa: F811
     w = door
     f = await outside(w)
-    past = f.get_by_role("button", name="Open it without Jira this time")
+    past = f.get_by_role("button", name="Skip Jira this time")
     await expect(past).to_have_count(0)   # only after it was tried
     w.jira.inject(GONE, method="POST", status=503, body={})
     await f.locator("#gate-in").click()
-    await expect(f.locator("#gate")).to_contain_text("Jira did not finish the sign-in. Try again.")
+    await expect(f.locator("#gate")).to_contain_text("The Jira sign-in didn't finish. Try again.")
     await past.click()
     await f.locator("#work").wait_for()
-    await expect(f.locator(".view-as")).to_contain_text("You are not signed in to Jira.")
+    await expect(f.locator(".view-as")).to_contain_text("You're not signed in to Jira.")
     await f.get_by_role("button", name="Sign in with Jira").first.click()
     await expect(f.locator("#gate-in")).to_be_visible()
 
@@ -104,9 +104,9 @@ ROLES = {"Owner": 1, "Collaborator": 2, "Reviewer": 3, "Viewer": 4}
 
 
 @pytest.mark.parametrize("mine, others, says", [
-    ("Reviewer", ["Owner", "Collaborator"], "Review view, because you are a Reviewer of this project in Innoslate."),
+    ("Reviewer", ["Owner", "Collaborator"], "Review view, because you're a Reviewer of this project in Innoslate."),
     ("Reviewer", [], "Review view, because you are a Reviewer"),
-    ("Owner", ["Collaborator"], "Review view, because you are the Owner of this project in Innoslate."),
+    ("Owner", ["Collaborator"], "Review view, because you're the Owner of this project in Innoslate."),
     ("Owner", [], "Student view, because nobody else works in this project yet."),   # a practice project
     ("Owner", ["Viewer", "Reviewer"], "Student view, because nobody else works in this project yet."),
     ("Collaborator", ["Owner", "Collaborator"], "Student view"), ("Viewer", ["Owner", "Collaborator"], "Student view"),

@@ -41,7 +41,7 @@ async function unpack(text) {   // draw.io can keep a drawing packed: base64, de
 }
 async function read(text) {
   const parse = t => { const x = new DOMParser().parseFromString(t, 'text/xml'); if (x.querySelector('parsererror')) throw told('The file is damaged.'); return x; }, plain = h => new DOMParser().parseFromString(h.replace(/<(br|\/div|\/p)[^>]*>/gi, ' '), 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
-  let doc = parse(text), page = doc.querySelector('diagram'); if (page && !page.querySelector('mxGraphModel')) { if (!page.textContent.trim()) throw told('The file is empty.'); doc = parse(await unpack(page.textContent)); page = doc; } const model = (page ?? doc).querySelector('mxGraphModel'); if (!model) throw told('It is not a draw.io file.');
+  let doc = parse(text), page = doc.querySelector('diagram'); if (page && !page.querySelector('mxGraphModel')) { if (!page.textContent.trim()) throw told('The file is empty.'); doc = parse(await unpack(page.textContent)); page = doc; } const model = (page ?? doc).querySelector('mxGraphModel'); if (!model) throw told("It isn't a draw.io file.");
   const nodes = [], edges = [], labels = new Map();
   for (const c of model.querySelectorAll('mxCell')) {
     const own = c.parentElement.tagName === 'object' || c.parentElement.tagName === 'UserObject' ? c.parentElement : null, a = k => own?.getAttribute(k) ?? null, id = own?.getAttribute('id') ?? c.getAttribute('id'), label = plain(own?.getAttribute('label') ?? c.getAttribute('value') ?? ''), style = c.getAttribute('style') ?? '', g = c.querySelector('mxGeometry'), n = k => Number(g?.getAttribute(k)) || 0;
@@ -63,16 +63,16 @@ function stepsFrom(s, nodes, edges) {
   const all = nodes.filter(shape), outs = id => on.filter(e => e.a === id), ins = id => on.filter(e => e.b === id); if (!all.length) throw told('There are no steps in it.');
   const starts = all.filter(n => n.kind === 'start'), roots = starts.length ? starts : all.filter(n => !ins(n.id).length); if (!roots.length) throw told('It has no first step.'); if (roots.length > 1) throw told(`It starts in ${roots.length} places. A diagram has one start.`);
   const back = new Set(), seen = new Map(); (function visit(id) { seen.set(id, 1); for (const e of outs(id)) seen.get(e.b) === 1 ? back.add(e) : seen.has(e.b) || visit(e.b); seen.set(id, 2); })(roots[0].id);
-  const lost = all.filter(n => !seen.has(n.id)); if (lost.length) throw told(`"${lost[0].label || 'A shape'}" is not joined to the rest.`);
+  const lost = all.filter(n => !seen.has(n.id)); if (lost.length) throw told(`"${lost[0].label || 'A shape'}" isn't connected to the rest.`);
   const ahead = id => outs(id).filter(e => !back.has(e)), memo = new Map(), later = id => { if (!memo.has(id)) { const next = ahead(id).map(e => later(e.b)); memo.set(id, new Set([id, ...(next.length ? [...next[0]].filter(x => next.every(n => n.has(x))) : [])])); } return memo.get(id); };   // everything that surely comes after it
-  const loops = e => { const x = by.get(e.b); if (x.kind !== 'or' && x.kind !== 'loop') throw told(`It goes back to "${x.label || 'a step'}". Going back only works to a question. Put a diamond there.`); }; back.forEach(loops);
+  const loops = e => { const x = by.get(e.b); if (x.kind !== 'or' && x.kind !== 'loop') throw told(`It goes back to "${x.label || 'a step'}", but you can only go back to a question. Put a diamond there.`); }; back.forEach(loops);
   const reach = (from, to) => { const q = [from], had = new Set(q); for (const x of q) { if (x === to) return true; for (const e of outs(x)) if (!had.has(e.b)) { had.add(e.b); q.push(e.b); } } return false; };
   let t = s, max = 0; const used = new Set(), number = () => M.nextNumber(t, t.items[t.root].number);
   const make = (n, type, names = []) => { let id; [t, id] = itemOf(t, 'Action', n, { type, number: n.get('item') ? '' : number(), names }); if (used.has(id)) [t, id] = M.add(t, 'Action', { name: n.label, type, names, number: number() }); used.add(id); if (M.isNew(id) && !t.items[id].number) t = M.withItem(t, id, { number: number() }); t = M.link(t, 'inside', t.root, id); return id; };
   const go = (id, stop) => {
     const seq = [];
     while (id && id !== stop) {
-      if (++max > 5000) throw told('Its lines can not be followed.'); const n = by.get(id), next = ahead(id), looped = on.filter(e => back.has(e) && e.b === id); if (n.kind === 'end') break;
+      if (++max > 5000) throw told("Its lines can't be followed."); const n = by.get(id), next = ahead(id), looped = on.filter(e => back.has(e) && e.b === id); if (n.kind === 'end') break;
       if (next.length < 2 && !looped.length) { if (!['start', 'join', 'bar'].includes(n.kind)) { const type = n.kind === 'or' ? 'SERIAL' : 'SERIAL'; seq.push({ sid: M.uuid(), type, item: make(n, type) }); } id = next[0]?.b; continue; }
       const common = next.map(e => later(e.b)), meet = looped.length ? null : [...common[0]].find(x => common.every(c => c.has(x))) ?? null, choice = n.kind === 'or' || n.kind === 'loop';
       if (looped.length) {

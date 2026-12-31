@@ -23,7 +23,7 @@ const closed = (app, kind, { says, why, from }) => el('div', { className: 'panel
 
 /* What is wrong with an item: its number and name first, then its wording. One line, and the rest on request. */
 function problems(app, e, wording) {
-  if (app.ctx.g.unfilled(e)) return el('ul', { className: 'issues' }, el('li', { className: 'line bad' }, icon('alert'), el('span', { textContent: 'Never filled in. Innoslate made this sentence, and the real value is still missing.' })));
+  if (app.ctx.g.unfilled(e)) return el('ul', { className: 'issues' }, el('li', { className: 'line bad' }, icon('alert'), el('span', { textContent: 'Nobody has filled this in yet. Innoslate wrote the sentence, but the real value is still missing.' })));
   const found = [...(window.Naming?.of?.(app.ctx.g, e) ?? []).map(f => ({ bad: f.level === 'bad', say: f.say })), ...(wording.get(e.id) ?? []).map(f => ({ bad: true, say: f.text }))];
   if (!found.length) return null;
   const line = f => el('li', { className: 'line ' + (f.bad ? 'bad' : 'warn') }, icon('alert'), el('span', { textContent: f.say })), list = el('ul', { className: 'issues' }, line(found[0]));
@@ -132,7 +132,7 @@ function stage(kind) {
     if (bare) {
       const prev = up.at(-1) ?? null, ready = kind === 'connections' ? g.lists.parts.length > 1 : !up.length || up.some(k => g.lists[k].length);
       host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, icon(kind), el('h2', { textContent: `No ${K.many} yet` }),
-        el('p', { textContent: ready ? `Example: ${K.nameExample ? K.nameExample + '. ' : ''}${K.example}` : kind === 'connections' ? 'Add two parts first, so there is something to connect.' : `Add ${andList(up.map(k => KINDS[k].many)).replace(' and ', ' or ')} first, so each ${K.one} has something to link back to.` }),
+        el('p', { textContent: ready ? `Example: ${K.nameExample ? K.nameExample + '. ' : ''}${K.example}` : kind === 'connections' ? 'Add two parts first so you can connect them.' : `Add ${andList(up.map(k => KINDS[k].many)).replace(' and ', ' or ')} first, so each ${K.one} has something to link back to.` }),
         ready ? wordBtn('plus', `Add first ${K.one}`, () => app.create(kind), { className: 'main' }) : el('button', { type: 'button', className: 'main', textContent: `Go to ${KINDS[prev].title.toLowerCase()}`, onclick: () => app.go(prev) }))));
       return;
     }

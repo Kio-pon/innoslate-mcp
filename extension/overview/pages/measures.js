@@ -38,10 +38,10 @@ function results(g, kind) {
 
 function measures(host, app) {
   const { g } = app.ctx, rows = STEPS.map(s => ({ s, ...g.coverage(s[0], s[1]) }));
-  host.append(pageHead('In numbers', 'How much is linked, how tests are going, and the numbers you track.',
+  host.append(pageHead('In numbers', '',
     window.Office.menu(copy)));
 
-  const steps = el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('measures'), 'Stage coverage'), el('div', { className: 'rows' }, ...(rows.some(r => r.total) ? [] : [el('p', { className: 'quiet', textContent: 'Nothing to track yet. Add a user need to get started.' })]), ...rows.filter(r => r.total).map(({ s: [kind, , words, filter, pair], total, covered }) => {
+  const steps = el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('measures'), 'Stage coverage'), el('div', { className: 'rows' }, ...(rows.some(r => r.total) ? [] : [el('p', { className: 'quiet', textContent: 'Nothing to count yet. Start with a user need.' })]), ...rows.filter(r => r.total).map(({ s: [kind, , words, filter, pair], total, covered }) => {
     const K = KINDS[kind], left = total - covered;
     return el('div', { className: 'gauge' }, el('p', {}, el('b', { className: 'tabular', textContent: `${fmtNum(covered)} of ${count(total, K.one, K.many)}` }), ' ' + (total === 1 ? words.replace(/^have/, 'has').replace(/^were/, 'was').replace('carries them', 'carries it').replace('does them', 'does it') : words)), bar(covered, total),
       el('div', { className: 'row-actions' }, left && filter ? plainBtn(`Show ${fmtNum(left)} missing`, () => app.go(kind, { filter }), `Show ${left} ${K.many} that do not ${words}`) : null, total ? plainBtn('Matrix', () => app.go('matrix', { filter: pair }), `Open matrix: ${K.title} (${words})`) : null));
@@ -65,11 +65,11 @@ function measures(host, app) {
 
   const T = window.Totals, t = T.of(app.ctx), weighed = t.can.some(w => T.say(w, t.whole(w)));
   const amounts = el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { className: 'panel-head' }, window.Kit.icon('amounts'), 'Weight and cost'), plainBtn(weighed ? 'Open the table' : 'Add weights and costs', () => app.go('amounts'), 'Open the table of weights and costs')),
-    weighed ? el('div', { className: 'am-pair' }, ...t.can.map(w => window.Amounts.summary(app, w, filter => app.go('amounts', { filter })))) : el('p', { className: 'quiet', textContent: 'Give each part its weight and cost, and see here whether the product stays under its limits.' }));
+    weighed ? el('div', { className: 'am-pair' }, ...t.can.map(w => window.Amounts.summary(app, w, filter => app.go('amounts', { filter })))) : el('p', { className: 'quiet', textContent: 'Give each part its weight and cost, and see here if the product stays under its limits.' }));
   /* What the parts add up to, under the number the team wrote down. It is copied only when somebody presses the button. */
   function parts(e) {
     const l = t.limits.find(l => l.item === e); if (!l) return null;
-    if (!l.part && !l.whole) return el('p', { className: 'small quiet', textContent: 'To compare this with the parts, open it and pick the part it is about.' });
+    if (!l.part && !l.whole) return el('p', { className: 'small quiet', textContent: "To compare this with the parts, open it and pick the part it's about." });
     const total = l.part ? t.total(l.part, l.what) : t.whole(l.what), fits = T.fit(l.what, total, l), said = T.say(l.what, total, fits?.unit); if (!said) return null;
     const same = fits && num(get(e, 'Projected Value')) === fits.n, sum = fits && `${fits.n} ${fits.unit}`;
     return el('p', { className: 'small quiet' }, `Parts${l.part ? ` in ${t.inAll(l.part) > 1 ? 'one ' : ''}${title(l.part)}` : ''}: ${said.replace(/^At least/, 'at least')}. `, fits && !same ? plainBtn(`Use ${sum}`, () => use(e, fits), `Use ${sum} from the parts as the current value of ${title(e)}`) : null);

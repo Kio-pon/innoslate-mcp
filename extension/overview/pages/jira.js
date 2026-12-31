@@ -15,7 +15,7 @@ window.Views = Object.assign(window.Views ?? {}, { jira(host, app, { part } = {}
   const said = st.said && Date.now() - st.said.at < 8000 && !(st.error && st.said.tone === 'good') ? st.said : null, say = el('p', { className: said?.tone ?? '', textContent: said?.words ?? '', attrs: { role: 'status' } });
   const tell = (tone, words) => { st.said = { tone, words, at: Date.now() }; say.className = tone; say.textContent = words; };
   const again = () => { st.at = 0; app.refresh(); };
-  const failed = e => { tell('bad', connector.saying(e, 'Something went wrong while talking to Jira.')); if (e.gone) again(); };
+  const failed = e => { tell('bad', connector.saying(e, 'Something went wrong with Jira. Try again.')); if (e.gone) again(); };
   /* Runs one thing at a time, with its button off until it is over. */
   const run = (b, words, fn) => async () => { b.disabled = true; tell('quiet', words); try { await fn(); } catch (e) { failed(e); } finally { b.disabled = false; } };
   const panel = (id, ...kids) => el('section', { className: 'panel', id, attrs: { 'aria-labelledby': `${id}-h` } }, ...kids.filter(Boolean));
@@ -27,7 +27,7 @@ window.Views = Object.assign(window.Views ?? {}, { jira(host, app, { part } = {}
   J.load(app);
 
   if (!now) box.append(panel('jira-wait', el('h2', { id: 'jira-wait-h', textContent: 'Your team\'s tickets' }), Object.assign(say, st.error ? { className: 'bad', textContent: st.error } : { className: 'quiet', textContent: 'Reading Jira...' }), st.error ? el('div', {}, el('button', { type: 'button', textContent: 'Try again', onclick: () => { st.error = ''; again(); } })) : null));
-  else if (!now.ready) box.append(panel('jira-setup', el('h2', { id: 'jira-setup-h', textContent: 'Jira is not set up yet' }), el('p', { textContent: 'This copy of the extension has no Jira app behind it. Everything else works without it.' }), quiet('For whoever sets it up, the callback address is:'), el('p', { className: 'small', textContent: now.redirect })));
+  else if (!now.ready) box.append(panel('jira-setup', el('h2', { id: 'jira-setup-h', textContent: "Jira isn't set up yet" }), el('p', { textContent: "This copy isn't connected to a Jira app. Everything else still works." }), quiet('For whoever sets it up, the callback address is:'), el('p', { className: 'small', textContent: now.redirect })));
   else if (!now.connected) box.append(signIn());
   else if (!use) box.append(connection(true));
   else box.append(...[tickets(), without(), connection(st.picking)].filter(Boolean));
@@ -36,11 +36,11 @@ window.Views = Object.assign(window.Views ?? {}, { jira(host, app, { part } = {}
   function signIn() {
     const over = now.ended || use && st.error, have = rows.length ? quiet(`${count(rows.length, 'item')} here already ${rows.length === 1 ? 'has a ticket' : 'have a ticket'}. Sign in to see who owns ${rows.length === 1 ? 'it' : 'them'} and what is late.`) : null;
     if (over) return panel('jira-in', el('h2', { id: 'jira-in-h', textContent: 'Sign in with Jira again' }),
-      el('p', { textContent: now.ended ? `Your Jira sign-in ended${new Date(now.ended).toDateString() === new Date().toDateString() ? '' : ` on ${window.Kit.day(now.ended)}`}. Atlassian does this after 90 days without use, when your password changes, or when the extension's access was removed.` : st.error }),
-      el('p', { textContent: 'Nothing is lost. The tickets, their links and the Jira project you picked are all still there.' }), have, el('div', { className: 'row-acts' }, signInBtn('Sign in with Jira'), now.ended || !use ? null : plainBtn('Pick another project', () => { now.connected = true; st.error = ''; st.picking = true; app.refresh(); })), say);
+      el('p', { textContent: now.ended ? `Your Jira sign-in ended${new Date(now.ended).toDateString() === new Date().toDateString() ? '' : ` on ${window.Kit.day(now.ended)}`}. Atlassian ends it after 90 days without use, after a password change, or when the extension's access was removed.` : st.error }),
+      el('p', { textContent: 'Your tickets, their links and the Jira project you picked are all still there.' }), have, el('div', { className: 'row-acts' }, signInBtn('Sign in with Jira'), now.ended || !use ? null : plainBtn('Pick another project', () => { now.connected = true; st.error = ''; st.picking = true; app.refresh(); })), say);
     return panel('jira-in', el('h2', { id: 'jira-in-h', textContent: 'Sign in with Jira' }), el('p', { textContent: 'You sign in once on Atlassian\'s own page and stay signed in. This extension never sees your password.' }),
-      el('ul', { className: 'jira-gives' }, ...['See who owns each ticket, how far it is and when it is due, beside your risks and open questions.', 'Create a ticket for each of them in your own name, with links both ways.', 'Nothing in Jira changes until you press a button for it.'].map(textContent => el('li', {}, icon('check'), el('span', { textContent })))),
-      have, el('div', {}, signInBtn('Sign in with Jira')), quiet('Use the account you open your team\'s Jira with. When Atlassian asks which site, pick your team\'s.'), say);
+      el('ul', { className: 'jira-gives' }, ...["See who owns each ticket, how far it is and when it's due, beside your risks and open questions.", 'Create a ticket for each of them in your own name, with links both ways.', 'Nothing in Jira changes until you press a button for it.'].map(textContent => el('li', {}, icon('check'), el('span', { textContent })))),
+      have, el('div', {}, signInBtn('Sign in with Jira')), quiet("Use the account for your team's Jira, and pick your team's site when Atlassian asks."), say);
   }
 
   /* ---------- the tickets ---------- */
@@ -88,27 +88,27 @@ window.Views = Object.assign(window.Views ?? {}, { jira(host, app, { part } = {}
       p.append(el('dl', { className: 'facts' }, ...facts.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { dir: 'auto' }, v)])), el('div', { className: 'jira-foot' }, change, out)); return p;
     }
     p.firstChild.tabIndex = -1;
-    const wait = el('p', { className: 'quiet', textContent: 'Reading your Jira projects...' }), foot = el('div', { className: 'jira-foot' }, use ? plainBtn('Keep the project as it is', () => { st.picking = false; app.refresh(); document.getElementById('jira-change')?.focus(); }) : null, out);
-    p.append(el('p', { textContent: use ? `New tickets go to ${use.project.name} now. If you change that, the tickets you already have stay where they are and stay linked.` : 'Pick where the tickets of this Innoslate project go. Your teammates pick for themselves, so choose the same one.' }), wait, ...(use ? [] : [say]), foot);
+    const wait = el('p', { className: 'quiet', textContent: 'Reading your Jira projects...' }), foot = el('div', { className: 'jira-foot' }, use ? plainBtn('Keep current project', () => { st.picking = false; app.refresh(); document.getElementById('jira-change')?.focus(); }) : null, out);
+    p.append(el('p', { textContent: use ? `New tickets go to ${use.project.name}. If you change that, the tickets you already have stay where they are and stay linked.` : "Pick where this project's tickets go. Your teammates pick for themselves, so make sure you all pick the same one." }), wait, ...(use ? [] : [say]), foot);
     choose().then(fields => wait.replaceWith(...fields)).catch(e => { wait.remove(); failed(e); });
     return p;
   }
 
   async function choose() {
     const sites = await J.ask('sites');
-    if (!sites.length) return [el('p', { className: 'warn', textContent: 'Your account has no Jira site this extension was allowed to use. Sign in again and pick your team\'s site.' }), el('div', {}, signInBtn('Sign in again'))];
+    if (!sites.length) return [el('p', { className: 'warn', textContent: "This extension isn't allowed on any of your Jira sites yet. Sign in again and pick your team's site." }), el('div', {}, signInBtn('Sign in again'))];
     const site = select(sites.map(s => [s.id, s.name]), use?.site.id ?? sites[0].id), words = el('input', { type: 'search', autocomplete: 'off', placeholder: 'Type part of its name' });
     const project = select([], ''), type = select([], ''), save = el('button', { type: 'button', className: 'main', textContent: 'Use this project' }), names = { projects: [], types: [] };
     const lacks = el('p', { className: 'small warn', attrs: { role: 'status' }, hidden: true });
     const fill = (box, list, now) => { box.replaceChildren(...list.map(([value, textContent]) => el('option', { value, textContent }))); if (list.some(([v]) => v === now)) box.value = now; };
     /* A kind of ticket Jira would refuse, because it requires something only Jira can fill in. */
-    const warn = () => { const t = names.types.find(x => x.id === type.value); lacks.hidden = !t?.needs.length; lacks.textContent = t?.needs.length ? `${t.name} also needs ${andList(t.needs)}, which can only be filled in Jira. Make the ticket there and join it here, or pick another kind.` : ''; };
+    const warn = () => { const t = names.types.find(x => x.id === type.value); lacks.hidden = !t?.needs.length; lacks.textContent = t?.needs.length ? `${t.name} also needs ${andList(t.needs)}, and this page can't fill that in. Create the ticket in Jira and link it here, or pick another kind.` : ''; };
     let turn = 0;   // an answer that comes after a newer question is dropped
     async function readTypes() {
       const mine = ++turn; save.disabled = true;
       const list = project.value ? await J.ask('types', { cloud: site.value, project: project.value }) : []; if (mine !== turn) return;
       names.types = list; fill(type, list.map(t => [t.id, t.needs.length ? `${t.name} (needs ${andList(t.needs)})` : t.name]), use?.type.id ?? (list.find(t => t.name === 'Task' && !t.needs.length) ?? list.find(t => !t.needs.length))?.id); warn(); save.disabled = !list.length;
-      if (project.value && !list.length) tell('warn', 'You cannot make tickets in this project. Pick another one, or ask its lead to let you.'); else if (names.projects.length && say.className === 'warn') tell('', '');
+      if (project.value && !list.length) tell('warn', "You can't create tickets in this project. Pick another one, or ask its lead to let you."); else if (names.projects.length && say.className === 'warn') tell('', '');
     }
     async function readProjects() {
       const mine = ++turn; save.disabled = true;
@@ -116,7 +116,7 @@ window.Views = Object.assign(window.Views ?? {}, { jira(host, app, { part } = {}
       names.projects = list;
       /* The first of several projects would be a guess. The one the tickets here are in already is not. */
       const at = sites.find(s => s.id === site.value).url, likely = use?.site.id === site.value ? use.project.key : rows.filter(r => r.t.host === new URL(at).host).map(r => r.t.key.replace(/-\d+$/, '')).find(k => list.some(p => p.key === k));
-      fill(project, [...(list.length > 1 && !likely ? [['', 'Pick a project']] : []), ...list.map(p => [p.key, `${p.name} (${p.key})`])], likely); if (!list.length) tell('warn', 'No Jira project found that you can make tickets in.');
+      fill(project, [...(list.length > 1 && !likely ? [['', 'Pick a project']] : []), ...list.map(p => [p.key, `${p.name} (${p.key})`])], likely); if (!list.length) tell('warn', 'No Jira project found where you can create tickets.');
       await readTypes();
     }
     let timer; words.oninput = () => { clearTimeout(timer); timer = setTimeout(() => readProjects().catch(failed), 350); };
@@ -135,8 +135,8 @@ window.Views = Object.assign(window.Views ?? {}, { jira(host, app, { part } = {}
     const part = (words, ...items) => el('div', { className: 'jira-part' }, el('h3', { textContent: words }), el('ul', {}, ...items.map(i => el('li', {}, i))));
     go.onclick = async () => { go.disabled = true; try { await J.signOut(app); d.close(); } catch (e) { note.textContent = connector.saying(e); go.disabled = false; } };
     d.append(el('h2', { textContent: 'Disconnect Jira?' }), el('div', { className: 'jira-parts' },
-      part('What stops', 'You are signed out of Jira in this browser, for every Innoslate project you open here.', ...(window.View.get() === 'instructor' ? ['What you marked as looked at is forgotten.'] : []), 'The dashboard closes until you sign in again. Innoslate itself still opens.'),
-      part('What stays', 'Changes you have not saved yet.', 'Every ticket, and the links between Jira and Innoslate.', 'The Jira project you picked, so signing in again brings your tickets back.', 'Your teammates\' own connections.'),
+      part('What stops', 'Signs you out of Jira in this browser, for all your Innoslate projects.', ...(window.View.get() === 'instructor' ? ['Clears what you marked as looked at.'] : []), 'Closes the dashboard until you sign in again. Innoslate still opens.'),
+      part('What stays', 'Your unsaved draft changes.', 'All tickets and their links to Innoslate.', 'The Jira project you picked, so signing in again brings your tickets back.', 'Your teammates\' own connections.'),
       part('What you do yourself', el('span', {}, 'The extension keeps its permission at Atlassian until you remove it there. Open ', link('Connected apps', CONNECTED_APPS), ' in your Atlassian account and remove Innoslate overview.'))),
       note, el('div', { className: 'acts' }, stay, go));
     d.showModal(); stay.focus(); setTimeout(() => { go.disabled = false; }, 700);   // the second press of a double click must not land on it

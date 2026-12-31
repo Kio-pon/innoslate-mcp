@@ -11,8 +11,8 @@ const EXAMPLE = { needs: 'Operator needs', requirements: 'Requirements for the n
 const PHASE = { tests: 'Integration on the factory floor', validation: 'System Validation with the night shift' };
 /* The documents that share a kind with others: what goes in, and what that is. */
 const OTHER = {
-  'doc:SUBSYS': ['Subsystem requirements', 'What each subsystem has to do so that the whole system meets its requirements.'], 'doc:SD': ['Stakeholders', 'Everyone the project affects.'],
-  'checks new': ['Checks of stakeholder requirements', 'How you will show that each stakeholder requirement is met.'], 'doc:VR.2': ['Checks of system requirements', 'How you will show that each system requirement is met.'], 'doc:VR.3': ['Checks of subsystem requirements', 'How you will show that each subsystem requirement is met.'],
+  'doc:SUBSYS': ['Subsystem requirements', 'What each subsystem has to do to meet the system requirements.'], 'doc:SD': ['Stakeholders', 'Everybody the project affects.'],
+  'checks new': ['Checks of stakeholder requirements', "How you'll show that each stakeholder requirement is met."], 'doc:VR.2': ['Checks of system requirements', "How you'll show that each system requirement is met."], 'doc:VR.3': ['Checks of subsystem requirements', "How you'll show that each subsystem requirement is met."],
 };
 const sortOf = (kind, of) => OTHER[of] ?? OTHER[`${kind} ${of}`];
 const isNew = v => v === 'new' || /^doc:/.test(v), key = t => t.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -22,7 +22,7 @@ const called = (app, name) => app.ctx.items.find(d => app.ctx.g.kind(d) === 'doc
 /* A test and a validation are told apart by the name of the group or the suite they are in, so that name has to say it. */
 function misnamed(kind, name) {
   if (!KINDS[kind].doc.prefix || !name.trim() || /validation/i.test(name) === (kind === 'validation')) return '';
-  return kind === 'validation' ? 'Put the word "validation" in the name. Without it, what goes in counts as an ordinary test.' : 'Leave out the word "validation". With it, what goes in counts as a trial with users, not as a test.';
+  return kind === 'validation' ? 'Put "validation" in the name. Without it, everything in this document counts as an ordinary test.' : 'Leave "validation" out of the name. With it, everything in this document counts as a trial with users.';
 }
 /* What a document holds: what is in it, or what its number says when it is still empty. */
 function kindOf(g, d) {
@@ -58,7 +58,7 @@ function plan(app, kind, { doc = null, name = '', none = '', also = [], links = 
     const pick = select([], ''), box = el('input', { type: 'text', dir: 'auto', maxLength: 200, placeholder: `Example: ${(grouped ? PHASE : EXAMPLE)[kind] ?? K.doc.name}` }), hint = el('p', { className: 'small quiet' }), named = field('What to call it', box);
     named.append(hint); hint.id = box.id + '-h'; box.setAttribute('aria-describedby', hint.id);
     const fill = () => { const now = get(), m = planned(now); /* Another new one is on offer once this one is in use. */ pick.replaceChildren(...choices(m && (get() === main && !held || !used().includes(m.key)) ? [m.of] : []).map(([v, t]) => new Option(t, v))); pick.value = now; named.hidden = !m; if (m && box.value !== m.name) box.value = m.name; tell(); };
-    const tell = () => { const m = planned(get()); if (!m) return; const twin = twinOf(m.name) ?? null, odd = misnamed(kind, m.name); hint.className = 'small ' + (twin || odd ? 'warn' : 'quiet'); hint.textContent = odd || (twin ? `${short(twin)} has this name too. Pick one that tells them apart.` : `It gets the number ${number(m.key)}.`); };
+    const tell = () => { const m = planned(get()); if (!m) return; const twin = twinOf(m.name) ?? null, odd = misnamed(kind, m.name); hint.className = 'small ' + (twin || odd ? 'warn' : 'quiet'); hint.textContent = odd || (twin ? `${short(twin)} already has this name. Pick one that tells them apart.` : `It gets the number ${number(m.key)}.`); };
     pick.onchange = () => { set(isNew(pick.value) ? fresh(pick.value).key : pick.value); fill(); if (planned(get()) && !box.value) box.focus(); };
     box.addEventListener('input', () => { const m = planned(get()); if (!m) return; m.name = box.value; box.removeAttribute('aria-invalid'); const o = [...pick.options].find(o => o.value === m.key); if (o) o.textContent = `${New}: ${say(m.key)}`; tell(); onchange(); });
     fill();
@@ -66,7 +66,7 @@ function plan(app, kind, { doc = null, name = '', none = '', also = [], links = 
   }
   /* A new document that nothing goes into any more is forgotten, so its number is free again. */
   const sweep = () => { const keep = new Set([main, held, ...kept()]); made = made.filter(m => keep.has(m.key)); };
-  const top = chooser(grouped ? 'Group of the test plan' : 'Document', () => main, v => { main = v; picked = true; sweep(); onchange(); });
+  const top = chooser(grouped ? 'Test plan group' : 'Document', () => main, v => { main = v; picked = true; sweep(); onchange(); });
 
   const homes = {
     docs, nodes: top.nodes, pick: top.pick, ask: top.ask, say,
@@ -121,7 +121,7 @@ function plan(app, kind, { doc = null, name = '', none = '', also = [], links = 
       function move() { if (!to.ask()) return; for (const r of ticked) r.home = held === main ? undefined : held;
         if (rows.every(r => r.home)) { main = rows[0].home; for (const r of rows) if (r.home === main) r.home = undefined; }   // nothing is left for the first document, so it is not made
         d.close(); }
-      d.append(el('h2', { textContent: `Use several ${word}s` }), el('p', { className: 'quiet', textContent: `Tick the ${K.many} that belong together, then say where they go. You can come back for the next ${word}.` }), list, el('div', { className: 'hm-pick' }, ...to.nodes), el('div', { className: 'acts' }, go, el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() })));
+      d.append(el('h2', { textContent: `Use several ${word}s` }), el('p', { className: 'quiet', textContent: `Tick the ${K.many} that belong together, then say where they go. You can do the next ${word} after that.` }), list, el('div', { className: 'hm-pick' }, ...to.nodes), el('div', { className: 'acts' }, go, el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() })));
       d.addEventListener('close', () => { held = null; done(rows); });
       paint(); d.showModal(); (boxes[0] ?? go).focus();
     },
@@ -146,15 +146,15 @@ function create(app, { kind: first, then } = {}) {
   const { g } = app.ctx, byGroup = app.grouped('tests'), one = byGroup && !g.plan();   // one: the project has no test plan yet, and one is all it needs
   const kinds = all.filter(k => !KINDS[k].doc.prefix || !byGroup || one && k === 'tests').flatMap(k => ['new', ...(KINDS[k].doc.also ?? []).map(([pre]) => 'doc:' + pre)].map(of => [`${k} ${of}`, KINDS[k].doc.prefix && one ? 'Tests and validation' : sortOf(k, of)?.[0] ?? KINDS[k].title]));
   const d = dialog('hm-new', 'New document'), what = select(kinds, kinds[0][0]), name = el('input', { type: 'text', dir: 'auto', maxLength: 200 }), number = el('input', { type: 'text', dir: 'ltr' }), about = el('p', { className: 'small quiet' }), hint = el('p', { className: 'small quiet' }), err = el('p', { className: 'bad', attrs: { role: 'alert' } });
-  const spare = el('p', { className: 'small quiet', hidden: true, textContent: 'Tests need no new document. They go in the test plan, in a group you pick when you write the test.' });
+  const spare = el('p', { className: 'small quiet', hidden: true, textContent: "Tests don't need a new document. When you write a test, pick a group in the test plan." });
   let typed = false, numbered = false; const now = () => what.value.split(' ');
   function show() {
     const [kind, of] = now(), n = usual(app, kind, of), have = like(app, kind, of);
     const plan = one && kind === 'tests'; if (plan) typed = false; name.readOnly = plan;   // the name is how the pages know a test plan from an older suite
     if (!typed) name.value = have.length || called(app, n) ? '' : n; name.placeholder = `Example: ${of === 'new' ? EXAMPLE[kind] ?? n : n}`;
     if (!numbered) number.value = app.newDocNumber(kind, of);
-    about.textContent = have.length ? `This project already has ${window.Kit.andList(have.slice(0, 4).map(title))}${have.length > 4 ? ` and ${have.length - 4} more` : ''}.` : plan ? 'All tests of the project. Each one goes in a group of this plan, which you pick when you write the test.' : sortOf(kind, of)?.[1] ?? KINDS[kind].what;
-    const first = app.newDocNumber(kind, of); hint.textContent = KINDS[kind].doc.prefix ? 'The next free number.' : `The next free number. What goes inside continues it: ${first}.1, ${first}.2 and so on.`; spare.hidden = byGroup === one;
+    about.textContent = have.length ? `This project already has ${window.Kit.andList(have.slice(0, 4).map(title))}${have.length > 4 ? ` and ${have.length - 4} more` : ''}.` : plan ? 'All the tests of the project, in groups. You pick the group when you write a test.' : sortOf(kind, of)?.[1] ?? KINDS[kind].what;
+    const first = app.newDocNumber(kind, of); hint.textContent = KINDS[kind].doc.prefix ? 'The next free number.' : `The next free number. Items inside continue it: ${first}.1, ${first}.2 and so on.`; spare.hidden = byGroup === one;
   }
   what.onchange = () => { numbered = false; err.textContent = ''; show(); }; name.oninput = () => { typed = !!name.value; err.textContent = ''; }; number.oninput = () => { numbered = true; err.textContent = ''; };
   const fail = (box, words) => { err.textContent = words; box.focus(); };
@@ -162,10 +162,10 @@ function create(app, { kind: first, then } = {}) {
     const [kind, of] = now(), pre = app.newDoc(kind, of).pre.replace(/\.\d+$/, ''), n = number.value.trim(), t = name.value.trim(), taken = app.ctx.items.find(e => key(e.number) === key(n)), twin = called(app, t);
     if (!t) return fail(name, 'Give the document a name first.');
     const odd = one ? '' : misnamed(kind, t); if (odd) return fail(name, odd);
-    if (twin) return fail(name, `${title(twin)} has that name already. Pick one that tells them apart.`);
-    if (!new RegExp(`^${pre}[.\\-_ ]?\\d+$`, 'i').test(n)) return fail(number, `Write the number as ${pre}. and a whole number, such as ${app.newDocNumber(kind, of)}. The letters say what the document holds.`);
+    if (twin) return fail(name, `${title(twin)} already has this name. Pick one that tells them apart.`);
+    if (!new RegExp(`^${pre}[.\\-_ ]?\\d+$`, 'i').test(n)) return fail(number, `Write ${pre}. and a whole number, such as ${app.newDocNumber(kind, of)}. The letters show what the document holds.`);
     const other = kinds.map(([v]) => v.split(' ')).find(([k, o]) => k === kind && o !== of && key(app.newDoc(k, o).pre) === key(n)); if (other) return fail(number, `${n} is for the ${sortOf(...other)[0].toLowerCase()}. The next free one is ${app.newDocNumber(kind, of)}.`);
-    if (taken) return fail(number, `${title(taken)} has that number. The next free one is ${app.newDocNumber(kind, of)}.`);
+    if (taken) return fail(number, `${title(taken)} already has that number. The next free one is ${app.newDocNumber(kind, of)}.`);
     const id = make(app, kind, { number: n, name: t });
     d.close(); app.refresh(); app.announce(`Added ${n} ${t} to draft.`); if (then) return void then(id);
     requestAnimationFrame(() => { const row = document.querySelector(`#view [data-id="${CSS.escape(id)}"]`); row?.scrollIntoView({ block: 'nearest' }); row?.querySelector('[data-first]')?.focus({ preventScroll: true }); });
@@ -182,7 +182,7 @@ const extracts = (g, file) => g.lists.documents.filter(d => d.rels.some(r => r.t
 /* Write down what a recording, a transcript or a photo says. The sentences go in one document that points at the file, and user needs link to the sentences. */
 function writeDown(app, file) {
   const have = extracts(app.ctx.g, file)[0], name = nameOf(file);
-  window.Kit.several(app, 'notes', null, { doc: have ? have.id : 'new', name: `Extracts from ${name}`, source: file, head: `Write down what ${name} says`, what: 'Copy the sentences that matter, one on each line, in the words that were used. User needs link back to these sentences.' });
+  window.Kit.several(app, 'notes', null, { doc: have ? have.id : 'new', name: `Extracts from ${name}`, source: file, head: `Write down what ${name} says`, what: 'Copy the sentences that matter, word for word, one per line. User needs link back to them.' });
 }
 /* What came out of a file: its sentences, and the user needs that rest on them. */
 function outcome(g, file) {

@@ -4,7 +4,7 @@
 const MINUS = '\u2212', BASE = 'baseline', PUGH = { '+': 1, 0: 0, [MINUS]: -1, [BASE]: 0 };
 /* decode knows a study by its line, so changing one makes the studies already saved unreadable here. */
 const METHODS = {
-  pugh: { name: 'Pugh matrix', what: 'Compare each option to a baseline as better (+), same (0), or worse. Good before you have exact numbers.', foot: ['Better', 'Worse', 'Weighted net'],
+  pugh: { name: 'Pugh matrix', what: 'Mark each option as better (+), the same (0) or worse than a baseline. Good before you have exact numbers.', foot: ['Better', 'Worse', 'Weighted net'],
     line: `Pugh matrix. Each option is scored against the baseline: + is better, 0 is the same, ${MINUS} is worse.`,
     was: `Pugh matrix. Each option is compared with the baseline: + is better, 0 is the same, ${MINUS} is worse.`,   // studies saved before the wording changed
     choices: [['1', '+ better'], ['0', '0 same'], ['-1', MINUS + ' worse']] },
@@ -61,7 +61,7 @@ function verdict(s, t = totals(s)) {
   if (!s.criteria.every(c => heavy(c.weight))) return 'Give every criterion a weight above 0 to see the totals.';
   if (!t.leaders.length) return 'Score at least two options on every criterion to see which one leads.';
   const lead = t.leaders.map(o => called(s, o)), left = t.each.flatMap((x, o) => x.done ? [] : [called(s, o)]), at = s.method === 'pugh' ? `a weighted net of ${show(s, t.each[t.leaders[0]])}` : `${show(s, t.each[t.leaders[0]])} out of 5`;
-  return (lead.length > 1 ? `${all.format(lead)} tie at ${at}.` : `${lead[0]} leads with ${at}.`) + (left.length ? ` ${all.format(left)} ${left.length > 1 ? 'are' : 'is'} incomplete, so ${left.length > 1 ? 'they are' : 'it is'} excluded.` : '');
+  return (lead.length > 1 ? `${all.format(lead)} tie at ${at}.` : `${lead[0]} leads with ${at}.`) + (left.length ? ` ${all.format(left)} ${left.length > 1 ? 'are' : 'is'} incomplete, so ${left.length > 1 ? 'they are' : 'it is'} left out.` : '');
 }
 /* Would another option lead if one criterion mattered twice as much? */
 function sensitivity(s) {
@@ -71,8 +71,8 @@ function sensitivity(s) {
     const l = String(totals({ ...s, criteria: s.criteria.map((x, i) => i === r ? { ...x, weight: x.weight * 2 } : x) }).leaders);
     if (l !== String(now.leaders)) by.set(l, [...by.get(l) ?? [], apart(c.name.trim()) || `Criterion ${r + 1}`]);
   });
-  if (!by.size) return `${now.leaders.length > 1 ? 'The tie stays' : 'The winner stays the same'} if any criterion weight doubles.`;
-  return [...by].map(([l, names]) => { const who = l.split(',').map(o => called(s, o)); return `Doubling ${any.format(names)} changes the result: ${all.format(who)} would ${who.length > 1 ? 'tie' : 'lead'}.`; }).join(' ');
+  if (!by.size) return `${now.leaders.length > 1 ? 'The tie stays' : 'The winner stays the same'} if you double the weight of any criterion.`;
+  return [...by].map(([l, names]) => { const who = l.split(',').map(o => called(s, o)); return `Doubling the weight of ${any.format(names)} changes the result: ${all.format(who)} would ${who.length > 1 ? 'tie' : 'lead'}.`; }).join(' ');
 }
 /* A study written in Innoslate, or anywhere else: what can be read out of it. A table of criteria against options, or the usual sentences
    "Criteria (weight): cost (0.3); size (0.2). Totals: A 4.5; B 3.1." Nothing is guessed: a score that is not there stays empty. */
@@ -120,7 +120,7 @@ const oneLine = t => t.replace(/\s+/g, ' ').trim();
 const clean = s => ({ ...s, question: oneLine(s.question), baseline: s.method === 'pugh' ? s.baseline : 0, options: s.options.map(oneLine), criteria: s.criteria.map(c => ({ ...c, name: oneLine(c.name) })), notes: s.notes.split('\n').map(oneLine).filter(Boolean).join('\n') });
 function problem(s) {
   const twice = l => l.findIndex((n, i) => l.findIndex(x => x.toLowerCase() === n.toLowerCase()) < i), names = s.criteria.map(c => c.name);
-  if (!s.question) return ['Write what you are choosing first.', 'ts-q'];
+  if (!s.question) return ['Write the decision question first.', 'ts-q'];
   if (s.options.includes('')) return ['Give every option a name.', 'ts-o' + s.options.indexOf('')];
   if (names.includes('')) return ['Name every criterion, or remove blank ones.', 'ts-c' + names.indexOf('')];
   if (twice(s.options) >= 0) return ['Two options have the same name.', 'ts-o' + twice(s.options)];
@@ -166,7 +166,7 @@ function editor(host, app, key, w) {
   function draw() {
     const { s } = w, pugh = s.method === 'pugh', { foot: feet } = METHODS[s.method];
     const option = (name, o) => el('th', { scope: 'col', attrs: { 'data-o': o } }, nameBox('ts-o' + o, name, `Option ${o + 1} name`, `Option ${o + 1}`, v => { s.options[o] = v; }),
-      pugh ? el('label', { className: 'ts-base' }, el('input', { type: 'radio', name: 'ts-base', id: 'ts-b' + o, checked: o === s.baseline, onchange: () => alter(s => { rebase(s.scores, o); s.baseline = o; }, 'ts-b' + o, `${called(s, o)} is now the baseline. Converted scores were kept; the rest were cleared.`) }), 'Baseline') : null,
+      pugh ? el('label', { className: 'ts-base' }, el('input', { type: 'radio', name: 'ts-base', id: 'ts-b' + o, checked: o === s.baseline, onchange: () => alter(s => { rebase(s.scores, o); s.baseline = o; }, 'ts-b' + o, `${called(s, o)} is now the baseline. Scores that could be converted were kept, the rest were cleared.`) }), 'Baseline') : null,
       s.options.length > 2 ? plainBtn('Remove', () => alter(s => { if (o === s.baseline) { s.baseline = o ? 0 : 1; rebase(pughRows(), s.baseline); } s.options.splice(o, 1); both(m => m.forEach(r => r.splice(o, 1))); if (o < s.baseline) s.baseline--; }, 'ts-add-o', `Removed ${called(s, o)}.`), `Remove ${called(s, o)}`) : null);
     const criterion = (c, r) => el('tr', {}, el('th', { scope: 'row' }, nameBox('ts-c' + r, c.name, `Criterion ${r + 1} name`, r ? `Criterion ${r + 1}` : 'Example: cost', v => { c.name = v; })),
       el('td', { className: 'ts-weight' }, el('input', { type: 'number', id: 'ts-w' + r, min: 0, step: 'any', value: c.weight ?? '', attrs: { 'aria-label': `Criterion ${r + 1} weight` }, oninput: ev => { c.weight = heavy(Number(ev.target.value)) ? Number(ev.target.value) : null; touch(); } })),
@@ -175,7 +175,7 @@ function editor(host, app, key, w) {
     grid.replaceChildren(el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Criterion' }), el('th', { scope: 'col', className: 'ts-weight', textContent: 'Weight' }), ...s.options.map(option), el('td', { className: 'ts-cut' }))),
       el('tbody', {}, ...s.criteria.map(criterion)),
       el('tfoot', {}, ...feet.map((name, i) => el('tr', {}, el('th', { scope: 'row', colSpan: 2, textContent: name }), ...s.options.map((_, o) => el('td', { id: `ts-t${i}-${o}`, attrs: { 'data-o': o } })), el('td', { className: 'ts-cut' })))));
-    hint.textContent = (pugh ? `Compare each option to the baseline: select a score or type +, 0, or ${MINUS}.` : 'Select a score or type 1 to 5 (1 = poor, 5 = strong).') + ' A weight of 2 counts a criterion twice.';
+    hint.textContent = (pugh ? `Compare each option to the baseline. Pick a score, or type +, 0 or ${MINUS}.` : 'Pick a score, or type 1 to 5 (1 = poor, 5 = strong).') + ' A weight of 2 counts a criterion twice.';
   }
 
   function keep() {
@@ -183,8 +183,8 @@ function editor(host, app, key, w) {
     if (bad) { err.textContent = bad[0]; $(bad[1]).focus(); return; }
     // a new study gets another id when it is saved to Innoslate, so fall back to its number
     const old = g.items.find(e => String(e.id) === key) ?? (w.number ? g.lists.studies.find(e => e.number === w.number) : null), was = old && decode(old.html), name = oneLine(w.name) || connector.shortName(s.question);
-    if (old && !was && !w.adopted) { err.textContent = 'Someone rewrote this study in a format this editor cannot read. Nothing was overwritten.'; return; }
-    if (old && old.html !== w.from) { w.from = old.html; err.textContent = 'Someone updated this study while you had it open. Press the button again to replace their version with yours.'; return; }
+    if (old && !was && !w.adopted) { err.textContent = "Somebody rewrote this study in a way this page can't read. Nothing was overwritten."; return; }
+    if (old && old.html !== w.from) { w.from = old.html; err.textContent = 'Somebody changed this study while you had it open. Press the button again to replace their version with yours.'; return; }
     const set = { ...(old?.name !== name ? { name } : {}), ...(JSON.stringify(was) !== JSON.stringify(s) ? { html: encode(s) } : {}) }, classId = S.classId(KINDS.studies.cls);
     if (!old) Draft.batch(() => Draft.add({ classId, number: g.nextNumber('studies'), name, html: encode(s), labelIds: [S.label('Trade Study', classId)].filter(Boolean) }));
     else if (Object.keys(set).length) Draft.batch(() => Draft.edit(old, set));
@@ -197,13 +197,13 @@ function editor(host, app, key, w) {
   q.addEventListener('input', set(() => w.s, 'question')); name.addEventListener('input', set(() => w, 'name')); notes.addEventListener('input', set(() => w.s, 'notes'));
   host.append(pageHead(old ? [w.number, w.name].filter(Boolean).join(' ') : 'New trade study', KINDS.studies.what, window.Kit.wordBtn('back', 'Trade studies', () => app.go('studies'))),
     el('div', { className: 'panel ts-editor' },
-      el('div', { className: 'ts-names' }, field('Decision question', q), field('Short name', name, 'Leave blank to fill from the first few words of the question.')),
+      el('div', { className: 'ts-names' }, field('Decision question', q), field('Short name', name, 'Leave it empty to use the first few words of the question.')),
       el('fieldset', { className: 'choices ts-methods' }, el('legend', { textContent: 'Comparison method' }), ...Object.entries(METHODS).map(([m, x]) => el('label', {}, el('input', { type: 'radio', name: 'ts-method', id: 'ts-m-' + m, checked: w.s.method === m, onchange: () => alter(s => { [s.scores, w.other] = [w.other, s.scores]; s.method = m; }, 'ts-m-' + m) }), el('span', {}, el('b', { textContent: x.name }), el('span', { className: 'small quiet', textContent: x.what }))))),
       hint, el('div', { className: 'ts-scroll' }, grid),
       el('div', { className: 'ts-adds' }, el('button', { type: 'button', id: 'ts-add-c', textContent: 'Add criterion', onclick: () => alter(s => { s.criteria.push({ name: '', weight: 1 }); s.scores.push(row(s, s.method)); w.other.push(row(s, s.method === 'pugh' ? 'weighted' : 'pugh')); }, 'ts-c' + w.s.criteria.length) }),
         el('button', { type: 'button', id: 'ts-add-o', textContent: 'Add option', onclick: () => alter(s => { s.options.push(''); both(m => m.forEach(r => r.push(null))); }, 'ts-o' + w.s.options.length) }), undo),
       el('div', { className: 'ts-say' }, result, sense), field('Notes (optional)', notes, 'Note where your scores come from, like a datasheet or a quick test.'),
-      err, el('div', { className: 'ts-adds' }, el('button', { type: 'button', className: 'main', id: 'ts-keep', textContent: old ? 'Save to draft' : 'Add trade study', onclick: keep }), el('p', { className: 'small quiet', textContent: 'Your draft stays on the Trade studies page if you leave now.' }))));
+      err, el('div', { className: 'ts-adds' }, el('button', { type: 'button', className: 'main', id: 'ts-keep', textContent: old ? 'Save to draft' : 'Add trade study', onclick: keep }), el('p', { className: 'small quiet', textContent: 'If you leave now, this comparison stays on the Trade studies page.' }))));
   draw(); live();
 }
 
@@ -230,7 +230,7 @@ function studyRow(app, e) {
       el('p', { className: 'small quiet', textContent: `${METHODS[s.method].name}, ${count(s.criteria.length, 'criterion', 'criteria')}. Options: ${s.options.map((_, i) => `${called(s, i)} (${t.each[i].done ? show(s, t.each[i]) : 'incomplete'})`).join(', ')}` })]
       : [f?.given ? el('p', { className: 'status good', textContent: leading(f) }) : null, f?.options.length ? el('p', { className: 'small quiet', textContent: `${f.criteria.length ? count(f.criteria.length, 'criterion', 'criteria') + '. ' : ''}Options: ${f.options.map((o, i) => f.given ? `${o} (${f.given[i]})` : o).join(', ')}` })
         : textOf(e) ? el('p', { className: 'row-text clamp', dir: 'auto', textContent: textOf(e) }) : el('p', { className: 'small warn', textContent: fileOf(app, e) ? 'Only a file so far. Open it to see the file.' : 'Nothing written yet.' })]),
-    works(app)[key] ? waiting(app, key, 'You have changes in this comparison that are not in your draft yet.') : null],
+    works(app)[key] ? waiting(app, key, "This comparison has changes that aren't in your draft yet.") : null],
     side: [linkLine(app, 'Decided in', decided(app, e), 'No decision yet')] });
 }
 /* Innoslate joins a study and its decision in more than one way. */
@@ -240,7 +240,7 @@ function score(app, e, f) { works(app)[String(e.id)] ??= adopt(e, f ?? { options
 /* A study that is not in our table shape, read on our page: the result, the criteria, the words as written and the file that came with it. */
 function reader(host, app, e) {
   const { g } = app.ctx, f = glean(e.html) ?? { options: [], criteria: [], text: '' }, file = fileOf(app, e);
-  host.append(pageHead(title(e), 'Written in Innoslate. You can read and change it here.', window.Kit.wordBtn('back', 'Trade studies', () => app.go('studies')), window.Kit.iconBtn('edit', `Edit text of ${title(e)}`, () => app.edit(e), { className: 'box', tip: 'Edit text and links' }),
+  host.append(pageHead(title(e), 'Written in Innoslate. You can edit it here.', window.Kit.wordBtn('back', 'Trade studies', () => app.go('studies')), window.Kit.iconBtn('edit', `Edit text of ${title(e)}`, () => app.edit(e), { className: 'box', tip: 'Edit text and links' }),
     f.pictures ? null : window.Kit.wordBtn('studies', 'Score it here', () => score(app, e, f), { className: 'main', id: 'ts-adopt' })));
   const part = (icon, name, ...kids) => el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon(icon), name), ...kids), sum = f.criteria.reduce((a, c) => a + (c.weight ?? 0), 0), facts = [];
   if (f.given) facts.push(part('done', 'Result', el('p', { className: 'status good', textContent: leading(f) }), ranked(f)));
@@ -274,7 +274,7 @@ window.Views.studies = (host, app, params) => {
   host.append(pageHead('Trade studies and decisions', 'Weigh your options side by side, then write down what you picked and why.', window.Kit.wordBtn('plus', 'Add trade study', start, { className: 'main', id: 'add' })));
   const loose = Object.keys(open).filter(k => !g.lists.studies.some(e => String(e.id) === k)), studies = el('div', { className: 'rows' }), decisions = el('div', { className: 'rows' });
   const part = (id, name, what, action, ...kids) => el('section', { className: 'panel', attrs: { 'aria-labelledby': id } }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { id, textContent: name }), what ? el('p', { className: 'small quiet', textContent: what }) : null), action), ...kids);
-  host.append(part('ts-h', g.lists.studies.length ? `${K.title} (${g.lists.studies.length})` : 'No trade studies yet', '', null, ...loose.map(k => waiting(app, k, `Draft not added yet: ${open[k].s.question.trim() || 'a comparison without a question'}`)), studies),
+  host.append(part('ts-h', g.lists.studies.length ? `${K.title} (${g.lists.studies.length})` : 'No trade studies yet', '', null, ...loose.map(k => waiting(app, k, `Not in your draft yet: ${open[k].s.question.trim() || 'a comparison without a question'}`)), studies),
     part('dec-h', g.lists.decisions.length ? `${D.title} (${g.lists.decisions.length})` : 'No decisions yet', D.what, el('div', { className: 'head-acts' }, ...window.Kit.fileIcons(app, 'decisions', () => g.lists.decisions), window.Kit.wordBtn('plus', 'Add decision', () => app.create('decisions'), { id: 'add-decision' })), decisions));
   renderPaged(studies, g.lists.studies, el('p', { textContent: 'Example: Which sensor should detect a machine stop? Compare a vibration sensor, camera, and microphone on cost, accuracy, and setup time.' }), e => studyRow(app, e), { onAnnounce: app.announce });
   renderPaged(decisions, g.lists.decisions, el('p', { textContent: `Example: ${D.example}` }), e => decisionRow(app, e), { onAnnounce: app.announce });

@@ -239,7 +239,7 @@ async def unanswered(pages, arrives: bool):  # noqa: F811
     await preview(f)
     await f.get_by_role("button", name="Save to Innoslate").click()
     window = f.locator("dialog[open]")
-    await expect(window).to_contain_text("Innoslate did not answer, so this may already be saved. Your draft is still here. \"Try again\" first looks at what arrived, so nothing is saved twice.")
+    await expect(window).to_contain_text("Innoslate didn't answer, so this may already be saved. Your draft is still here. \"Try again\" first looks at what arrived, so nothing is saved twice.")
     await page.unroute(re.compile("/entities$"))
     return page, f, js, window
 
@@ -319,7 +319,7 @@ async def test_an_edit_alone_and_a_lost_answer(pages):  # noqa: F811
 
 async def test_a_browser_that_cannot_keep_the_draft_says_so(pages):  # noqa: F811
     page, f, js = await pages(chain, "needs")
-    warning = f.locator("#bar").get_by_text("This browser cannot keep your draft. Save before you close this page.")
+    warning = f.locator("#bar").get_by_text("This browser can't keep your draft. Save before you close this page.")
     await add(f, ALPHA)
     await expect(warning).to_have_count(0)
     await js.evaluate("() => { let s = 'x'.repeat(1 << 20), n = 0; while (s.length) try { localStorage.setItem('zz' + n++, s); } catch { s = s.slice(0, s.length >> 1); } }")

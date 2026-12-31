@@ -23,13 +23,13 @@ function judge(app, c) {
   const is = (rank, tone = 'quiet', say = '', more) => ({ c, e, t, now, day: until, rank, tone, say, shut: false, ...more });
   if (c.resolved) return now && !now.closed ? is(6, 'warn', `Resolved here, but ${now.key} is still open in Jira. Close it there.`) : is(9, 'good', `Resolved${c.changedBy ? ` by ${c.changedBy}` : ''}${c.changed ? `, ${day(c.changed)}` : ''}`, { shut: true });
   if (!t) return until && J.daysTo(until) < 0 ? is(0, 'bad', '', { late: true }) : is(until ? 3 : 5);   // without a ticket the comment's own date is the only one
-  if (!on) return is(4, 'quiet', `${until ? 'Jira says who should fix it, and may have a newer date.' : 'Who should fix it and by when is in Jira.'} ${st.status?.connected ? 'Pick your team\'s Jira project' : 'Sign in'} to see it.`, { signIn: st.status?.connected ? 'Pick a Jira project' : 'Sign in with Jira' });
+  if (!on) return is(4, 'quiet', `${until ? 'Jira says who should fix it, and may have a newer date.' : 'Jira shows who should fix it and by when.'} ${st.status?.connected ? 'Pick your team\'s Jira project' : 'Sign in'} to see it.`, { signIn: st.status?.connected ? 'Pick a Jira project' : 'Sign in with Jira' });
   if (!here) return is(4, 'quiet', 'Its ticket is on another Jira site.');
   if (!st.asked.has(t.key)) return is(4);
-  if (!now) return is(2, 'warn', 'Its ticket was not found in Jira, or is hidden from your account.');
-  if (now.closed) return is(1, 'good', 'Done in Jira. Waiting for somebody to check it and resolve it.', { check: true });
+  if (!now) return is(2, 'warn', "Its ticket wasn't found in Jira, or is hidden from your account.");
+  if (now.closed) return is(1, 'good', 'Done in Jira. Somebody has to check it and resolve it here.', { check: true });
   /* Somebody moved the date in Jira. Whoever has no Jira still reads the old one, until somebody presses the button. */
-  const old = until === (now.due || null) ? '' : !until ? 'The comment does not say this date, so people without Jira cannot see it.' : now.due ? `The comment still says ${J.dayOf(until)}. Jira has the newer date.` : `Jira has no date any more. The comment still says ${J.dayOf(until)}.`;
+  const old = until === (now.due || null) ? '' : !until ? "This date isn't in the comment, so people without Jira can't see it." : now.due ? `The comment still says ${J.dayOf(until)}. Jira has the newer date.` : `Jira has no date any more. The comment still says ${J.dayOf(until)}.`;
   return J.isLate(now) ? is(0, 'bad', '', { late: true, old }) : is(3, 'quiet', '', { old });
 }
 function judged(app) {
@@ -52,7 +52,7 @@ function facts(app, c, full) {
 function thing(app, c) {
   const e = entityOf(app, c), what = e ? short(e) : 'an item';
   return { id: `c${c.id}`, label: `Comment on ${what}: ${wordsOf(c)}`, url: addressOf(app, c), now: () => app.ctx.comments.find(x => x.id === c.id), ticketOf, gone: 'This comment is no longer in Innoslate.',
-    refuse: now => now.resolved ? 'This comment is resolved already, so it needs no ticket.' : '', called: 'this comment',
+    refuse: now => now.resolved ? "This comment is already resolved, so it doesn't need a ticket." : '', called: 'this comment',
     item: now => ({ comment: true, number: e?.number ?? '', name: `Comment on ${what}: ${wordsOf(now)}`, text: `${wordsOf(now)}\n${now.by} wrote this on ${onWhat(e)}.`, url: addressOf(app, c) }),
     write: async (url, due) => { const now = app.ctx.comments.find(x => x.id === c.id) ?? c; await connector.markComment(c.id, { ticket: url, was: lineOf(now), ...(due ? { day: lineFor(due) } : {}) }); await app.reload(); } };
 }
@@ -77,29 +77,29 @@ function write(app, { item = null, words = '', owner = '', done } = {}) {
   function askJira() {
     dated.replaceChildren(el('p', { className: 'small quiet', textContent: 'Asking Jira who can fix it...' }));   // the day comes with the answer, so that it does not move under somebody's hands
     J.status(app).then(async ({ ready, connected, use }) => {
-      if (!ready) return noJira('Jira is not set up in this copy, so this comment can have a day, but no person.');
-      if (!connected || !use) return noJira(`To say who should fix it, ${connected ? 'pick your team\'s Jira project' : 'sign in with Jira'} first. What you typed here is kept. You can also post now, with or without a day.`, connected ? 'Pick a Jira project' : 'Sign in with Jira');
+      if (!ready) return noJira("Jira isn't set up in this copy, so you can add a date, but not a person.");
+      if (!connected || !use) return noJira(`To say who should fix it, ${connected ? 'pick your team\'s Jira project' : 'sign in with Jira'} first. What you typed stays here. You can also post now, with or without a date.`, connected ? 'Pick a Jira project' : 'Sign in with Jira');
       const r = await J.ask('form', { home: app.ctx.home, items: [] });
-      if (r.missing.length || !r.due) return noJira(`A ${use.type.name} in Jira ${r.due ? `also needs ${window.Kit.andList(r.missing)}` : 'has no due date'}, so no ticket can be made from here. Post the comment, or pick another kind of ticket on the Jira page.`, 'Go to the Jira page');
+      if (r.missing.length || !r.due) return noJira(`A ${use.type.name} in Jira ${r.due ? `also needs ${window.Kit.andList(r.missing)}` : 'has no due date'}, so you can't create a ticket from here. Post the comment, or pick another kind of ticket on the Jira page.`, 'Go to the Jira page');
       room = r; who.append(...r.people.map(p => new Option(p.name, p.id))); const first = was.owner || owner; if (r.people.some(p => p.id === first)) who.value = first;
-      dated.replaceChildren(el('div', { className: 'jira-asks' }, r.owner ? field('Who should fix it', who) : null, field('By when', due)), el('p', { className: 'small quiet', textContent: `With a date, this also becomes a Jira ticket in ${use.project.name}, made in your name. Whoever you pick gets an email from Jira.` })); name();
-    }).catch(e => noJira(`${connector.saying(e)} You can post the comment now, with or without a day.`, e.gone ? 'Sign in with Jira' : ''));
+      dated.replaceChildren(el('div', { className: 'jira-asks' }, r.owner ? field('Who should fix it', who) : null, field('By when', due)), el('p', { className: 'small quiet', textContent: `With a date, this also creates a Jira ticket in ${use.project.name} in your name. Whoever you pick gets an email from Jira.` })); name();
+    }).catch(e => noJira(`${connector.saying(e)} You can post the comment now, with or without a date.`, e.gone ? 'Sign in with Jira' : ''));
   }
   for (const x of [text, who, due]) x.addEventListener('input', name);
   go.onclick = async () => {
     const t = text.value.trim(), date = wants(), stop = (words, x) => { err.textContent = words; x?.focus(); };
     if (!about) return stop('Pick what the comment is about first.', on.querySelector('input'));
     if (!t) return stop('Write the comment first.', text);
-    if (date && (!due.value || due.validity.badInput)) return stop('Pick a day as well, so they know until when.', due);
-    if (due.validity.badInput) return stop('That is not a day. Pick one, or leave it empty.', due);
-    if (due.value && J.daysTo(due.value) < 0) return stop('That day is over. Pick today or a later day.', due);
+    if (date && (!due.value || due.validity.badInput)) return stop('Pick a date too, so they know by when.', due);
+    if (due.validity.badInput) return stop("That isn't a date. Pick one, or leave it empty.", due);
+    if (due.value && J.daysTo(due.value) < 0) return stop('That date has passed. Pick today or later.', due);
     busy = go.disabled = back.disabled = true; say.textContent = 'Posting to Innoslate...';
     const known = new Set(app.ctx.comments.map(c => c.id)), full = due.value && !dated.hidden ? `${t}\n${lineFor(due.value)}` : t; let c;
     try { const id = await connector.comment(about.id, full); await app.reload(); c = app.ctx.comments.find(x => x.id === id); }
     catch (e) {   // an answer that got lost: look before anybody posts it again
       if (e.unsure) await app.reload(true).catch(() => {});
       c = e.unsure ? app.ctx.comments.find(x => !known.has(x.id) && x.entityId === about.id && x.text.replace(/\s+/g, ' ') === full.replace(/\s+/g, ' ')) : null;
-      if (!c) { say.textContent = ''; stop(e.unsure ? 'Innoslate did not answer, and the comment is not there. Nothing was posted. Try again.' : connector.saying(e, 'The comment could not be posted.')); busy = go.disabled = back.disabled = false; return; }
+      if (!c) { say.textContent = ''; stop(e.unsure ? "Innoslate didn't answer, and your comment wasn't posted. Try again." : connector.saying(e, "Couldn't post your comment. Try again.")); busy = go.disabled = back.disabled = false; return; }
     }
     posted = true; app.state.comment = null; busy = false; d.close(); (app.state.said ??= {}).last = { tone: 'good', words: `Your comment on ${short(about)} is posted.`, at: Date.now() }; app.refresh(); done?.(); J.settle();
     if (date && c) giveDate(app, c, { owner: who.value, due: due.value, first: 'Your comment is in Innoslate. Creating its ticket...', done }); else app.announce('Comment posted.');
@@ -116,7 +116,7 @@ function resolve(app, r, b) {
   return async () => {
     b.disabled = true;
     try { await connector.resolveComment(r.c.id); st.last = r.now && !r.now.closed ? { tone: 'warn', words: `Resolved here. ${r.now.key} is still open in Jira, so close it there too.`, at: Date.now() } : { tone: 'good', words: 'Comment resolved.', at: Date.now() }; await app.reload(); window.Jira.settle(); app.announce(st.last.words); }
-    catch (e) { b.disabled = false; st.last = { tone: 'bad', words: connector.saying(e, 'The comment could not be resolved.'), at: Date.now() }; app.refresh(); }
+    catch (e) { b.disabled = false; st.last = { tone: 'bad', words: connector.saying(e, "Couldn't resolve the comment. Try again."), at: Date.now() }; app.refresh(); }
   };
 }
 /* Puts Jira's date in the comment. Nobody's comment changes without this press. */
@@ -124,12 +124,12 @@ function update(app, r) {
   const b = plainBtn('Update the comment', async () => {
     const st = app.state.said ??= {}, due = r.now.due; b.disabled = true;
     try { await connector.markComment(r.c.id, { was: lineOf(r.c), day: due ? lineFor(due) : null }); st.last = { tone: 'good', words: due ? `The comment now says ${window.Jira.dayOf(due)}.` : 'The old date is gone from the comment.', at: Date.now() }; await app.reload(); window.Jira.settle(); app.announce(st.last.words); }
-    catch (e) { b.disabled = false; st.last = { tone: 'bad', words: connector.saying(e, 'The comment could not be changed.'), at: Date.now() }; app.refresh(); }
+    catch (e) { b.disabled = false; st.last = { tone: 'bad', words: connector.saying(e, "Couldn't update the comment. Try again."), at: Date.now() }; app.refresh(); }
   }, `Update the comment on ${onWhat(r.e)}`);
   return b;
 }
 function row(app, r) {
-  const J = window.Jira, { c, e, t, now: j } = r, name = `comment on ${e ? short(e) : 'an item'}`, due = j ? j.due : r.day, far = j ? J.farOf(j) : due && !t ? J.farOf({ due }) : due && J.daysTo(due) < 0 ? ['warn', 'that day is over'] : null, p = (tone, textContent) => el('p', { className: tone, textContent }), cell = (words, ...kids) => el('div', { className: 'jt-cell' }, el('span', { className: 'jt-name small quiet', textContent: words }), el('div', {}, ...kids.filter(Boolean)));
+  const J = window.Jira, { c, e, t, now: j } = r, name = `comment on ${e ? short(e) : 'an item'}`, due = j ? j.due : r.day, far = j ? J.farOf(j) : due && !t ? J.farOf({ due }) : due && J.daysTo(due) < 0 ? ['warn', 'that date has passed'] : null, p = (tone, textContent) => el('p', { className: tone, textContent }), cell = (words, ...kids) => el('div', { className: 'jt-cell' }, el('span', { className: 'jt-name small quiet', textContent: words }), el('div', {}, ...kids.filter(Boolean)));
   const st = J.stateOf(app).status, done = plainBtn('Resolve', null, `Resolve ${name}`); done.onclick = resolve(app, r, done);
   const acts = c.resolved ? [] : [e ? plainBtn('Reply', () => app.edit(e, { focus: 'comments' }), `Reply to comment on ${onWhat(e)}`) : null, done, !t && st?.connected && st.use && e ? plainBtn(r.day ? 'Add a person' : 'Add a person and a date', () => giveDate(app, c, r.day ? { due: r.day, wait: true } : undefined), `Add a person${r.day ? '' : ' and a date'} to the ${name}`) : null, r.old ? update(app, r) : null, r.signIn ? plainBtn(r.signIn, () => app.go('jira')) : null].filter(Boolean);
   return el('article', { className: 'jt-row cm', attrs: { 'data-comment': String(c.id) } },
@@ -162,13 +162,13 @@ window.Views = Object.assign(window.Views ?? {}, { comments(host, app) {
   const J = window.Jira, st = app.state.comments ??= { tab: 'open' }, rows = judged(app), tabs = [['open', 'To work on', r => !r.shut], ['mine', 'For you', r => isMine(app, r)], ['late', 'Late', r => r.late], ['check', 'To check', r => r.check], ['shut', 'Resolved', r => r.shut]];
   J.load(app);
   host.append(pageHead('Comments', 'What your instructors and teammates want changed, who should do it, and by when.', wordBtn('comment', 'Write a comment', () => write(app), { className: 'main', id: 'add-comment' })));
-  if (!rows.length) return void host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, icon('comment'), el('h2', { textContent: 'No comments yet' }), el('p', { textContent: 'A comment can be about one item or a whole document. Comments written in Innoslate itself show here too.' }))));
+  if (!rows.length) return void host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, icon('comment'), el('h2', { textContent: 'No comments yet' }), el('p', { textContent: 'A comment can be on one item or a whole document. Comments written in Innoslate show up here too.' }))));
   const bar = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Filter' } }), box = el('div', {}), docs = [...new Set(rows.map(r => r.e && (app.ctx.g.kind(r.e) === 'documents' ? r.e : app.ctx.g.docOf(r.e))).filter(Boolean))].sort(window.Kit.byNumber);
   const doc = docs.length > 1 ? select([['', 'All documents'], ...docs.map(d => [d.id, title(d)])], st.doc ?? '', { id: 'comment-doc', attrs: { 'aria-label': 'Document' } }) : null;
   const draw = said => {
     const of = r => !doc?.value || r.e && (String(r.e.id) === doc.value || String(app.ctx.g.docOf(r.e)?.id) === doc.value), some = rows.filter(of), hits = some.filter(tabs.find(t => t[0] === st.tab)[2]);
     bar.replaceChildren(...tabs.map(([id, words, f]) => [id, words, some.filter(f).length]).filter(([id, , n]) => n || id === 'open' || id === st.tab).map(([id, words, n]) => el('button', { type: 'button', textContent: `${words} (${fmtNum(n)})`, onclick: () => { st.tab = id; draw(true); bar.querySelector('[aria-pressed=true]').focus(); }, attrs: { 'aria-pressed': String(id === st.tab) } })));
-    box.replaceChildren(table(app, hits, { open: 'Nothing left to work on.', mine: 'No open comment is for you.', late: 'Nothing is late.', check: 'Nothing to check.', shut: 'Nothing resolved yet.' }[st.tab])); if (said) app.announce(`Showing ${count(hits.length, 'comment')}.`);
+    box.replaceChildren(table(app, hits, { open: 'Nothing left to work on.', mine: 'No open comments for you.', late: 'Nothing is late.', check: 'Nothing to check.', shut: 'Nothing resolved yet.' }[st.tab])); if (said) app.announce(`Showing ${count(hits.length, 'comment')}.`);
   };
   if (doc) doc.onchange = () => { st.doc = doc.value; draw(true); };
   draw();

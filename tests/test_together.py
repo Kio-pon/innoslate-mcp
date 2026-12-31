@@ -76,7 +76,7 @@ async def test_the_first_tests_of_a_project_come_from_a_file(pages):  # noqa: F8
     sheet = f.locator("dialog.sheet[open]")
     await sheet.locator("summary", has_text="More").click()
     await expect(sheet.get_by_label("Number", exact=True)).to_have_value("TS.1.2.2")
-    await sheet.get_by_label("Group of the test plan").select_option(label="TS.1.1 Development, Integration, Verification")
+    await sheet.get_by_label("Test plan group").select_option(label="TS.1.1 Development, Integration, Verification")
     await expect(sheet.get_by_label("Number", exact=True)).to_have_value("TS.1.1.2")
 
 
@@ -84,7 +84,7 @@ async def test_a_file_follows_the_level_of_what_it_comes_from(pages):  # noqa: F
     """A check goes in the plan of its level and a subsystem requirement in the document for those, unless the student says otherwise."""
     page, f, js = await pages(standard.clean, "checks")
     i, s = page.ids, page.store
-    head = ["Number", "How will you verify it, and what counts as a pass?", "Verifies"]
+    head = ["Number", "How will you check it, and what counts as a pass?", "Verifies"]
     lines = [["", "Ask the loader. Pass if nobody stops.", "SR.1.1"], ["", "Count the lines. Pass if ten are there.", "SYS.1.2"], ["", "Measure it. Pass at 4 m.", "SUBSYS.1.2"]]
     await upload(f, "checks.xlsx", excel([head, *lines]))
     window, rows = f.locator("dialog.of-upload[open]"), f.locator(".of-body > .of-rows > li")
@@ -189,7 +189,7 @@ async def test_a_new_group_from_the_form_and_a_move_between_groups(pages):  # no
     sheet = f.locator("dialog.sheet[open]")
     await sheet.get_by_label("Name", exact=True).fill("One day in the yard")
     await sheet.locator("summary", has_text="More").click()
-    await sheet.get_by_label("Group of the test plan").select_option(label="New group: TS.1.3 System Validation 2")
+    await sheet.get_by_label("Test plan group").select_option(label="New group: TS.1.3 System Validation 2")
     await sheet.get_by_label("What to call it").fill("Yard trial")
     await sheet.get_by_role("button", name="Add validation").click()
     await expect(sheet.get_by_role("alert")).to_contain_text('Put the word "validation" in the name.')
@@ -199,7 +199,7 @@ async def test_a_new_group_from_the_form_and_a_move_between_groups(pages):  # no
     # an older test hung on the plan itself, or in the wrong group, can be put right
     await js.evaluate("id => app.edit(app.ctx.g.byId.get(id))", i["t2"])
     await sheet.locator("summary", has_text="More").click()
-    await sheet.get_by_label("Group of the test plan").select_option(label="TS.1.3 System Validation in the yard")
+    await sheet.get_by_label("Test plan group").select_option(label="TS.1.3 System Validation in the yard")
     await sheet.get_by_role("button", name="Save to draft").click()
     await save(f)
     n = by_number(s)

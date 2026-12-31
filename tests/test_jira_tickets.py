@@ -68,7 +68,7 @@ class World(SimpleNamespace):
         await self.out()
         self.jira.inject(r"/token$", method="POST", status=503, body={})
         await self.frame.locator("#gate-in").click()
-        await self.frame.get_by_role("button", name="Open it without Jira this time").click()
+        await self.frame.get_by_role("button", name="Skip Jira this time").click()
         await self.frame.locator("#work").wait_for()
 
     async def become(self, email: str, to: str):
@@ -202,7 +202,7 @@ async def test_a_ticket_that_was_never_made_is_made_when_the_student_says_so(rea
     w.jira.inject(POST_ISSUE, method="POST", drop=True)
     d = await w.ticket_window(w.ids["iss"])
     await d.get_by_role("button", name="Create ticket").click()
-    sure = d.get_by_label("I looked in Jira, and ISS.1 has no ticket there. Make a new one.")
+    sure = d.get_by_label("I looked in Jira, and ISS.1 has no ticket there. Create a new one.")
     await sure.wait_for()
     await d.get_by_role("button", name="Try again").click()
     await expect(d.locator(".acts .main")).to_be_enabled()
@@ -235,7 +235,7 @@ async def test_a_ticket_that_already_carries_the_number_is_offered_first(ready):
     d = await w.ticket_window(w.ids["iss"])
     await d.get_by_role("button", name="Create ticket").click()
     await expect(d).to_contain_text("CAP-3 in Jira already starts with ISS.1.")
-    await expect(d.get_by_label("Or join an open ticket")).to_have_value("CAP-3")
+    await expect(d.get_by_label("Or link an open ticket")).to_have_value("CAP-3")
     assert not w.made()
     await d.get_by_role("button", name="Try again").click()
     await expect(d).to_contain_text("Everything is linked both ways.")
@@ -245,7 +245,7 @@ async def test_a_ticket_that_already_carries_the_number_is_offered_first(ready):
     await d.get_by_role("button", name="Done").click()
     d = await w.ticket_window(w.ids["risk"])
     await d.get_by_role("button", name="Create ticket").click()
-    await d.get_by_label("CAP-4 is about something else. Make a new ticket.").check()
+    await d.get_by_label("CAP-4 is about something else. Create a new ticket.").check()
     await d.get_by_role("button", name="Try again").click()
     await expect(d).to_contain_text("Everything is linked both ways.")
     assert w.jira.issues["CAP-5"]["summary"] == "RSK.1 Sensor drift"
@@ -279,7 +279,7 @@ async def test_two_people_at_the_same_moment_are_told_which_ticket_is_extra(read
             break
     theirs = w.jira.seed_issue("CAP", "ISS.1 Event memory size")
     w.teammate(w.ids["iss"], description=f"<p>{SITE}/browse/{theirs}</p>" + w.store.E[w.ids["iss"]]["description"])
-    await expect(d).to_contain_text("Somebody else made CAP-1 for it at the same moment. CAP-2 is one too many, so close it in Jira.")
+    await expect(d).to_contain_text("Somebody else created CAP-1 for it at the same moment. CAP-2 is one too many, so close it in Jira.")
     await expect(d).not_to_contain_text("Everything is linked both ways.")
     assert w.store.E[w.ids["iss"]]["description"].count("/browse/CAP-") == 1
 
@@ -289,12 +289,12 @@ async def test_a_shared_ticket_is_never_called_one_too_many(ready):
     shared = w.jira.seed_issue("CAP", "RSK.9 Shared by several items")
     w.jira.slow = [(re.compile(r"/remotelink$"), 1.5)]
     d = await w.ticket_window(w.ids["iss"])
-    await d.get_by_label("Or join an open ticket").fill(shared)
+    await d.get_by_label("Or link an open ticket").fill(shared)
     await d.get_by_role("button", name="Create ticket").click()
     await expect(d).to_contain_text("Talking to Jira")
     await asyncio.sleep(0.8)
     w.teammate(w.ids["iss"], description=f"<p>{SITE}/browse/CAP-7</p>" + w.store.E[w.ids["iss"]]["description"])
-    await expect(d).to_contain_text("Somebody else linked it to CAP-7 at the same moment. Take ISS.1 out of the title of CAP-1 in Jira.")
+    await expect(d).to_contain_text("Somebody else linked it to CAP-7 at the same moment. Remove ISS.1 from the title of CAP-1 in Jira.")
     await expect(d).not_to_contain_text("close it")
 
 
@@ -374,10 +374,10 @@ async def test_a_ticket_of_another_jira_site_is_not_joined(ready):
     w = ready
     w.jira.seed_issue("CAP", "Size the memory")
     d = await w.ticket_window(w.ids["iss"])
-    box, go = d.get_by_label("Or join an open ticket"), d.locator(".acts .main")
+    box, go = d.get_by_label("Or link an open ticket"), d.locator(".acts .main")
     await box.fill("https://other.atlassian.net/browse/CAP-1")
     await go.click()
-    await expect(d).to_contain_text("That ticket is on another Jira site. Tickets of this project are on fake.atlassian.net.")
+    await expect(d).to_contain_text("That ticket is on another Jira site. This project uses fake.atlassian.net.")
     assert w.jira.issues["CAP-1"]["summary"] == "Size the memory"
     await box.fill(f"{SITE}/browse/CAP-1")
     await go.click()
@@ -390,7 +390,7 @@ async def test_a_failed_link_back_is_not_called_done(ready):
     w.jira.inject(r"/remotelink$", method="POST", status=403, body={"errorMessages": ["Issue linking is off."]})
     d = await w.ticket_window(w.ids["iss"])
     await d.get_by_role("button", name="Create ticket").click()
-    await expect(d).to_contain_text("CAP-1 is there, but the link back to Innoslate could not be added to it. Issue linking is off.")
+    await expect(d).to_contain_text("CAP-1 is in Jira, but the link back to Innoslate couldn't be added to it. Issue linking is off.")
     await expect(d).not_to_contain_text("Everything is linked both ways.")
 
 
@@ -417,7 +417,7 @@ async def test_a_required_field_of_the_jira_project(ready):
     await w.frame.locator(f"#jira-{w.ids['iss']}").click()
     d = w.frame.locator("dialog[open]")
     await expect(d).to_contain_text("This kind of ticket also needs Team Label, which can only be filled in Jira.")
-    create, join = d.get_by_role("button", name="Create ticket"), d.get_by_label("Or join an open ticket")
+    create, join = d.get_by_role("button", name="Create ticket"), d.get_by_label("Or link an open ticket")
     await expect(create).to_be_disabled()
     await d.get_by_label("Resolve by").fill("2027-01-15")
     await expect(create).to_be_disabled()
@@ -733,7 +733,7 @@ async def test_the_sign_in_ends_in_the_middle(ready):
     w.jira.expire_access_tokens()
     w.jira.revoke_refresh_tokens()
     await d.get_by_role("button", name="Create ticket").click()
-    await expect(d).to_contain_text("Your Jira sign-in has ended. Sign in again. What you picked in this window stays.")
+    await expect(d).to_contain_text("Your Jira sign-in ended. Sign in again. What you picked in this window stays.")
     assert not w.jira.issues
     await d.get_by_role("button", name="Sign in and try again").click()
     await expect(d).to_contain_text("Everything is linked both ways.")
@@ -771,7 +771,7 @@ async def test_the_jira_project_is_gone(ready):
     w.jira.projects = w.jira.projects[1:]
     await w.frame.locator(f"#jira-{w.ids['iss']}").click()
     d = w.frame.locator("dialog[open]")
-    await expect(d).to_contain_text("Your account cannot make a Task in Capstone Project.")
+    await expect(d).to_contain_text("Your account can't create a Task in Capstone Project.")
     await expect(d.locator(".acts .main")).to_be_disabled()
 
 

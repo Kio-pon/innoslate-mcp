@@ -29,27 +29,27 @@ const GROUPS = [['added', 'New'], ['changed', 'Changed'], ['removed', 'Removed']
 /* What the comparison rests on, so that nobody takes it for more than it is. */
 function basis(app, day, closed) {
   const docs = day.copies.map(c => app.model.items.find(e => String(e.id) === String(c.key))).filter(Boolean), by = [...new Set(day.copies.map(c => c.createdBy).filter(Boolean))];
-  if (docs.length) return `${window.Kit.andList(docs.map(short))} ${docs.length === 1 ? 'is' : 'are'} compared with the baseline${by.length ? ` made by ${window.Kit.andList(by)}` : ''}. Everything else is compared with the project as it was at that moment, from Innoslate's history.`;
-  return `The project as it was then comes from Innoslate's history.${closed ? ' Innoslate did not show this project\'s baselines.' : ''}`;
+  if (docs.length) return `${window.Kit.andList(docs.map(short))} ${docs.length === 1 ? 'is' : 'are'} compared with the baseline${by.length ? ` made by ${window.Kit.andList(by)}` : ''}. Everything else is compared with the project as it was then, from Innoslate's history.`;
+  return `How the project looked then comes from Innoslate's history.${closed ? " Couldn't read this project's baselines from Innoslate." : ''}`;
 }
 const more = app => el('details', {}, el('summary', { textContent: 'About this comparison' }),
-  el('p', { textContent: 'It covers every item of the project, also functions, parts, risks and items that were deleted. Documents are not listed, only what is in them.' }),
-  el('p', { textContent: 'For a diagram it can only say that somebody changed it. To see how it looked, open an earlier file or the copy of the project from that gate.' }),
-  el('p', {}, el('b', { textContent: 'A baseline ' }), 'is a copy of one document that Innoslate keeps under a name, such as "Gate 2". Only the owner of the project can make one, which is usually the coach: open the document in Innoslate, choose More, then Baseline. Give all documents of one gate the same name, and this page offers that gate as a day to compare with.'),
+  el('p', { textContent: "It covers every item in the project, including functions, parts, risks and deleted items. Documents aren't listed, only what's in them." }),
+  el('p', { textContent: 'For a diagram, it only says that somebody changed it. To see how it looked, open an earlier file or the copy of the project from that gate.' }),
+  el('p', {}, el('b', { textContent: 'A baseline ' }), 'is a copy of one document that Innoslate keeps under a name, such as "Gate 2". Only the project owner, usually the coach, can make one: open the document in Innoslate, choose More, then Baseline. Use the same name for all documents of a gate, and you can compare with that gate here.'),
   plainBtn('Open documents in Innoslate', () => app.screen('documents')));
 
 window.Views.changes = (host, app) => {
   const P = window.Past, days = P.points(app), box = el('section', { className: 'panel', attrs: { 'aria-label': 'Compare with' } }), lists = el('div', { className: 'ch-lists' }), acts = el('div', { className: 'head-acts' });
-  const head = pageHead('What changed', 'What is new, changed or gone since the last milestone, or since any day.'); head.append(acts);
+  const head = pageHead('What changed', "What's new, changed or gone since the last milestone, or since any day you pick."); head.append(acts);
   host.append(head, box, lists);
   const waiting = words => el('p', { className: 'quiet', textContent: words, attrs: { role: 'status' } });
-  const failed = e => el('div', {}, el('p', { className: 'bad', attrs: { role: 'alert' }, textContent: connector.saying(e, 'The earlier state of the project could not be read.') }), el('button', { type: 'button', textContent: 'Try again', onclick: () => app.refresh() }));
+  const failed = e => el('div', {}, el('p', { className: 'bad', attrs: { role: 'alert' }, textContent: connector.saying(e, "Couldn't read how the project looked then.") }), el('button', { type: 'button', textContent: 'Try again', onclick: () => app.refresh() }));
   /* The page is drawn at once when everything is known, and otherwise as soon as Innoslate has answered. */
   const when = (x, say, draw) => { if (x.now) return draw(x.now); say(waiting('Reading the history of the project...')); x.soon.then(v => { if (box.isConnected) draw(v); }, e => { if (box.isConnected) say(failed(e)); }); };
   when(days, n => box.replaceChildren(n), ({ list, closed }) => {
     const day = P.picked(app, list) ?? P.last(list) ?? monthAgo(), say = el('div', { className: 'ch-say' });
     box.replaceChildren(choose(app, list, day, d => { app.state.since = d; app.refresh(); }),
-      ...(list.some(p => p.copies.length) ? [] : [el('p', { className: 'small quiet', textContent: 'This project has no baseline yet, so pick the day of your last milestone.' })]), say, more(app));
+      ...(list.some(p => p.copies.length) ? [] : [el('p', { className: 'small quiet', textContent: 'No baseline yet. Pick the day of your last milestone.' })]), say, more(app));
     when(P.since(app, day), n => say.replaceChildren(n), d => {
       const some = GROUPS.filter(([k]) => d[k].length);
       say.replaceChildren(el('h2', {}, ...(some.length ? some.flatMap(([k, word], i) => [i ? (i === some.length - 1 ? ' and ' : ', ') : null, el('button', { type: 'button', className: 'ref', textContent: `${fmtNum(d[k].length)} ${word.toLowerCase()}`, onclick: () => { app.jumpTo('ch-' + k); document.getElementById('ch-' + k)?.focus({ preventScroll: true }); } })]) : ['Nothing changed']), ` since ${day.name}`),
@@ -75,7 +75,7 @@ function line(app, gate, ready) {
       tell(l.able ? `${P.words(d)[0].toUpperCase()}${P.words(d).slice(1)}.` : 'Nothing changed since then.');
       l.made = [{ part: `What changed since ${day.name}`, text: `${P.words(d)[0].toUpperCase()}${P.words(d).slice(1)}.` }, ...P.sections(d)]; ready(first ? l.able : null);
     };
-    x.now ? draw(x.now) : x.soon.then(v => { if (app.state.since === day) draw(v); }, e => tell(connector.saying(e, 'The earlier state of the project could not be read.'), 'bad'));
+    x.now ? draw(x.now) : x.soon.then(v => { if (app.state.since === day) draw(v); }, e => tell(connector.saying(e, "Couldn't read how the project looked then."), 'bad'));
   }
   const start = ({ list }) => { const day = P.picked(app, list) ?? P.last(list, gate); place.replaceChildren(choose(app, list, day, d => use(d))); day ? use(day, true) : tell(list.length ? 'Pick what to compare with.' : 'No earlier milestone found. Pick its day to add this part.'); };
   const days = P.points(app); days.now ? queueMicrotask(() => start(days.now)) : days.soon.then(start);

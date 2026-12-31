@@ -75,7 +75,7 @@ async def test_fixes_reach_innoslate(pages):  # noqa: F811
     sheet = f.locator("dialog.sheet[open]")
     # a check that is missing, already linked to its requirement
     await f.get_by_role("button", name="Add check: SYS.1.4").click()
-    await sheet.get_by_label("How will you verify it, and what counts as a pass?").fill("Read the log after a week. Pass if every alert is there.")
+    await sheet.get_by_label("How will you check it, and what counts as a pass?").fill("Read the log after a week. Pass if every alert is there.")
     await sheet.get_by_role("button", name="Add check", exact=True).click()
     await expect(f.locator("#ck-check h3")).to_have_text("3 requirements have no check")
     # a number: the form opens on it, with the next free one filled in

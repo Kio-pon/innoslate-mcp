@@ -73,13 +73,13 @@ function overview(host, app) {
   window.Jira.load(app);   // who a comment is for, and by when
   const { g, project } = app.ctx, reload = window.Kit.iconBtn('reload', 'Reload project', async () => { reload.disabled = true; await app.load(true); }, { id: 'reload', className: 'box' });
   /* The name of the project and nothing else, except when only a part of it is counted below. */
-  host.append(pageHead(project, !app.focus ? '' : app.focus.id === 'rest' ? 'Only the items linked to no user needs document' : `Only ${title(app.focus)}`, reload));
+  host.append(pageHead(project, !app.focus ? '' : app.focus.id === 'rest' ? 'Only the items not linked to a user needs document' : `Only ${title(app.focus)}`, reload));
   const waiting = [window.Welcome.reminder(app), window.Comments.panel(app), window.Jira.panel(app)].filter(Boolean);
   if (!CHAIN.some(k => g.lists[k].length)) return void host.append(...waiting, ...window.Views.guide.first(app));
   host.append(el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: 'Your project so far' }), g.lists.needs.length ? plainBtn('View stories', () => app.go('story')) : null), path(app)), ...waiting);
 
   const list = el('div', { id: 'next-list', className: 'next-list' }), steps = nextSteps(app).slice(0, MOST);
-  const head = el('h2', { className: 'panel-head' }, window.Kit.icon('check-page'), 'Do this next'), draw = () => list.replaceChildren(head, ...inOrder(steps.length ? steps : [{ title: 'Every user need is linked, tested, and validated.', note: 'Open Documents and files when you are ready to export your report.', button: 'Open documents', go: () => app.go('documents') }]));
+  const head = el('h2', { className: 'panel-head' }, window.Kit.icon('check-page'), 'Do this next'), draw = () => list.replaceChildren(head, ...inOrder(steps.length ? steps : [{ title: 'Every user need is linked, tested, and validated.', note: "Open Documents and files when you're ready to export your report.", button: 'Open documents', go: () => app.go('documents') }]));
   draw();
   host.append(el('section', { className: 'panel' }, list), el('div', { className: 'halves' }, ...[gate(app), recent(app)].filter(Boolean)));
 

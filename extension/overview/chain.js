@@ -13,36 +13,36 @@ const METHODS = ['Test', 'Analysis', 'Demonstration', 'Inspection', 'Modeling & 
 const REQ_DOC = { label: 'Requirements Document', link: 'sourced by' }, SUITE = { label: 'Test Suite', link: 'references' };
 const KINDS = {
   needs: { title: 'User needs', one: 'user need', many: 'user needs', cls: 'Statement', prefix: 'UN', doc: { ...REQ_DOC, name: 'User Needs Document' },
-    what: 'What people need, in everyday words. Every later stage links back to one of these.',
+    what: 'What people need, in everyday words. Later stages link back to these.',
     ask: 'What do they need?', example: 'Supervisors need to know when a machine stops.' },
   requirements: { title: 'Stakeholder requirements', one: 'stakeholder requirement', many: 'stakeholder requirements', cls: 'Requirement', prefix: 'SR', doc: { ...REQ_DOC, name: 'Stakeholder Requirements Document' },
     what: 'What the system shall do for a user need. One sentence, one "shall".',
     ask: 'What shall the system do?', example: 'The system shall alert the supervisor within 5 seconds of a machine stopping.', fields: ['Rationale', 'Status'], labels: REQUIREMENT_TYPES, wording: true },
   system: { title: 'System requirements', one: 'system requirement', many: 'system requirements', cls: 'Requirement', prefix: 'SYS', doc: { ...REQ_DOC, name: 'System Requirements Document', also: [['SUBSYS', 'Subsystem Requirements Document']], old: ['FR', 'SSR'] },
-    what: 'Stakeholder requirements turned into engineering targets you can design and test.',
-    ask: 'What shall the system do, with a measurable target?', example: 'The system shall detect a machine stop within 2 seconds.', fields: ['Rationale', 'Status'], labels: REQUIREMENT_TYPES, wording: true },
+    what: 'Each stakeholder requirement turned into a target you can design for and test.',
+    ask: 'What shall the system do, with a number you can measure?', example: 'The system shall detect a machine stop within 2 seconds.', fields: ['Rationale', 'Status'], labels: REQUIREMENT_TYPES, wording: true },
   functions: { title: 'Functions', one: 'function', many: 'functions', cls: 'Action', prefix: 'ACT.1.1', inside: true,
-    what: 'What the system does. Start each name with a verb. Steps inside a function build its action diagram.',
+    what: 'What the system does. Start each name with a verb. The steps inside a function make up its action diagram.',
     ask: 'What does this function do?', example: 'Compare the sensor reading with the limit.', nameExample: 'Detect a machine stop' },
   parts: { title: 'Parts', one: 'part', many: 'parts', cls: 'Asset', prefix: 'AST.1',
-    what: 'The hardware, software, or people that run the functions, and how they connect.',
+    what: 'The hardware, software and people that carry out the functions, and how they connect.',
     ask: 'What is this part and what does it do?', example: 'Measures vibration on one machine.', nameExample: 'Vibration sensor', labels: ['System', 'Subsystem', 'Selected Component', 'External System', 'Personnel', 'Environment'] },
   checks: { title: 'Verification plan', one: 'check', many: 'checks', cls: 'Requirement', prefix: 'VR', newLabels: ['Verification Requirement'],
     doc: { ...REQ_DOC, number: 'VR.1', name: 'Stakeholder Verification Requirements', also: [['VR.2', 'System Verification Requirements'], ['VR.3', 'Subsystem Verification Requirements']] },
-    what: 'How you will check each requirement: the method, setup, and what counts as a pass.',
-    ask: 'How will you verify it, and what counts as a pass?', example: 'Stop one machine and time the alert. Pass if the alert arrives within 5 seconds in 10 of 10 trials.', labels: METHODS, labelTitle: 'Method', fields: ['Rationale'] },
+    what: "How you'll check each requirement: the method, the setup and what counts as a pass.",
+    ask: 'How will you check it, and what counts as a pass?', example: 'Stop one machine and time the alert. Pass if the alert arrives within 5 seconds in 10 of 10 trials.', labels: METHODS, labelTitle: 'Method', fields: ['Rationale'] },
   tests: { title: 'Tests', one: 'test', many: 'tests', cls: 'Test Case', prefix: 'TS.1.1', doc: { ...SUITE, prefix: 'TS', name: 'Verification Tests', plan: 'Test Plan', group: 'Development, Integration, Verification' },
     what: 'The tests you ran and what happened.',
     ask: 'What are the test steps?', example: 'Start the machine, trigger a stop, and record the alert time.', nameExample: 'Alert time after machine stop', fields: ['Set Up', 'Expected Result', 'Actual Result', 'Status'] },
   validation: { title: 'Validation', one: 'validation', many: 'validations', cls: 'Test Case', prefix: 'TS.1.2', doc: { ...SUITE, prefix: 'TS', name: 'Validation with Users', plan: 'Test Plan', group: 'System Validation' },
-    what: 'Try the system with real users to see if it actually solves their need.',
+    what: 'Try the system with real users to see if it solves their need.',
     ask: 'Who will try it, and what will they do?', example: 'Two supervisors use the alert system for one shift and report whether they still walk the floor to check machines.', nameExample: 'One-shift trial with two supervisors', fields: ['Expected Result', 'Actual Result', 'Status'] },
 
-  connections: { title: 'Connections', one: 'connection', many: 'connections', cls: 'Conduit', prefix: 'CN', bare: true, what: 'A cable, network, or pipe connecting two parts.', ask: 'What passes through this connection?', example: 'Vibration readings over Wi-Fi.', nameExample: 'Sensor to controller', fields: ['Capacity', 'Units', 'Latency'], labels: ['Interface', 'Cable', 'Network', 'Wireless', 'Pipe'] },
-  flows: { title: 'Inputs and outputs', one: 'input or output', many: 'inputs and outputs', cls: 'Input/Output', prefix: 'IO', bare: true, what: 'Data, signals, or material moving between functions.', ask: 'What passes between functions?', example: 'Vibration reading, one sample per second.', nameExample: 'Vibration reading', fields: ['Size', 'Units'], labels: ['Analog', 'Digital', 'Physical', 'Verbal'] },
-  notes: { title: 'Evidence and notes', one: 'note', many: 'notes', cls: 'Statement', prefix: 'EX', doc: { label: 'Notes Document', make: true, link: 'sourced by', name: 'Interview and Source Notes', also: [['SD', 'List of Stakeholders']], asks: { SD: ['What does the project have to do with them?', 'Decides what happens when a machine stops.'] } }, what: 'What people said and what you saw: interview extracts, meeting minutes and other text that is not a requirement. User needs link back to these.', ask: 'What did the source say?', example: '"I only find out a machine stopped when I walk past it."' },
-  scenarios: { title: 'Scenarios', one: 'scenario', many: 'scenarios', cls: 'Action', prefix: 'ACT.1', what: 'What happens, step by step, when somebody uses the system. Write the good day and the bad ones.', ask: 'What happens, and who is there?', example: 'A machine stops at night. The sensor notices, the supervisor gets an alert and confirms it.', nameExample: 'Machine stops at night', newLabels: ['Scenario'] },
-  risks: { title: 'Risks', one: 'risk', many: 'risks', cls: 'Risk', prefix: 'RSK', what: 'What could go wrong, how likely it is, and how hard it would hit.', ask: 'What could go wrong, and why?', example: 'Factory Wi-Fi drops and delays machine stop alerts.', nameExample: 'Delayed alerts on Wi-Fi drop', fields: ['Probability', 'Consequence', 'Consequence Description'], unasked: ['Status'], labels: ['Technical', 'Schedule', 'Cost', 'Other'] },
+  connections: { title: 'Connections', one: 'connection', many: 'connections', cls: 'Conduit', prefix: 'CN', bare: true, what: 'A cable, network or pipe between two parts.', ask: 'What passes through this connection?', example: 'Vibration readings over Wi-Fi.', nameExample: 'Sensor to controller', fields: ['Capacity', 'Units', 'Latency'], labels: ['Interface', 'Cable', 'Network', 'Wireless', 'Pipe'] },
+  flows: { title: 'Inputs and outputs', one: 'input or output', many: 'inputs and outputs', cls: 'Input/Output', prefix: 'IO', bare: true, what: 'The data, signals and material that pass between functions.', ask: 'What passes between functions?', example: 'Vibration reading, one sample per second.', nameExample: 'Vibration reading', fields: ['Size', 'Units'], labels: ['Analog', 'Digital', 'Physical', 'Verbal'] },
+  notes: { title: 'Evidence and notes', one: 'note', many: 'notes', cls: 'Statement', prefix: 'EX', doc: { label: 'Notes Document', make: true, link: 'sourced by', name: 'Interview and Source Notes', also: [['SD', 'List of Stakeholders']], asks: { SD: ['What does the project have to do with them?', 'Decides what happens when a machine stops.'] } }, what: "What people said and what you saw: interview extracts, meeting minutes and other text that isn't a requirement. User needs link back to these.", ask: 'What did the source say?', example: '"I only find out a machine stopped when I walk past it."' },
+  scenarios: { title: 'Scenarios', one: 'scenario', many: 'scenarios', cls: 'Action', prefix: 'ACT.1', what: 'Step by step, what happens when somebody uses the system, both normally and when things go wrong.', ask: 'What happens, and who is there?', example: 'A machine stops at night. The sensor notices, the supervisor gets an alert and confirms it.', nameExample: 'Machine stops at night', newLabels: ['Scenario'] },
+  risks: { title: 'Risks', one: 'risk', many: 'risks', cls: 'Risk', prefix: 'RSK', what: 'What could go wrong, how likely it is, and how hard it would hit.', ask: 'What could go wrong, and why?', example: 'The factory Wi-Fi drops and machine stop alerts arrive late.', nameExample: 'Late alerts when the Wi-Fi drops', fields: ['Probability', 'Consequence', 'Consequence Description'], unasked: ['Status'], labels: ['Technical', 'Schedule', 'Cost', 'Other'] },
   issues: { title: 'Open questions', one: 'open question', many: 'open questions', cls: 'Issue', prefix: 'ISS', what: 'Things you still need to find out or decide, including anything marked TBD.', ask: 'What do you still need to find out or decide?', example: 'How long are alerts kept?', nameExample: 'Alert history length', unasked: ['Priority', 'Status', 'Assignee'] },
   studies: { title: 'Trade studies', one: 'trade study', many: 'trade studies', cls: 'Artifact', prefix: 'ART', what: 'Weigh your options side by side before picking one.', newLabels: ['Trade Study'] },
   decisions: { title: 'Decisions', one: 'decision', many: 'decisions', cls: 'Decision', prefix: 'DEC', what: 'What you chose and why.', ask: 'What was decided?', example: 'Use a vibration sensor on each machine.', nameExample: 'Sensor type', fields: ['Justification', 'Assumptions'] },
@@ -51,7 +51,7 @@ const KINDS = {
   documents: { title: 'Documents', one: 'document', many: 'documents', cls: 'Artifact', prefix: 'DOC', what: 'Documents and test suites that hold your items.' },
   files: { title: 'Files', one: 'file', many: 'files', cls: 'Artifact', prefix: 'ART', what: 'Drawings, photos, datasheets, and other proof you upload.', ask: 'What does this file show?', example: 'Photos from the factory visit.', nameExample: 'Factory visit photos' },
   /* The text a team writes for its stage report, one item for each section. pages/report.js knows the sections. */
-  report: { title: 'Stage report', one: 'report section', many: 'report sections', cls: 'Statement', prefix: 'REP', bare: true, what: 'The story of the project, in the words of the team. One document for each stage, one item for each section.', ask: 'What does this section say?' },
+  report: { title: 'Stage report', one: 'report section', many: 'report sections', cls: 'Statement', prefix: 'REP', bare: true, what: "The story of your project, in your team's own words. One document for each stage, one item for each section.", ask: 'What does this section say?' },
   /* Section titles, template guidance and tables that came in with a Word file. Innoslate keeps them as requirements, but nobody has to meet them. */
   headings: { title: 'Headings', one: 'heading', many: 'headings', cls: 'Requirement', prefix: '' },
   other: { title: 'Other items', one: 'item', many: 'items', prefix: '', what: 'Anything in the project outside the eight stages.' },
@@ -153,7 +153,7 @@ const STEP_WORDS = {
 function sayStep({ kind, have, want }) {
   const [one, many, rest] = STEP_WORDS[kind];
   if (kind === 'needs') return want ? `${want} ${want === 1 ? one : many} ${rest}` : 'No user needs yet';
-  return want ? `${have} of ${want} ${want === 1 ? one : many} ${rest}` : 'Waiting on the previous stage';
+  return want ? `${have} of ${want} ${want === 1 ? one : many} ${rest}` : 'Waiting for the previous stage';
 }
 
 /* The same, short enough for a column title. */

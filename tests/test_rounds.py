@@ -289,7 +289,7 @@ async def test_one_round_that_cannot_be_read_leaves_the_others(pages):  # noqa: 
         store.refuse = "/540/"
         return rounds(store, 2)
     page, frame, _ = await pages(fill, "tests")
-    assert await shown(frame) == ["Round 1 | Innoslate did not show its results.", "Round 2 | 3 passed", "Now | No test run since the last round"]
+    assert await shown(frame) == ["Round 1 | Couldn't read its results from Innoslate.", "Round 2 | 3 passed", "Now | No test run since the last round"]
 
 
 async def test_a_round_is_read_once(pages):  # noqa: F811

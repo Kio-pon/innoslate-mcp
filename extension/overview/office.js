@@ -11,7 +11,7 @@ const told = message => Object.assign(new Error(message), { told: true });   // 
 const loaded = new Map();
 function lib(file, name) {
   if (!loaded.has(file)) loaded.set(file, new Promise((done, no) => {
-    const s = el('script', { src: 'vendor/' + file, onload: () => done(window[name]), onerror: () => { loaded.delete(file); s.remove(); no(told('A part of the extension is missing. Install it again, then try once more.')); } });
+    const s = el('script', { src: 'vendor/' + file, onload: () => done(window[name]), onerror: () => { loaded.delete(file); s.remove(); no(told('Part of the extension is missing. Install it again, then try once more.')); } });
     document.head.append(s);
   }));
   return loaded.get(file);
@@ -323,7 +323,7 @@ const fileName = t => String(t).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').repl
 async function save(format, doc) {
   const F = FORMATS[format], { bytes, lost = [] } = await F.make(doc);
   Kit.download(`${fileName(doc.name)}.${format}`, bytes, F.type);
-  return lost.length ? `${count(lost.length, 'sign')} could not be written in the PDF: ${lost.slice(0, 8).join(' ')}. The Word file has ${lost.length === 1 ? 'it' : 'them'}.` : '';
+  return lost.length ? `The PDF can't show ${count(lost.length, 'sign')}: ${lost.slice(0, 8).join(' ')}. The Word file has ${lost.length === 1 ? 'it' : 'them'}.` : '';
 }
 /* A button that opens a short list. choices: [[id, words, go]]. go() runs at once. Without it, pick(id) makes a file and returns a sentence to show, or nothing. */
 function menu(label, icon, choices, pick) {
@@ -334,7 +334,7 @@ function menu(label, icon, choices, pick) {
   list.append(...choices.map(([id, words, go]) => el('button', { type: 'button', textContent: words, onclick: async () => {
     shut(); if (go) { button.focus({ preventScroll: true }); return go(); } button.disabled = true; say.className = 'small of-say quiet'; say.textContent = 'Making the file...';
     try { const note = await pick(id); say.textContent = note || ''; if (note) say.className = 'small of-say warn'; else window.OverviewUI.$('ov-status').textContent = 'File saved to your downloads.'; }
-    catch (e) { say.className = 'small of-say bad'; say.textContent = connector.saying(e, 'This file could not be made. Try another type, or reload the page and try again.'); }
+    catch (e) { say.className = 'small of-say bad'; say.textContent = connector.saying(e, "Couldn't make this file. Try another type, or reload the page and try again."); }
     button.disabled = false; button.focus({ preventScroll: true });
   } })));
   list.addEventListener('toggle', ev => { const on = ev.newState === 'open'; if (on) { place(); list.firstChild.focus(); addEventListener('scroll', shut, { once: true, capture: true }); } else removeEventListener('scroll', shut, { capture: true }); });
@@ -377,9 +377,9 @@ async function template(kind, format, app) {
   const { g, S, project } = app.ctx, K = KINDS[kind], cols = columnsOf(kind, S), links = cols.filter(c => c.role === 'link'), excel = format === 'xlsx', whole = g.items;
   const sources = uniq(links.flatMap(c => [...c.to.keys()])).map(k => [k, whole.filter(e => g.kind(e) === k && e.number).sort(Kit.byNumber)]).filter(([, l]) => l.length);
   const sampleFor = c => { const k = [...c.to.keys()][0]; return sources.find(s => s[0] === k)?.[1][0].number ?? `${KINDS[k].prefix}.${KINDS[k].doc && !KINDS[k].doc.prefix ? '1.' : ''}1`; };
-  const guide = [K.what, 'Write one on each row, and add rows if you need more. The row that says Example is skipped.', 'You can leave Number empty. New items get the next free number.', ...links.map(c => sayLinks(c, sampleFor(c))),
-    ...(excel ? [] : cols.filter(c => c.choices?.length).map(c => `${c.head}: pick one of ${orList(c.choices)}.`)), `Save the file, then upload it on the ${K.title} page. You can check every row before anything is added.`];
-  const mark = `Template: ${K.many}, version ${VERSION}. Leave this line here. It says what the file is.`;
+  const guide = [K.what, 'One per row, and add rows if you need more. The Example row is skipped.', 'Leave Number empty to get the next free number.', ...links.map(c => sayLinks(c, sampleFor(c))),
+    ...(excel ? [] : cols.filter(c => c.choices?.length).map(c => `${c.head}: pick one of ${orList(c.choices)}.`)), `Save the file, then upload it on the ${K.title} page. You check every row before anything is added.`];
+  const mark = `Template: ${K.many}, version ${VERSION}. Leave this line here, so the extension knows what this file is.`;
   const example = cols.map(c => ({ number: 'Example', name: K.nameExample, text: K.example, link: c.role === 'link' ? sampleFor(c) : '' })[c.role] ?? c.choices?.[0] ?? '');
   const known = sources.flatMap(([k, l]) => l.map(e => [e.number, Kit.inShort?.(e) ?? (nameOf(e) || textOf(e)), KINDS[k].one])), most = excel ? known.length : 200;
   const name = `${K.title} template`, main = { head: cols.map(c => c.head), rows: [example], soft: 0, blank: excel ? 40 : 12 }, list = { head: [START, 'What it says', 'What it is'], rows: known.slice(0, most) }, stamp = { [STAMP]: `${kind}/${VERSION}` };
@@ -407,24 +407,24 @@ async function openFile(file) {
   const bytes = new Uint8Array(await file.arrayBuffer()), starts = (...b) => b.every((x, i) => bytes[i] === x);
   if (starts(0xd0, 0xcf, 0x11, 0xe0)) {
     const locked = new TextDecoder('utf-16le').decode(bytes.slice(0, bytes.length & ~1)).includes('EncryptedPackage');
-    throw told(locked ? `${file.name} has a password. Open it, take the password off, save it, then upload it again.` : `${file.name} is an old type of file. Open it, choose Save as, pick "${OLD[ext] ?? 'Word document (.docx)" or "Excel workbook (.xlsx)'}", then upload the new file.`);
+    throw told(locked ? `${file.name} has a password. Take it off, save the file, then upload it again.` : `${file.name} is an old type of file. Open it, save it as "${OLD[ext] ?? 'Word document (.docx)" or "Excel workbook (.xlsx)'}", then upload the new file.`);
   }
   if (starts(0x50, 0x4b)) {
     const { unzipSync } = await zipLib(); let files, room = 80e6;
     try { files = unzipSync(bytes, { filter: f => { if (!/\.(xml|rels)$/i.test(f.name)) return false; room -= f.originalSize; if (room < 0) throw told(`${file.name} is too big to read here. Split it into smaller files.`); return true; } }); }
-    catch (e) { throw e.told ? e : told(`${file.name} is damaged and could not be opened. Open it in Word or Excel, save it again, then upload the new copy.`); }
+    catch (e) { throw e.told ? e : told(`${file.name} is damaged and couldn't be opened. Open it in Word or Excel, save it again, then upload the new copy.`); }
     const stamp = [...(parseXml(files, 'docProps/custom.xml')?.getElementsByTagName('*') ?? [])].find(n => n.localName === 'property' && at(n, 'name') === STAMP)?.textContent.trim();
     if (files['word/document.xml']) return { ...readWord(files), stamp };
     if (files['xl/workbook.xml']) return { ...readExcel(files), stamp };
-    throw told(`${file.name} is not a Word or Excel file. Save it as .docx or .xlsx, then upload it again.`);
+    throw told(`${file.name} isn't a Word or Excel file. Save it as .docx or .xlsx, then upload it again.`);
   }
   if (['csv', 'tsv', 'txt'].includes(ext)) return readCsv(bytes);
-  throw told(starts(0x25, 0x50, 0x44, 0x46) ? 'A PDF cannot be read back. Upload the Word or Excel file it was made from.' : `${file.name} is not a Word, Excel or CSV file. Save it as one of those, then upload it again.`);
+  throw told(starts(0x25, 0x50, 0x44, 0x46) ? "This page can't read a PDF. Upload the Word or Excel file it was made from." : `${file.name} isn't a Word, Excel or CSV file. Save it as one of those, then upload it again.`);
 }
 /* ---------- Word ---------- */
 function readWord(files) {
   const doc = parseXml(files, 'word/document.xml'), body = doc && kid(doc.documentElement, 'body');
-  if (!body) throw told('This Word file is damaged and could not be read. Open it in Word, save it again, then upload the new copy.');
+  if (!body) throw told("This Word file is damaged and couldn't be read. Open it in Word, save it again, then upload the new copy.");
   const styles = new Map(all(parseXml(files, 'word/styles.xml') ?? body, 'style').map(s => [at(s, 'styleId'), at(kid(s, 'name'), 'val') ?? '']));
   const DROP = new Set(['del', 'moveFrom', 'Fallback', 'instrText', 'delText', 'footnoteReference', 'pPr', 'rPr', 'tblPr', 'trPr', 'tcPr', 'sdtPr']);   // deleted text, second copies and settings
   const words = n => { let t = ''; for (const c of n.children) { if (DROP.has(c.localName)) continue; t += c.localName === 't' ? c.textContent : c.localName === 'tab' ? ' ' : ['br', 'cr'].includes(c.localName) ? '\n' : c.localName === 'noBreakHyphen' ? '-' : words(c) + (c.localName === 'p' ? '\n' : ''); } return t; };
@@ -458,7 +458,7 @@ function readWord(files) {
 /* ---------- Excel ---------- */
 function readExcel(files) {
   const book = parseXml(files, 'xl/workbook.xml'), links = new Map(all(parseXml(files, 'xl/_rels/workbook.xml.rels') ?? book, 'Relationship').map(r => [at(r, 'Id'), at(r, 'Target')]));
-  if (!book) throw told('This Excel file is damaged and could not be read. Open it in Excel, save it again, then upload the new copy.');
+  if (!book) throw told("This Excel file is damaged and couldn't be read. Open it in Excel, save it again, then upload the new copy.");
   const run = n => all(n, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('');
   const shared = all(parseXml(files, 'xl/sharedStrings.xml') ?? document.implementation.createDocument('', 'none'), 'si').map(run), styles = parseXml(files, 'xl/styles.xml');
   const own = new Map(styles ? all(styles, 'numFmt').map(f => [at(f, 'numFmtId'), at(f, 'formatCode') ?? '']) : []), percent = styles ? [...(kid(styles.documentElement, 'cellXfs')?.children ?? [])].map(x => { const id = at(x, 'numFmtId'); return id === '9' || id === '10' || /%/.test(own.get(id) ?? ''); }) : [];
@@ -578,9 +578,9 @@ function numbersIn(cell, has) {
 /* The value of one field as Innoslate keeps it, or what is wrong with it. */
 function valueOf(p, raw) {
   const t = tidy(raw), n = Number(t.replace(/%$/, '').replace(/(\d),(?=\d{3}\b)/g, '$1').trim());
-  if (p.type === 'NUMBER' || p.type === 'PERCENT') return !Number.isFinite(n) ? { bad: `${sayField(p.name)} has to be a number, not "${t}".` } : p.type === 'PERCENT' && (n < 0 || n > 100) ? { bad: `${sayField(p.name)} goes from 0 to 100, not ${t}.` } : { value: n };
+  if (p.type === 'NUMBER' || p.type === 'PERCENT') return !Number.isFinite(n) ? { bad: `${sayField(p.name)} must be a number, not "${t}".` } : p.type === 'PERCENT' && (n < 0 || n > 100) ? { bad: `${sayField(p.name)} goes from 0 to 100, not ${t}.` } : { value: n };
   if (p.type === 'ENUMERATION') { const c = p.typeParameters?.choices ?? [], hit = c.find(x => plain(x) === plain(t)) ?? c.find(x => plain(t).length > 2 && plain(x).startsWith(plain(t))); return hit ? { value: hit } : { bad: `${sayField(p.name)} is "${t}". Use ${orList(c)}.` }; }
-  if (p.type === 'BOOLEAN') return /^(yes|y|true|1|x)$/i.test(t) ? { value: true } : /^(no|n|false|0)$/i.test(t) ? { value: false } : { bad: `${sayField(p.name)} has to be Yes or No.` };
+  if (p.type === 'BOOLEAN') return /^(yes|y|true|1|x)$/i.test(t) ? { value: true } : /^(no|n|false|0)$/i.test(t) ? { value: false } : { bad: `${sayField(p.name)} must be Yes or No.` };
   if (p.type === 'DURATION') { const m = /^([\d.]+)\s*(s|sec|seconds?|m|min|minutes?|h|hours?)$/i.exec(t); return m ? { value: { value: Number(m[1]), units: { s: 'SECONDS', m: 'MINUTES', h: 'HOURS' }[m[2][0].toLowerCase()] } } : { bad: `${sayField(p.name)} is "${t}". Write a number with seconds, minutes or hours.` }; }
   return { value: t };
 }
@@ -593,7 +593,7 @@ function understand(f, app, wanted = null, here = null) {
   const { g, S } = app.ctx, line = /template:\s*(.+?),\s*version\s*(\d+)/i.exec([f.words, ...f.loose.map(p => p.text), ...f.tables.flatMap(t => t.rows.slice(0, 25).map(r => r.cells[0]))].join('\n')), [stamped, v] = (f.stamp ?? '').split('/');
   const marked = TEMPLATES.find(k => k === stamped) ?? (line && TEMPLATES.find(k => plain(KINDS[k].many) === plain(line[1]))), kind = wanted ?? marked ?? guess(f, S, here), K = KINDS[kind], cols = columnsOf(kind, S), col = r => cols.find(c => c.role === r);
   const version = marked ? Number(v ?? line?.[2]) || 1 : null, problems = [], rows = [], used = new Map(g.items.filter(e => e.number).map(e => [keyOf(e.number), e.number]));
-  if (version > VERSION) problems.push('This template comes from a newer version of the extension. Check the rows with care, or update the extension.');
+  if (version > VERSION) problems.push('This template comes from a newer version of the extension. Check the rows carefully, or update the extension.');
   const add = (cells, map, lineNo, where, down = new Set()) => {
     const row = { line: lineNo, where, number: '', name: '', text: '', into: '', raw: {}, fields: {}, labels: [], bad: [] };
     cells.forEach((c, i) => {
@@ -619,7 +619,7 @@ function understand(f, app, wanted = null, here = null) {
   for (const t of f.tables) {
     if (isLookup(t) || !t.rows.length) continue;
     const place = r => `${many && t.name ? `${t.name}, row` : 'Row'} ${r.line}`, head = headRow(t, kind, S); let map, from = 0;
-    if (head) { map = columns = head.map; from = head.i + 1; if (head.took) problems.push(`"${head.took}" was read as "${K.ask}", because it holds the longest text.`); if (head.extra.length) problems.push(`${andList(head.extra.map(x => `"${x}"`))} ${head.extra.length === 1 ? 'is a column' : 'are columns'} this page does not know, so ${head.extra.length === 1 ? 'it was' : 'they were'} left out.`); }
+    if (head) { map = columns = head.map; from = head.i + 1; if (head.took) problems.push(`"${head.took}" was read as "${K.ask}", because it holds the longest text.`); if (head.extra.length) problems.push(`${andList(head.extra.map(x => `"${x}"`))} ${head.extra.length === 1 ? 'is a column' : 'are columns'} this page doesn't know, so ${head.extra.length === 1 ? 'it was' : 'they were'} left out.`); }
     else if (marked && !columns) { if (f.tables.length > 1) continue; }
     if (!map) {
       const width = Math.max(...t.rows.map(r => r.cells.length));
@@ -627,7 +627,7 @@ function understand(f, app, wanted = null, here = null) {
       else {   // no headings: the column with the most text is the text, a first column of numbers is the number
         const cells = i => t.rows.map(r => r.cells[i] ?? '').filter(Boolean), like = i => cells(i).filter(c => c.split(/[,;&\n]|\band\b/).every(n => /^\s*(\p{L}{1,8})?[\s.\-_]*\d+([.\-_]\d+)*\.?\s*$/u.test(n))).length > cells(i).length / 2, long = [...Array(width).keys()].map(i => cells(i).reduce((n, c) => n + c.length, 0) / (cells(i).length || 1)), text = long.indexOf(Math.max(...long));
         map = Array.from({ length: width }, (_, i) => i === text ? col('text') : i === 0 && like(0) ? col('number') : i === text - 1 && col('name') && !like(i) ? col('name') : i > text && like(i) ? col('link') : null);
-        problems.push('There is no row with headings that this page knows, so it guessed what each column is. Check a few rows.');
+        problems.push('This page found no headings it knows, so it guessed what each column is. Check a few rows.');
       }
     }
     for (const r of t.rows.slice(from)) {
@@ -663,10 +663,10 @@ function settle(app, kind, rows, place) {
   const find = (t, col, self) => {
     const k = keyOf(t), bare = /^\d/.test(k), fits = e => col.to.has(g.kind(e));
     const hits = byKey.get(k) ?? (bare ? [...byKey].filter(([x]) => x.replace(/^(\p{L}+\|)+/u, '') === k).flatMap(([, l]) => l).filter(fits) : byName.get(plain(t))) ?? [], fit = hits.filter(fits), mate = own.get(k);
-    if (fit.length && (!bare || fit.length === 1)) { const l = col.to.get(g.kind(fit[0])); return relId(S, l.rel) == null ? { bad: `This project has no link "${l.rel}", so ${short(fit[0])} is left out.` } : { e: fit[0], ...l }; }
-    if (mate && mate !== self && !mate.was && col.to.has(kind)) return mate.on ? { row: mate, ...col.to.get(kind) } : { bad: `${t} is a row of this file that is not ticked.` };
+    if (fit.length && (!bare || fit.length === 1)) { const l = col.to.get(g.kind(fit[0])); return relId(S, l.rel) == null ? { bad: `This project has no "${l.rel}" link, so ${short(fit[0])} is left out.` } : { e: fit[0], ...l }; }
+    if (mate && mate !== self && !mate.was && col.to.has(kind)) return mate.on ? { row: mate, ...col.to.get(kind) } : { bad: `${t} is a row in this file that isn't ticked.` };
     if (fit.length > 1) return { bad: `${t} could be ${orList(fit.slice(0, 3).map(short))}. Write the whole number.` };
-    return { bad: hits.length ? `${short(hits[0])} is ${an(KINDS[g.kind(hits[0])].one)}. ${upper(an(K.one))} is not linked to one of those here.` : `${t} is not in this project.` };
+    return { bad: hits.length ? `${short(hits[0])} is ${an(KINDS[g.kind(hits[0])].one)}. ${upper(an(K.one))} doesn't link to one of those.` : `${t} isn't in this project.` };
   };
   for (const r of rows) r.links = links.flatMap(col => (col.key === 'from' ? r.from : r.also[col.key] ?? []).map(t => ({ t, col: col.key, ...find(t, col, r) })));
   // numbers: what the file says when it is free, otherwise the next free one
@@ -705,7 +705,7 @@ function differences(app, kind, e, r, linked) {
 /* What a copy says about a test round stays in that round: it never goes into the live plan, also not with a new item. items: the ones this row can be about. */
 function leaveRounds(g, r, items, problems) {
   const told = r.fields['Actual Result'], drop = why => { delete r.fields['Actual Result']; if (why) { r.bad.push(why); problems.push(`${r.where}: ${why}`); } };
-  if (r.round) return drop(items.some(e => even(r.round) === even(g.sayResult(e)) && (!told || even(told) === even(g.result(e).actual))) ? '' : `Status is "${r.round}". The results of a test round stay as they are, so the status and actual result of this row were left out. For a new result, write only the status, for example Passed.`);
+  if (r.round) return drop(items.some(e => even(r.round) === even(g.sayResult(e)) && (!told || even(told) === even(g.result(e).actual))) ? '' : `Status is "${r.round}". The results of a test round can't be changed, so this row's status and actual result were left out. For a new result, write only the status, such as Passed.`);
   if (!told || items.some(e => even(told) === even(valueText(g.attr(e, 'Actual Result'))))) return;
   const from = items.flatMap(e => [...window.Rounds.had(e), { label: g.result(e).round, actual: g.sayResult(e) }]).find(x => x.label && even(x.actual) === even(told))?.label;
   if (from) drop(`The actual result is still the one from ${from}, so it was left out. Write what happened this time.`);
@@ -733,7 +733,7 @@ function upload(app, wanted = null) {
   function start() {
     const input = el('input', { type: 'file', accept: '.docx,.xlsx,.csv', className: 'sr-only', tabIndex: -1, onchange: () => input.files[0] && take(input.files[0]), attrs: { 'aria-label': 'File to upload' } }), choose = Kit.wordBtn('upload', 'Choose a file', () => input.click(), { className: 'main' });
     head.textContent = 'Upload a filled-in file';
-    body.replaceChildren(el('div', { className: 'of-drop' }, el('p', { textContent: 'Drop a Word, Excel or CSV file here.' }), choose, input), el('p', { className: 'small quiet', textContent: `${wanted && TEMPLATES.includes(wanted) ? `Use the ${KINDS[wanted].many} template, or any file with a table or a list.` : 'Use one of the templates, or any file with a table or a list.'} You check every row first. Nothing is added until you say so.` }), say);
+    body.replaceChildren(el('div', { className: 'of-drop' }, el('p', { textContent: 'Drop a Word, Excel or CSV file here.' }), choose, input), el('p', { className: 'small quiet', textContent: `${wanted && TEMPLATES.includes(wanted) ? `Use the ${KINDS[wanted].many} template, or any file with a table or a list.` : 'Use one of the templates, or any file with a table or a list.'} You check every row before anything is added.` }), say);
     foot.replaceChildren(cancel()); choose.focus();
   }
   async function take(file) {
@@ -741,7 +741,7 @@ function upload(app, wanted = null) {
     try {
       const f = await openFile(file); await window.Rounds.ready(); if (mine !== turn || !d.open) return;
       preview(file, f, understand(f, app, null, wanted));
-    } catch (e) { if (mine !== turn) return; const words = connector.saying(e, `${file.name} could not be read. Save it again as .docx or .xlsx, then upload the new copy.`); start(); say.textContent = words; }
+    } catch (e) { if (mine !== turn) return; const words = connector.saying(e, `Couldn't read ${file.name}. Save it again as .docx or .xlsx, then upload the new copy.`); start(); say.textContent = words; }
   }
   function preview(file, f, found) {
     const { kind, rows, problems } = found, K = KINDS[kind], { g, S } = app.ctx, named = !!K.nameExample, links = linkColumns(kind), linked = linkReader(app)(kind), near = links.some(c => [...c.to.keys()].some(k => g.lists[k].length));   // near: there is something to link to
@@ -775,7 +775,7 @@ function upload(app, wanted = null) {
       place?.redraw(); settle(app, kind, rows, place); for (const r of rows) r.paint?.();
       const go = rows.filter(r => r.on), change = go.filter(r => r.pick === 'change').length, n = go.length - change, open = asks.filter(r => !r.pick).length, free = fresh.filter(r => !r.was), ticked = free.filter(r => r.on).length, alone = near ? go.filter(r => r.pick !== 'change' && !r.links.some(l => !l.bad)).length : 0;
       add.textContent = change ? (n ? `Add ${n} and change ${change} in draft` : `Change ${change} in draft`) : `Add ${n} to draft`; add.disabled = !go.length || !!open; tickAll.checked = ticked === free.length; tickAll.indeterminate = ticked > 0 && ticked < free.length;
-      told.textContent = alone ? `${alone} of the ticked rows ${alone === 1 ? 'is' : 'are'} not linked to anything. You can add links here, or later.` : ''; told.className = 'small warn';
+      told.textContent = alone ? `${alone} of the ticked rows ${alone === 1 ? 'is' : 'are'} not linked to anything. Link them here, or later.` : ''; told.className = 'small warn';
       ask.classList.toggle('warn', !!open); ask.classList.toggle('quiet', !open); ask.querySelector('.ic').toggleAttribute('hidden', !open); every.hidden = !open; none.hidden = open < 2; every.textContent = open === 1 ? 'Change it' : `Change all ${open}`;
       ask.querySelector('span').textContent = open ? open === 1 ? '1 row is different in the project. Change the item, or add the row as a new one?' : `${fmt(open)} rows are different in the project. Change the items, or add the rows as new ones?` : `${count(asks.length, 'row')} ${asks.length === 1 ? 'is' : 'are'} different in the project: ${[[change, 'to change'], [asks.filter(r => r.pick === 'new').length, 'to add as new'], [asks.filter(r => r.pick === 'leave').length, 'left out']].filter(x => x[0]).map(([c, w]) => `${fmt(c)} ${w}`).join(', ')}.`;
       if (split) { split.hidden = loose().length < 2; sum.textContent = place.sum(loose().map(r => r.home)); }
@@ -796,7 +796,7 @@ function upload(app, wanted = null) {
           changes.replaceChildren(...(r.diff.length ? r.diff : [{ what: 'Nothing is different any more', same: true }]).map(x => x.same ? el('li', { className: 'quiet', textContent: x.what + '.' }) : x.set === 'text' ? el('li', { dir: 'auto' }, el('span', { className: 'quiet', textContent: `${short(r.was)} says now: ` }), marked(x.from, x.to)) : el('li', { dir: 'auto' }, el('span', { className: 'quiet', textContent: `${x.what}: ` }), `${x.from} to ${x.to}`)));
         }
         const odd = [...r.bad.map(t => ['warn', t]), r.moved ? ['warn', `${r.moved} is already taken, so this one gets ${r.number || 'no number yet'}.`] : null, r.away && r.on ? ['warn', `${r.asked} belongs to ${place.say(r.away)}, so this one gets ${r.number}.`] : null, r.twin ? ['quiet', `Already in the project as ${short(r.twin)}.`] : null, r.same ? ['quiet', `The same as ${r.same.where.replace(/^R/, 'r').replace(/^P/, 'p')}.`] : null,
-          change && r.diff.some(x => x.set === 'text') && RICH.test(r.was.html) ? ['warn', `${short(r.was)} has a table, a list or a picture in it. Changing it here leaves only plain text. Edit it in Innoslate to keep them.`] : null, change && stale(r) ? ['warn', `It is still called "${r.was.name}". Change the name in the item itself.`] : null, change && r.into && !place?.whole(r.into) && place?.find(r.into) !== String(g.homeOf(r.was)?.id) ? ['quiet', `It stays in ${g.docOf(r.was) ? title(g.docOf(r.was)) : 'no document'}. To move it, open the item and change its document.`] : null,
+          change && r.diff.some(x => x.set === 'text') && RICH.test(r.was.html) ? ['warn', `${short(r.was)} has a table, a list or a picture, and changing it here leaves only plain text. To keep them, edit it in Innoslate.`] : null, change && stale(r) ? ['warn', `It's still called "${r.was.name}". Change the name in the item itself.`] : null, change && r.into && !place?.whole(r.into) && place?.find(r.into) !== String(g.homeOf(r.was)?.id) ? ['quiet', `It stays in ${g.docOf(r.was) ? title(g.docOf(r.was)) : 'no document'}. To move it, open the item and change its document.`] : null,
           r.on && !change && r.home && r.home !== place.main && !r.parent ? ['quiet', `Goes in ${place.say(r.home)}.`] : null, r.on && !change && !r.links.some(l => !l.bad) && near && !froms.some(x => r.links.some(l => l.col === x.c.key)) ? ['quiet', 'Not linked to anything yet.'] : null].filter(Boolean);
         if (r.on) for (const x of window.Naming?.forNew?.(g, { kind, number: change ? '' : r.number, name: r.name, text: r.text, docId: here, parentId: r.parent && !('on' in r.parent) ? r.parent.id : undefined, except: change ? r.was.id : undefined }) ?? []) if (x.code !== 'taken' && !(x.other && (x.other === r.twin || x.other === r.was))) odd.push([x.level === 'bad' ? 'bad' : 'warn', /[.!?]$/.test(x.say) ? x.say : x.say + '.']);
         notes.replaceChildren(...odd.map(([tone, t]) => el('li', { className: tone, textContent: t })));
@@ -805,15 +805,15 @@ function upload(app, wanted = null) {
       r.paint(); return li;
     }
     head.textContent = !rows.length ? `Nothing to add in ${file.name}` : fresh.length ? `${count(rows.length, K.one, K.many)} in ${file.name}` : `Nothing is new in ${file.name}`;
-    const what = found.sure ? null : field('What are these?', select(TEMPLATES.map(k => [k, KINDS[k].title]), kind, { id: 'of-kind', onchange: ev => { preview(file, f, understand(f, app, ev.target.value)); body.querySelector('#of-kind')?.focus(); } }), found.marked ? '' : 'This file does not say what it holds. Pick what is in it.');
-    const odd = problems.length ? el('details', { open: problems.length < 6 || !rows.length }, el('summary', { textContent: `${count(problems.length, 'thing')} could not be read` }), el('ul', { className: 'issues' }, ...problems.map(t => el('li', { className: 'warn', textContent: t })))) : null;
+    const what = found.sure ? null : field('What are these?', select(TEMPLATES.map(k => [k, KINDS[k].title]), kind, { id: 'of-kind', onchange: ev => { preview(file, f, understand(f, app, ev.target.value)); body.querySelector('#of-kind')?.focus(); } }), found.marked ? '' : "This file doesn't say what's in it, so pick it here.");
+    const odd = problems.length ? el('details', { open: problems.length < 6 || !rows.length }, el('summary', { textContent: `${count(problems.length, 'thing')} couldn't be read` }), el('ul', { className: 'issues' }, ...problems.map(t => el('li', { className: 'warn', textContent: t })))) : null;
     /* What the project has already is out of the way, one press from here. */
     const rest = el('ol', { className: 'of-rows' }), same = folded.length ? el('details', { className: 'of-same', ontoggle: () => { if (!rest.childElementCount) renderPaged(rest, folded, el('span'), row, { pageSize: 40, onAnnounce: app.announce }); } }, el('summary', { textContent: `${count(folded.length, 'row')} left out, because ${folded.length === 1 ? 'it is' : 'they are'} already in the project` }), rest) : null;
     /* A row that somebody took out of the file does not take the item out of the project. That has to be said. */
-    const about = new Set(matched.map(r => r.twin ?? r.was)), from = new Set([...about].map(e => g.docOf(e))), gone = about.size ? mine.filter(e => !about.has(e) && from.has(g.docOf(e))) : [], kept = gone.length && gone.length <= about.size ? el('p', { className: 'small quiet', textContent: `${gone.length === 1 ? `${short(gone[0])} is` : `${gone.slice(0, 5).map(short).join(', ')}${gone.length > 5 ? ` and ${gone.length - 5} more` : ''} are`} in the project but not in this file. Nothing happens to ${gone.length === 1 ? 'it' : 'them'}: an upload never deletes.` }) : null;
+    const about = new Set(matched.map(r => r.twin ?? r.was)), from = new Set([...about].map(e => g.docOf(e))), gone = about.size ? mine.filter(e => !about.has(e) && from.has(g.docOf(e))) : [], kept = gone.length && gone.length <= about.size ? el('p', { className: 'small quiet', textContent: `${gone.length === 1 ? `${short(gone[0])} is` : `${gone.slice(0, 5).map(short).join(', ')}${gone.length > 5 ? ` and ${gone.length - 5} more` : ''} are`} in the project but missing from this file. Uploads never delete, so nothing happens to ${gone.length === 1 ? 'it' : 'them'}.` }) : null;
     const free = fresh.filter(r => !r.was).length, exact = rows.some(r => r.bad.length) ? '' : ', word for word';
     body.replaceChildren(...[el('div', { className: 'of-top' }, what), place && fresh.length ? el('div', { className: 'hm-pick' }, ...place.nodes, el('div', { className: 'hm-split-at' }, split, sum)) : null, odd, asks.length ? ask : null, free ? el('div', { className: 'of-all' }, el('label', { className: 'of-every', htmlFor: 'of-all' }, tickAll, el('span', { textContent: asks.length ? 'Every new row' : 'Every row' })), told) : null,
-      rows.length ? fresh.length ? null : el('p', { textContent: rows.length === 1 ? `The one row is already in the project${exact}.` : `All ${rows.length} rows are already in the project${exact}.` }) : el('p', { textContent: 'There are no filled-in rows. Write in the empty rows under the headings, save the file, and upload it again.' }), list, same, kept].filter(Boolean));
+      rows.length ? fresh.length ? null : el('p', { textContent: rows.length === 1 ? `The one row is already in the project${exact}.` : `All ${rows.length} rows are already in the project${exact}.` }) : el('p', { textContent: 'No rows are filled in. Write under the headings, save the file and upload it again.' }), list, same, kept].filter(Boolean));
     settle(app, kind, rows, place);
     if (fresh.length) renderPaged(list, fresh, el('span'), row, { pageSize: 40, onAnnounce: app.announce });
     foot.replaceChildren(...(rows.length ? [add] : []), Kit.wordBtn('upload', 'Choose another file', start), cancel()); again(); head.focus();
@@ -875,7 +875,7 @@ function onward(app) {
 const forReader = format => format === 'pdf' || format === 'docx';   // Excel and CSV are for working with, so they stay bare
 /* What a list is, in one sentence for a reader from outside. */
 const ABOUT_KIND = {
-  needs: 'User needs say what people need from the system, in everyday words.', requirements: 'Stakeholder requirements say what the system shall do to meet each user need.', system: 'System requirements turn each stakeholder requirement into a target that can be designed to and measured.',
+  needs: 'User needs say what people need from the system, in everyday words.', requirements: 'Stakeholder requirements say what the system shall do to meet each user need.', system: 'System requirements turn each stakeholder requirement into a target engineers can design for and measure.',
   functions: 'Functions are the things the system does.', parts: 'Parts are the hardware, software and people that carry out the functions.', checks: 'Each check says how a requirement will be verified, and what counts as a pass.',
   tests: 'Tests carry out the checks. Each one says what should happen and what did happen.', validation: 'Validation is a trial with real users, to see if the system meets their need.', notes: 'Notes hold what people said and what the team saw. User needs are based on them.', scenarios: 'Scenarios tell, step by step, what happens when somebody uses the system.',
 };

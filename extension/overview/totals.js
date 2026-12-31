@@ -148,10 +148,10 @@ function build(g, S) {
 /* A total against a limit: { tone, words, left } or null when there is nothing to compare. Per hour is never mixed with a price. */
 function against(what, t, limit) {
   const v = limit.value; if (!v) return { tone: 'quiet', words: 'No limit set yet.' };
-  if (v.wrong) return { tone: 'warn', words: `The limit "${limit.raw}${limit.unit && !limit.raw.includes(limit.unit) ? ' ' + limit.unit : ''}" can't be compared. Write ${what === 'weight' ? 'a number, and g or kg as the unit' : 'a number, and the currency as the unit'}.` };
+  if (v.wrong) return { tone: 'warn', words: `Can't compare the limit "${limit.raw}${limit.unit && !limit.raw.includes(limit.unit) ? ' ' + limit.unit : ''}". Write ${what === 'weight' ? 'a number, and g or kg as the unit' : 'a number, and the currency as the unit'}.` };
   const key = what === 'weight' ? 'g' : v.unit + (v.per ? ' per hour' : ''), unit = what === 'weight' ? v.unit : undefined, max = v.n * (what === 'weight' ? GRAMS[v.unit] : 1);
   const said = amount(what, key, max, unit), have = t.sums.get(key);
-  if (have == null) return t.sums.size ? { tone: 'warn', words: `The limit is ${said}. No ${WHAT[what].word} is in that currency.` } : { tone: 'quiet', words: `The limit is ${said}.` };
+  if (have == null) return t.sums.size ? { tone: 'warn', words: `The limit is ${said}, but no ${WHAT[what].word} is in that currency.` } : { tone: 'quiet', words: `The limit is ${said}.` };
   const left = Math.round((max - have) * 1e6) / 1e6, open = t.missing.length || t.bad.length || [...t.sums.keys()].some(k => k !== key && !k.endsWith(' per hour')), by = amount(what, key, Math.abs(left), unit);
   if (left < 0) return { tone: 'bad', words: `${by} over the limit of ${said}.`, left };
   return { tone: open ? 'quiet' : 'good', words: left ? `${by} left under the limit of ${said}${open ? ', so far' : ''}.` : `Exactly at the limit of ${said}${open ? ', so far' : ''}.`, left };

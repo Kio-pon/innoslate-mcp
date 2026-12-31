@@ -273,7 +273,7 @@ async def test_a_draft_from_another_version_keeps_what_still_fits(fake, innoslat
     await inner.evaluate("location.reload()")
     frame = innoslate.frame_locator("iframe[title='Project overview']")
     await frame.locator("#work").wait_for()
-    await frame.get_by_text(f"{lost} change{'s' if lost > 1 else ''} from an older draft could not be opened.").wait_for()
+    await frame.get_by_text(f"Couldn't open {lost} change{'s' if lost > 1 else ''} from an older draft.").wait_for()
     await frame.get_by_role("button", name="OK").click()
     if left:
         await frame.get_by_text(f"{left} user need in draft").wait_for()
@@ -299,7 +299,7 @@ async def test_a_fault_of_ours_is_told_in_plain_words_and_try_again_reads_everyt
 
     await inner.evaluate("() => { const real = Views.risks; Views.risks = () => { Views.risks = real; throw new TypeError('x is not a function'); }; }")
     await go(frame, "risks")
-    await frame.get_by_role("heading", name="This page could not open").wait_for()
+    await frame.get_by_role("heading", name="Couldn't open this page").wait_for()
     await expect(frame.locator("#view")).not_to_contain_text("function")
     await go(frame, "needs")
     await frame.get_by_role("heading", name="User needs", exact=True, level=1).wait_for()
@@ -310,7 +310,7 @@ async def test_an_answer_that_never_comes(fake, innoslate):
     frame, _ = await open_overview(innoslate)   # asked again by itself
     fake.store.silent = ("/schema",)
     await frame.locator("#reload").click()
-    await expect(frame.locator("#cmsg")).to_have_text("Innoslate did not answer. Check your internet connection, then try again.", timeout=15000)
+    await expect(frame.locator("#cmsg")).to_have_text("Innoslate didn't answer. Check your internet connection, then try again.", timeout=15000)
     fake.store.silent = None
     await frame.locator("#retry").click()
     await frame.locator("#work").wait_for()

@@ -70,7 +70,7 @@ async def test_the_parts_inside_count_and_nothing_counts_twice(pages):  # noqa: 
     assert await js.evaluate("() => app.ctx.g.lists.measures.map(e => e.number)") == ["M.1", "M.2"]   # a weight is no measure
     first, each = await js.evaluate("() => Amounts.copy(app).map(s => s.rows)")   # what a file gets
     assert first[0] == ["Weight", "At least 1.447 kg", "No limit yet.", "1 part has no weight yet."]
-    assert each[0] == ["C.1 Arm", "", "5 kg", "", "1.437 kg, At least Rs 5,000 and USD 20", "", "Weight: Not counted, because parts inside have a weight too."]
+    assert each[0] == ["C.1 Arm", "", "5 kg", "", "1.437 kg, At least Rs 5,000 and USD 20", "", "Weight: Not counted, because the parts inside it have a weight too."]
     assert each[1][:4] == ["C.1.1 Motor", "1", "1.2 kg", "Rs 4,500, Rs 500"]
     screw = next(row for row in each if row[0] == "C.3 Screw")
     assert screw[1] == "1 in C.1, 1 in C.2" and screw[5] == "2: 20 g"
@@ -142,11 +142,11 @@ async def test_a_number_is_typed_changed_and_put_back_to_one(pages):  # noqa: F8
     await expect(arm).to_have_value("2")
     await expect(base).to_have_value("1")
     await expect(odd).to_have_value("a few")
-    await expect(f.locator(f"[data-id='{i['odd']}']")).to_contain_text('"a few" is not a whole number, so these are not counted.')
+    await expect(f.locator(f"[data-id='{i['odd']}']")).to_contain_text('"a few" isn\'t a whole number, so these aren\'t counted.')
     await expect(row).to_contain_text("Inside C.1 and C.2. The total counts all of them.")
     await expect(row).to_contain_text("3 in the whole product: 300 g")
     await expect(f.locator(f"[data-id='{i['arm']}'] .am-count")).to_have_text("How many1")   # nothing holds it, so there is no box
-    await expect(f.locator("#view")).to_contain_text("To say that there are more of a part, put it inside another part first.")
+    await expect(f.locator("#view")).to_contain_text("To count more than one of a part, put it inside another part first.")
     for wrong in ("0", "-1", "2.5", "four", "1..2"):
         await base.fill(wrong)
         await k.press("Tab")
@@ -262,12 +262,12 @@ async def test_the_cost_of_an_assembly_on_top_of_its_parts(pages):  # noqa: F811
     page, f, js = await pages(fill, "amounts")
     i, k = page.ids, page.keyboard
     row, total = f.locator(f"[data-id='{i['arm']}']"), f.locator("[data-total=cost]")
-    cost, weight = (row.get_by_label(f"Add this {w} to the parts inside") for w in ("cost", "weight"))
+    cost, weight = (row.get_by_label(f"Count this {w} on top of the parts inside") for w in ("cost", "weight"))
     await expect(total).to_contain_text("Rs 2,003")
     await expect(cost).not_to_be_checked()   # off until the student says so
-    await expect(row).to_contain_text("Not counted, because parts inside have a cost too.")
+    await expect(row).to_contain_text("Not counted, because the parts inside it have a cost too.")
     assert await f.get_by_label("Add this").count() == 2   # not on the base, which has two costs, and not on a part with nothing inside
-    await expect(f.locator(f"[data-id='{i['base']}']")).to_contain_text("Not counted, because parts inside have a cost too.")
+    await expect(f.locator(f"[data-id='{i['base']}']")).to_contain_text("Not counted, because the parts inside it have a cost too.")
     await cost.focus()
     await k.press("Space")
     await expect(cost).to_be_focused()
@@ -327,7 +327,7 @@ async def test_how_many_on_the_form_of_a_part(pages):  # noqa: F811
     await expect(form.get_by_role("alert")).to_contain_text("How many: Write a whole number, 1 or more.")
     await many_box.fill("8")
     await form.locator(".sheet-foot .main").click()
-    await expect(form.get_by_role("alert")).to_contain_text("How many: Pick what this part is inside first.")
+    await expect(form.get_by_role("alert")).to_contain_text("How many: First pick the part this one is inside.")
     await into("Base")
     await form.locator(".sheet-foot .main").click()
     await expect(f.locator("dialog")).to_have_count(0)
@@ -356,9 +356,9 @@ async def test_a_total_against_a_limit(pages):  # noqa: F811
     for args, want in [
             (["weight", [["g", 2400]], "3", "kg"], ["good", "0.6 kg left under the limit of 3 kg."]), (["weight", [["g", 2400]], "3", "kg", 2], ["quiet", "0.6 kg left under the limit of 3 kg, so far."]),
             (["weight", [["g", 3400]], "3", "kg", 2], ["bad", "0.4 kg over the limit of 3 kg."]), (["weight", [["g", 300.0000000001]], "300", "g"], ["good", "Exactly at the limit of 300 g."]),
-            (["weight", [["g", 3400]], "light", "kg"], ["warn", 'The limit "light kg" can\'t be compared. Write a number, and g or kg as the unit.']), (["weight", [], "3", "kg"], ["quiet", "The limit is 3 kg."]), (["weight", [["g", 1]], "", ""], ["quiet", "No limit set yet."]),
+            (["weight", [["g", 3400]], "light", "kg"], ["warn", 'Can\'t compare the limit "light kg". Write a number, and g or kg as the unit.']), (["weight", [], "3", "kg"], ["quiet", "The limit is 3 kg."]), (["weight", [["g", 1]], "", ""], ["quiet", "No limit set yet."]),
             (["cost", [["Rs", 9000], ["Rs per hour", 500]], "10,000", "Rs"], ["good", "Rs 1,000 left under the limit of Rs 10,000."]), (["cost", [["Rs", 9000], ["USD", 5]], "10000", "PKR"], ["quiet", "Rs 1,000 left under the limit of Rs 10,000, so far."]),
-            (["cost", [["Rs", 9000]], "50", "USD"], ["warn", "The limit is USD 50. No cost is in that currency."])]:
+            (["cost", [["Rs", 9000]], "50", "USD"], ["warn", "The limit is USD 50, but no cost is in that currency."])]:
         assert await js.evaluate(say, args) == want, args
 
 
@@ -378,7 +378,7 @@ async def test_typing_in_the_table_with_the_keyboard(pages):  # noqa: F811
     i, k = page.ids, page.keyboard
     motor, bolt, old = (f.get_by_role("textbox", name=f"Weight of {n}") for n in ("C.1.1 Motor", "C.1.2 Bolt", "C.2 Old frame"))
     await expect(old).to_have_value("about 3 kg")
-    await expect(f.locator("#view")).to_contain_text('"about 3 kg" is not a number, so it is not counted.')
+    await expect(f.locator("#view")).to_contain_text('"about 3 kg" isn\'t a number, so it\'s not counted.')
     await motor.focus()
     await k.type("1,2 kg")
     await k.press("Enter")

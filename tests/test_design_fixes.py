@@ -311,7 +311,7 @@ async def test_25_connections_ask_for_parts_first(pages):  # noqa: F811
         store.add("Action", "F.1", "Detect a stop", "Compare the vibration with the limit.", ["Function"], links=[("satisfies", store.add("Requirement", "SYS.1.1", "Detect a stop", "The system shall detect a machine stop within 2 seconds.", ["Functional Requirement"]))])
         return i
     _, f, _ = await pages(fill, "connections")
-    await expect(f.locator("#view")).to_contain_text("Add two parts first, so there is something to connect.")
+    await expect(f.locator("#view")).to_contain_text("Add two parts first so you can connect them.")
     await expect(f.get_by_role("button", name="Go to parts")).to_be_visible()
 
 

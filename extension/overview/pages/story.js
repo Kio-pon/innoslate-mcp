@@ -28,8 +28,8 @@ function rootsOf(g, e) {
 /* ---------- every need, one row each ---------- */
 function all(host, app) {
   const { g } = app.ctx, st = app.state.story ??= { filter: 'all' }, stories = g.leaves(g.lists.needs).map(g.story), broken = stories.filter(s => s.stop);
-  host.append(pageHead('Story', 'Follow each user need from start to validation. Pick one to open its full map.'));
-  if (!stories.length) return void host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, window.Kit.icon('needs'), el('h2', { textContent: 'Start with a user need' }), el('p', { textContent: 'Add a user need to see its path from requirements to validation.' }), window.Kit.wordBtn('plus', 'Add first user need', () => app.create('needs'), { className: 'main' }))));
+  host.append(pageHead('Story', 'Follow each user need all the way to validation. Pick one to see its full map.'));
+  if (!stories.length) return void host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, window.Kit.icon('needs'), el('h2', { textContent: 'Start with a user need' }), el('p', { textContent: 'Then you can follow it here, from requirements to validation.' }), window.Kit.wordBtn('plus', 'Add first user need', () => app.create('needs'), { className: 'main' }))));
   const row = s => {
     const [words, tone] = stopText(g, s), at = s.stop ? rank(s.stop.kind) : CHAIN.length;
     return el('button', { type: 'button', className: 'track', onclick: () => app.go('story', { item: s.need.id }), attrs: { 'data-need': String(s.need.id), 'aria-label': `${title(s.need)}. ${words}` } },

@@ -71,9 +71,9 @@ window.Views = Object.assign(window.Views ?? {}, { docs(host, app) {
     cell(HEAD[1], say(there(x))), cell(HEAD[2], say(passes(x)), x.quality ? refs(app, 'Did not pass:', x.quality.fail) : null), cell(HEAD[3], say(RIGHT)),
     el('td', { className: 'gp-act' }, x.doc && !window.Draft.isNew(x.doc.id) ? iconBtn('open', `Open ${title(x.doc)} in Innoslate`, () => app.openIn(x.doc), { tip: 'Open in Innoslate' }) : null));
   const have = all.filter(x => x.doc && there(x)[0] === 'good').length;
-  host.append(pageHead('Documents', 'Three questions for every document of the course.', save),
+  host.append(pageHead('Documents', '', save),
     el('section', { className: 'panel', attrs: { 'aria-labelledby': 'dc-h' } }, el('div', {}, el('h2', { id: 'dc-h', textContent: `${fmtNum(have)} of ${count(all.length, 'document')} written` }),
-      el('p', { className: 'quiet ck-why', textContent: 'The first two answers come from Innoslate. To run its quality check, open a document there, press More, then Quality Check. The third one takes a person who read it, and there is no place to write that down yet.' })),
+      el('p', { className: 'quiet ck-why', textContent: "To run Innoslate's quality check, open a document there, press More, then Quality Check. Only a person can say if a document is right, and there's no place to write that down yet." })),
     el('table', { className: 'gp-docs' }, el('thead', {}, el('tr', {}, ...HEAD.map(h => el('th', { scope: 'col', textContent: h })), el('td'))), el('tbody', {}, ...all.map(row)))));
 } });
 window.Docs = { lines, there, passes };

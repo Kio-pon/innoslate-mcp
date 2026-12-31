@@ -64,7 +64,7 @@ Demo.guide({
   start: {},
   steps: [
     { do: 'click', at: '[data-page=diagrams]', say: 'Open Diagrams.' },
-    { do: 'click', at: { role: 'button', name: 'Draw: Inside of a part' }, call: 'Draw', say: 'Find Inside of a part.' },
+    { do: 'click', at: { role: 'button', name: 'Draw: Inside a part' }, call: 'Draw', say: 'Find Inside a part.' },
     { do: 'pick', at: { role: 'select', name: 'Part' }, option: 'C.1 Vibration sensor', say: 'Pick the part to look into.' },
     { do: 'click', at: { role: 'button', name: 'Start drawing' }, say: 'Go to the drawing.' },
     { do: 'click', at: { role: 'button', name: 'Part' }, say: 'The battery is there already. Add a part.' },

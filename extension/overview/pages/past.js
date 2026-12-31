@@ -100,7 +100,7 @@ function compare(app, was) {
     if (test) add(FIELD_WORDS['Actual Result'], flat(then.actual), flat(now.actual));
     for (const n of [...(KINDS[kind].fields ?? []), ...(KINDS[kind].unasked ?? [])]) if (!test || !['Status', 'Actual Result'].includes(n)) add(FIELD_WORDS[n] ?? n, field(old, b, n), field(g, e, n));
     if (kind === 'files' && g.attr(e, 'File') !== old.attr(b, 'File')) diffs.push({ what: 'File', unkept: true, now: 'Another file was uploaded.' });
-    if (was.drawn.has(e.id)) diffs.push({ what: 'Diagram', unkept: true, now: 'It was drawn again. Compare it in Innoslate.' });
+    if (was.drawn.has(e.id)) diffs.push({ what: 'Diagram', unkept: true, now: 'Redrawn. Compare it in Innoslate.' });
     if (diffs.length) out.changed.push({ e, kind, was: b, diffs });
   }
   for (const b of was.items) if (!g.byId.has(b.id) && ORDER.includes(old.kind(b))) out.removed.push({ e: b, kind: old.kind(b) });
@@ -122,7 +122,7 @@ function sections(d, marks = true) {
   const cells = (was, now) => !marks || !was || !now ? [was || 'Nothing', now || 'Nothing'] : [window.Office.wordsGone(was, now).map(r => ({ t: r.t, s: r.out })), window.Office.wordsGone(now, was).map(r => ({ t: r.t, b: r.out }))];
   return [
     { title: 'New', head: ['Number', 'What it is', 'What it says', 'Comes from'], rows: d.added.map(x => [x.e.number, what(x), sayOf(x.e, x.kind), x.from.map(short).join(', ')]) },
-    { title: 'Changed', text: marks ? 'Words that went are struck out. New words are bold.' : '', head: ['Number', 'What it is', 'What changed', 'Before', 'Now'], rows: d.changed.flatMap(x => x.diffs.map(f => [short(x.e), what(x), f.what, ...(f.unkept ? ['Not kept', f.now] : cells(f.was, f.now))])) },
+    { title: 'Changed', text: marks ? 'Removed words are crossed out. New words are bold.' : '', head: ['Number', 'What it is', 'What changed', 'Before', 'Now'], rows: d.changed.flatMap(x => x.diffs.map(f => [short(x.e), what(x), f.what, ...(f.unkept ? ['Not kept', f.now] : cells(f.was, f.now))])) },
     { title: 'Removed', head: ['Number', 'What it is', 'What it said'], rows: d.removed.map(x => [x.e.number, what(x), sayOf(x.e, x.kind)]) },
   ].filter(s => s.rows.length);
 }

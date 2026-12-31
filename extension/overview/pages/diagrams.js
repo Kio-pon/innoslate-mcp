@@ -18,7 +18,7 @@ const TYPES = {
 };
 const typeOf = t => TYPES[t] ?? ['other', t.replace(/^(LML|SYSML)_/, '').toLowerCase().replaceAll('_', ' ') + (/DIAGRAM$/.test(t) ? '' : ' diagram')];
 const GROUPS = [
-  ['order', 'What happens, in order', 'Action diagrams. Each box is a step, and the lines between them show what comes next and what is passed on.'],
+  ['order', 'What happens, in order', 'Action diagrams. Each box is a step, and the lines show what comes next and what is passed on.'],
   ['parts', 'Parts and what flows between them', 'Context diagrams show the system with the people and outside systems around it. Physical input/output diagrams show the parts inside it.'],
   ['risk', 'Risk grid', 'How likely each risk is, and how hard it would hit.'],
   ['other', 'Other diagrams', 'Everything else drawn in Innoslate.'],
@@ -337,7 +337,7 @@ function ask({ heading, help, fields, done }) {
 const options = list => list.map(e => [e.id, title(e)]);
 function addConnection(app, list, first) {
   const P = project(app), rel = relId(P.S, 'connects to'), all = [...list, ...P.g.lists.parts.filter(p => !list.includes(p))];
-  ask({ heading: 'Which two parts are connected?', help: 'Pick both ends. On the next form, name the connection and choose what it carries.', fields: [['From', options(all), first?.id], ['To', options(all), all.find(p => p !== (first ?? all[0]))?.id]],
+  ask({ heading: 'Which two parts are connected?', help: "Next, you'll name the connection and pick what it carries.", fields: [['From', options(all), first?.id], ['To', options(all), all.find(p => p !== (first ?? all[0]))?.id]],
     done: (a, b) => { if (a === b) return 'Pick two different parts.'; setTimeout(() => form(app, { kind: 'connections', links: [a, b].map(v => ({ rel, to: idOf(v) })) })); } });
 }
 function addFlow(app, list) {
@@ -350,7 +350,7 @@ const addInside = (app, parent) => form(app, { kind: 'parts', links: [{ rel: rel
 function addWho(app, step) {
   const P = project(app), rel = relId(P.S, 'performs');
   if (!P.g.lists.parts.length) return app.create('parts', [step]);
-  ask({ heading: `Who or what does ${title(step)}?`, help: 'Pick the part, person or software that does this step.', fields: [['Done by', [...options(P.g.lists.parts), ['new', 'A new part']]]],
+  ask({ heading: `Who or what does ${title(step)}?`, help: 'Pick a part, person or software.', fields: [['Done by', [...options(P.g.lists.parts), ['new', 'A new part']]]],
     done: v => { if (v === 'new') setTimeout(() => app.create('parts', [step])); else { Draft.link(idOf(v), rel, step.id, P.S.back(rel)); setTimeout(() => { app.refresh(); app.announce('Saved to draft.'); }); } } });
 }
 
@@ -385,7 +385,7 @@ function everything(host, app) {
   }
   const whole = [['functions', P.topActs], ['parts', P.topParts]].filter(([k, l]) => l.length > 1 && l.length <= WHOLE_LIMIT && (k === 'functions' || P.conns.length)).map(([item]) => { const way = waysToSee(app, item)[0]; return { item, type: way.key, group: way.group, way, words: `Drawn from the links, ${factsOf(P, item, way).replace('step', 'function')}` }; });
   const empty = !P.all.some(e => P.isAct(e) || P.isPart(e));
-  host.append(pageHead('Diagrams', 'See what the system does, step by step, and how its parts connect.', empty ? null : el('button', { type: 'button', className: 'main', textContent: 'New diagram', onclick: () => window.Drawing.start(app) }), empty ? null : window.Kit.iconBtn('open', 'Open the diagrams in Innoslate', () => app.screen('diagrams'), { className: 'box' })));
+  host.append(pageHead('Diagrams', '', empty ? null : el('button', { type: 'button', className: 'main', textContent: 'New diagram', onclick: () => window.Drawing.start(app) }), empty ? null : window.Kit.iconBtn('open', 'Open the diagrams in Innoslate', () => app.screen('diagrams'), { className: 'box' })));
   if (!empty) for (const [id, name, what] of GROUPS) {
     const cards = [...whole, ...have].filter(x => x.group === id);
     if (!cards.length) continue;
@@ -396,14 +396,14 @@ function everything(host, app) {
   if (could.length) {
     const list = el('div', { className: 'dg-could' });
     renderPaged(list, could, null, x => el('article', { className: 'row' }, el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(x.item), onclick: () => app.go('diagrams', { item: x.item.id, type: x.type })}), el('p', { className: 'small quiet', textContent: x.words }), mark(x.item), simulates(app, x.item, x.type) ? window.Simulate.button(app, x.item.id) : null), { pageSize: 24, onAnnounce: app.announce });
-    host.append(el('section', { className: 'panel', attrs: { 'data-group': 'could' } }, el('div', {}, el('h2', { textContent: 'Ready to draw' }), el('p', { className: 'quiet dg-text', textContent: 'These have steps or connections but no diagram in Innoslate yet. Open one to see it drawn from its links. Open one and press Edit to arrange the boxes yourself.' })), list));
+    host.append(el('section', { className: 'panel', attrs: { 'data-group': 'could' } }, el('div', {}, el('h2', { textContent: 'Ready to draw' }), el('p', { className: 'quiet dg-text', textContent: 'These have steps or connections but no Innoslate diagram yet. Open one to see it drawn from its links, then press Edit to arrange it.' })), list));
   }
   host.append(howTo(app, empty));
 }
 /* Every kind of diagram, with the button that starts it, or what the project needs first. */
 function howTo(app, empty) {
   const list = window.Drawing.kinds(app), first = empty && list.find(k => k.open);
-  if (!list.some(k => k.open)) return el('section', { className: 'panel first', attrs: { 'data-group': 'new' } }, el('h2', { textContent: window.Drawing.waits(list[0]).slice(0, -1) }), el('p', { textContent: 'A diagram shows how a need is met, so the need comes first.' }), el('button', { type: 'button', className: 'main', textContent: 'Go to user needs', onclick: () => app.go('needs') }));
+  if (!list.some(k => k.open)) return el('section', { className: 'panel first', attrs: { 'data-group': 'new' } }, el('h2', { textContent: window.Drawing.waits(list[0]).slice(0, -1) }), el('p', { textContent: 'Diagrams show how a user need is met, so add a user need first.' }), el('button', { type: 'button', className: 'main', textContent: 'Go to user needs', onclick: () => app.go('needs') }));
   return el('section', { className: 'panel', attrs: { 'data-group': 'new' } }, el('h2', { textContent: empty ? 'Start your first diagram' : 'Make a new diagram' }), el('div', { className: 'dg-ways' },
     ...list.map(k => el('div', { className: 'dg-way' }, el('h3', { textContent: k.name }), el('p', { textContent: k.what }), k.open ? el('button', { type: 'button', className: k === first ? 'main' : '', textContent: 'Draw', attrs: { 'aria-label': `Draw: ${k.name}` }, onclick: () => window.Drawing.start(app, k.id) }) : el('p', { className: 'quiet dg-waits' }, `${window.Drawing.waits(k)} `, window.Drawing.goTo(app, k))))));
 }
@@ -442,16 +442,16 @@ function open(host, app, item, type) {
     const mine = ++turn; content = null; laid = 0; percent.textContent = ''; note.textContent = '';
     for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.dataset.way === way?.key));
     saves.hidden = !way; files.replaceChildren(offer());
-    if (!way) return void hold.replaceChildren(el('p', { className: 'quiet dg-text', textContent: type && item.diagrams?.[type] ? 'Innoslate has this diagram but no picture of it. Open it there to see it.' : 'There is nothing to draw yet. Add something with the buttons on this page and the drawing appears here.' }));
-    if (way.make) { note.textContent = way.key === 'steps' ? 'Grey line: what comes next. Blue line: what is passed on. Choices, loops and steps that run at the same time only show in Innoslate.' : 'An arrow shows which way something flows, when the functions that send or use it are linked.'; if (missing) note.textContent = 'Innoslate has no picture of this one yet, so it is drawn from the links. ' + note.textContent; return drawIt(); }
+    if (!way) return void hold.replaceChildren(el('p', { className: 'quiet dg-text', textContent: type && item.diagrams?.[type] ? 'Innoslate has this diagram, but no picture of it. Open it there to see it.' : 'Nothing to draw yet. Add something with the buttons on this page and it shows up here.' }));
+    if (way.make) { note.textContent = way.key === 'steps' ? "Grey line: what comes next. Blue line: what is passed on. Choices, loops and steps that run at the same time aren't shown here. You can see them in Innoslate." : 'A line gets an arrow once you link the functions that send or use what it carries.'; if (missing) note.textContent = "Innoslate has no picture of this one yet, so it's drawn from the links. " + note.textContent; return drawIt(); }
     hold.replaceChildren(el('p', { className: 'quiet', textContent: 'Loading picture...' }));
     const src = await picture(app, way.image), img = el('img', { src: src ?? '', alt: `Innoslate's ${typeOf(way.type)[1]} of ${heading(item)}`, draggable: false });
     const ok = src && await img.decode().then(() => true, () => false);
     if (mine !== turn || !stage.isConnected) return;
-    if (ok) { if (P.all.some(e => e.draft)) note.textContent = 'This is the picture Innoslate keeps. It does not show the changes in your draft yet.'; return put(img, img.naturalWidth || 800, img.naturalHeight || 600); }
+    if (ok) { if (P.all.some(e => e.draft)) note.textContent = "This picture comes from Innoslate, so it doesn't show your draft changes yet."; return put(img, img.naturalWidth || 800, img.naturalHeight || 600); }
     const mineOwn = standIn(ways, way.type);
-    if (mineOwn) { way = mineOwn; await show(); note.textContent = 'The picture from Innoslate did not load, so this one is drawn from the links.'; }
-    else { hold.replaceChildren(el('p', { className: 'quiet dg-text', textContent: 'The picture from Innoslate did not load. Open the diagram there to see it.' })); saves.hidden = true; }
+    if (mineOwn) { way = mineOwn; await show(); note.textContent = "The picture from Innoslate didn't load, so this one is drawn from the links."; }
+    else { hold.replaceChildren(el('p', { className: 'quiet dg-text', textContent: "The picture from Innoslate didn't load. Open the diagram there to see it." })); saves.hidden = true; }
   }
   const save = kind => async () => {
     try {
@@ -459,7 +459,7 @@ function open(host, app, item, type) {
       if (way.make) { const text = lightCopy(content, ...size); kind === 'svg' ? download(`${fileName(item)}.svg`, text, 'image/svg+xml') : download(`${fileName(item)}.png`, await png(text, ...size), 'image/png'); }
       else { const src = await picture(app, way.image, false) ?? content.src, blob = await (await fetch(src)).blob(); download(`${fileName(item)}.${/svg/.test(blob.type) ? 'svg' : /jpe?g/.test(blob.type) ? 'jpg' : 'png'}`, blob, blob.type); }
       app.announce('Picture saved to your downloads.');
-    } catch { note.textContent = 'This picture could not be saved. Try the other format, or print the diagram in Innoslate.'; }
+    } catch { note.textContent = "Couldn't save this picture. Try the other format, or print the diagram in Innoslate."; }
   };
   const btn = (text, onclick, label) => el('button', { type: 'button', textContent: text, onclick, attrs: label ? { 'aria-label': label } : undefined });
   /* The picture on its own page, with what every box in it says. */
@@ -490,13 +490,13 @@ function open(host, app, item, type) {
       adds.push(isWhole ? ['Add function', () => app.create('functions')] : ['Add next step', () => addStep(app, item)], steps.length ? ['Add input or output', () => addFlow(app, steps)] : null);
       out.push(section(!steps.length ? 'Steps' : isWhole ? count(steps.length, 'function') : `${count(steps.length, 'step')}, in order`, steps.map(e => row(e, P.who(e).length ? linked('Done by', P.who(e)) : idle(e) ? warn('Nobody does this yet.', 'Choose who', () => addWho(app, e), e) : null, P.steps(e).length ? see(e, 'See its steps') : null, mark(e))), 'No steps yet.', 'ol'));
       if (lost > 1) out[0].firstChild.after(el('p', { className: 'small warn', textContent: `${lost} have nobody to do them yet.` }));
-      if (steps.length > 1) out[0].append(el('p', { className: 'small quiet', textContent: !isWhole && item.steps?.length ? 'This is the order in Innoslate\'s diagram. To move a step, choose "Arrange in Innoslate".' : 'Steps follow their numbers. To move a step, open it and change its number.' }));
+      if (steps.length > 1) out[0].append(el('p', { className: 'small quiet', textContent: !isWhole && item.steps?.length ? 'This is the order in Innoslate\'s diagram. To move a step, press "Arrange in Innoslate".' : "Steps follow their numbers. Change a step's number to move it." }));
       out.push(section('Inputs and outputs', (d?.links ?? []).map(l => row(l.e, el('p', { className: 'small quiet', textContent: placeOf(d, l) }), mark(l.e))), 'None yet. Add one when a step passes something to another.'));
     } else if (group === 'parts') {
-      const nodes = d?.nodes ?? [], joined = new Set((d?.links ?? []).flatMap(l => [l.from, ...l.to])), carries = l => l.conn.carries.length ? linked('Carries', l.conn.carries.map(f => f.e)) : el('p', { className: 'small quiet', textContent: 'Nothing listed as flowing through it yet.' });
+      const nodes = d?.nodes ?? [], joined = new Set((d?.links ?? []).flatMap(l => [l.from, ...l.to])), carries = l => l.conn.carries.length ? linked('Carries', l.conn.carries.map(f => f.e)) : el('p', { className: 'small quiet', textContent: 'It carries nothing yet.' });
       adds.push(['Add connection', () => addConnection(app, isWhole ? [] : shown?.key === 'inside' ? shown.list : [item, ...P.g.lists.parts.filter(p => p !== item)], isWhole || shown?.key === 'inside' ? null : item)], isWhole ? ['Add part', () => app.create('parts')] : ['Add part inside', () => addInside(app, item)]);
       out.push(section(nodes.length ? count(nodes.length, 'part') : 'Parts', nodes.map((n, i) => row(n.e, n.outside && shown.key === 'inside' ? el('p', { className: 'small quiet', textContent: 'Outside this part' }) : null, joined.has(i) ? null : warn('Not connected to anything here.', 'Connect it', () => addConnection(app, shown.list, n.e), n.e), n.e !== item && P.inside(n.e).length ? see(n.e, 'See what is inside') : null, mark(n.e))), 'No parts yet.'));
-      out.push(section('Connections', [...(d?.links ?? []).map(l => row(l.e, el('p', { className: 'small quiet', textContent: placeOf(d, l) }), carries(l), mark(l.e))), ...(d?.loose ?? []).map(c => row(c.e, warn('Only one end is connected. Open it and pick the other part.')))], 'None yet. Connect two parts to see a line between them.'));
+      out.push(section('Connections', [...(d?.links ?? []).map(l => row(l.e, el('p', { className: 'small quiet', textContent: placeOf(d, l) }), carries(l), mark(l.e))), ...(d?.loose ?? []).map(c => row(c.e, warn('Only one end is connected. Open it and pick the other part.')))], 'None yet. Connect two parts.'));
     } else {
       out.push(section('Shown here', [row(item, mark(item))], ''));
       if (group === 'risk') adds.push(['See all risks', () => app.go('risks')]);
@@ -504,9 +504,9 @@ function open(host, app, item, type) {
     side.replaceChildren(el('div', { className: 'dg-adds' }, ...adds.filter(Boolean).map(([label, go], i) => el('button', { type: 'button', id: 'dg-add-' + i, className: i || group === 'risk' ? '' : 'main', textContent: label, onclick: go })), toInnoslate()), ...out);
   }
   function toInnoslate() {
-    if (!isWhole && window.Draft.isNew(item.id)) return el('p', { className: 'small quiet', textContent: 'Save your draft first. Then you can arrange this diagram in Innoslate.' });
+    if (!isWhole && window.Draft.isNew(item.id)) return el('p', { className: 'small quiet', textContent: 'To arrange this diagram in Innoslate, save your draft first.' });
     const kind = way?.type ?? (item.diagrams?.[type] && type) ?? (group === 'order' ? 'LML_ACTION' : shownType()), path = isWhole ? null : typeOf(kind)[2], drawable = ['order', 'parts'].includes(group);
-    return el('div', {}, el('button', { type: 'button', textContent: !path ? 'Open Innoslate diagrams' : drawable ? 'Arrange in Innoslate' : 'Open in Innoslate', onclick: () => app.screen(path ? `diagrams/${path}/${item.id}` : 'diagrams') }), drawable ? el('p', { className: 'small quiet', textContent: isWhole ? 'Innoslate draws one function or part at a time. To get this there, add one that holds all of these.' : 'Innoslate prints it. You can move the shapes there or with Edit.' }) : null);
+    return el('div', {}, el('button', { type: 'button', textContent: !path ? 'Open Innoslate diagrams' : drawable ? 'Arrange in Innoslate' : 'Open in Innoslate', onclick: () => app.screen(path ? `diagrams/${path}/${item.id}` : 'diagrams') }), drawable ? el('p', { className: 'small quiet', textContent: isWhole ? 'Innoslate draws one function or part at a time. To see this drawing there, add a function or part that holds all of these.' : 'You can print it in Innoslate. Move the shapes there, or here with Edit.' }) : null);
   }
   const shownType = () => Object.keys(isWhole ? {} : item.diagrams ?? {}).find(t => typeOf(t)[0] === group && typeOf(t)[2]) ?? 'LML_PHYSICAL_INPUT_OUTPUT_DIAGRAM';
   list(); show();

@@ -77,7 +77,7 @@ function riskRow(app, r) {
     main: [after ? el('p', { className: 'row-text', dir: 'auto' }, el('span', { className: 'quiet', textContent: 'Impact: ' }), after) : null,
     r.p != null || r.c != null ? el('p', { className: 'small quiet tabular', textContent: `Probability ${r.p == null ? 'not set' : r.p + '%'}, impact ${r.c == null ? 'not set' : r.c + '%'}${r.open ? ', open' : ''}` }) : null],
     side: [linkEdit(app, e, 'Affects', 'caused by', reach('risks', 'caused by'), r.open ? 'Affects nothing yet' : '', 'What does this risk affect?'),
-      linkEdit(app, e, 'Reduced by', 'mitigated by', reach('risks', 'mitigated by'), r.open && r.level === 'high' && !less.length ? 'Nothing reduces this high risk yet' : '', 'What makes this risk smaller?'),
+      linkEdit(app, e, 'Reduced by', 'mitigated by', reach('risks', 'mitigated by'), r.open && r.level === 'high' && !less.length ? 'Nothing reduces this high risk yet' : '', 'What reduces this risk?'),
       linkLine(app, 'Settled by', g.settledBy(e)), window.Jira.line(app, e)].filter(Boolean) });
 }
 
@@ -128,7 +128,7 @@ window.Views = Object.assign(window.Views ?? {}, { risks(host, app) {
     el('div', { className: 'rk-side' }, el('h2', { textContent: 'Open risks' }),
       el('ul', { className: 'rk-count' }, ...Object.entries(LEVEL).map(([k, [word, tone]]) => el('li', {}, el('b', { className: 'tabular', textContent: String(many(k)) }), said(tone, word.toLowerCase())))),
       el('p', { className: 'small quiet', textContent: 'Pick a cell to see only the risks in that range.' }),
-      unrated.length ? el('div', {}, el('h3', { textContent: 'Unrated' }), el('p', { className: 'small quiet', textContent: `${unrated.length === 1 ? 'This risk needs' : 'These risks need'} probability and impact ratings before ${unrated.length === 1 ? 'it goes' : 'they go'} in the matrix.` }), linkLine(app, '', unrated.map(r => r.e))) : null,
+      unrated.length ? el('div', {}, el('h3', { textContent: 'Unrated' }), el('p', { className: 'small quiet', textContent: `${unrated.length === 1 ? 'This risk needs' : 'These risks need'} a probability and an impact before ${unrated.length === 1 ? 'it goes' : 'they go'} in the matrix.` }), linkLine(app, '', unrated.map(r => r.e))) : null,
       closed.length ? el('p', { className: 'small quiet', textContent: `${count(closed.length, 'risk')} hidden from the matrix because ${closed.length === 1 ? 'it is' : 'they are'} settled or closed.` }) : null)),
   el('section', { className: 'panel', attrs: { 'aria-labelledby': 'rk-h' } }, el('div', { className: 'sechead' }, head, el('div', { className: 'head-acts' }, showAll, here)), list)), questions(app));
   draw();

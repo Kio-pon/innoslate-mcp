@@ -85,9 +85,9 @@ function chainToFlow(first, byGid, notes) {
     for (; n; n = n.successor) {
       if (n.type === 'START') continue; if (n.type === 'END') { flow.end = n.id; continue; }
       const e = n.entityGlobalId ? byGid.get(n.entityGlobalId) : null, own = { sid: n.id, type: n.type === 'SERIAL' && ['OR', 'LOOP'].includes(e?.controlType) ? e.controlType : n.type, item: e?.id ?? null };
-      if (!KNOWN.includes(n.type)) { notes.push(`One shape here is of a kind this page does not know (${n.type}). It is kept as it is.`); const { successor, ...raw } = n; seq.push({ ...own, raw }); continue; }
+      if (!KNOWN.includes(n.type)) { notes.push(`This page doesn't know one of the shapes (${n.type}). It stays as it is.`); const { successor, ...raw } = n; seq.push({ ...own, raw }); continue; }
       if (!e && /^new:/.test(n.entityGlobalId ?? '')) continue;   // a new item that was taken out of the draft
-      if (n.entityGlobalId && !e) { notes.push('One step here could not be read. It is kept as it is.'); const { successor, ...raw } = n; seq.push({ ...own, raw }); continue; }
+      if (n.entityGlobalId && !e) { notes.push("Couldn't read one of the steps. It stays as it is."); const { successor, ...raw } = n; seq.push({ ...own, raw }); continue; }
       if (GROUPS.includes(own.type)) {
         const order = new Map((e?.branches ?? []).map((b, i) => [b.id, (b.order ?? 0) * 100 + i])), ids = [...new Set([...(e?.branches ?? []).map(b => b.id), ...Object.keys(n.branches ?? {})])];
         own.paths = ids.map((id, i) => ({ id, at: order.get(id) ?? 1e4 + i, lane: byGid.get(n.branchAssets?.[id])?.id ?? null, ...(n.branchAssets?.[id] && !byGid.has(n.branchAssets[id]) ? { laneGid: n.branchAssets[id] } : {}), seq: read(n.branches?.[id]) })).sort((a, b) => a.at - b.at).map(({ at, ...p }) => p);
@@ -122,7 +122,7 @@ function open(raws, S, root, kind) {
   for (const e of all) if (s.items[e.id]) for (const r of e.rels ?? []) { const k = relOf.get(r.relationId); if (k && s.items[r.targetId]) s.links[key(k, e.id, r.targetId)] = k === 'into' && r.attrs?.[trigger] === false ? { waits: false } : {}; }
   const top = byId.get(root), kept = top.metadata?.[OURS];
   if (Array.isArray(kept?.notes)) s.notes = kept.notes.filter(n => n && typeof n.text === 'string' && Number.isFinite(n.x) && Number.isFinite(n.y)).map((n, i) => ({ id: 'n' + (i + 1), text: n.text, x: n.x, y: n.y, ...(n.w ? { w: n.w, h: n.h } : {}) }));
-  let layout = null; try { layout = JSON.parse(top.diagrams?.[KIND[kind].type]?.layout ?? 'null'); } catch { notes.push('The places of the boxes could not be read, so they are arranged again.'); }
+  let layout = null; try { layout = JSON.parse(top.diagrams?.[KIND[kind].type]?.layout ?? 'null'); } catch { notes.push("Couldn't read where the boxes were, so they've been arranged again."); }
   if (kind === 'action') {
     s.flow = chainToFlow(top.controlStep, byGid, notes);
     /* Innoslate keeps the chain and the "inside" links the same: a child that is not in the chain comes last. The same is done here, so nothing is hidden. */
@@ -305,7 +305,7 @@ function todo(s) {
     for (const f of flowsOf(s)) { const e = s.items[f.id]; if (!e.name.trim()) say('i:' + f.id, 'An input or output has no name.', isNew(f.id)); else if (!f.from.length) say('i:' + f.id, `No step gives "${e.name}". Leave it if it comes from outside.`); else if (!f.to.length) say('i:' + f.id, `No step uses "${e.name}". Leave it if it goes outside.`); }
   } else if (s.kind === 'parts') {
     const d = net(s), joined = new Set(d.lines.flatMap(l => [l.a, l.b]));
-    for (const n of d.nodes) { if (!s.items[n.id].name.trim()) say('a:' + n.id, `${s.items[n.id].number || 'A box'} has no name.`, isNew(n.id)); else if (!joined.has(n.id)) say('a:' + n.id, n.inner ? `"${called(n.id)}" is not connected to anything.` : `"${called(n.id)}" is not connected, so Innoslate will not draw it.`); }
+    for (const n of d.nodes) { if (!s.items[n.id].name.trim()) say('a:' + n.id, `${s.items[n.id].number || 'A box'} has no name.`, isNew(n.id)); else if (!joined.has(n.id)) say('a:' + n.id, n.inner ? `"${called(n.id)}" isn't connected to anything.` : `"${called(n.id)}" isn't connected, so Innoslate won't draw it.`); }
     for (const l of d.lines) {
       if (l.b == null) { say('l:' + l.key, `"${called(l.wire)}" has only one end.`); continue; }
       if (!s.items[l.wire].name.trim()) say('l:' + l.key, 'A connection has no name.', isNew(l.wire));

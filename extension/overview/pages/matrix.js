@@ -19,7 +19,7 @@ function matrix(host, app, params) {
   const [rk, ck] = pairs[st.pair] ??= PAIRS[st.pair = 0], R = KINDS[rk], C = KINDS[ck], [, , relName, reads] = linkFor(rk, ck) ?? oldLink(rk, ck), rel = relId(S, relName);
   const allRows = g.lists[rk], allCols = g.lists[ck], saved = new Map(base.map(e => [e.id, new Set(e.rels.map(r => r.targetId))]));
 
-  host.append(pageHead('Traceability matrix', 'Shows what is linked to what, so you can spot the holes before a reviewer does. A dot is a link. Click a square to add or remove one.',
+  host.append(pageHead('Traceability matrix', "Shows what's linked to what. A dot is a link. Click a square to add or remove one.",
     allRows.length && allCols.length ? window.Office.menu(copy) : null,
     window.Kit.iconBtn('open', 'Open the matrices in Innoslate', () => app.screen('matrices/traceability'), { className: 'box' })));
 
@@ -79,7 +79,7 @@ function matrix(host, app, params) {
     wide.replaceChildren(head, ...out);
     box.setAttribute('aria-activedescendant', `x${ar}-${ac}`);
   }
-  const tell = () => { const e = rows[st.at[0]], t = cols[st.at[1]]; if (!e || !t || !st.used) return void say.replaceChildren('Hover, use arrow keys, or tap a cell to see what it links.'); const on = between(e, t).length; say.replaceChildren(el('b', { textContent: title(e) }), ` ${on ? (reads === 'From' ? 'comes from' : reads.toLowerCase()) : 'is not linked to'} `, el('b', { textContent: title(t) }), on ? '. Select to unlink.' : '. Select to link.'); };
+  const tell = () => { const e = rows[st.at[0]], t = cols[st.at[1]]; if (!e || !t || !st.used) return void say.replaceChildren('Point at a square, tap it, or use the arrow keys to see what it links.'); const on = between(e, t).length; say.replaceChildren(el('b', { textContent: title(e) }), ` ${on ? (reads === 'From' ? 'comes from' : reads.toLowerCase()) : 'is not linked to'} `, el('b', { textContent: title(t) }), on ? '. Select to unlink.' : '. Select to link.'); };
   function size() {
     const some = rows.length && cols.length; box.hidden = say.hidden = !some; none.hidden = !!some; if (!some) return;
     const full = box.clientWidth, least = full < 620 ? 128 : Math.min(300 + Math.max(0, full - 1100) * .2, 560);

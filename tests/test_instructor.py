@@ -223,7 +223,7 @@ async def test_the_tickets_when_jira_is_down(huddle):
     w.jira.down = re.compile("/rest/api/3/")
     f = await w.open("review")
     await expect(f.locator("#view > .panel").first).to_contain_text("Dates and people are missing until then.")
-    await expect(f.locator("#rv-tickets")).to_contain_text("The tickets could not be read yet.")
+    await expect(f.locator("#rv-tickets")).to_contain_text("Couldn't read the tickets yet.")
     w.jira.down = None
     await f.get_by_role("button", name="Try again").click()
     await expect(f.locator("#rv-tickets .jt-row[data-id]")).to_have_count(1)

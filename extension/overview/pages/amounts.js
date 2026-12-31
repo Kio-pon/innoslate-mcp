@@ -23,7 +23,7 @@ function typed(app, what, text, o) {
   const v = T.read(what, text); if (v.wrong !== 'unit') return v;
   const was = o?.values[0]; return T.read(what, text, was && !was.wrong ? was.unit : usual(app, what));
 }
-const refuse = (what, v) => what === 'count' ? 'Write a whole number, 1 or more.' : v.wrong === 'below' ? 'Write 0 or more.' : v.wrong === 'unknown' ? `"${v.said}" is not a unit that can be added. Write it like ${EXAMPLE[what]}.` : `Write a number and its unit, like ${EXAMPLE[what]}.`;
+const refuse = (what, v) => what === 'count' ? 'Write a whole number, 1 or more.' : v.wrong === 'below' ? 'Write 0 or more.' : v.wrong === 'unknown' ? `"${v.said}" isn't a unit this page can add up. Write it like ${EXAMPLE[what]}.` : `Write a number and its unit, like ${EXAMPLE[what]}.`;
 /* Puts a value in the draft. part: the item as it is now, or { id, name } of one that is made in the same step. v: null empties it. */
 function put(app, part, what, v) {
   const { S } = app.ctx, t = T.of(app.ctx), item = part.rels ? held(t.own(part, what)) : null, W = WHAT[what], classId = item?.classId ?? S.classId(W.cls), set = {}, prop = (n, x) => { const id = S.property(n, classId); if (id != null) set[id] = x; };
@@ -36,7 +36,7 @@ function put(app, part, what, v) {
 const called = (what, name, added = false) => `${added ? `Added ${WHAT[what].word}` : WHAT[what].title} of ${name}`.slice(0, 200);
 
 /* How many of a part are in one place. One is what nothing says, so it is only written over another number: Innoslate keeps the old one when it is left out. */
-const tally = at => at?.n == null ? at?.raw ?? '' : fmtNum(at.n), unclear = at => ['warn', `"${at.raw}" is not a whole number, so these are not counted.`];
+const tally = at => at?.n == null ? at?.raw ?? '' : fmtNum(at.n), unclear = at => ['warn', `"${at.raw}" isn't a whole number, so these aren't counted.`];
 function putMany(app, part, into, n) {
   const { base, g, S } = app.ctx, { mult } = T.of(app.ctx), { parent, child } = g.REL, kept = base.find(e => e.id === window.Draft.real(part.id))?.rels.find(r => r.relationId === parent && r.targetId === window.Draft.real(into.id)), raw = kept?.attrs?.[mult];
   if (T.many(raw).n === n) window.Draft.unsay(part.id, parent, into.id, child, !!kept); else window.Draft.link(part.id, parent, into.id, child, false, { [mult]: String(n) });
@@ -47,15 +47,15 @@ const heads = t => [...(t.mult == null ? [] : ['count']), ...t.can];
 /* What is worth a look at a part: [colour, words]. */
 function remarks(app, p, what) {
   const t = T.of(app.ctx), o = t.own(p, what), W = WHAT[what], out = [];
-  if (o.wrong === 'number') out.push(['warn', `"${o.values.find(v => v.wrong).raw}" is not a number, so it is not counted.`]);
+  if (o.wrong === 'number') out.push(['warn', `"${o.values.find(v => v.wrong).raw}" isn't a number, so it's not counted.`]);
   if (o.wrong === 'unit') out.push(['warn', `Not counted, because it has no unit. Write it like ${EXAMPLE[what]}.`]);
-  if (o.wrong === 'unknown') out.push(['warn', `Not counted, because "${o.values.find(v => v.wrong).said}" can't be added. Write it like ${EXAMPLE[what]}.`]);
+  if (o.wrong === 'unknown') out.push(['warn', `Not counted, because this page can't add up "${o.values.find(v => v.wrong).said}". Write it like ${EXAMPLE[what]}.`]);
   if (o.wrong === 'below') out.push(['warn', 'Not counted, because it is below zero.']);
-  if (o.wrong === 'twice') out.push(['warn', `Not counted, because this part has ${o.values.length} weights. Open the wrong one and empty its value.`]);
-  if (o.wrong !== 'twice' && t.ignored(p, what)) out.push(['warn', `Not counted, because parts inside have a ${W.word} too.`]);
+  if (o.wrong === 'twice') out.push(['warn', `Not counted, because this part has ${o.values.length} weights. Open the wrong one and clear its value.`]);
+  if (o.wrong !== 'twice' && t.ignored(p, what)) out.push(['warn', `Not counted, because the parts inside it have a ${W.word} too.`]);
   return out;
 }
-const about = (app, p) => { const t = T.of(app.ctx), places = t.places(p); return [t.loops.has(p) ? ['warn', 'This part is inside itself. Change what it is inside.'] : null, places.length > 1 ? ['quiet', `Inside ${andList(places.map(x => short(x.in)))}. The total counts all of them.`] : null].filter(Boolean); };
+const about = (app, p) => { const t = T.of(app.ctx), places = t.places(p); return [t.loops.has(p) ? ['warn', "This part is inside itself. Change what it's inside."] : null, places.length > 1 ? ['quiet', `Inside ${andList(places.map(x => short(x.in)))}. The total counts all of them.`] : null].filter(Boolean); };
 const line = ([tone, words]) => el('p', { className: 'small ' + tone, textContent: words });
 
 /* ---------- the total and its limit, here and on "In numbers" ---------- */
@@ -86,7 +86,7 @@ function amounts(host, app, params) {
   const rows = t.rows.filter(r => r.p !== t.root || t.rows.length > 1);
   host.append(pageHead('Weight and cost', 'How many of each part there are, what one weighs and costs, and what it all comes to.', rows.length && can.length ? window.Office.menu(() => ({ name: 'Weight and cost', project: app.ctx.project, sections: copy(app) })) : null));
   if (!can.length || !rows.length) return void host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, icon('parts'), el('h2', { textContent: can.length ? 'No parts yet' : 'This project has no place for weight and cost' }),
-    el('p', { textContent: can.length ? 'Add your parts first. Then give each one its weight and cost here, and see whether the product stays under its limits.' : 'The classes Characteristic and Cost are missing in Innoslate. Ask the person who set up the project.' }), can.length ? el('button', { type: 'button', className: 'main', textContent: 'Go to parts', onclick: () => app.go('parts') }) : null)));
+    el('p', { textContent: can.length ? 'Add your parts first. Then give each one its weight and cost here, and see if the product stays under its limits.' : 'The classes Characteristic and Cost are missing in Innoslate. Ask whoever set up the project to add them.' }), can.length ? el('button', { type: 'button', className: 'main', textContent: 'Go to parts', onclick: () => app.go('parts') }) : null)));
 
   const checks = p => about(app, p).some(l => l[0] === 'warn') || t.places(p).some(x => x.n == null) || can.some(w => remarks(app, p, w).length), missing = w => { const s = new Set(t.whole(w).missing); return p => s.has(p); };
   const filters = () => [['all', 'All', () => true], ...can.map(w => ['no-' + w, `No ${WHAT[w].word}`, missing(w)]), ['check', 'To check', checks]];
@@ -146,7 +146,7 @@ function amounts(host, app, params) {
       window.Draft.edit(own, { name: called(what, nameOf(part), on) }); app.wrote(true); live(); $(tick.id)?.focus();
       app.announce(`${WHAT[what].title} of ${short(part)} ${on ? 'added to' : 'left out of'} the total. Total: ${T.say(what, t.whole(what))}.`);
     } });
-    return [el('label', { className: 'am-top small' }, tick, el('span', { textContent: `Add this ${WHAT[what].word} to the parts inside` }))];
+    return [el('label', { className: 'am-top small' }, tick, el('span', { textContent: `Count this ${WHAT[what].word} on top of the parts inside` }))];
   }
   function build({ p, depth }) {
     const boxes = [...(t.mult == null ? [] : [howMany(p)]), ...can.map(w => box(p, w))], inside = el('div', { className: 'am-inside small tabular' }), more = el('div', { className: 'am-notes' }), id = p.id;
@@ -174,7 +174,7 @@ function amounts(host, app, params) {
   }
   const out = t.outside;
   host.append(sums, el('div', { className: 'bar' }, tabs, units), el('div', { className: 'panel am-panel' }, el('div', { className: 'am-row am-head small quiet', attrs: { 'aria-hidden': 'true' } }, el('span', { textContent: 'Part' }), ...heads(t).map(w => el('span', { textContent: ONE[w] })), el('span', { textContent: 'Added up' })), body),
-    el('p', { className: 'small quiet', textContent: `Something that weighs or costs nothing, such as software, gets a 0. ${t.mult != null && !t.root && t.rows.some(x => !t.places(x.p).length) ? 'To say that there are more of a part, put it inside another part first. ' : ''}${out.length ? `Not counted, because ${out.length === 1 ? 'it is' : 'they are'} outside the system: ${andList([...out.slice(0, 3).map(title), ...(out.length > 3 ? [`${fmtNum(out.length - 3)} more`] : [])])}.` : ''}` }));
+    el('p', { className: 'small quiet', textContent: `Give a 0 to anything that weighs or costs nothing, such as software. ${t.mult != null && !t.root && t.rows.some(x => !t.places(x.p).length) ? 'To count more than one of a part, put it inside another part first. ' : ''}${out.length ? `Not counted, because ${out.length === 1 ? 'it is' : 'they are'} outside the system: ${andList([...out.slice(0, 3).map(title), ...(out.length > 3 ? [`${fmtNum(out.length - 3)} more`] : [])])}.` : ''}` }));
   draw();
 }
 /* The totals and the table, for a file. */
@@ -191,7 +191,7 @@ function fields(app, item) {
   const t = T.of(app.ctx); if (!t.can.length || item && t.outside.includes(item)) return null;
   /* One box for each thing it is inside. A part that is in nothing yet has one too, for what is picked in the same form. */
   const { places } = item ? { places: t.places(item) } : { places: [] }, counts = t.mult == null || item && item === t.root ? [] : (places.length ? places : [{ in: null, raw: '', n: 1 }]).map(at => {
-    const input = el('input', { type: 'text', autocomplete: 'off', value: tally(at) }), was = input.value, node = field(places.length > 1 ? `How many in ${short(at.in)}` : ONE.count, input, places.length > 1 ? '' : 'In the thing it is inside.'); if (at.n == null) node.append(line(unclear(at)));
+    const input = el('input', { type: 'text', autocomplete: 'off', value: tally(at) }), was = input.value, node = field(places.length > 1 ? `How many in ${short(at.in)}` : ONE.count, input, places.length > 1 ? '' : 'In the part that holds it.'); if (at.n == null) node.append(line(unclear(at)));
     return { node, what: 'count', input, at, get v() { const text = input.value.trim(); return text === was ? undefined : T.many(text); } };
   });
   const all = t.can.map(what => {
@@ -206,7 +206,7 @@ function fields(app, item) {
     /* ups: what the part is inside after this. */
     check(ups) {
       const lost = counts.find(b => b.v?.n > 1 && !ups.length), b = boxes.find(b => b.v?.wrong) ?? lost; if (!b) return '';
-      b.input.setAttribute('aria-invalid', 'true'); b.input.focus(); return `${ONE[b.what]}: ${b === lost ? 'Pick what this part is inside first.' : refuse(b.what, b.v)}`;
+      b.input.setAttribute('aria-invalid', 'true'); b.input.focus(); return `${ONE[b.what]}: ${b === lost ? 'First pick the part this one is inside.' : refuse(b.what, b.v)}`;
     },
     keep(id, name, ups) {
       const part = item ?? { id, name };

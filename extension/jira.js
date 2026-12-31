@@ -9,7 +9,7 @@ box.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' });   // the script insid
 
 /* An error written for the student. gone: the sign-in is over, so the page offers to connect again. unsure: Jira may have done it, although no answer came. */
 const told = (message, more) => Object.assign(new Error(message), { told: true }, more);
-const AGAIN = () => told('Your Jira sign-in has ended. Sign in again.', { gone: true });
+const AGAIN = () => told('Your Jira sign-in ended. Sign in again.', { gone: true });
 const ready = () => !!(JIRA.clientId && JIRA.server);
 const load = async key => (await box.get(key))[key] ?? null;
 
@@ -17,7 +17,7 @@ const load = async key => (await box.get(key))[key] ?? null;
 async function ask(url, { method = 'GET', body, headers, write } = {}) {
   let r;
   try { r = await fetch(url, { method, headers: { Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }), ...headers }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(WAIT) }); }
-  catch { throw told(write ? 'Jira did not answer, so this may or may not have gone through.' : 'Jira did not answer. Check your internet connection, then try again.', { unsure: !!write }); }
+  catch { throw told(write ? "Jira didn't answer, so this may or may not have gone through." : "Jira didn't answer. Check your internet connection, then try again.", { unsure: !!write }); }
   let data = null;
   try { data = JSON.parse(await r.text()); } catch { /* an empty answer, or not JSON */ }
   return { status: r.status, data, wait: Number(r.headers.get('Retry-After')) || 0 };
@@ -25,25 +25,25 @@ async function ask(url, { method = 'GET', body, headers, write } = {}) {
 
 /* ---------- signing in ---------- */
 async function keep(answer, old = {}) {
-  if (!answer?.access_token) throw told('Jira did not finish the sign-in. Try again.');
+  if (!answer?.access_token) throw told("The Jira sign-in didn't finish. Try again.");
   const refresh = answer.refresh_token ?? old.refresh;
-  if (!refresh) throw told('Jira gave a sign-in that ends after an hour, so it was not kept. Try again. If this comes back, tell whoever set up Jira for this extension.');
+  if (!refresh) throw told("Jira didn't give a sign-in that lasts. Try again. If you see this again, tell whoever set up Jira for this extension.");
   const t = { ...old, access: answer.access_token, refresh, until: Date.now() + (Number(answer.expires_in) || 3600) * 1000 };
   await box.set({ [TOKENS]: t }); await box.remove(ENDED);
   return t;
 }
 async function connect() {
-  if (!ready()) throw told('Jira is not set up in this copy of the extension yet.');
+  if (!ready()) throw told("Jira isn't set up in this copy of the extension yet.");
   const redirect = chrome.identity.getRedirectURL('jira'), state = crypto.randomUUID();
   const url = `${JIRA.auth}/authorize?${new URLSearchParams({ audience: 'api.atlassian.com', client_id: JIRA.clientId, scope: SCOPES, redirect_uri: redirect, state, response_type: 'code', prompt: 'consent' })}`;
   let back;
   try { back = await chrome.identity.launchWebAuthFlow({ url, interactive: true }); }
-  catch (e) { throw told(/could not be loaded/i.test(e?.message) ? 'The Jira sign-in page could not be opened. Check your internet connection, then try again.' : 'The Jira sign-in window was closed before it finished.'); }
+  catch (e) { throw told(/could not be loaded/i.test(e?.message) ? "Couldn't open the Jira sign-in page. Check your internet connection, then try again." : 'The Jira sign-in window was closed before it finished.'); }
   const q = new URL(back).searchParams;
-  if (q.get('state') !== state) throw told('That sign-in did not come from this window. Try again.');
-  if (q.get('error') || !q.get('code')) throw told(q.get('error') === 'access_denied' ? 'Jira was not connected because access was not allowed.' : 'Jira did not finish the sign-in. Try again.');
+  if (q.get('state') !== state) throw told("That sign-in didn't come from this window. Try again.");
+  if (q.get('error') || !q.get('code')) throw told(q.get('error') === 'access_denied' ? "Jira isn't connected, because access wasn't allowed. Sign in again to allow it." : "The Jira sign-in didn't finish. Try again.");
   const r = await ask(`${JIRA.server}/token`, { method: 'POST', body: { code: q.get('code'), redirect_uri: redirect } });
-  if (r.status !== 200) throw told('Jira did not finish the sign-in. Try again.');
+  if (r.status !== 200) throw told("The Jira sign-in didn't finish. Try again.");
   await keep(r.data, { mark: crypto.randomUUID() });   // which sign-in this is. It says nothing about the person, stays when the sign-in is renewed, and goes with it
   return status();
 }
@@ -71,7 +71,7 @@ const renew = spent => renewing ??= (async () => {
   if (now?.refresh !== t.refresh) { if (now) return now; throw AGAIN(); }   // disconnected, or connected anew, while this was on its way
   if (r.status === 200) return keep(r.data, t);
   if (r.data?.error === 'refused') { await box.remove(TOKENS); await box.set({ [ENDED]: { at: Date.now() } }); throw AGAIN(); }
-  throw told('The Jira sign-in could not be renewed just now. Try again in a minute.');
+  throw told("Couldn't renew your Jira sign-in just now. Try again in a minute.");
 })().finally(() => { renewing = null; });
 async function token() {
   const t = await load(TOKENS);
@@ -82,12 +82,12 @@ async function token() {
 /* Jira counts the requests of everybody who uses this extension together, and says how long to wait. Until then nothing is asked, because each try would make the wait longer. */
 const PATIENCE = 10;   // seconds somebody waits without being told why
 let quiet = 0;
-const busy = () => { const s = Math.max(1, Math.ceil((quiet - Date.now()) / 1000)); return told(`Jira is busy and asks everybody to slow down. Try again in ${s < 60 ? `${s} second${s === 1 ? '' : 's'}` : `${Math.ceil(s / 60)} minute${s > 60 ? 's' : ''}`}.`); };
+const busy = () => { const s = Math.max(1, Math.ceil((quiet - Date.now()) / 1000)); return told(`Jira is busy right now. Try again in ${s < 60 ? `${s} second${s === 1 ? '' : 's'}` : `${Math.ceil(s / 60)} minute${s > 60 ? 's' : ''}`}.`); };
 /* What Jira says went wrong, in its own words when it gives any. */
 function wrong(status, data, write) {
   const words = [...(data?.errorMessages ?? []), ...Object.values(data?.errors ?? {})].filter(w => typeof w === 'string').join(' ').slice(0, 300);
-  if (status === 403) return told(words || 'Your Jira account is not allowed to do that.');
-  if (status === 404) return told(words || 'Jira could not find that, or your account cannot see it.', { missing: true });
+  if (status === 403) return told(words || "Your Jira account isn't allowed to do that.");
+  if (status === 404) return told(words || "Jira couldn't find that, or your account can't see it.", { missing: true });
   if (status === 429) return busy();
   if (write && status >= 500) return told(`Jira returned error ${status}, so this may or may not have gone through.`, { unsure: true });
   return told(words ? `Jira said: ${words}` : `Jira returned error ${status}. Try again.`);
@@ -98,7 +98,7 @@ async function call(path, options = {}) {
   let t = await token(), r = await send(t);
   if (r.status === 401) {
     t = await renew(t.access); r = await send(t);
-    if (r.status === 401) throw told('Jira did not accept your sign-in for this site. Sign in again, and allow the site your team uses.', { gone: true });   // the sign-in itself was renewed a moment ago, so it is kept
+    if (r.status === 401) throw told("Jira didn't accept your sign-in for this site. Sign in again, and allow the site your team uses.", { gone: true });   // the sign-in itself was renewed a moment ago, so it is kept
   }
   /* A read can be asked again after a short wait. A write is never sent twice from here. */
   if (!options.write && (r.status === 429 || r.status === 503 && r.wait) && (r.wait || 2) <= PATIENCE) { await pause((r.wait || 2) * 1000); r = await send(await token()); }
@@ -106,7 +106,7 @@ async function call(path, options = {}) {
   if (r.status < 200 || r.status > 299) throw wrong(r.status, r.data, options.write);
   return r.data;
 }
-const id = v => { if (!/^[\w-]+$/.test(String(v))) throw told('That Jira project could not be read.'); return String(v); };
+const id = v => { if (!/^[\w-]+$/.test(String(v))) throw told("Couldn't read that Jira project."); return String(v); };
 const jira = (cloud, path, options) => call(`/ex/jira/${id(cloud)}/rest/api/3/${path}`, options);
 const get = (cloud, path, q) => jira(cloud, `${path}?${new URLSearchParams(q)}`);
 
@@ -145,7 +145,7 @@ const pointBack = (cloud, key, item) => jira(cloud, `issue/${id(key)}/remotelink
 async function linked(use, key, item) {
   const url = `${use.site.url}/browse/${key}`; let warning = '';
   await box.set({ [TRY + item.url]: { key, url, cloud: use.site.id } });
-  try { await pointBack(use.site.id, key, item); } catch (e) { warning = `${key} is there, but the link back to Innoslate could not be added to it. ${e.told ? e.message : ''}`.trim(); }
+  try { await pointBack(use.site.id, key, item); } catch (e) { warning = `${key} is in Jira, but the link back to Innoslate couldn't be added to it. ${e.told ? e.message : ''}`.trim(); }
   return { key, url, warning };
 }
 async function inUse(home) { const use = await load(USE + home); if (!use) throw told('Pick a Jira project first, on the Jira page.'); return use; }
@@ -180,7 +180,7 @@ async function make({ home, item, owner, due, room, again }) {
     try { list = await look(where, item, was?.at); } catch (e) { if (was || e.gone) throw Object.assign(e, { unsure: !!was && !e.gone }); }   // the first try goes on without it
     if (list[0]?.mine) return linked(where, list[0].key, item);
     if (list.length) throw told(`${list[0].key} in Jira already starts with ${item.number}.`, { found: { key: list[0].key, url: list[0].url } });
-    if (was) throw told(`Jira did not answer the last time, and no ticket for ${called(item)} was found in ${where.project.name}.`, { unsure: true });
+    if (was) throw told(`Jira didn't answer last time, and no ticket for ${called(item)} was found in ${where.project.name}.`, { unsure: true });
   }
   const fields = { project: { key: use.project.key }, issuetype: { id: use.type.id }, summary: item.comment ? cut(oneLine(item.name)) : carry(oneLine(item.name) || 'Untitled', item.number) };
   if (room?.text) fields.description = adf(item.text, item.url);
@@ -190,7 +190,7 @@ async function make({ home, item, owner, due, room, again }) {
   let made;
   try {
     made = await jira(use.site.id, 'issue', { method: 'POST', write: true, body: { fields } });
-    if (!made?.key) throw told('Jira sent an answer this page cannot read, so the ticket may or may not have been made.', { unsure: true });
+    if (!made?.key) throw told("Jira sent an answer this page can't read, so the ticket may or may not have been created.", { unsure: true });
   } catch (e) {
     if (!e.unsure) { await (was ? box.set({ [place]: was }) : box.remove(place)); throw e; }   // Jira said no, so nothing was made
     for (const wait of LOOKS) if (!made?.key) { await pause(wait); made = (await look(use, item, was?.at ?? Date.now()).catch(() => [])).find(t => t.mine); }
@@ -248,7 +248,7 @@ const JOBS = {
   async form({ home, items = [] }) {
     const { site, project, type } = await inUse(home);
     const [people, fields] = await Promise.all([get(site.id, 'user/assignable/search', { project: project.key, maxResults: 1000 }).catch(e => { if (e.gone) throw e; return null; }),
-      fieldsOf(site.id, project.key, type.id).catch(e => { throw e.missing ? told(`Your account cannot make a ${type.name} in ${project.name}. It was removed, or you were not let in. Ask your team, or pick another project on the Jira page.`) : e; })]);
+      fieldsOf(site.id, project.key, type.id).catch(e => { throw e.missing ? told(`Your account can't create a ${type.name} in ${project.name}. It was removed, or you don't have access. Ask your team, or pick another project on the Jira page.`) : e; })]);
     const has = f => fields.some(x => fieldId(x) === f), wants = f => fields.some(x => fieldId(x) === f && must(x));
     const can = (people ?? []).filter(p => p.active !== false && p.accountType !== 'app').map(p => ({ id: p.accountId, name: p.displayName })), notes = await box.get(items.map(i => TRY + i));
     return { people: can, owner: has('assignee') && can.length > 0, due: has('duedate'), text: has('description'), unread: !people && has('assignee'), must: { owner: wants('assignee'), due: wants('duedate') }, open: Object.fromEntries(items.filter(i => notes[TRY + i] && !notes[TRY + i].done).map(i => [i, { key: notes[TRY + i].key }])),
@@ -294,7 +294,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const job = Object.hasOwn(JOBS, message.jira) ? JOBS[message.jira] : null;
   (job ? job(message.with ?? {}) : Promise.reject(told('This page and the extension are different versions. Reload Innoslate.'))).then(
     value => reply({ value }),
-    e => { if (!e?.told) console.error(e); reply({ error: e?.told ? e.message : 'Something went wrong while talking to Jira.', gone: !!e?.gone, unsure: !!e?.unsure, found: e?.found }); });
+    e => { if (!e?.told) console.error(e); reply({ error: e?.told ? e.message : 'Something went wrong with Jira. Try again.', gone: !!e?.gone, unsure: !!e?.unsure, found: e?.found }); });
   return true;
 });
 })();

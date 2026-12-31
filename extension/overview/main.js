@@ -148,7 +148,7 @@ function pages() {
     return el('li', { className: [s && open ? s.state === 'done' && tone !== 'good' ? 'part' : s.state : '', open ? '' : 'later', fresh.includes(id) ? 'fresh' : ''].filter(Boolean).join(' ') }, b);
   };
   const more = window.View.get() !== 'instructor' && (F.all() || F.open(list).length < F.open(F.list(app.has, { all: true })).length)
-    ? el('button', { type: 'button', className: 'plain', id: 'all-pages', textContent: F.all() ? 'Show only what I need now' : 'Show all pages', onclick: () => { F.showAll(!F.all()); app.refresh(); $('all-pages')?.focus(); } }) : null;
+    ? el('button', { type: 'button', className: 'plain', id: 'all-pages', textContent: F.all() ? 'Show fewer pages' : 'Show all pages', onclick: () => { F.showAll(!F.all()); app.refresh(); $('all-pages')?.focus(); } }) : null;
   const extra = [...(oldDraft() ? [{ id: 'write', title: 'Unsaved requirements', open: true }] : []), ...window.View.pages().map(([id, title]) => ({ id, title, open: true }))];
   /* Whose view this is stands in the bar above. A longer word about it, or a way to sign in, stays in the list. */
   const as = window.View.what(app), long = as.matches('.look'), last = x => x.name === 'foot';
@@ -176,17 +176,17 @@ function drafted(n) {
 }
 function bar() {
   const n = Draft.size(), lost = Draft.lost();
-  const full = Draft.unkept() ? el('p', { className: 'warn', textContent: 'This browser cannot keep your draft. Save before you close this page.' }) : null;
+  const full = Draft.unkept() ? el('p', { className: 'warn', textContent: "This browser can't keep your draft. Save before you close this page." }) : null;
   if (!n && !lost) $('bar').classList.remove('came'); else if ($('bar').hidden && $('view').firstChild) $('bar').classList.add('came');   // not when the dashboard opens with a draft in it
   $('bar').hidden = !n && !lost; document.body.classList.toggle('has-bar', !!(n || lost));
-  if (lost) return $('bar').firstChild.replaceChildren(el('p', { className: 'warn', textContent: `${count(lost, 'change')} from an older draft could not be opened.${n ? ` The other ${fmtNum(n)} ${n === 1 ? 'is' : 'are'} still here.` : ''}` }), el('button', { type: 'button', textContent: 'OK', onclick: () => { Draft.seen(); bar(); } }));
+  if (lost) return $('bar').firstChild.replaceChildren(el('p', { className: 'warn', textContent: `Couldn't open ${count(lost, 'change')} from an older draft.${n ? ` The other ${fmtNum(n)} ${n === 1 ? 'is' : 'are'} still here.` : ''}` }), el('button', { type: 'button', textContent: 'OK', onclick: () => { Draft.seen(); bar(); } }));
   if (n) $('bar').firstChild.replaceChildren(...[el('p', { textContent: drafted(n) }), full,
     Draft.canUndo() && view !== 'draw' ? el('button', { type: 'button', textContent: 'Undo', onclick: () => { Draft.undo(); app.refresh(); announce('Undone.'); } }) : null, el('button', { type: 'button', className: 'main', id: 'save', textContent: 'Preview and save', onclick: () => app.save() })].filter(Boolean));
   foot();
 }
 
 /* One page that cannot be drawn must not take the others with it. */
-const failed = e => el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h1', { textContent: 'This page could not open', tabIndex: -1 }), el('p', { textContent: connector.saying(e, 'This page could not read something in the project. Your draft is still here and Innoslate was not changed. The other pages still work.') }), el('button', { type: 'button', className: 'main', textContent: 'Read the project again', onclick: () => load(true) })));
+const failed = e => el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h1', { textContent: "Couldn't open this page", tabIndex: -1 }), el('p', { textContent: connector.saying(e, "This page couldn't read something in the project. Your draft is still here and nothing changed in Innoslate. The other pages still work.") }), el('button', { type: 'button', className: 'main', textContent: 'Reload project', onclick: () => load(true) })));
 function show(entering) {
   leave?.(); leave = null; if (stale) rebuild();
   const page = VIEWS[view] ? view : window.View.home(), main = $('view'), y = scrollY;
@@ -223,7 +223,7 @@ async function load(fresh) {
     show(first);
     window.View.start(app);
     if (fresh) announce('Project reloaded.');
-  } catch (e) { connect(connector.saying(e, 'This page could not open your project. Try again reads all of it from Innoslate once more. Your draft is still here and Innoslate was not changed.'), 'bad'); } finally { clearTimeout(slow); }
+  } catch (e) { connect(connector.saying(e, "Couldn't open your project. Your draft is still here and nothing changed in Innoslate. Try again."), 'bad'); } finally { clearTimeout(slow); }
 }
 
 /* The bars above and below grow with the text size. Everything that sticks to them follows. */

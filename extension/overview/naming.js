@@ -50,14 +50,14 @@ function nameFaults(kind, name, text, most) {
   }
   if (!named) { if (text.startsWith(own) && /^\p{L}/u.test(text.slice(own.length)) && /\p{L}$/u.test(own)) say('cut', 'warn', 'The name stops in the middle of a word', 'It was cut off when it was copied or saved.', fromText(text)); return out; }
   if (/(\.\.\.|…)$/.test(own) || words.length > 3 && HANGING.has(words.at(-1).toLowerCase())) say('cut', 'warn', 'The name is cut off', 'It stops before the sentence ends.');
-  else if (own.length > LONG) say('long', 'warn', `The name has ${own.length} letters`, 'Diagrams and tables cut it off. Keep a few words and move the rest to the text.');
+  else if (own.length > LONG) say('long', 'warn', `The name is ${own.length} characters long`, 'Diagrams and tables cut long names off. Keep a few words and move the rest into the text.');
   if (kind === 'functions') {
     /* "The system detects a stop": what the system does. A step that says who does it ("The operator opens the gate") is fine as it is. */
     const does = /^the (?:system|product|solution)\s+(shall\s+)?(?!not\b)(.+?)\.?$/i.exec(own), rest = does?.[2].split(/\s+/), base = verbAt(words, 0);
-    if (does && (does[1] || verbAt(rest, 0))) { say('verb', 'warn', does[1] ? 'Written like a requirement' : `Starts with "${words.slice(0, 2).join(' ')}"`, 'A function is named after what it does, such as "Detect a machine stop".', rest.length <= 12 ? upper(does[1] ? rest.join(' ') : asOrder(rest)) : ''); return out; }
-    if (base) { say('verb', 'warn', `Starts with "${words[0]}"`, `A function is named after what it does: "${upper(base)}".`, upper(asOrder(words))); return out; }
+    if (does && (does[1] || verbAt(rest, 0))) { say('verb', 'warn', does[1] ? 'Written like a requirement' : `Starts with "${words.slice(0, 2).join(' ')}"`, 'Name a function after what it does, such as "Detect a machine stop".', rest.length <= 12 ? upper(does[1] ? rest.join(' ') : asOrder(rest)) : ''); return out; }
+    if (base) { say('verb', 'warn', `Starts with "${words[0]}"`, `Name a function after what it does: "${upper(base)}".`, upper(asOrder(words))); return out; }
   }
-  if (most.capital && !['connections', 'flows'].includes(kind) && /^\p{Ll}{3,}$/u.test(words[0])) say('case', 'warn', 'Starts with a small letter', `Most ${KINDS[kind].many} here start with a capital.`, upper(own));
+  if (most.capital && !['connections', 'flows'].includes(kind) && /^\p{Ll}{3,}$/u.test(words[0])) say('case', 'warn', 'Starts with a small letter', `Most ${KINDS[kind].many} here start with a capital letter.`, upper(own));
   return out;
 }
 
@@ -197,7 +197,7 @@ function repeats(st, put) {
   /* A document that starts its numbers where another one does gets a number of its own, and everything inside moves along. */
   for (const p of pairs.values()) if (keyOf(p.doc.number) === keyOf(p.keep.number) && !st.found.get(p.doc.id)?.some(f => f.code === 'shared')) {
     const number = free(st, 'documents', null, null, p.doc), n = within(g, p.doc, number).length;
-    put(p.doc, { code: 'shared', level: 'warn', other: p.keep, say: `${p.doc.number} is also the number of ${called(p.keep)}`, why: `${p.items.length === 1 ? 'One number is' : `${p.items.length} numbers are`} in both documents. A new number for this one also moves the ${n} inside.`, fix: { number } });
+    put(p.doc, { code: 'shared', level: 'warn', other: p.keep, say: `${p.doc.number} is also the number of ${called(p.keep)}`, why: `${p.items.length === 1 ? 'One number is' : `${p.items.length} numbers are`} in both documents. A new number for this one also renumbers the ${n} inside.`, fix: { number } });
   }
 }
 

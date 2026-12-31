@@ -104,7 +104,7 @@ async def test_a_word_template_comes_back_as_items_with_their_links(pages):
     # a number that is taken: the item can change, or the row can be a new one, and the student has to say which
     assert await frame.get_by_role("button", name="Add 3 to draft").is_disabled()
     await rows.nth(3).get_by_label("Add as a new one").check()
-    assert await rows.nth(3).get_by_text("UN.9.9 is not in this project.").count() and await rows.nth(3).get_by_text("SR.1.1 is already taken").count()
+    assert await rows.nth(3).get_by_text("UN.9.9 isn't in this project.").count() and await rows.nth(3).get_by_text("SR.1.1 is already taken").count()
     # what the project has already is out of the way
     await frame.get_by_text("1 row left out, because it is already in the project").click()
     await frame.locator(".of-same li").get_by_text("Already in the project as SR.1.3.").wait_for()
@@ -282,10 +282,10 @@ async def test_a_copy_that_was_edited_changes_what_is_here(pages):
     assert await rows.count() == 3 and not await window.get_by_label("What are these?").count()   # the copy says what it is
     assert "SR.1.1 says now: The system shall alert the supervisor within 5 seconds" in await rows.nth(0).inner_text() and await rows.nth(0).locator("del").all_inner_texts() == ["5"]
     assert "Comes from: UN.1.2 to UN.1.4" in await rows.nth(1).inner_text()
-    assert await window.get_by_text("SR.1.3 is in the project but not in this file. Nothing happens to it: an upload never deletes.").count()
+    assert await window.get_by_text("SR.1.3 is in the project but missing from this file. Uploads never delete, so nothing happens to it.").count()
     assert await window.get_by_role("button", name="Add 1 to draft").is_disabled()   # not before both are answered
     await window.get_by_role("button", name="Change all 2").click()
-    assert await rows.nth(0).get_by_text('It is still called "Alert within 5 seconds".').count()
+    assert await rows.nth(0).get_by_text('It\'s still called "Alert within 5 seconds".').count()
     await rows.nth(0).get_by_label("Leave it out").check()
     await window.get_by_role("button", name="Add 1 and change 1 in draft").wait_for()
     await rows.nth(0).get_by_label("Change SR.1.1").check()

@@ -194,7 +194,7 @@ async def test_a_student_without_jira_is_told_where_the_date_is(world):
     said(w, "iss", "Name the source.", "CAP-1")
     await w.open("jira")
     await w.without()
-    await expect(row(w, "Name the source.")).to_contain_text("Who should fix it and by when is in Jira. Sign in to see it.")
+    await expect(row(w, "Name the source.")).to_contain_text("Jira shows who should fix it and by when. Sign in to see it.")
     await expect(row(w, "Name the source.").get_by_role("link", name="Open CAP-1 in Jira")).to_be_visible()
 
 
@@ -217,7 +217,7 @@ async def test_the_ticket_is_made_but_its_address_does_not_reach_innoslate(revie
     await w.page.route("**/comments", stop)
     d = await write(w, "UN.1.1", "Name the source.", "acc-2", on(2))
     await d.get_by_role("button", name="Post and create ticket").click()
-    await expect(w.frame.locator("dialog[open]")).to_contain_text("CAP-1 is in Jira, but its address is not in Innoslate yet.")
+    await expect(w.frame.locator("dialog[open]")).to_contain_text("CAP-1 is in Jira, but its link isn't saved in Innoslate yet.")
     await w.page.unroute("**/comments", stop)
     await w.open("comments")   # the window was closed. It is finished later, and no second ticket is made
     await row(w, "Name the source.").get_by_role("button", name="Add a person").click()

@@ -119,13 +119,13 @@ dialog a { color: var(--thread); font-weight: 600; }
 </style>
 </head>
 <body>
-<p id="practice" hidden>Practice mode. Nothing here touches your real Innoslate project.</p>
+<p id="practice" hidden>Practice mode. Changes won't touch your real Innoslate project.</p>
 
 <div id="leave" hidden><button type="button" id="back">Back to Innoslate</button></div>
 
 <main id="connect">
   <h1>Write stakeholder requirements</h1>
-  <p>Write user needs and requirements in one place. This page handles numbering and links when you save to Innoslate.</p>
+  <p>Write user needs and requirements in one place. This page numbers and links them when you save to Innoslate.</p>
   <form id="cform">
     <div id="address">
     <label for="url">Innoslate project URL</label>
@@ -825,7 +825,7 @@ function reqCard(r) {
 
 const needsList = new VirtualList($('needs'), {
   estSaved: 112, estDraft: 162, renderItem: needCard,
-  emptyText: 'No user needs yet. Add your first user need here before writing requirements.',
+  emptyText: 'No user needs yet. Add one here before you write requirements.',
 });
 const reqsList = new VirtualList($('reqs'), {
   estSaved: 112, estDraft: 256, renderItem: reqCard,
@@ -1368,7 +1368,7 @@ function showPreview(v) {
     el('p', { textContent: what + ' go into ' + (d ? d.number + ' ' + d.name : 'a new document, ' + group.new_number + ' ' + name) + '.' }),
     bad ? el('p', { className: 'bad', textContent: count(bad, 'requirement') + ' still marked "Fix". You can save now and edit in Innoslate later.' }) : null,
     ul,
-    el('p', { className: 'quiet', textContent: (rows ? 'Each requirement will be linked to its user need. ' : '') + 'Nothing is deleted.' }),
+    rows ? el('p', { className: 'quiet', textContent: 'Each requirement gets linked to its user need.' }) : null,
     ...v.warnings.map(w => el('p', { className: 'warn', textContent: w })),
     el('div', { className: 'acts' }, go, back));
 }
@@ -1382,7 +1382,7 @@ async function save(token, go, back) {
     sr = made('sr-doc') ?? sr; un = made('un-doc') ?? un;
     draft = { needs: [], rows: [] }; findings = {}; keep(true); lastSaved = s.open;
     dialog(s.ok ? 'Saved ' + [['need-', 'user need'], ['req-', 'requirement']].map(([k, one]) => [s.items.filter(i => i.key.startsWith(k)).length, one]).filter(([n]) => n).map(x => count(...x)).join(' and ') : 'Saved with differences',
-      el('p', { className: s.ok ? 'good' : 'bad', textContent: s.ok ? 'Saved to Innoslate. Everything read back clean.' : 'A few things came back different from Innoslate:' }),
+      el('p', { className: s.ok ? 'good' : 'bad', textContent: s.ok ? 'Every change is in Innoslate.' : 'A few things came back different from Innoslate:' }),
       s.ok ? null : bullets(s.problems),
       el('div', { className: 'acts' }, PRACTICE ? null : openLink(s.open), closer(window.connector ? 'Add more' : 'Done')));
     const cached = window.connector?.cachedView?.();
@@ -1400,7 +1400,7 @@ $('back').onclick = () => {
   const n = [...draft.needs, ...draft.rows].filter(written).length, leave = () => connector.leave(lastSaved);
   if (!n) return leave();
   dialog(n === 1 ? '1 item in draft' : n + ' items in draft',
-    el('p', { textContent: 'Your draft stays right here, so you can save it next time.' }),
+    el('p', { textContent: 'Your draft stays here for next time.' }),
     el('div', { className: 'acts' }, closer('Keep editing'), button('Leave without saving', leave)));
 };
 if (window.connector) {

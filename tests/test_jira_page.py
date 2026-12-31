@@ -123,7 +123,7 @@ async def test_changing_the_project_leaves_the_tickets_alone(week):
     w = week
     await w.frame.get_by_role("button", name="Change project").click()
     await expect(w.frame.get_by_role("combobox", name="Jira project")).to_have_value("CAP")
-    await w.frame.get_by_role("button", name="Keep the project as it is").click()
+    await w.frame.get_by_role("button", name="Keep current project").click()
     await expect(w.frame.get_by_role("combobox", name="Jira project")).to_have_count(0)
     await w.frame.get_by_role("button", name="Change project").click()
     await w.frame.get_by_role("combobox", name="Jira project").select_option("ALT")
@@ -269,7 +269,7 @@ async def test_jira_asks_everybody_to_slow_down(week):
     w = week
     w.jira.rest_until = time.time() + 150
     await w.frame.locator("#jira-reload").click()
-    await expect(w.frame.locator(".jira-trouble")).to_contain_text("Jira is busy and asks everybody to slow down. Try again in 3 minutes.")
+    await expect(w.frame.locator(".jira-trouble")).to_contain_text("Jira is busy right now. Try again in 3 minutes.")
     await expect(rows(w)).to_have_count(5)   # what was read before stays
     before = len(w.jira.requests)
     said = await w.ask("tickets", home=await w.home(), keys=["CAP-1"])
@@ -301,7 +301,7 @@ async def test_an_account_without_any_project(world):
     w.jira.projects = []
     await w.open("jira")
     await expect(w.frame.get_by_role("heading", name="Jira project")).to_be_visible()
-    await expect(w.frame.locator(".jira-page")).to_contain_text("No Jira project found that you can make tickets in.")
+    await expect(w.frame.locator(".jira-page")).to_contain_text("No Jira project found where you can create tickets.")
     await expect(w.frame.get_by_role("button", name="Use this project")).to_be_disabled()
 
 

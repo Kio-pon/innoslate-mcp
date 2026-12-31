@@ -159,7 +159,7 @@ async def refused(pages, script: str = MORE):  # noqa: F811
 async def save_rest(frame) -> None:
     await frame.get_by_role("button", name="Save the rest").click()
     await frame.get_by_role("heading", name="Saved", exact=True).wait_for()
-    await expect(frame.get_by_text('What needs the "Notes Document" type is still in your draft.')).to_be_visible()
+    await expect(frame.get_by_text('Changes that need the "Notes Document" type are still in your draft.')).to_be_visible()
     await frame.get_by_role("button", name="Done", exact=True).click()
 
 
@@ -215,7 +215,7 @@ async def test_a_teammate_takes_the_number_of_what_waits(pages, when):  # noqa: 
     early = when.startswith("before")
 
     async def told() -> None:
-        await expect(frame.locator("dialog[open]")).to_contain_text(re.compile('teammate used EX.1 for "Their notes".* Your 3 items moved on to EX.2 up to EX.2.1.1. Nothing is saved yet.'))
+        await expect(frame.locator("dialog[open]")).to_contain_text(re.compile('teammate used EX.1 for "Their notes".* Your 3 items now have the numbers EX.2 to EX.2.1.1. Nothing is saved yet.'))
         await expect(frame.locator("dialog[open] .list").first).to_contain_text("EX.2.1.1")
     if early:
         teammate(page.store, "Artifact", "EX.1", "Their notes")
@@ -235,7 +235,7 @@ async def test_a_teammate_takes_the_number_of_what_waits(pages, when):  # noqa: 
     assert item(page, "EX.1")["name"] == "Their notes" and joined(page, item(page, "EX.2.1"), "sourced by", item(page, "EX.2")) and joined(page, item(page, "UN.1.5"), "traced from", item(page, "EX.2.1"))
 
 
-@pytest.mark.parametrize("fault, words", [("no answer", "Innoslate did not answer."), ("signed out", "Your Innoslate login expired.")])
+@pytest.mark.parametrize("fault, words", [("no answer", "Innoslate didn't answer."), ("signed out", "Your Innoslate login expired.")])
 async def test_no_answer_is_no_refusal(pages, fault, words):  # noqa: F811
     page, frame, js = await drafted(pages)
     await frame.locator("#save").click()

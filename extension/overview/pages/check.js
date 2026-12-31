@@ -42,7 +42,7 @@ function editAt(app, e, where, value) {
 }
 const edit = where => (app, e) => editAt(app, e, where), add = kind => (app, e) => app.create(kind, [e]);
 /* A need stands on a note. With no notes yet, the first one is written here and linked straight away. */
-const source = (app, e) => app.ctx.g.lists.notes.length ? editAt(app, e, 'links') : form(app, { kind: 'notes', links: [{ rel: app.ctx.S.back(relId(app.ctx.S, 'traced from')), to: e.id }], what: `Where ${title(e)} comes from: what somebody said, or what you saw. The two are linked for you.` });
+const source = (app, e) => app.ctx.g.lists.notes.length ? editAt(app, e, 'links') : form(app, { kind: 'notes', links: [{ rel: app.ctx.S.back(relId(app.ctx.S, 'traced from')), to: e.id }], what: `Where ${title(e)} comes from: what somebody said, or what you saw. The link is made for you.` });
 
 /* ---------- what is looked for ----------
    id, how serious (1 to 3), title for n of them, why it matters, the button, what it does, and find: g => items, or [item, note, own button] */
@@ -54,15 +54,15 @@ const FINDINGS = [
     g => tested(g).filter(e => g.result(e).status === 'Failed').map(e => [e, `${g.result(e).round ? `In ${g.result(e).round}. ` : ''}${g.result(e).actual}`.trim()])],
   ['risk', 1, n => `${count(n, 'high risk has', 'high risks have')} nothing reducing ${n === 1 ? 'it' : 'them'}`, 'Link each one to the requirement, function or part that makes it less likely or less harmful.', 'Open risk', (app, e) => app.edit(e),
     (g, S) => { const less = [relId(S, 'mitigated by')]; return g.lists.risks.filter(e => { const r = riskOf(g, e); return r.open && r.level === 'High' && !e.rels.some(l => less.includes(l.relationId)); }); }],
-  ['empty', 1, n => have(n, 'requirement', 'requirements', 'no text'), 'A name alone gives nobody anything to build or test.', 'Write text', (app, e) => app.edit(e),
+  ['empty', 1, n => have(n, 'requirement', 'requirements', 'no text'), 'Nobody can build or test something from a name alone.', 'Write text', (app, e) => app.edit(e),
     g => worded(g).filter(e => e.name.trim() && !textOf(e) && !g.children(e).length)],
-  ['blank', 1, n => n === 1 ? '1 requirement was never filled in' : `${fmtNum(n)} requirements were never filled in`, 'Innoslate wrote these sentences when the document was made, and the real value is still missing. Fill it in, or delete the item in Innoslate.', 'Write text', (app, e) => app.edit(e),
+  ['blank', 1, n => n === 1 ? '1 requirement was never filled in' : `${fmtNum(n)} requirements were never filled in`, 'Innoslate wrote these sentences, and the real value is still missing. Fill it in, or delete the item in Innoslate.', 'Write text', (app, e) => app.edit(e),
     g => worded(g).filter(g.unfilled)],
-  ['source', 1, n => have(n, 'user need', 'user needs', 'no source'), 'Link each need to what somebody said or what you saw, so a reviewer can follow it back.', 'Link a source', source,
+  ['source', 1, n => have(n, 'user need', 'user needs', 'no source'), 'Link each one to what somebody said or what you saw.', 'Link a source', source,
     g => g.leaves(g.lists.needs).filter(e => !g.grounded(e))],
-  ['origin', 1, n => n === 1 ? '1 requirement does not say where it comes from' : `${fmtNum(n)} requirements do not say where they come from`, 'Link each one to the user need or the requirement it answers. If there is none, ask yourselves why you need it.', 'Link it', edit('links'),
+  ['origin', 1, n => n === 1 ? '1 requirement does not say where it comes from' : `${fmtNum(n)} requirements do not say where they come from`, "Link each one to the user need or requirement it answers. If there's none, ask yourselves why you need it.", 'Link it', edit('links'),
     g => g.leaves(worded(g)).filter(e => g.alone(e))],
-  ['check', 1, n => have(n, 'requirement', 'requirements', 'no check'), 'Without a check you cannot show that the requirement was met.', 'Add check', add('checks'),
+  ['check', 1, n => have(n, 'requirement', 'requirements', 'no check'), "Without a check, you can't show that the requirement was met.", 'Add check', add('checks'),
     g => ['requirements', 'system'].flatMap(k => g.coverage(k, g.CHECKED).missing)],
 
   ['need', 2, n => have(n, 'user need', 'user needs', 'no requirement'), 'Nothing in the design answers these yet.', 'Add requirement', add('requirements'), missing('needs', ['requirements'], ['requirements'])],
@@ -72,7 +72,7 @@ const FINDINGS = [
   ['test', 2, n => have(n, 'check', 'checks', 'no test'), 'The plan is there, but no test follows it.', 'Add test', add('tests'), missing('checks', ['tests'], ['tests', 'validation'])],
   ['how', 2, n => `${count(n, 'check does', 'checks do')} not say how to check or what counts as a pass`, 'Two people should run the same check and agree on the result.', 'Edit check', (app, e) => methodOf(app.ctx.g, e) ? app.edit(e) : editAt(app, e, KINDS.checks.labelTitle),
     g => g.leaves(g.lists.checks).map(e => [e, [methodOf(g, e) ? '' : 'No method.', passOf(e) ? '' : 'Does not say what counts as a pass.'].filter(Boolean).join(' ')]).filter(x => x[1])],
-  ['expected', 2, n => have(n, 'test', 'tests', 'no expected result'), 'Write it before you run the test, so you know what a pass looks like.', 'Add expected result', edit('Expected result'),
+  ['expected', 2, n => have(n, 'test', 'tests', 'no expected result'), 'Write it before the test, so you know what counts as a pass.', 'Add expected result', edit('Expected result'),
     g => [...g.lists.tests, ...g.lists.validation].filter(e => !said(g, e, 'Expected Result'))],
   ['bare', 2, n => have(n, 'test', 'tests', 'a result but no record of what happened'), 'Write down what you saw or measured.', 'Record result', (app, e) => app.record(e),
     g => tested(g).filter(e => ['Passed', 'Failed'].includes(g.status(e)) && !said(g, e, 'Actual Result'))],
@@ -97,8 +97,8 @@ const FINDINGS = [
 
   /* Numbers and names, from naming.js. Each line can carry the new number or name it suggests. */
   ...[
-    ['twice', 'taken', n => `${count(n, 'item has', 'items have')} a number that is already taken`, 'When two items share a number, nobody can tell which one you mean. The older item keeps the number.'],
-    ['shared', 'shared', n => `${count(n, 'document has', 'documents have')} the same number as another document`, 'The numbers inside then exist twice as well. Give one document a new number and everything inside moves along.'],
+    ['twice', 'taken', n => `${count(n, 'item has', 'items have')} a number that is already taken`, 'Nobody can tell which one you mean. The older item keeps the number.'],
+    ['shared', 'shared', n => `${count(n, 'document has', 'documents have')} the same number as another document`, 'The numbers inside repeat too. Give one document a new number, and everything inside gets one as well.'],
     ['parent', 'parent', n => `${count(n, 'number does', 'numbers do')} not match the item ${n === 1 ? 'it is' : 'they are'} inside`, 'People look for SR.1.2.1 under SR.1.2.'],
     ['odd', 'odd', n => `${count(n, 'number looks', 'numbers look')} different from the ones around ${n === 1 ? 'it' : 'them'}`, 'One pattern makes an item easy to find in a report.'],
     ['number', 'missing', n => have(n, 'item', 'items', 'no number'), 'Reviewers point at items by number, and so do your tables.'],
@@ -216,10 +216,10 @@ function orderPanel(app, st) {
     const p = all.find(p => String(p.id) === pick.value); if (!p) return out.replaceChildren();
     const rows = Naming.order(g, p.id).filter(c => c.from !== c.to), list = el('ul', { className: 'nm-list' }), told = textsWith(g, rows);
     renderPaged(list, rows, null, c => el('li', {}, el('span', { className: 'quiet', textContent: c.from || 'No number' }), icon('next'), el('span', { className: 'sr-only', textContent: 'to' }), el('strong', { textContent: c.to }), el('span', { className: 'clamp', dir: 'auto', textContent: nameOf(c.item) || 'No name' })), { pageSize: 40, onAnnounce: app.announce });
-    out.replaceChildren(el('p', { className: 'quiet', textContent: `The order stays as it is now. ${count(rows.length, 'number')} ${rows.length === 1 ? 'changes' : 'change'}. Links keep working.${told ? ' ' + told : ''}` }), wordBtn('check', `Change ${count(rows.length, 'number')} in draft`, () => { st.place = ''; st.last = 'order'; toDraft(app, rows); }, { id: 'nm-order-go' }), list);
+    out.replaceChildren(el('p', { className: 'quiet', textContent: `The order stays the same. ${count(rows.length, 'number')} ${rows.length === 1 ? 'changes' : 'change'}. Links keep working.${told ? ' ' + told : ''}` }), wordBtn('check', `Change ${count(rows.length, 'number')} in draft`, () => { st.place = ''; st.last = 'order'; toDraft(app, rows); }, { id: 'nm-order-go' }), list);
   }
   draw();
-  return el('section', { className: 'panel nm', id: 'nm-again', attrs: { 'aria-labelledby': 'ck-order-h' } }, el('div', {}, el('h3', { id: 'ck-order-h', tabIndex: -1, textContent: 'Number a document again from 1' }), el('p', { className: 'quiet ck-why', textContent: 'For when a list has gaps, repeats or items in the wrong place. You see the old and new numbers first.' })), pick, out);
+  return el('section', { className: 'panel nm', id: 'nm-again', attrs: { 'aria-labelledby': 'ck-order-h' } }, el('div', {}, el('h3', { id: 'ck-order-h', tabIndex: -1, textContent: 'Number a document again from 1' }), el('p', { className: 'quiet ck-why', textContent: 'For a list with gaps, repeats or items in the wrong place. You see the old and new numbers first.' })), pick, out);
 }
 
 function panel(app, f, st, redraw) {
@@ -233,7 +233,7 @@ function panel(app, f, st, redraw) {
 
 window.Views.check = (host, app, params) => {
   const { g } = app.ctx, st = app.state.check ??= {}, box = el('div', { className: 'ck-page' });
-  if (!g.shown.length) return host.append(pageHead('Check the project', 'Finds what a reviewer would circle, before they do.'), el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { textContent: 'Nothing to check yet' }), el('p', { textContent: 'Add your first user need. This page checks every item from then on.' }), el('button', { type: 'button', className: 'main', textContent: 'Add first user need', onclick: () => app.create('needs') }))));
+  if (!g.shown.length) return host.append(pageHead('Check the project', 'Finds what a reviewer would circle, before they do.'), el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { textContent: 'Nothing to check yet' }), el('p', { textContent: 'This page checks every item you add.' }), el('button', { type: 'button', className: 'main', textContent: 'Add first user need', onclick: () => app.create('needs') }))));
   st.open ??= new Set(); st.ticks ??= new Set(); st.place ??= ''; st.total = () => {}; if (params.filter) st.open.add(params.filter);
   if (st.only?.id !== params.filter) st.only = null;   // the hand-in page can ask for some items of one finding
   let groups = [];
@@ -254,7 +254,7 @@ window.Views.check = (host, app, params) => {
     save.hidden = !some.length;
     const redraw = id => { const y = scrollY; draw(); scrollTo(0, y); if (!box.contains(document.activeElement)) $(`ck-${id}-h`)?.focus({ preventScroll: true }); };
     box.replaceChildren(...TIERS.flatMap(([tier, name]) => { const l = some.filter(f => f.tier === tier); return l.length ? [el('section', { className: 'ck-tier' }, el('h2', { textContent: name }), tier === 1.5 ? el('div', { className: 'nm-groups' }, el('p', { className: 'quiet ck-why', textContent: 'Tick the suggestions you agree with, then change them in one go. They wait in your draft until you save.' }), ...l.map(f => panel(app, f, st, redraw)), orderPanel(app, st), tickBar(app, st, l)) : el('div', { className: 'ck-grid' }, ...l.map(f => panel(app, f, st, redraw))))] : []; }),
-      ...(some.length ? [] : [el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { className: 'good', textContent: 'No problems found' }), el('p', { textContent: `All ${FINDINGS.length} checks came back clean. This page cannot tell if an idea is good, so ask someone outside your team to read it too.` })))]),
+      ...(some.length ? [] : [el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { className: 'good', textContent: 'No problems found' }), el('p', { textContent: `This page looked for ${FINDINGS.length} kinds of mistakes and found none. It can't tell if an idea is good, so ask somebody outside your team to read it too.` })))]),
       ...(some.length && clean.length ? [el('details', { className: 'ck-clean' }, el('summary', { textContent: `${count(clean.length, 'other check')} found nothing` }), el('ul', {}, ...clean.map(f => el('li', { className: 'quiet', textContent: f.name(0) }))))] : []),
       ...(hidden ? [el('p', { className: 'quiet' }, `You left ${count(hidden, 'finding')} as ${hidden === 1 ? 'it is' : 'they are'}. `, plainBtn('Show again', () => { leave(app, new Set()); redraw(some[0]?.id); app.announce('Showing everything again.'); }))] : []));
     st.total();

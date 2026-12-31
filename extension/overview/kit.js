@@ -220,7 +220,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   if (type && kind === 'parts' && isNew) type.onchange = () => { const at = chosen.findIndex(l => l.usual); if (outside()) { if (at >= 0) chosen.splice(at, 1); } else if (root && at < 0 && !chosen.some(l => l.rel === g.REL.parent)) chosen.push({ rel: g.REL.parent, to: root.id, usual: true }); drawLinks(); };
   const more = S.properties(classId).filter(p => EDITABLE.has(p.type) && !props.some(x => x.p.id === p.id) && !(K.unasked?.includes(p.name) && (was.attrs[p.id] ?? '') === '')).map(p => propInput(p, was.attrs[p.id] ?? null));
 
-  const nameField = field(K.nameExample ? 'Name' : 'Short name', name, K.nameExample ? 'Example: ' + K.nameExample : 'Leave blank to fill from the first few words.');
+  const nameField = field(K.nameExample ? 'Name' : 'Short name', name, K.nameExample ? 'Example: ' + K.nameExample : 'Leave it empty to use the first few words.');
   const textField = el('div', { className: 'field', hidden: formatted }, field(K.ask ?? 'Text', text), notes);
   asked();
   const fields = props.map(x => field(FIELD_WORDS[x.p.name] ?? x.p.name, x.input)), amounts = kind === 'parts' ? window.Amounts.fields(app, item) : null;
@@ -418,7 +418,7 @@ function several(app, kind, parent = null, { doc = null, name: called, source, h
   let timer; text.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 120); });
   add.onclick = () => { clearTimeout(timer); draw(); if (!rows.length || place && !place.ask()) return; const { ids } = addRows(app, { kind, rows, place, parent }); d.close(); app.refresh(); arrive(app, ids[0]); app.announce(`Added ${count(rows.length, K.one, K.many)} to draft.`); };
   d.append(el('h2', { dir: 'auto', textContent: head ?? (parent ? `Add several inside ${title(parent)}` : `Add several ${K.many}`) }),
-    el('p', { className: 'quiet', textContent: what ?? (named ? 'Write one on each line: the name, a colon, then what it is. You can also paste columns from a spreadsheet.' : 'Write one on each line, or paste columns from a spreadsheet.') + (FROM.length ? ` A column with numbers such as ${g.lists[FROM[0]].find(e => e.number)?.number ?? 'UN.1.1'} says where each one comes from.` : '') }),
+    el('p', { className: 'quiet', textContent: what ?? (named ? 'One per line: the name, a colon, then what it is. You can also paste columns from a spreadsheet.' : 'One per line, or paste columns from a spreadsheet.') + (FROM.length ? ` A column with numbers such as ${g.lists[FROM[0]].find(e => e.number)?.number ?? 'UN.1.1'} says where each one comes from.` : '') }),
     el('div', { className: 'several-body' }, ...(forAll ? [el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Come from' }), forAll)] : []), ...(place ? [el('div', { className: 'hm-pick' }, ...place.nodes, el('div', { className: 'hm-split-at' }, split, sum))] : []), field(`${K.many[0].toUpperCase()}${K.many.slice(1)}`, text), say, list),
     el('div', { className: 'acts' }, add, el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() })));
   draw(); d.showModal(); text.focus();
@@ -431,7 +431,7 @@ function facts(app, item) {
   for (const [id, v] of Object.entries(item.attrs)) {
     const p = S.propertyById(id); if (!p || v == null || v === '' || EDITABLE.has(p.type)) continue;
     if (p.type === 'QUALITY') quality.push([p.name, v]);
-    else if (p.type === 'FILE') { const say = el('p', { className: 'small bad', attrs: { role: 'status' } }); add(p.name, el('span', {}, plainBtn('Download', () => connector.fileInfo([v]).then(m => connector.download(v, m.get(v)?.name ?? nameOf(item))).catch(e => { say.textContent = connector.saying(e, 'Could not download this file.'); })), say)); }
+    else if (p.type === 'FILE') { const say = el('p', { className: 'small bad', attrs: { role: 'status' } }); add(p.name, el('span', {}, plainBtn('Download', () => connector.fileInfo([v]).then(m => connector.download(v, m.get(v)?.name ?? nameOf(item))).catch(e => { say.textContent = connector.saying(e, "Couldn't download this file. Try again."); })), say)); }
     else if (p.type === 'DATETIME') add(p.name, `${day(v)}. Change dates in Innoslate.`);
     else add(p.name, typeof v === 'object' ? JSON.stringify(v) : String(v));
   }
@@ -465,7 +465,7 @@ function record(app, test) {
   const radios = el('fieldset', { className: 'choices' }, el('legend', { textContent: 'How did it go?' }), ...choices.map(c => el('label', {}, el('input', { type: 'radio', name: 'st', value: c, checked: c === now, onchange: () => { now = c; } }), statusText(c))));
   d.append(...[el('h2', { textContent: title(test), dir: 'auto' }), textOf(test) ? el('p', { className: 'quiet', dir: 'auto', textContent: textOf(test) }) : null, g.attr(test, 'Expected Result') ? el('p', { dir: 'auto', textContent: 'Expected: ' + connector.plain(String(g.attr(test, 'Expected Result'))) }) : null, window.Rounds.last(g, test),
     radios, field('Actual result', actual), err, el('div', { className: 'acts' }, el('button', { type: 'button', className: 'main', textContent: 'Save to draft', onclick: () => {
-      if (/Passed|Failed/.test(now) && !actual.value.trim()) { err.textContent = 'Write what happened so someone can check the result later.'; actual.focus(); return; }
+      if (/Passed|Failed/.test(now) && !actual.value.trim()) { err.textContent = 'Write down what happened, so somebody can check the result later.'; actual.focus(); return; }
       Draft.edit(test, { attrs: { [status]: now, [p('Actual Result')]: actual.value.trim() } }); d.close(); app.refresh(); app.announce('Test result saved to draft.');
     } }), el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() }))].filter(Boolean));
   d.showModal();
@@ -507,12 +507,12 @@ async function save(app, done) {
   const close = (words, cls, text) => { head.textContent = words; say.className = cls; say.textContent = text; list.replaceChildren(); parted.replaceChildren(); bad.replaceChildren(); then.hidden = go.hidden = true; back.textContent = 'Done'; back.className = 'main'; };
   const finish = async (ids, edits, problems = []) => {
     try { await app.reload(); Draft.rebase(app.ctx.base); } catch { app.refresh(); }   // it is saved, also when the project cannot be read again right now
-    const ok = !problems.length, rows = ok && (refused || !Draft.size()) ? [...list.children] : []; close(ok ? 'Saved' : 'Saved with differences', ok ? 'good' : 'bad', ok ? 'Saved to Innoslate. Every change arrived.' : 'A few things came back different from Innoslate. Check them there:');
+    const ok = !problems.length, rows = ok && (refused || !Draft.size()) ? [...list.children] : []; close(ok ? 'Saved' : 'Saved with differences', ok ? 'good' : 'bad', ok ? 'Every change is in Innoslate.' : 'A few things came back different from Innoslate. Check them there:');
     if (ok) { head.className = 'with-icon'; head.replaceChildren(icon('done'), 'Saved'); } list.replaceChildren(...rows);   // the list stays: it says what was saved, and the window keeps its size
     bad.replaceChildren(...problems.map(t => el('li', { textContent: t })));
     /* A change does not close the comment that asked for it, and whoever wrote it cannot see that it is done. */
     const asked = ok && edits.map(id => app.ctx.g.byId.get(id)).find(e => e && app.ctx.comments.some(c => c.entityId === e.id && !c.resolved));
-    const next = ok && window.NextSteps(app)[0], onward = refused ? `What needs the ${types()} type is still in your draft. Save it when the project owner has added the type.` : asked ? `The comment on ${asked.number || title(asked)} is still open. When this change answers it, press Resolve under the comment.` : next ? `Next: ${next.title}.` : '';
+    const next = ok && window.NextSteps(app)[0], onward = refused ? `Changes that need the ${types()} type are still in your draft. Save them once the project owner has added it.` : asked ? `The comment on ${asked.number || title(asked)} is still open. If this change answers it, press Resolve under the comment.` : next ? `Next: ${next.title}.` : '';
     then.textContent = onward; then.hidden = !onward;
     if (next && !asked && !refused) back.after(el('button', { type: 'button', textContent: next.button, onclick: () => { d.close(); next.go(); }, attrs: { 'aria-describedby': then.id } }));
     window.Jira.offer(app, Object.values(ids), back);
@@ -530,7 +530,7 @@ async function save(app, done) {
       then.hidden = !adds.length; then.textContent = adds.length ? `This project has no ${andList(adds.map(n => `"${n}"`))} type yet. Saving adds it for the whole team.` : '';
     }
     catch (e) {
-      if (e.stale && !show.again) { show.again = true; await app.reload(true); Draft.rebase(app.ctx.base); if (e.renumber?.length) Draft.batch(() => { for (const [id, number] of e.renumber) Draft.edit({ id }, { number }); }); app.refresh(); await show(); if (window.Report.held(app)) return; say.className = 'warn'; say.textContent = e.renumber ? e.message : 'Someone edited this project while you were working. Your draft now includes their changes. Check the list again, then save.'; return; }
+      if (e.stale && !show.again) { show.again = true; await app.reload(true); Draft.rebase(app.ctx.base); if (e.renumber?.length) Draft.batch(() => { for (const [id, number] of e.renumber) Draft.edit({ id }, { number }); }); app.refresh(); await show(); if (window.Report.held(app)) return; say.className = 'warn'; say.textContent = e.renumber ? e.message : 'Somebody edited this project while you were working. Your draft now includes their changes. Check the list again, then save.'; return; }
       say.className = 'bad'; say.textContent = e.details?.length ? 'Fix before saving:' : connector.saying(e); bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t })));
     }
   };
@@ -547,13 +547,13 @@ async function save(app, done) {
       if (e.stale) { show.again = false; busy = back.disabled = false; return show(); }
       if (e.refused && Draft.size(Draft.part(e.refused, app.ctx.g.REL).now)) { refused = e; busy = back.disabled = false; await show(); return head.focus(); }
       const unsure = e.unsure || !e.told; if (unsure) go.textContent = 'Try again';
-      then.hidden = true; say.className = 'bad'; say.textContent = unsure ? `${e.told ? 'Innoslate did not answer' : 'The save stopped halfway'}, so this may already be saved. Your draft is still here. "Try again" first looks at what arrived, so nothing is saved twice.` : e.message; bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t }))); go.disabled = false;
+      then.hidden = true; say.className = 'bad'; say.textContent = unsure ? `${e.told ? "Innoslate didn't answer" : 'The save stopped halfway'}, so this may already be saved. Your draft is still here. "Try again" first looks at what arrived, so nothing is saved twice.` : e.message; bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t }))); go.disabled = false;
       if (!e.told) console.error(e);
     }
     busy = back.disabled = false; (go.hidden ? back : go).focus();
   };
   /* One tab saves at a time. The next one then finds the draft as the first left it. A browser that blocks storage blocks this too, and then the tabs share no draft either. */
-  go.onclick = () => { busy = go.disabled = back.disabled = true; say.className = 'quiet'; say.textContent = 'Saving to Innoslate and reading it all back...'; return navigator.locks.request('project-save:' + app.ctx.home, send).catch(e => { if (e.name !== 'SecurityError') throw e; return send(); }); };
+  go.onclick = () => { busy = go.disabled = back.disabled = true; say.className = 'quiet'; say.textContent = 'Saving to Innoslate and checking that it arrived...'; return navigator.locks.request('project-save:' + app.ctx.home, send).catch(e => { if (e.name !== 'SecurityError') throw e; return send(); }); };
   d.showModal(); head.focus();
   await show();
 }

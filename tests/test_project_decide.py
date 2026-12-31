@@ -48,14 +48,14 @@ async def test_the_comparison_as_text(pages):  # noqa: F811
     async def ask(method, scores, weights, baseline=0):
         s = {"method": method, "question": "q", "baseline": baseline, "options": list("ABC")[:len(scores[0])], "criteria": [{"name": f"k{i}", "weight": w} for i, w in enumerate(weights)], "scores": scores, "notes": ""}
         return await js.evaluate("s => { const t = Study.totals(s); return [t.each.map(x => x.total), t.leaders, t.complete, Study.verdict(s), Study.sensitivity(s)]; }", s)
-    assert await ask("weighted", [[4, 2, 5], [5, 4, 2]], [1, 2]) == [[4.67, 3.33, 3], [0], True, "A leads with 4.67 out of 5.", "The winner stays the same if any criterion weight doubles."]
-    assert await ask("weighted", [[5, 1], [2, 5]], [3, 2]) == [[3.8, 2.6], [0], True, "A leads with 3.80 out of 5.", "Doubling k1 changes the result: A and B would tie."]
-    assert (await ask("weighted", [[5, 1], [2, 5]], [1, 1]))[4] == "Doubling k1 changes the result: B would lead."
-    assert await ask("weighted", [[3, 5], [5, 3]], [1, 1]) == [[4, 4], [0, 1], True, "A and B tie at 4.00 out of 5.", "Doubling k0 changes the result: B would lead. Doubling k1 changes the result: A would lead."]
-    assert (await ask("weighted", [[4, 4], [2, 2]], [1, 1]))[4] == "The tie stays if any criterion weight doubles."
-    assert await ask("weighted", [[4, 2, None], [5, 4, 5]], [1, 2]) == [[4.67, 3.33, None], [0], False, "A leads with 4.67 out of 5. C is incomplete, so it is excluded.", ""]
+    assert await ask("weighted", [[4, 2, 5], [5, 4, 2]], [1, 2]) == [[4.67, 3.33, 3], [0], True, "A leads with 4.67 out of 5.", "The winner stays the same if you double the weight of any criterion."]
+    assert await ask("weighted", [[5, 1], [2, 5]], [3, 2]) == [[3.8, 2.6], [0], True, "A leads with 3.80 out of 5.", "Doubling the weight of k1 changes the result: A and B would tie."]
+    assert (await ask("weighted", [[5, 1], [2, 5]], [1, 1]))[4] == "Doubling the weight of k1 changes the result: B would lead."
+    assert await ask("weighted", [[3, 5], [5, 3]], [1, 1]) == [[4, 4], [0, 1], True, "A and B tie at 4.00 out of 5.", "Doubling the weight of k0 changes the result: B would lead. Doubling the weight of k1 changes the result: A would lead."]
+    assert (await ask("weighted", [[4, 4], [2, 2]], [1, 1]))[4] == "The tie stays if you double the weight of any criterion."
+    assert await ask("weighted", [[4, 2, None], [5, 4, 5]], [1, 2]) == [[4.67, 3.33, None], [0], False, "A leads with 4.67 out of 5. C is incomplete, so it is left out.", ""]
     assert (await ask("weighted", [[4, None]], [1]))[1:3] == [[], False]
-    assert await ask("pugh", [[0, 1, -1], [0, 1, -1], [0, -1, 1]], [1, 1, 3]) == [[0, -1, 1], [2], True, "C leads with a weighted net of +1.", "Doubling k0 or k1 changes the result: A, B and C would tie."]
+    assert await ask("pugh", [[0, 1, -1], [0, 1, -1], [0, -1, 1]], [1, 1, 3]) == [[0, -1, 1], [2], True, "C leads with a weighted net of +1.", "Doubling the weight of k0 or k1 changes the result: A, B and C would tie."]
     assert (await ask("pugh", [[-1, 0]], [2], 1))[:2] == [[-2, 0], [1]]          # nothing beats the baseline
     assert (await ask("pugh", [[0, 1]], [None]))[3] == "Give every criterion a weight above 0 to see the totals."
 
@@ -64,7 +64,7 @@ async def test_new_study_and_decision_reach_innoslate(pages):  # noqa: F811
     page, f, js = await pages(samples.chain, "studies")
     await f.get_by_role("button", name="Add trade study").click()
     await f.locator("#ts-keep").click()
-    await expect(f.get_by_role("alert")).to_have_text("Write what you are choosing first.")
+    await expect(f.get_by_role("alert")).to_have_text("Write the decision question first.")
     await f.locator("#ts-q").fill("Which <sensor> should we buy?")
     await f.locator("#ts-o0").fill("Camera")
     await f.locator("#ts-o1").fill("Vibration & sound")
@@ -279,7 +279,7 @@ async def test_an_empty_project_says_what_to_do(pages):  # noqa: F811
     await f.get_by_role("button", name="Add trade study").click()
     await f.locator("#ts-q").fill("Which one?")
     await f.locator("#view").get_by_role("button", name="Trade studies", exact=True).click()
-    await expect(f.locator("#view")).to_contain_text("Draft not added yet: Which one?")
+    await expect(f.locator("#view")).to_contain_text("Not in your draft yet: Which one?")
     await f.get_by_role("button", name="Drop changes").click()
     await f.get_by_role("button", name="Drop changes").click()
     assert await js.evaluate("Object.keys(localStorage).filter(k => k.startsWith('project-studies'))") == []

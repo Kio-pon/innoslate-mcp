@@ -14,7 +14,7 @@ function contents(g) { const out = new Map(); for (const e of g.items) { const d
 
 function documents(host, app) {
   const { g, S } = app.ctx, fileProp = S.property('File', S.classId('Artifact')), inside = contents(g);
-  host.append(pageHead('Documents and files', 'Your project documents, uploaded files, and copies to export.'));
+  host.append(pageHead('Documents and files'));
 
   const main = d => [...(inside.get(d) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0] ?? window.Homes.kindOf(g, d), place = d => { const i = rank(main(d)); return i < 0 ? CHAIN.length : i; };
   const numbers = g.lists.documents.map(d => d.number).filter(Boolean), twice = new Set(numbers.filter((n, i) => numbers.indexOf(n) !== i));
@@ -24,15 +24,15 @@ function documents(host, app) {
     ? el('div', { className: 'rows' }, ...[...g.lists.documents].sort((a, b) => place(a) - place(b) || g.byLevel(a, b)).map(d => {
       const m = [...(inside.get(d) ?? [])].sort((a, b) => b[1] - a[1]), kind = m[0]?.[0], holds = main(d), K = KINDS[holds]?.doc ? KINDS[holds] : null;
       return row({ id: d.id, name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(d), onclick: () => app.edit(d), attrs: { 'aria-label': `Open ${title(d)}` } }), mark(d)],
-        main: [el('p', { className: 'small quiet', textContent: m.length ? andList(m.map(([k, n]) => k === 'headings' && g.isSuite(d) ? count(n, 'group') : count(n, sub(d, k) + KINDS[k].one, sub(d, k) + KINDS[k].many))) : K ? `Empty. It is for ${sub(d, holds) + K.many}.` : 'Empty' }), twice.has(d.number) ? el('p', { className: 'small warn', textContent: `Another document is numbered ${d.number} too` }) : null],
+        main: [el('p', { className: 'small quiet', textContent: m.length ? andList(m.map(([k, n]) => k === 'headings' && g.isSuite(d) ? count(n, 'group') : count(n, sub(d, k) + KINDS[k].one, sub(d, k) + KINDS[k].many))) : K ? `Empty. It's for ${sub(d, holds) + K.many}.` : 'Empty' }), twice.has(d.number) ? el('p', { className: 'small warn', textContent: `Another document has the number ${d.number} too` }) : null],
         acts: [m.length ? copyOf(d) : null, K ? window.Kit.iconBtn('plus', `Add ${K.one} to ${title(d)}`, () => app.create(holds, [], undefined, d.id), { tip: `Add ${K.one}`, className: m.length ? '' : 'go', attrs: { 'data-first': '' } }) : null, kind && window.Views[kind] ? plainBtn('Show items', () => { app.state[kind] = { filter: 'all', query: '', doc: String(d.id) }; app.go(kind); }, `Show items in ${title(d)}`) : null, window.Draft.isNew(d.id) ? null : plainBtn('Open in Innoslate', () => app.openIn(d), `Open ${title(d)} in Innoslate`)] });
     }))
     : el('p', { className: 'quiet', textContent: 'No documents yet. Your first user need or requirement makes one for you, or press New document.' }),
-    g.lists.documents.length ? el('p', { className: 'small quiet', textContent: 'Innoslate can also export ReqIF and keep baselines. Open a document there and look under Reports and More.' }) : null);
+    g.lists.documents.length ? el('p', { className: 'small quiet', textContent: 'For ReqIF exports and baselines, open a document in Innoslate and look under Reports and More.' }) : null);
 
   /* files */
   const pick = el('input', { type: 'file', multiple: true, hidden: true, id: 'pick-file' }), say = el('div', { className: 'small', attrs: { role: 'status' } }), add = window.Kit.wordBtn('upload', 'Upload files', () => pick.click(), { className: 'main', id: 'upload' });
-  const files = el('section', { className: 'panel drop' }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { className: 'panel-head' }, window.Kit.icon('files'), 'Files'), el('p', { className: 'quiet', textContent: 'Drop or upload recordings, transcripts, drawings, photos, datasheets or test videos here. Write down what a recording or transcript says, and link the others to what they prove.' })), add), pick, say);
+  const files = el('section', { className: 'panel drop' }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { className: 'panel-head' }, window.Kit.icon('files'), 'Files'), el('p', { className: 'quiet', textContent: 'Drop or upload recordings, transcripts, drawings, photos, datasheets or test videos. Write down what a recording or transcript says, and link the others to what they prove.' })), add), pick, say);
   const list = el('div', { className: 'rows' }), all = g.lists.files; files.append(list);
   const write = e => window.Homes.writeDown(app, e), proves = ['source of', 'referenced by'].map(n => relId(S, n));   // the second is how older projects link a file
   const draw = () => list.replaceChildren(...all.map(e => {
@@ -50,13 +50,13 @@ function documents(host, app) {
     const queue = [...chosen], bad = [], keys = []; add.disabled = true;
     for (const [i, f] of queue.entries()) {
       say.replaceChildren(el('p', { textContent: `Uploading ${queue.length > 1 ? `${i + 1} of ${queue.length}: ` : ''}${f.name}` }));
-      try { const key = await connector.upload(f); known.set(key, { name: f.name, size: f.size }); keys.push([key, f]); } catch (e) { bad.push(connector.saying(e, `Could not upload ${f.name}.`)); }
+      try { const key = await connector.upload(f); known.set(key, { name: f.name, size: f.size }); keys.push([key, f]); } catch (e) { bad.push(connector.saying(e, `Couldn't upload ${f.name}.`)); }
     }
     add.disabled = false; pick.value = '';
     if (keys.length) window.Draft.batch(() => { for (const [key, f] of keys) onto ? window.Draft.edit(app.ctx.g.byId.get(onto.id) ?? onto, { attrs: { [fileProp]: key } }) : window.Draft.add({ classId: S.classId('Artifact'), number: next(), name: f.name.replace(/\.[^.]+$/, ''), attrs: { [fileProp]: key } }); });
     app.refresh();
     const now = document.querySelector('.drop [role=status]');
-    now?.replaceChildren(...(keys.length ? [el('p', { textContent: `${count(keys.length, 'file')} uploaded. Select Preview and save to add ${keys.length === 1 ? 'it' : 'them'} to the project.` })] : []), ...bad.map(m => el('p', { className: 'bad', textContent: m })));
+    now?.replaceChildren(...(keys.length ? [el('p', { textContent: `${count(keys.length, 'file')} uploaded. Press "Preview and save" to add ${keys.length === 1 ? 'it' : 'them'} to the project.` })] : []), ...bad.map(m => el('p', { className: 'bad', textContent: m })));
   }
   /* Numbers for several new files in one go: the graph only knows the ones from before. It also knows the numbers of files that are deleted by now. */
   const next = () => { const n = window.Draft.data().create.map(e => /^ART\.(\d+)$/.exec(e.number ?? '')?.[1]).filter(Boolean).map(Number); return `ART.${Math.max(app.ctx.g.count('ART'), 1 + Math.max(0, ...n))}`; };
@@ -68,12 +68,12 @@ function documents(host, app) {
   const held = g.lists.documents.filter(d => inside.get(d)?.size).sort((a, b) => place(a) - place(b)), one = window.Kit.select(held.map(d => [d.id, title(d)]), app.state.copy ?? held[0]?.id, { onchange: ev => { app.state.copy = ev.target.value; }, attrs: { 'aria-label': 'Document to download' } });
   const line = (name, what, ...buttons) => el('div', { className: 'next-row' }, el('div', { className: 'next-copy' }, el('h3', { textContent: name }), el('p', { className: 'small quiet next-note', textContent: what })), el('div', { className: 'row-acts' }, ...buttons));
   const copies = el('section', { className: 'panel exports' }, el('h2', {}, window.Kit.icon('download'), 'Exports'),
-    window.Draft.size() ? el('p', { className: 'small warn', textContent: 'Exports include your draft changes too.' }) : null,
-    held.length ? line('One document', 'Only the document you pick, such as the user needs. The PDF and Word copies say how to read them, for somebody who has never used Innoslate.', one, window.Office.menu(format => whole(app, held.find(d => String(d.id) === one.value), format))) : null,
-    line('Project report', 'Every stage, traceability table, test result, risk, and trade study in one document.', window.Kit.iconBtn('print', 'Print project report', () => window.Kit.printCopy(report(app)), { tip: 'Print' }), window.Kit.copyIcon('project report', () => report(app))),
-    line('Traceability table', 'Each user need across its requirements, functions, parts, checks, tests, and validation.', window.Kit.copyIcon('traceability table', () => oneTable(app, 'Traceability table', traceTable(g)))),
+    window.Draft.size() ? el('p', { className: 'small warn', textContent: 'The files you download include your draft changes.' }) : null,
+    held.length ? line('One document', 'The PDF and Word copies explain how to read them, for somebody who has never used Innoslate.', one, window.Office.menu(format => whole(app, held.find(d => String(d.id) === one.value), format))) : null,
+    line('Project report', 'Every stage, the traceability table, test results, risks and trade studies in one document.', window.Kit.iconBtn('print', 'Print project report', () => window.Kit.printCopy(report(app)), { tip: 'Print' }), window.Kit.copyIcon('project report', () => report(app))),
+    line('Traceability table', 'Each user need with its requirements, functions, parts, checks, tests and validation.', window.Kit.copyIcon('traceability table', () => oneTable(app, 'Traceability table', traceTable(g)))),
     line('All items', 'Number, name, text, document, status, and links for every item in the project.', window.Kit.copyIcon('all items', () => oneTable(app, 'All items', itemTable(app.ctx)))),
-    line('JSON backup', 'Full project data from Innoslate as a backup. Uploaded files are not included.', window.Kit.iconBtn('download', 'Download JSON backup', () => download('Project copy.json', JSON.stringify({ project: app.ctx.project, made: new Date().toISOString(), items: app.ctx.items.map(({ draft, ...e }) => e) }, null, 1), 'application/json'), { tip: 'Download' })));
+    line('JSON backup', "All project data from Innoslate. Uploaded files aren't included.", window.Kit.iconBtn('download', 'Download JSON backup', () => download('Project copy.json', JSON.stringify({ project: app.ctx.project, made: new Date().toISOString(), items: app.ctx.items.map(({ draft, ...e }) => e) }, null, 1), 'application/json'), { tip: 'Download' })));
   host.append(el('div', { className: 'halves' }, docs, files), copies);
 }
 

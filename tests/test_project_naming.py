@@ -186,7 +186,7 @@ async def test_a_number_that_was_taken_since_the_preview(pages):  # noqa: F811
     token = (await js.evaluate("() => connector.previewChanges(Draft.forSave())"))["token"]
     teammate(s, "Requirement", "SYS.1.4", "Store the log", "The system shall store the log.", [("sourced by", page.ids["sys"])])
     told = await js.evaluate("t => connector.saveChanges(Draft.forSave(), t).catch(e => ({ stale: e.stale, message: e.message, renumber: e.renumber.map(r => r[1]) }))", token)
-    assert told == {"stale": True, "renumber": ["SYS.1.5", "SYS.1.6"], "message": 'teammate used SYS.1.4 for "Store the log". Your 2 items moved on to SYS.1.5 up to SYS.1.6. Nothing is saved yet.'}
+    assert told == {"stale": True, "renumber": ["SYS.1.5", "SYS.1.6"], "message": 'teammate used SYS.1.4 for "Store the log". Your 2 items now have the numbers SYS.1.5 to SYS.1.6. Nothing is saved yet.'}
     assert s.posts == []
 
 

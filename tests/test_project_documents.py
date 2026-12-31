@@ -114,7 +114,7 @@ async def test_new_documents_by_hand_in_one_draft(pages):  # noqa: F811
     await box.get_by_label("Name").fill("Operator needs")
     await box.get_by_label("Number").fill("OP.1")
     await box.get_by_role("button", name="Add document").click()
-    await expect(box.get_by_role("alert")).to_contain_text("Write the number as UN.")
+    await expect(box.get_by_role("alert")).to_contain_text("Write UN.")
     await box.get_by_label("Number").fill("UN.1")
     await box.get_by_role("button", name="Add document").click()
     await expect(box.get_by_role("alert")).to_contain_text("The next free one is UN.2.")
@@ -127,7 +127,7 @@ async def test_new_documents_by_hand_in_one_draft(pages):  # noqa: F811
     assert numbers == ["UN.2 Operator needs", "UN.3 Night shift needs", "SUBSYS.1 Subsystem Requirements Document", "TS.3 Tests on the night shift"]
     # an empty document says what it is for, and takes its first item from there
     row = frame.locator(".row", has_text="UN.3 Night shift needs")
-    await expect(row).to_contain_text("Empty. It is for user needs.")
+    await expect(row).to_contain_text("Empty. It's for user needs.")
     await row.get_by_role("button", name="Add user need to UN.3 Night shift needs").click()
     sheet = frame.locator("dialog.sheet[open]")
     await expect(sheet.get_by_label("Document")).to_have_value(re.compile("new:"))

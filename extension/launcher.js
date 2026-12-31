@@ -113,7 +113,7 @@ function dropBar() { const host = bar?.host; bar = null; try { sessionStorage.re
 /* The person can go anywhere in Innoslate while the bar is there, so the bar only says what is still true. */
 function tellBar() {
   if (!bar) return;
-  const { url, words } = bar.note, p = bar.host.shadowRoot.querySelector('p'), now = at(url) ? words : projectOf(url) === projectOf(location.href) ? 'You are in Innoslate. The dashboard is as you left it.' : 'You are outside this project. The dashboard still shows the project you came from.';
+  const { url, words } = bar.note, p = bar.host.shadowRoot.querySelector('p'), now = at(url) ? words : projectOf(url) === projectOf(location.href) ? "You're in Innoslate. The dashboard is as you left it." : "You're outside this project. The dashboard still shows the one you came from.";
   if (p.textContent !== now) p.textContent = now;
 }
 function roll() {

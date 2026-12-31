@@ -45,43 +45,43 @@ const edit = where => (app, e) => window.Kit.review.editAt(app, e, where), add =
 const runOf = (g, e) => { const from = g.comesFrom(e); return from.length && from.every(r => g.kind(r) === 'requirements') ? 'validation' : 'tests'; };
 /* id, when it is due (a number, or one for each item), what is wrong with n of them, why it matters, the button (words, or what gives them for one item), what it does, and find: the items. */
 const RULES = [
-  ['A4', 0, n => tell(n, 'has', 'have') + ' no source', 'Link each one to the sentence it came from. With no source it is still a question to ask somebody.', 'Link a source', (app, e) => window.Kit.review.source(app, e),
+  ['A4', 0, n => tell(n, 'has', 'have') + ' no source', "Link each one to the sentence it came from. Without a source, it's still a question to ask somebody.", 'Link a source', (app, e) => window.Kit.review.source(app, e),
     x => x.leaf(x.kinds('needs')).filter(e => !x.g.grounded(e))],
-  ['A1', 0, n => tell(n, 'does not say where it comes from', 'do not say where they come from'), 'Link each one to the need or the requirement it answers. If there is none, ask yourselves why you need it.', 'Link it', edit('links'),
+  ['A1', 0, n => tell(n, 'does not say where it comes from', 'do not say where they come from'), "Link each one to the user need or requirement it answers. If there's none, ask yourselves why you need it.", 'Link it', edit('links'),
     x => x.kinds(...LEVELS).filter(e => !x.g.comesFrom(e).length && !x.g.up(e).length)],
   ['A5', 0, n => tell(n, 'belongs', 'belong') + ' to no subsystem', 'Say which subsystem has to meet it.', 'Link it', edit('Met by'), x => x.level(3).filter(e => !x.carried(e))],
-  ['A15', 0, n => tell(n, 'is', 'are') + ' not used in any scenario', 'Link it to a situation in which the system has to do this.', 'Link it', edit('Used in'),
+  ['A15', 0, n => tell(n, 'is', 'are') + ' not used in any scenario', 'Link it to a scenario where the system has to do this.', 'Link it', edit('Used in'),
     x => x.level(1).filter(e => x.labelled(e, 'Functional Requirement') && !x.has(e, 'scenarios'))],
-  ['A9', 0, n => tell(n, 'says', 'say') + ' TBD, and no open question asks for the answer', 'Add a question, so somebody goes and finds out.', 'Add question', add('issues'), x => x.kinds(...WRITTEN).filter(e => x.tbd(e) && !x.direct(e, 'issues'))],
+  ['A9', 0, n => tell(n, 'says', 'say') + ' TBD, and no open question asks for the answer', 'Add an open question, so somebody goes and finds the answer.', 'Add question', add('issues'), x => x.kinds(...WRITTEN).filter(e => x.tbd(e) && !x.direct(e, 'issues'))],
   ['A16', 0, n => tell(n, 'has a number', 'have numbers') + ' the course does not use', 'Requirements start with SR, SYS or SUBSYS, and checks with VR. Searches in Innoslate miss anything else.', 'Change number', edit('Number'), x => x.kinds(...WRITTEN).filter(e => !/^(SR|SYS|SUBSYS|VR)\.\d/i.test(e.number.trim()))],
-  ['A2', 0, n => tell(n, 'is', 'are') + ' for no requirement', 'Link it to the requirement it is for.', 'Link it', edit('links'), x => x.kinds('checks').filter(e => !x.g.comesFrom(e).length && !x.g.up(e).length)],
-  ['A3', 0, n => tell(n, 'proves', 'prove') + ' nothing yet', 'Link it to the checks this run closes.', 'Link it', edit('links'), x => x.leaf(x.kinds('tests', 'validation')).filter(e => !x.has(e, 'needs', ...WRITTEN))],
+  ['A2', 0, n => tell(n, 'is', 'are') + ' for no requirement', "Link it to the requirement it's for.", 'Link it', edit('links'), x => x.kinds('checks').filter(e => !x.g.comesFrom(e).length && !x.g.up(e).length)],
+  ['A3', 0, n => tell(n, 'proves', 'prove') + ' nothing yet', 'Link it to the checks it closes.', 'Link it', edit('links'), x => x.leaf(x.kinds('tests', 'validation')).filter(e => !x.has(e, 'needs', ...WRITTEN))],
   ['A10', 0, n => tell(n, 'meets', 'meet') + ' no requirement', 'Link it to what it was chosen to meet, or take it out of the design.', 'Link it', edit('links'), x => x.ours.filter(e => x.chosen(e) ? !x.direct(e, ...LEVELS) : !x.subsystem(e) && x.leaf([e]).length && x.g.alone(e))],
   ['A14', 0, n => tell(n, 'sits', 'sit') + ' in no subsystem', 'Put it inside the subsystem it belongs to.', 'Place it', edit('links'), x => x.ours.filter(e => x.chosen(e) && !x.g.parents(e).some(p => x.g.kind(p) === 'parts'))],
-  ['A8', 0, n => tell(n, 'is', 'are') + ' about nothing', 'Link it to what it settled: a study, a risk, a question, or the item it is about.', 'Link it', edit('links'),
+  ['A8', 0, n => tell(n, 'is', 'are') + ' about nothing', "Link it to what it settled: a study, a risk, a question, or the item it's about.", 'Link it', edit('links'),
     x => x.kinds('decisions').filter(e => !x.ends(e).some(([r, t]) => r === x.rel['result of'] || !['documents', 'files', 'decisions'].includes(x.g.kind(t))))],
   ['A6', 0, n => tell(n, 'is', 'are') + ' about nothing', 'Link it to what it threatens.', 'Link it', edit('links'), x => x.kinds('risks').filter(e => !about(x, e))],
-  ['A7', 0, n => tell(n, 'is', 'are') + ' about nothing', 'Link it to the item it is about.', 'Link it', edit('links'), x => x.kinds('issues').filter(e => !about(x, e))],
+  ['A7', 0, n => tell(n, 'is', 'are') + ' about nothing', "Link it to the item it's about.", 'Link it', edit('links'), x => x.kinds('issues').filter(e => !about(x, e))],
   ['A18', 0, n => tell(n, 'has', 'have') + ' no Jira ticket', 'The ticket says who looks after it and by when. A decision to accept the risk closes it too.', 'Go to risks', app => app.go('risks'), x => x.kinds('risks').filter(x.open)],
   ['A17', 0, n => tell(n, 'has', 'have') + ' no Jira ticket', 'The ticket says who finds the answer and by when.', 'Go to questions', app => app.go('risks'), x => x.kinds('issues').filter(x.open)],
 
-  ['B1', 2, n => tell(n, 'has', 'have') + ' no requirement', 'Nothing in the design answers it yet. Write a requirement, or drop the need.', 'Add requirement', add('requirements'), x => x.leaf(x.kinds('needs')).filter(e => !x.has(e, 'requirements'))],
+  ['B1', 2, n => tell(n, 'has', 'have') + ' no requirement', 'Write a requirement, or drop the need.', 'Add requirement', add('requirements'), x => x.leaf(x.kinds('needs')).filter(e => !x.has(e, 'requirements'))],
   ['B3', 2, n => tell(n, 'calls', 'call') + ' on no requirement', 'Write what the system has to do in this situation.', 'Add requirement', add('requirements'), x => x.kinds('scenarios').filter(e => !x.g.parents(e).some(p => x.g.kind(p) === 'scenarios') && !x.has(e, ...LEVELS))],
-  ['B4', (g, e) => g.levelOf(e) + 1, n => tell(n, 'has', 'have') + ' no check', 'Without one you cannot show that it was met.', 'Add check', add('checks'), x => x.leaf(x.kinds(...LEVELS)).filter(e => !x.has(e, 'checks', 'tests', 'validation'))],
-  ['B5', 3, n => tell(n, 'has', 'have') + ' no system requirement', 'The concept does not carry it yet.', 'Add system requirement', add('system'), x => x.leaf(x.level(1)).filter(e => !x.has(e, 'system'))],
+  ['B4', (g, e) => g.levelOf(e) + 1, n => tell(n, 'has', 'have') + ' no check', "Without one, you can't show that it was met.", 'Add check', add('checks'), x => x.leaf(x.kinds(...LEVELS)).filter(e => !x.has(e, 'checks', 'tests', 'validation'))],
+  ['B5', 3, n => tell(n, 'has', 'have') + ' no system requirement', "The concept doesn't cover it yet.", 'Add system requirement', add('system'), x => x.leaf(x.level(1)).filter(e => !x.has(e, 'system'))],
   ['B6', (g, e) => g.crosses(e) ? 3 : 4, n => tell(n, 'has', 'have') + ' no requirement', 'Say what has to pass through it, how fast and how much.', 'Add requirement', add('system'), x => x.kinds('connections').filter(e => !x.direct(e, ...LEVELS))],
   ['B7', 3, n => tell(n, 'has', 'have') + ' no decision', 'Write down what you picked and why.', 'Add decision', add('decisions'), x => x.kinds('studies').filter(e => !x.direct(e, 'decisions'))],
-  ['B8', 4, n => tell(n, 'is', 'are') + ' given to no subsystem', 'Say which parts carry it.', 'Link it', edit('Met by'), x => x.leaf(x.level(2)).filter(e => !x.carried(e))],
+  ['B8', 4, n => tell(n, 'is', 'are') + ' not given to a subsystem', 'Say which parts carry it.', 'Link it', edit('Met by'), x => x.leaf(x.level(2)).filter(e => !x.carried(e))],
   ['B9', 4, n => tell(n, 'has', 'have') + ' no subsystem requirement', 'Split it into what each subsystem has to do.', 'Add requirement', (app, e) => window.Kit.addInside(app, e), x => x.level(2).filter(e => !x.linkedTo(e, 3))],
   ['B10', 4, n => tell(n, 'has a number', 'have numbers') + ' with no source', 'Link the study, report or standard the number came from.', 'Link it', edit('Number from'),
     x => [...x.level(2), ...x.level(3)].filter(e => !x.tbd(e) && (x.labelled(e, 'Interface Requirement') || x.labelled(e, 'Performance Requirement') && /\d/.test(textOf(e))) && !x.direct(e, 'studies', 'files'))],
   ['C9', 4, n => tell(n, 'is', 'are') + ' done by nobody', 'Say which part, person or outside system does it.', 'Add part', add('parts'), x => x.leaf(x.kinds('functions')).filter(e => !x.block(e) && !x.has(e, 'parts'))],
   ['M15', 4, n => tell(n, 'has', 'have') + ' no requirement for the subsystem that does it', 'Write what that subsystem shall do.', 'Add requirement', add('system'), x => x.leaf(x.kinds('functions')).filter(e => !x.block(e) && x.ends(e).some(([, t]) => x.subsystem(t)) && !x.has(e, ...LEVELS))],
-  ['M7', 4, n => tell(n, 'carries', 'carry') + ' no system requirement', 'Link it to the system requirements it carries, or ask why it is there.', 'Link it', edit('links'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 2))],
+  ['M7', 4, n => tell(n, 'carries', 'carry') + ' no system requirement', "Link it to the system requirements it carries, or ask why it's there.", 'Link it', edit('links'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 2))],
   ['M9', 4, n => tell(n, 'has no requirements of its own', 'have no requirements of their own'), 'Write what it has to do.', 'Add requirement', add('system'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 3))],
-  ['M12', 4, n => tell(n, 'is', 'are') + ' met by no chosen part', 'Link the part you picked for it.', 'Link it', edit('Met by'),
+  ['M12', 4, n => tell(n, 'is', 'are') + ' not met by any chosen part', 'Link the part you picked for it.', 'Link it', edit('Met by'),
     x => x.level(3).filter(e => x.labelled(e, 'Performance Requirement') && !x.ends(e).some(([, t]) => x.chosen(t)))],
-  ['B11', 5, n => tell(n, 'has', 'have') + ' no test', 'The plan is there, but no run follows it.', (g, e) => `Add ${KINDS[runOf(g, e)].one}`, Object.assign((app, e) => app.create(runOf(app.ctx.g, e), [e]), { adds: 'tests' }), x => x.leaf(x.kinds('checks')).filter(e => !x.has(e, 'tests', 'validation'))],
+  ['B11', 5, n => tell(n, 'has', 'have') + ' no test', 'The plan is there, but no test follows it.', (g, e) => `Add ${KINDS[runOf(g, e)].one}`, Object.assign((app, e) => app.create(runOf(app.ctx.g, e), [e]), { adds: 'tests' }), x => x.leaf(x.kinds('checks')).filter(e => !x.has(e, 'tests', 'validation'))],
   ['B12', 5, n => tell(n, 'still says', 'still say') + ' TBD', 'Every number has to be there before you build.', 'Write it', (app, e) => app.edit(e), x => x.kinds(...WRITTEN).filter(e => x.tbd(e) && x.direct(e, 'issues'))],   // without a question it is on A9 already
 ].map(([id, due, name, why, button, fix, find]) => ({ id, due, name, why, button, fix, find }));
 /* Where a block holds more than one kind of thing, a rule says which one it means. */
@@ -123,9 +123,9 @@ window.Views = Object.assign(window.Views ?? {}, { gaps(host, app, params) {
   const { g, project } = app.ctx, st = app.state.gaps ??= { block: '', doc: 'all', query: '', open: new Set() };
   if (st.due == null) { let was = null; try { was = localStorage.getItem(kept(app)); } catch { /* private window */ } st.due = DUE.some(d => String(d[0]) === was) ? Number(was) : 0; }
   if (params.filter) { st.block = BLOCKS.some(b => b[0] === params.filter) ? params.filter : ''; delete params.filter; }
-  const WHAT = 'What nobody has linked yet. Look here in a team meeting, and before each gate.';
+  const WHAT = 'What nobody has linked yet. Check this in team meetings and before each gate.';
   const items = new Map(BLOCKS.map(b => [b[0], 0])); for (const e of g.shown) { const b = blockOf(g, e); if (b && !g.isTop(e)) items.set(b, items.get(b) + 1); }
-  if (![...items.values()].some(Boolean)) return void host.append(pageHead('Missing links', WHAT), el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { textContent: 'Nothing to link yet' }), el('p', { textContent: 'Add your first user need. From then on this page says what is still missing.' }), el('button', { type: 'button', className: 'main', textContent: 'Add first user need', onclick: () => app.create('needs') }))));
+  if (![...items.values()].some(Boolean)) return void host.append(pageHead('Missing links', WHAT), el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { textContent: 'Nothing to link yet' }), el('p', { textContent: "Once you have a user need, this page says what's still missing." }), el('button', { type: 'button', className: 'main', textContent: 'Add first user need', onclick: () => app.create('needs') }))));
 
   const all = find(app), words = () => st.query.toLowerCase().split(/\s+/).filter(Boolean), homes = [...new Set(all.map(x => g.docOf(x.e)).filter(Boolean))].sort(byNumber);
   if (st.doc !== 'all' && !homes.some(d => String(d.id) === st.doc)) st.doc = 'all';
@@ -169,7 +169,7 @@ window.Views = Object.assign(window.Views ?? {}, { gaps(host, app, params) {
   }
 
   const pieces = app.pieces.filter(p => p.id !== 'rest').length;
-  host.append(pageHead('Missing links', WHAT, save), ...(pieces > 1 && !app.focus ? [el('p', { className: 'small quiet', textContent: `This project has ${pieces} user needs documents, counted together here. Pick one under "Show" in the list of pages to see it alone.` })] : []),
+  host.append(pageHead('Missing links', WHAT, save), ...(pieces > 1 && !app.focus ? [el('p', { className: 'small quiet', textContent: `This project has ${pieces} user needs documents, counted together here. To see just one, pick it under "Show" in the list of pages.` })] : []),
     el('div', { className: 'bar' }, tabs, el('div', { className: 'controls-end' }, doc, all.length > 5 ? search : null)), blocks, list);
   draw();
 } });

@@ -15,7 +15,7 @@ const STAGES = [
   [1, 2, 'Requirements and functions', [
     [1, 'The problem', 'What goes wrong today, for whom, and how do you know?', []],
     [2, 'The people and what they need', 'Who has to live with the system, and what matters most to each of them?', [['1.1', 0, [0, 1, 2], 'stakeholder', 'stakeholders', 'notes'], ['1.1', 1, [0, 1], 'user need', 'user needs', 'needs']]],
-    [3, 'The system and what is around it', 'What is part of your system, what is not, and what happens when somebody uses it?', [['1.2', 0, [0, 1, 2], 'person or system around it', 'people and systems around it', 'parts'], ['1.2', 1, [0, 1], 'scenario', 'scenarios', 'scenarios']], '1.2'],
+    [3, 'The system and what is around it', "What's inside your system, what's outside, and what happens when somebody uses it?", [['1.2', 0, [0, 1, 2], 'person or system around it', 'people and systems around it', 'parts'], ['1.2', 1, [0, 1], 'scenario', 'scenarios', 'scenarios']], '1.2'],
     [4, 'What the system has to do', 'Which requirements shape the design most, and why?', [['1.3', 0, [0, 1, 3], 'stakeholder requirement', 'stakeholder requirements', 'requirements'], ['1.4', 0, [0, 1], 'main function', 'main functions', 'functions']]],
     [5, 'How you will check it', 'How will you show that the system does what people need?', [['1.5', 0, [0, 1, 3, 4], 'planned check', 'planned checks', 'checks', has(2)]]],
   ]],
@@ -32,7 +32,7 @@ const STAGES = [
     [4, 'Does the design hold', 'What did your calculations or simulations show? Give the numbers.', []],
     [5, 'How you will check the subsystems', 'What will you test first, and what counts as a pass?', [['3.6', 0, [0, 1, 3, 4], 'planned check', 'planned checks', 'checks', has(2)]]],
     [6, 'The risks that are left', 'Which risks are still open, and what will you do about them?', [risks('3.4', 1)]],
-    [7, 'What comes next', 'What will you build and test in the next months, and in what order?', []],
+    [7, 'What comes next', 'What will you build and test next, and in what order?', []],
   ]],
 ];
 const MOST = 12, PICTURES = 2;   // a longer list is only counted, because the full table comes later in the file
@@ -105,7 +105,7 @@ function settle(m) {
 /* What still has to be chosen before a save: { say, button, go }, or null. */
 function held(app) {
   const u = Draft.data().update.find(u => u.clash), e = u && app.ctx.g.byId.get(u.id);
-  return e ? { say: `${u.clash.by} also changed "${e.name}" while you were writing. Nothing is saved yet and both texts are kept. Choose what stays, then save.`, button: 'Compare the two texts', go: () => open(app, e) } : null;
+  return e ? { say: `${u.clash.by} also changed "${e.name}" while you were writing. Nothing is saved yet, and both texts are kept. Pick what stays, then save.`, button: 'Compare the two texts', go: () => open(app, e) } : null;
 }
 
 /* ---------- what is there ---------- */
@@ -196,7 +196,7 @@ function section(app, s, work, frozen, changed) {
     const u = known(e) && entry(e.id), id = `rp-t-${s.number}${i ? '-' + i : ''}`;
     if (i) box.append(el('p', { className: 'warn', textContent: 'Two people saved this section at the same moment, so it has a second text. Move what you want to keep into one box, then empty the other.' }));
     if (frozen || e && RICH.test(e.html)) {
-      box.append(...[s.ask && !i ? el('p', { className: 'rp-ask', textContent: s.ask }) : null, e ? el('div', { className: 'rp-text rich', dir: 'auto' }, rich(e.html)) : null, frozen ? null : el('p', { className: 'small quiet' }, 'This text has formatting that was made in Innoslate. ', el('button', { type: 'button', className: 'ref', textContent: 'Change it there', onclick: () => app.openIn(e) }))].filter(Boolean));
+      box.append(...[s.ask && !i ? el('p', { className: 'rp-ask', textContent: s.ask }) : null, e ? el('div', { className: 'rp-text rich', dir: 'auto' }, rich(e.html)) : null, frozen ? null : el('p', { className: 'small quiet' }, 'This text uses Innoslate formatting. ', el('button', { type: 'button', className: 'ref', textContent: 'Change it there', onclick: () => app.openIn(e) }))].filter(Boolean));
       continue;
     }
     let now = e; const text = area(e ? textOf(e) : '', { id, className: 'main-text rp-box', rows: 4, attrs: i ? { 'aria-label': `Second text of ${s.name}` } : {} });
@@ -214,7 +214,7 @@ function section(app, s, work, frozen, changed) {
     pics.length ? el('p', { textContent: `Diagram of ${window.Kit.andList(pics.map(([e]) => title(e)))}.` }) : null));
   const missing = under.filter(t => !t.rows.length), nodraw = s.pics && !pics.length;
   if (missing.length || nodraw) box.append(el('p', { className: 'small rp-missing' }, el('span', { className: 'warn', textContent: `Not in the project yet: ` }), ...[...missing.map(t => [t.many, t.view]), ...(nodraw ? [['a diagram', 'diagrams']] : [])].flatMap(([name, view], i, l) => [i ? (i === l.length - 1 ? ' and ' : ', ') : null, el('button', { type: 'button', className: 'ref', textContent: name, onclick: () => app.go(view) })]), '.'));
-  if (!s.adds.length && !s.pics && s.ask) box.append(el('p', { className: 'small quiet', textContent: 'Nothing is added here. This section is only your words.' }));
+  if (!s.adds.length && !s.pics && s.ask) box.append(el('p', { className: 'small quiet', textContent: 'Only your own words go here.' }));
   return box;
 }
 
@@ -225,10 +225,10 @@ window.Views.report = (host, app) => {
   const stage = STAGES.find(x => x[0] === st.stage), list = lists.get(st.stage), yes = window.Report.approved(app, st.stage), work = deliverables(app), done = new Map(list.map(s => [s, written(s)]));
   const tally = el('p', { className: 'quiet', attrs: { role: 'status' } }), draw = () => { tally.textContent = `${fmtNum([...done.values()].filter(Boolean).length)} of ${count(list.length, 'section')} written. It goes into the file for Gate ${stage[1]}${st.stage > 1 ? `, after the text of ${st.stage === 2 ? 'stage 1' : 'stages 1 and 2'}` : ''}.`; };
   const file = async format => window.Office.save(format, window.Office.explain(app, { name: `Stage ${st.stage} report`, project: app.ctx.project, sections: await story(app, st.stage) }));
-  host.append(pageHead('Stage report', 'Tell the story of your project, for somebody who has never heard of it. You write the sentences. The dashboard adds your own lists and diagrams under them.', window.Office.pick('Download', 'download', [['pdf', 'PDF'], ['docx', 'Word']], file)),
+  host.append(pageHead('Stage report', 'Tell the story of your project to somebody who has never heard of it. The dashboard adds your lists and diagrams under what you write.', window.Office.pick('Download', 'download', [['pdf', 'PDF'], ['docx', 'Word']], file)),
     el('section', { className: 'panel', attrs: { 'aria-labelledby': 'rp-h' } }, el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Stage' } }, ...STAGES.map(([n]) => el('button', { type: 'button', id: `rp-s-${n}`, textContent: `Stage ${n}`, onclick: () => { st.stage = n; app.refresh(); app.announce(`Showing stage ${n}.`); }, attrs: { 'aria-pressed': String(n === st.stage) } }))),
       el('div', {}, el('h2', { id: 'rp-h', textContent: `Stage ${st.stage}: ${stage[2].toLowerCase()}` }), tally),
-      el('p', { className: 'small quiet', textContent: yes ? `Approved by ${yes.by} on ${day(yes.date)}. This text can only be read now.` : 'A stage cannot be approved here yet, because the course has not decided who does that and where. Until then everybody in your team can change this text.' })),
+      el('p', { className: 'small quiet', textContent: yes ? `Approved by ${yes.by} on ${day(yes.date)}. You can read this text, but not change it.` : "The course hasn't decided yet who approves a stage and where. Until then, everybody in your team can change this text." })),
     ...list.map(s => section(app, s, work, !!yes, (x, on) => { done.set(x, on); draw(); })));
   draw();
 };

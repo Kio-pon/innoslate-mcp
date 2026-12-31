@@ -18,7 +18,7 @@ function ask(app, id) {
     const now = () => app.ctx.items.find(e => e.id === Draft.real(id)), root = now(); if (!root) return d.close();
     const { g, S } = app.ctx, all = inside(g, g.byId.get(root.id) ?? root), steps = all.filter(e => !g.children(e).some(c => all.includes(c))), key = S.property('Duration', root.classId);
     const head = el('h2', { textContent: `Simulate ${title(root)}`, dir: 'auto', tabIndex: -1 }), shut = el('button', { type: 'button', textContent: 'Close', onclick: () => d.close() }), acts = el('div', { className: 'acts' }, shut);
-    if (!steps.length) return void d.replaceChildren(head, el('p', { textContent: 'There are no steps in this diagram yet. Draw them first. Then you can simulate them.' }), acts);
+    if (!steps.length) return void d.replaceChildren(head, el('p', { textContent: 'There are no steps in this diagram yet. Draw them first.' }), acts);
 
     /* ---------- the times ---------- */
     const p = S.propertyById(key), timeOf = e => e.attrs?.[key], none = steps.filter(e => timeOf(e)?.value == null), hour = steps.filter(e => isHour(timeOf(e))), rest = steps.filter(e => !none.includes(e) && !hour.includes(e));
@@ -44,23 +44,23 @@ function ask(app, id) {
     const go = (way, words) => async () => {
       once.disabled = many.disabled = true; said.className = 'quiet'; said.textContent = 'Opening Innoslate...';
       try { await app.under(`${way}/action/${now().id}`, `Press the triangle on the left to start. ${words} ${title(now())}.`, draw); said.textContent = ''; }
-      catch (e) { said.className = 'bad'; said.textContent = connector.saying(e, 'Innoslate did not open its simulator. Try again.'); }
+      catch (e) { said.className = 'bad'; said.textContent = connector.saying(e, "Innoslate didn't open its simulator. Try again."); }
       state();
     };
     const once = el('button', { type: 'button', textContent: 'Run it once', onclick: go('discrete', 'One run of') }), many = el('button', { type: 'button', textContent: 'Run it 100 times', onclick: go('montecarlo', '100 runs of') });
     const ways = el('div', { className: 'sm-ways' },
-      el('section', {}, el('h3', { textContent: 'One run' }), el('p', { textContent: 'Take this to check the order of the steps and to see the total time. At every choice it stops and asks you which path to take.' }), once),
-      el('section', {}, el('h3', { textContent: 'Many runs' }), el('p', { textContent: `Take this when a choice or a repeat changes how long it takes. Innoslate picks the paths itself and shows the average time, and how much the runs differ.${open ? '' : ' This diagram has no choice or repeat, so one run is usually enough.'}` }), many));
+      el('section', {}, el('h3', { textContent: 'One run' }), el('p', { textContent: 'Shows the order of the steps and the total time. It stops at every choice and asks you which path to take.' }), once),
+      el('section', {}, el('h3', { textContent: 'Many runs' }), el('p', { textContent: `For when a choice or a repeat changes how long it takes. Innoslate picks the paths and shows the average time and how much the runs differ.${open ? '' : " There's no choice or repeat here, so one run is usually enough."}` }), many));
 
     /* ---------- what the simulator would not see ---------- */
     const save = el('button', { type: 'button', textContent: 'Preview and save', onclick: () => app.save(() => { draw(); d.querySelector('h2')?.focus(); }) }), unsaved = el('div', { className: 'sm-unsaved' });
     const state = () => {
       const root = now(), isNew = Draft.isNew(root.id), ids = new Set([root, ...all].map(e => e.id)), io = app.ctx.items.filter(e => g.kind(e) === 'flows' && e.rels.some(r => ids.has(r.targetId))).map(e => e.id), waits = app.ctx.items.some(e => e.draft && (ids.has(e.id) || io.includes(e.id)));
-      unsaved.hidden = !waits; unsaved.replaceChildren(line('warn', isNew ? 'This diagram is only in your draft. Save it first, because the simulator reads what is saved in Innoslate.' : 'Your draft has changes to this diagram. The simulator reads what is saved in Innoslate, so it does not see them. Save first, or run it without them.'), save);
+      unsaved.hidden = !waits; unsaved.replaceChildren(line('warn', isNew ? "This diagram is only in your draft. Save it first, because the simulator only sees what's saved in Innoslate." : "Your draft has changes to this diagram, but the simulator only sees what's saved in Innoslate. Save first, or run it without them."), save);
       once.disabled = many.disabled = isNew; save.className = waits ? 'main' : ''; once.className = !waits && !open ? 'main' : ''; many.className = !waits && open ? 'main' : '';
     };
     state();
-    d.replaceChildren(...[head, unsaved, times, ways, el('p', { className: 'small quiet', textContent: 'Innoslate opens with a bar on top that brings you back here. A simulation changes nothing in your project.' }), said, acts].filter(Boolean));
+    d.replaceChildren(...[head, unsaved, times, ways, el('p', { className: 'small quiet', textContent: 'The bar on top of Innoslate brings you back here. A simulation changes nothing in your project.' }), said, acts].filter(Boolean));
   };
   draw(); if (!d.isConnected) return; d.showModal(); d.querySelector('h2')?.focus();
 }

@@ -156,7 +156,7 @@ async def phase1_empty_config():
             page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
 
             frame, inner = await open_overview(page, inno.project_url, "jira")
-            await frame.get_by_role("heading", name="Jira is not set up yet").wait_for()
+            await frame.get_by_role("heading", name="Jira isn't set up yet").wait_for()
             body_text = await frame.locator(".jira-page").inner_text()
             cb = f"https://{EXPECTED_ID}.chromiumapp.org/jira"
             if cb in body_text:
