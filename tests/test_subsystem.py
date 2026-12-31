@@ -126,6 +126,36 @@ async def test_the_form_follows_the_document(pages):  # noqa: F811
     await expect(sheet.locator(".sheet-foot .main")).to_have_text("Add subsystem requirement")
 
 
+async def test_it_has_one_of_three_types(pages):  # noqa: F811
+    def more(store):
+        i = standard.clean(store)
+        i["b5"] = store.add("Requirement", "SUBSYS.1.5", "Beep", "The record keeping shall beep.", links=[("sourced by", i["sub"]), ("traced from", i["s2"])])
+        i["b6"] = store.add("Requirement", "SUBSYS.1.6", "Cover", "The record keeping shall have a cover.", ["Safety Requirement"], links=[("sourced by", i["sub"]), ("traced from", i["s2"])])
+        return i
+    page, f, js = await pages(more, "subsystem")
+    i, sheet = page.ids, f.locator("dialog.sheet[open]")
+    pick_, options = sheet.get_by_label("Type", exact=True), "s => [...s.options].map(o => o.textContent)"
+    three = ["Not set", "Functional Requirement", "Performance Requirement", "Interface Requirement"]
+    await expect(f.get_by_role("button", name="No type (2)")).to_be_visible()
+    await f.get_by_role("button", name="Edit SUBSYS.1.6").click()
+    assert await pick_.evaluate(options) == [*three, "Safety Requirement"] and await pick_.evaluate("s => s.selectedOptions[0].textContent") == "Safety Requirement"   # what it has stays
+    await sheet.get_by_role("button", name="Close", exact=True).click()
+    await f.locator(f".it[data-id='{i['b5']}']").get_by_role("button", name="Set the type of SUBSYS.1.5").click()
+    assert await pick_.evaluate(options) == three
+    await pick_.select_option(label="Performance Requirement")
+    await sheet.get_by_role("button", name="Save to draft").click()
+    await expect(f.get_by_role("button", name="No type (1)")).to_be_visible()
+    await go(f, "guide")
+    await js.evaluate(APP)
+    for source, usual in (("la1", "Functional Requirement"), ("wire", "Interface Requirement"), ("s1", "Not set")):
+        await js.evaluate("id => app.create('subsystem', [app.ctx.g.byId.get(id)])", i[source])
+        assert await pick_.evaluate(options) == three
+        await expect(pick_.locator("option:checked")).to_have_text(usual)
+        await sheet.get_by_role("button", name="Close", exact=True).click()
+    await js.evaluate("() => app.create('system')")
+    assert len(await pick_.evaluate(options)) == 7
+
+
 async def test_links_lead_to_the_page_it_is_on(pages):  # noqa: F811
     page, f, js = await pages(standard.clean, "overview")
     i, head = page.ids, f.locator("#view h1")
