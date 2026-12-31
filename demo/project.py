@@ -61,9 +61,11 @@ def project() -> dict:
     for key, n in (("risk", 1), ("issue", 2)):
         s.E[i[key]]["description"] = f"<p>{SITE}/browse/ALERT-{n}</p>" + s.E[i[key]]["description"]
     i["open"] = a("Issue", "ISS.2", "Who gets the alert at night?", "Nobody has said who is on duty.", attrs={"Status": "Open"}, links=[("caused by", i["r1"])])
-    tickets = [{"key": "ALERT-1", "owner": "a", "status": "In Progress", "stage": "indeterminate", "due": -2}, {"key": "ALERT-2", "owner": "b", "status": "To Do", "stage": "new", "due": 5}, {"key": "ALERT-3", "owner": "a", "status": "To Do", "stage": "new", "due": 1}]
+    tickets = [{"key": "ALERT-1", "owner": "a", "status": "In Progress", "stage": "indeterminate", "due": -2}, {"key": "ALERT-2", "owner": "b", "status": "To Do", "stage": "new", "due": 5}, {"key": "ALERT-3", "owner": "a", "status": "To Do", "stage": "new", "due": 1},
+               {"key": "ALERT-4", "owner": "b", "status": "Done", "stage": "done", "due": -1}]
     s.comments = [{"id": 1, "entityId": i["r1"], "projectId": PID, "resolved": False, "createdBy": "coach", "created": NOW - 4 * DAY, "description": f"<p>Say where the 5 seconds come from.</p><p>{SITE}/browse/ALERT-3</p>"},
-                  {"id": 2, "entityId": i["n4"], "projectId": PID, "resolved": False, "createdBy": "coach", "created": NOW - DAY, "description": "<p>This one is about operators, not supervisors.</p>"}]
+                  {"id": 2, "entityId": i["n4"], "projectId": PID, "resolved": False, "createdBy": "coach", "created": NOW - DAY, "description": "<p>This one is about operators, not supervisors.</p>"},
+                  {"id": 3, "entityId": i["v2"], "projectId": PID, "resolved": False, "createdBy": "coach", "created": NOW - 6 * DAY, "description": f"<p>Say how far the summary may be off.</p><p>{SITE}/browse/ALERT-4</p>"}]   # the team says that it is done
 
     # what was handed in two weeks ago, and one need that changed since
     s.members[PID] = {USER: 2, "teammate": 2, "coach": 3}

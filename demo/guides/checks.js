@@ -10,3 +10,14 @@ Demo.guide({
     { do: 'click', at: { css: 'dialog[open] button.main', name: 'Add check' }, say: 'Add it.' },
   ],
 });
+Demo.guide({
+  id: 'checks-share', page: 'Verification plan', title: 'Use one check for two requirements',
+  why: 'One try on the factory floor can prove more than one requirement.',
+  start: {},
+  steps: [
+    { do: 'click', at: '[data-page=checks]', say: 'Open Verification plan.' },
+    { do: 'click', at: { role: 'button', name: /^Link checks to SYS\.1\.3/ }, call: 'the link icon', say: 'Find the second requirement.' },
+    { do: 'click', at: { role: 'checkbox', name: /^VR\.1\.1/ }, call: 'VR.1.1 Time an alert', say: 'Tick the check that proves it too.' },
+    { do: 'click', at: { role: 'button', name: 'Done' }, say: 'Keep the link.' },
+  ],
+});

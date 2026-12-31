@@ -98,7 +98,7 @@ function callOf(step, n, first) {
   if (first) return 'Press "Pages"';
   if (picked(step, n)) return `"${clean(n.selectedOptions[0].text)}" is picked already`;
   const name = step.call ?? (typeof step.at.name === 'string' ? step.at.name : clean(n.getAttribute('aria-label') || n.querySelector('span')?.textContent || n.textContent)).slice(0, 80);
-  return { click: `Press "${name}"`, type: `Type here:\n${step.text}`, pick: `Pick "${step.option instanceof RegExp ? clean(option(n, step.option)?.text) : step.option}"`, drag: `Drag this to "${step.onto ?? ''}"`, look: step.call ?? 'Look here' }[step.do];
+  return { click: /^the /.test(name) ? `Press ${name}` : `Press "${name}"`, type: `Type here:\n${step.text}`, pick: `Pick "${step.option instanceof RegExp ? clean(option(n, step.option)?.text) : step.option}"`, drag: `Drag this to "${step.onto ?? ''}"`, look: step.call ?? 'Look here' }[step.do];
 }
 
 /* ---------- pointing ---------- */
