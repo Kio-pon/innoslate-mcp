@@ -487,14 +487,15 @@ async function arrived(app) {
   const { done, ids } = Draft.landed(await connector.look(ask));
   return done && { ids };
 }
-async function save(app) {
+/* done: called when the window is closed, saved or not. */
+async function save(app, done) {
   const d = dialog('wide', 'Preview and save'), head = el('h2', { textContent: 'Check your changes before saving', tabIndex: -1 }), say = el('p', { attrs: { role: 'status' } }), bad = el('ul', { className: 'issues bad' }), list = el('ul', { className: 'list' }), then = el('p', { hidden: true, id: 'save-next' }), parted = el('div', { className: 'parted' });
   const go = el('button', { type: 'button', className: 'main', textContent: 'Save to Innoslate' }), back = el('button', { type: 'button', textContent: 'Keep editing', onclick: () => d.close() });
   d.append(head, say, then, bad, parted, list, el('div', { className: 'acts' }, go, back));
   /* refused: set once Innoslate did not let this account add a type. From then on the window saves what can do without it, and shows what waits. */
   let token = null, busy = false, refused = null, late = '';
   const part = () => refused ? Draft.part(refused.refused, app.ctx.g.REL) : { now: Draft.data() }, types = () => andList(refused.refused.map(a => `"${a.name}"`));
-  d.addEventListener('cancel', ev => { if (busy) ev.preventDefault(); });
+  d.addEventListener('cancel', ev => { if (busy) ev.preventDefault(); }); if (done) d.addEventListener('close', done);
   const close = (words, cls, text) => { head.textContent = words; say.className = cls; say.textContent = text; list.replaceChildren(); parted.replaceChildren(); bad.replaceChildren(); then.hidden = go.hidden = true; back.textContent = 'Done'; back.className = 'main'; };
   const finish = async (ids, edits, problems = []) => {
     try { await app.reload(); Draft.rebase(app.ctx.base); } catch { app.refresh(); }   // it is saved, also when the project cannot be read again right now
@@ -605,5 +606,5 @@ const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.butt
   if (top) b.classList.add('roomy'); else { b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); } b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
+window.Kit = { propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
 })();

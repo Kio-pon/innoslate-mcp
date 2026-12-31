@@ -46,3 +46,13 @@
   .dg-open { grid-template-columns: minmax(0, 1fr) clamp(300px, 26%, 520px); gap: 28px; }
   .dg-main { position: sticky; top: 74px; }
 }
+
+/* ---------- before a simulation ---------- */
+.dg-card .sm-go { position: relative; z-index: 1; justify-self: start; align-self: end; margin-top: 4px; min-height: 36px; padding: 5px 12px; } .dg-could .sm-go { justify-self: start; min-height: 36px; padding: 5px 12px; }
+dialog.sm { max-height: calc(100dvh - 32px); } dialog.sm[open] { display: grid; gap: 16px; align-content: start; } dialog.sm h3 { font-size: 1rem; } dialog.sm > .bad:empty, dialog.sm > .quiet:empty { display: none; } dialog.sm .acts { margin-top: 0; }
+dialog.sm .line { align-items: start; } dialog.sm .line > .ic { margin-top: 4px; flex: none; }
+.sm-unsaved { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; } .sm-unsaved > .line { flex: 1 1 340px; max-width: 75ch; } .sm-unsaved > button { flex: none; }
+.sm-times { display: grid; gap: 16px; max-height: min(38dvh, 440px); overflow-y: auto; }
+.sm-steps { list-style: none; margin: 6px 0 0; padding: 0; } .sm-steps > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); gap: 2px 20px; align-items: center; padding: 6px 4px 6px 0; border-top: 1px solid var(--rule); } .sm-steps .bad { grid-column: 2; }
+.sm-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px 32px; padding-top: 16px; border-top: 1px solid var(--rule); } .sm-ways > section { display: grid; grid-template-rows: auto 1fr auto; gap: 6px; justify-items: start; }
+@media (max-width: 560px) { .sm-steps > li { grid-template-columns: minmax(0, 1fr); } .sm-steps .bad { grid-column: 1; } }

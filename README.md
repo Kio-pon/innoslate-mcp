@@ -229,7 +229,7 @@ The search at the top finds items and pages. It opens with Ctrl+K.
 
 A project that holds the work of several teams can be shown one part at a time. Pick the part at the top of the list of pages.
 
-Some things are left to Innoslate: deleting items, making baselines, ReqIF reports, charts and simulations. The page "Innoslate screens" says where each one is and opens it.
+Some things are left to Innoslate: deleting items, making baselines, ReqIF reports and charts. The page "Innoslate screens" says where each one is and opens it, with a thin bar on top that brings you back. "Simulate" on an action diagram opens Innoslate's own simulators the same way, after a look at the steps that have no duration yet.
 
 ```bash
 python extension/build.py   # writes extension/dist

@@ -764,6 +764,8 @@ window.connector = {
     return { ok: !problems.length, problems, open: `${at.home}/documents/${doc}`, items: made.map(i => ({ key: i.key, id: i.id, number: i.number })) };
   },
   leave: url => { flushSession(); return tell({ leave: url }); },
+  /* One of Innoslate's own screens, with this page kept as it is behind a thin bar. words: what the bar says there. An Innoslate page from before an update does not know this and answers nothing. */
+  async show(url, words) { flushSession(); if (await tell({ show: { url, words, back: location.search + location.hash } }) == null) await tell({ leave: url }); },
   switchTo(page, params = {}) {
     flushSession();
     const qs = new URLSearchParams();

@@ -369,8 +369,10 @@ function shot(app, load, box, way) {
 function card(app, load, { item, type, way, words }) {
   const box = el('div', { className: 'dg-shot', attrs: { 'aria-hidden': 'true' } });
   shot(app, load, box, way);
-  return el('article', { className: 'dg-card' }, box, el('h3', {}, el('button', { type: 'button', className: 'open', dir: 'auto', textContent: heading(item), onclick: () => app.go('diagrams', { item: openKey(item), type }) })), el('p', { className: 'small quiet', textContent: words }), typeof item === 'string' ? null : mark(item));
+  return el('article', { className: 'dg-card' }, box, el('h3', {}, el('button', { type: 'button', className: 'open', dir: 'auto', textContent: heading(item), onclick: () => app.go('diagrams', { item: openKey(item), type }) })), el('p', { className: 'small quiet', textContent: words }), typeof item === 'string' ? null : mark(item), simulates(app, item, type) ? window.Simulate.button(app, item.id) : null);
 }
+/* A simulator runs the steps of one action diagram. */
+const simulates = (app, item, type) => { const P = project(app); return typeof item !== 'string' && ['LML_ACTION', 'steps'].includes(type) && P.isAct(item) && P.steps(item).length > 0; };
 const upper = s => s[0].toUpperCase() + s.slice(1);
 function everything(host, app) {
   const P = project(app), { g } = P, load = loader(), have = [], could = [];
@@ -393,7 +395,7 @@ function everything(host, app) {
   }
   if (could.length) {
     const list = el('div', { className: 'dg-could' });
-    renderPaged(list, could, null, x => el('article', { className: 'row' }, el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(x.item), onclick: () => app.go('diagrams', { item: x.item.id, type: x.type })}), el('p', { className: 'small quiet', textContent: x.words }), mark(x.item)), { pageSize: 24, onAnnounce: app.announce });
+    renderPaged(list, could, null, x => el('article', { className: 'row' }, el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(x.item), onclick: () => app.go('diagrams', { item: x.item.id, type: x.type })}), el('p', { className: 'small quiet', textContent: x.words }), mark(x.item), simulates(app, x.item, x.type) ? window.Simulate.button(app, x.item.id) : null), { pageSize: 24, onAnnounce: app.announce });
     host.append(el('section', { className: 'panel', attrs: { 'data-group': 'could' } }, el('div', {}, el('h2', { textContent: 'Ready to draw' }), el('p', { className: 'quiet dg-text', textContent: 'These have steps or connections but no diagram in Innoslate yet. Open one to see it drawn from its links. Open one and press Edit to arrange the boxes yourself.' })), list));
   }
   host.append(howTo(app, empty));
@@ -413,7 +415,7 @@ function open(host, app, item, type) {
   let way = ways.find(w => w.key === (st.way ?? type)) ?? (item.diagrams?.[type] ? standIn(ways, type) : ways[0]);
   const group = way?.group ?? (item.diagrams?.[type] ? typeOf(type)[0] : item === 'functions' || P.isAct(item) ? 'order' : item === 'parts' || P.isPart(item) ? 'parts' : 'other');
   const lead = group === 'order' ? 'What happens, step by step.' : group === 'parts' ? 'The parts, and what flows between them.' : group === 'risk' ? 'How likely this risk is, and how hard it would hit.' : 'A diagram from Innoslate.';
-  host.append(el('header', {}, el('div', {}, el('h1', { tabIndex: -1, dir: 'auto' }, window.Kit.icon('diagrams'), heading(item)), el('p', { className: 'quiet lead', textContent: lead })), el('div', { className: 'head-acts' }, window.Kit.wordBtn('back', 'All diagrams', () => app.go('diagrams')), ...(!isWhole && ['order', 'parts'].includes(group) || item.diagrams?.SYSML_USE_CASE && type === 'SYSML_USE_CASE' ? [window.Kit.wordBtn('edit', 'Edit', () => window.Drawing.edit(app, item, type))] : []))));
+  host.append(el('header', {}, el('div', {}, el('h1', { tabIndex: -1, dir: 'auto' }, window.Kit.icon('diagrams'), heading(item)), el('p', { className: 'quiet lead', textContent: lead })), el('div', { className: 'head-acts' }, window.Kit.wordBtn('back', 'All diagrams', () => app.go('diagrams')), ...(group === 'order' && simulates(app, item, 'steps') ? [window.Simulate.button(app, item.id)] : []), ...(!isWhole && ['order', 'parts'].includes(group) || item.diagrams?.SYSML_USE_CASE && type === 'SYSML_USE_CASE' ? [window.Kit.wordBtn('edit', 'Edit', () => window.Drawing.edit(app, item, type))] : []))));
 
   // what is on the stage: a picture with its size
   let content = null, size = [0, 0], zoom = 1, turn = 0, laid = 0;

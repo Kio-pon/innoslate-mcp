@@ -25,7 +25,7 @@ const app = {
     window.Kit.form(app, { kind, links, preset, doc });
   },
   record: test => window.Kit.record(app, test),
-  save: () => { if (stale) app.refresh(); window.DrawSave.settle(app); window.Kit.save(app); },
+  save: done => { if (stale) app.refresh(); window.DrawSave.settle(app); window.Kit.save(app, done); },
   /* The drawing page writes to the draft at every step. The bar follows at once, the rest of the page when it is needed. The stage report does the same at every letter. counted: something new is in the draft, so the bar needs to know what it is. */
   wrote(counted) { stale = true; if (counted) rebuild(); bar(); },
   /* doc is an id, 'new' for the usual document of that kind, or 'doc:SUBSYS' for one of its others. */
@@ -70,6 +70,11 @@ const app = {
   address(e) { const { g } = app.ctx, k = g.kind(e); return `${home}/${k === 'documents' ? (g.isSuite(e) ? 'test-center' : 'documents') : 'database/entity'}/${e.id}`; },
   openIn: e => connector.leave(app.address(e)),
   screen: path => connector.leave(`${home}/${path}`),
+  /* The same, with this page kept as it is behind a thin bar. The project may be changed there, so it is read again on the way back, and drawn again only when it was. changed: called after that. */
+  async under(path, words, changed) {
+    await connector.show(`${home}/${path}`, words);
+    addEventListener('focus', async () => { try { if ((await connector.model()).items !== app.model.items) { await app.reload(); changed?.(); } } catch { /* the next read says what is wrong */ } }, { once: true });
+  },
   jumpTo(id) { $(id)?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }); },
   // used by the overview
   openWrite(p = {}) { connector.switchTo('page.html', p); },
@@ -176,7 +181,7 @@ function bar() {
   $('bar').hidden = !n && !lost; document.body.classList.toggle('has-bar', !!(n || lost));
   if (lost) return $('bar').firstChild.replaceChildren(el('p', { className: 'warn', textContent: `${count(lost, 'change')} from an older draft could not be opened.${n ? ` The other ${fmtNum(n)} ${n === 1 ? 'is' : 'are'} still here.` : ''}` }), el('button', { type: 'button', textContent: 'OK', onclick: () => { Draft.seen(); bar(); } }));
   if (n) $('bar').firstChild.replaceChildren(...[el('p', { textContent: drafted(n) }), full,
-    Draft.canUndo() && view !== 'draw' ? el('button', { type: 'button', textContent: 'Undo', onclick: () => { Draft.undo(); app.refresh(); announce('Undone.'); } }) : null, el('button', { type: 'button', className: 'main', id: 'save', textContent: 'Preview and save', onclick: app.save })].filter(Boolean));
+    Draft.canUndo() && view !== 'draw' ? el('button', { type: 'button', textContent: 'Undo', onclick: () => { Draft.undo(); app.refresh(); announce('Undone.'); } }) : null, el('button', { type: 'button', className: 'main', id: 'save', textContent: 'Preview and save', onclick: () => app.save() })].filter(Boolean));
   foot();
 }
 
