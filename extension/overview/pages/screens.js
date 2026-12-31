@@ -3,7 +3,7 @@
 const { el, plainBtn } = window.OverviewUI;
 const { pageHead } = window.Kit;
 
-/* [what the student wants to do, where to click, screen]. A screen that starts with "/" belongs to the organisation, with * for the project's id. */
+/* [what the student wants to do, where to click, screen]. A screen that starts with "/" belongs to the organisation, with * for the project's id. One that starts with "#" is a page of the dashboard, where the job begins. */
 const JOBS = [
   ['Finish and tidy', [
     ['Export to Word or Excel', 'Open the document and choose "Download Reports". Tests export from their test suite the same way.', 'documents'],
@@ -15,8 +15,7 @@ const JOBS = [
   ]],
   ['Draw and simulate', [
     ['Draw or edit a diagram', 'Choose "Create Diagram", or open one you have.', 'diagrams'],
-    ['Simulate a process', 'Give each step a duration, open the action diagram, then run the simulator to see time and cost.', 'diagrams'],
-    ['Add up cost or weight', 'Open the top part in the database and choose "More", then "Rollup".', 'database'],
+    ['Simulate a process', 'Press "Simulate" on an action diagram. You see which steps still need a duration, and Innoslate then runs the steps and shows the total time.', '#diagrams'],
   ]],
   ['Plan the work', [
     ['Make a Gantt chart, task board, or calendar', 'Choose "Create Chart" and pick the type.', 'charts'],
@@ -33,10 +32,10 @@ const JOBS = [
 
 const GROUP_ICON = { 'Finish and tidy': 'check-page', 'Draw and simulate': 'diagrams', 'Plan the work': 'measures', 'Check and control': 'validation' };
 window.Views.screens = (host, app) => {
-  const open = to => to.startsWith('/') ? connector.leave(app.ctx.home.replace(/\/p\/(\d+)$/, (_, id) => to.replace('*', id))) : app.screen(to);
+  const open = (to, how) => to.startsWith('/') ? connector.leave(app.ctx.home.replace(/\/p\/(\d+)$/, (_, id) => to.replace('*', id))) : app.under(to, how).catch(e => app.announce(connector.saying(e)));
   host.append(pageHead('Innoslate screens', 'Some jobs only work on Innoslate\'s own screens. Here is where each one is.'),
     el('div', { className: 'screens' }, ...JOBS.map(([name, list]) => el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon(GROUP_ICON[name] ?? 'screens'), name),
-      el('ul', { className: 'jobs' }, ...list.map(([job, how, to]) => el('li', {}, el('div', {}, el('h3', { textContent: job }), el('p', { className: 'quiet', textContent: how })), window.Kit.iconBtn('open', `Open Innoslate: ${job}`, () => open(to), { tip: 'Open in Innoslate' }))))))),
-    el('p', { className: 'small quiet', textContent: 'These open in this tab. Your draft stays here, and "Project overview" in Innoslate\'s top bar brings you back.' }));
+      el('ul', { className: 'jobs' }, ...list.map(([job, how, to]) => el('li', {}, el('div', {}, el('h3', { textContent: job }), el('p', { className: 'quiet', textContent: how })), to.startsWith('#') ? window.Kit.iconBtn('diagrams', `Go to Diagrams: ${job}`, () => app.go(to.slice(1)), { tip: 'Go to Diagrams' }) : window.Kit.iconBtn('open', `Open Innoslate: ${job}`, () => open(to, how), { tip: 'Open in Innoslate' }))))))),
+    el('p', { className: 'small quiet', textContent: 'These open in this tab, and your draft stays here. "Back to the dashboard" or "Project overview" at the top of Innoslate brings you back.' }));
 };
 })();

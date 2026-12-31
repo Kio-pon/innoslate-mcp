@@ -1,6 +1,8 @@
 """Innoslate's own simulators under a thin bar of the dashboard, and the way back to the page as it was."""
 from __future__ import annotations
 
+import re
+
 import pytest
 import samples
 from fake_innoslate import PASSWORD, USER
@@ -8,7 +10,7 @@ from playwright.async_api import expect
 from project_pages import pages  # noqa: F401
 
 SHOW = "([way, id, words]) => connector.show(`${new URLSearchParams(location.search).get('home').match(/^.*\\/p\\/\\d+/)[0]}/${way}/action/${id}`, words)"
-WORDS = "Start with the triangle on the left. One run of F.1 Detect a machine stop."
+WORDS = "Press the triangle on the left to start. One run of F.1 Detect a machine stop."
 
 
 def bar(page):
@@ -160,3 +162,140 @@ async def test_a_narrow_window(pages):  # noqa: F811
         assert words["width"] > 60 and words["y"] >= 0 and words["y"] + words["height"] <= 52
         await page.get_by_role("button", name="Back to the dashboard").click()
         await back(page)
+
+
+# ---------------------------------------------------------------- the window before a simulation
+
+HOUR, FIVE = {"value": 1, "units": "HOURS"}, {"value": 5, "units": "SECONDS"}
+
+
+def steps(store):
+    """ACT.1 with four steps: one without a duration, one at exactly 1 hour, one with a time of its own, and a choice. ACT.2 has two timed steps and no choice."""
+    i, a = samples.chain(store), store.add
+    of = lambda **k: k  # noqa: E731
+    i["act"] = a("Action", "ACT.1", "A machine stops at night")
+    for k, n, name, attrs in [("a1", 1, "Measure the vibration", None), ("a2", 2, "Send the alert", of(Duration=HOUR)), ("a3", 3, "Read the alert", of(Duration=FIVE)), ("a4", 4, "Is it a real stop?", of(Duration=FIVE))]:
+        i[k] = a("Action", f"ACT.1.{n}", name, attrs=attrs, links=[("decomposes", i["act"])])
+    store.E[i["a4"]]["controlType"] = "OR"
+    i["plain"] = a("Action", "ACT.2", "The weekly summary")
+    for n in (1, 2):
+        a("Action", f"ACT.2.{n}", f"Part {n} of the summary", attrs=of(Duration=FIVE), links=[("decomposes", i["plain"])])
+    a("Action", "ACT.3", "Nothing in it yet")
+    return i
+
+
+def duration(page, item):
+    prop = next(str(p["id"]) for p in page.store.schema["properties"] if p["name"] == "Duration" and p["classId"] == page.store.class_id["Action"])
+    return page.store.E[item]["attrs"].get(prop)
+
+
+async def asked(f, words):
+    """Presses Simulate at a diagram in the list."""
+    box = f.locator("#view :is(.dg-card, .row)").filter(has_text=words)
+    await box.get_by_role("button", name="Simulate").click()
+    d = f.locator("dialog.sm[open]")
+    await expect(d).to_be_visible()
+    return d
+
+
+async def test_times_are_checked_typed_and_saved_before_a_run(pages):  # noqa: F811
+    page, f, js = await pages(steps, "diagrams")
+    d = await asked(f, "A machine stops at night")
+    none, hour = d.locator("section").filter(has_text="1 step without a duration"), d.locator("section").filter(has_text="1 step at exactly 1 hour")
+    await expect(none.locator("li")).to_have_count(1)
+    await expect(none).to_contain_text("ACT.1.1 Measure the vibration")
+    await expect(hour.locator("li")).to_have_count(1)
+    await expect(hour).to_contain_text("ACT.1.2 Send the alert")
+    await expect(d.locator("summary")).to_have_text("2 other steps with a duration")
+    await expect(d.locator(".main")).to_have_text("Run it 100 times")   # there is a choice in it
+    await expect(d).not_to_contain_text("one run is usually enough")
+    box = d.get_by_label("Duration of ACT.1.1 Measure the vibration")
+    await box.fill("-3")
+    await box.press("Tab")
+    await expect(d.locator(".bad:visible")).to_be_visible()
+    assert await js.evaluate("Draft.size()") == 0
+    await d.get_by_label("Unit for ACT.1.1 Measure the vibration").select_option("SECONDS")
+    await box.fill("30")
+    await box.press("Tab")
+    await expect(d.locator(".bad:visible")).to_be_hidden()
+    await expect(d.get_by_text("Your draft has changes to this diagram.")).to_be_visible()
+    await expect(d.locator(".main")).to_have_text("Preview and save")
+    assert duration(page, page.ids["a1"]) is None   # only in the draft
+    await d.get_by_role("button", name="Preview and save").click()
+    await f.get_by_role("button", name="Save to Innoslate").click()
+    await f.get_by_role("heading", name="Saved", exact=True).wait_for()
+    await f.get_by_role("button", name="Done", exact=True).click()
+    assert duration(page, page.ids["a1"]) == {"value": 30, "units": "SECONDS"}
+    await expect(d.get_by_text("Your draft has changes to this diagram.")).to_be_hidden()
+    await expect(d.locator("section").filter(has_text="without a duration")).to_have_count(0)
+    await d.get_by_role("button", name="Run it 100 times").click()
+    await expect(bar(page)).to_contain_text("Press the triangle on the left to start. 100 runs of ACT.1 A machine stops at night.")
+    assert page.url.endswith(f"/montecarlo/action/{page.ids['act']}")
+    # somebody changes it below, and the window knows on the way back
+    page.store.rewrite(page.ids["act"], 1_790_000_000_000, name="Renamed in Innoslate")
+    await page.get_by_role("button", name="Back to the dashboard").click()
+    await expect(d.get_by_role("heading", name="Simulate ACT.1 Renamed in Innoslate")).to_be_visible()
+    await expect(d.get_by_role("button", name="Run it once")).to_be_enabled()
+
+
+async def test_a_diagram_without_a_choice(pages):  # noqa: F811
+    page, f, js = await pages(steps, "diagrams")
+    d = await asked(f, "The weekly summary")
+    await expect(d).to_contain_text("All 2 steps have a duration.")
+    await expect(d).to_contain_text("one run is usually enough")
+    await expect(d.locator(".main")).to_have_text("Run it once")
+    await d.get_by_role("button", name="Run it once").click()
+    await expect(bar(page)).to_contain_text("One run of ACT.2 The weekly summary.")
+    assert page.url.endswith(f"/discrete/action/{page.ids['plain']}")
+
+
+async def test_simulate_on_the_drawing_page(pages):  # noqa: F811
+    """A step drawn a moment ago is named as missing, a duration typed for it survives the next change of the drawing, and a new diagram waits for a save."""
+    page, f, js = await pages(steps, "diagrams")
+    view = "(a) => dispatchEvent(new PopStateEvent('popstate', { state: { view: 'draw', params: { item: a, type: 'action' } } }))"
+    empty = next(e["id"] for e in page.store.E.values() if e["name"] == "Nothing in it yet")
+    await js.evaluate(view, empty)
+    await f.get_by_role("button", name="Simulate").click()
+    d = f.locator("dialog.sm[open]")
+    await expect(d).to_contain_text("There are no steps in this diagram yet.")
+    await expect(d.get_by_role("button", name=re.compile("Run it"))).to_have_count(0)
+    await d.get_by_role("button", name="Close").click()
+
+    async def drawn(name):
+        await f.locator(".dw-stage").focus()
+        await page.keyboard.press("s")
+        await f.locator(".dw-name").fill(name)
+        await page.keyboard.press("Enter")
+        await expect(f.locator(".dw-name")).to_have_count(0)
+
+    await drawn("Wake the guard")
+    await f.get_by_role("button", name="Simulate").click()
+    await expect(d.get_by_text("Your draft has changes to this diagram.")).to_be_visible()
+    await d.get_by_label(re.compile("Duration of .*Wake the guard")).fill("2")
+    await d.get_by_label(re.compile("Duration of .*Wake the guard")).press("Tab")
+    await d.get_by_role("button", name="Close").click()
+    await drawn("Call the guard")
+    kept = await js.evaluate("Draft.data().create.map(c => [c.name, Object.values(c.attrs)])")
+    assert sorted(kept) == [["Call the guard", []], ["Wake the guard", [{"units": "HOURS", "value": 2}]]]
+    new = await js.evaluate("Draft.add({ classId: Kit.now().byId.get(%d).classId, number: 'ACT.9', name: 'Only here' })" % empty)
+    await js.evaluate(view, new)
+    await drawn("First step")
+    await f.get_by_role("button", name="Simulate").click()
+    await expect(d.get_by_text("This diagram is only in your draft.")).to_be_visible()
+    await expect(d.get_by_role("button", name="Run it once")).to_be_disabled()
+    await expect(d.get_by_role("button", name="Run it 100 times")).to_be_disabled()
+
+
+async def test_a_double_click_on_the_way_back(pages):  # noqa: F811
+    """The dashboard has "Back to Innoslate" where the bar has its button. And a run started right away waits until Innoslate is back where it was."""
+    page, f, js = await pages(samples.chain, "functions")
+    home = page.url
+    await under(page, js)
+    await page.get_by_role("button", name="Back to the dashboard").dblclick()
+    await under(page, js, "montecarlo")
+    await expect(page.get_by_role("heading", name="Monte Carlo Simulator")).to_be_visible()
+    await page.wait_for_timeout(600)
+    await expect(bar(page)).to_be_visible()
+    await page.go_back()
+    await back(page)
+    await page.wait_for_url(home)

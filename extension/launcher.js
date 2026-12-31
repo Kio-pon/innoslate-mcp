@@ -63,13 +63,16 @@ function open(back) {
   dialog.showModal();
   dialog.querySelector('iframe').focus();
 }
-function close() { cover?.remove(); cover = null; prefetched = null; dropBar(); place(); button.focus(); }
+function close() { cover?.remove(); cover = null; prefetched = null; dropBar()?.remove(); place(); button.focus(); }
 
 /* ---------- one of Innoslate's own screens, with the dashboard waiting behind a thin bar ---------- */
+const ROLL = 400;   // milliseconds until the dashboard covers Innoslate again
 const NOTE = 'overview-bar';   // kept for this tab, so the bar is still there after a reload
 const at = url => new URL(url).pathname === location.pathname, projectOf = url => /^\/[^/]+\/p\/\d+/.exec(new URL(url).pathname)?.[0];
 /* note: { url: the screen, words: what the bar says there, back: the page of the dashboard, from: where Innoslate was before } */
+let wentHome = null;   // Innoslate on its way back to the screen it was on
 async function show({ url, words, back }) {
+  await wentHome;
   if (bar || !cover || !url.startsWith(location.origin + '/')) return false;
   const note = { url, words, back, from: location.href }, title = document.title, same = at(url);
   try { sessionStorage.setItem(NOTE, JSON.stringify(note)); } catch { /* then a reload loses the bar, and the button in the top bar is the way back */ }
@@ -77,7 +80,7 @@ async function show({ url, words, back }) {
   if (!same) {
     dispatchEvent(new PopStateEvent('popstate', { state: history.state }));   // Innoslate follows its address without a reload, seen in 4.15
     for (let i = 0; i < 80 && document.title === title; i++) await new Promise(r => setTimeout(r, 50));
-    if (!cover) { dropBar(); return false; }   // closed while Innoslate was busy
+    if (!cover) { dropBar()?.remove(); return false; }   // closed while Innoslate was busy
     if (document.title === title) { location.reload(); return true; }   // it did not follow. Its address is right already, so loading it shows the screen, with the bar from the note
   }
   putBar(note); roll();
@@ -96,6 +99,7 @@ function putBar(note) {
     svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .stay svg { display: none; }
     @media (max-width: 640px) { div { gap: 10px; padding: 0 8px; font-size: 14px; line-height: 1.2; } button { padding: 0 9px; } .stay span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .stay svg { display: block; } }
+    @media (max-width: 360px) { .back svg { display: none; } }
   </style><div role="region" aria-label="Project overview" tabindex="-1">
     <button type="button" class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>Back to the dashboard</button>
     <p role="status"></p>
@@ -106,7 +110,8 @@ function putBar(note) {
   document.body.before(host);   // first with the Tab key, then Innoslate
   place(); $('div').focus();
 }
-function dropBar() { bar?.host.remove(); bar = null; try { sessionStorage.removeItem(NOTE); } catch { /* nothing was kept */ } }
+/* Gives back what is to be taken off the page. */
+function dropBar() { const host = bar?.host; bar = null; try { sessionStorage.removeItem(NOTE); } catch { /* nothing was kept */ } return host; }
 /* The person can go anywhere in Innoslate while the bar is there, so the bar only says what is still true. */
 function tellBar() {
   if (!bar) return;
@@ -120,12 +125,17 @@ function roll() {
 }
 /* Back to the dashboard, as it was. After a reload there is none any more, so it opens on the same page. */
 function grow(wentBack) {
-  const { note } = bar;
-  dropBar();
-  if (!cover) return open(note.back);
-  if (!wentBack && at(note.url)) history.back();   // Innoslate goes back to where it was too, so the browser's Back has nothing left over
-  const dialog = cover.shadowRoot.querySelector('dialog');
-  dialog.showModal(); dialog.classList.remove('rolled'); dialog.querySelector('iframe').focus();
+  const { note } = bar, host = dropBar();
+  if (!cover) { host.remove(); return open(note.back); }
+  const dialog = cover.shadowRoot.querySelector('dialog'), frame = dialog.querySelector('iframe');
+  dialog.showModal(); dialog.classList.remove('rolled'); frame.focus();
+  frame.style.pointerEvents = 'none';   // the second half of a double click would press "Back to Innoslate", which lies in the same place
+  /* Once Innoslate is covered again, it goes back to where it was too, so the browser's Back has nothing left over. */
+  wentHome = new Promise(done => setTimeout(() => {
+    host.remove(); frame.style.pointerEvents = '';
+    if (wentBack || !cover || !at(note.url)) return done();
+    addEventListener('popstate', done, { once: true }); setTimeout(done, 1000); history.back();
+  }, ROLL));
 }
 /* The browser's Back, and the arrow in Innoslate's simulators, which does the same. */
 addEventListener('popstate', ev => { if (!ev.isTrusted || !bar) return; if (location.href === bar.note.from) grow(true); else tellBar(); });

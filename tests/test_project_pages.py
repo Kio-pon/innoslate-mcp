@@ -329,6 +329,11 @@ async def test_innoslate_screens_open_the_right_place(pages):  # noqa: F811
     page, f, js = await pages.again("screens")
     await f.get_by_role("button", name="Open Innoslate: Save a baseline").click()
     await page.wait_for_url(f"**/{org}/p/{pid}/documents")
+    await expect(page.get_by_role("region", name="Project overview")).to_contain_text('choose "More", then "Baseline"')   # what to do there, where it has to be done
+    await page.get_by_role("button", name="Back to the dashboard").click()
+    await f.get_by_role("button", name="Go to Diagrams: Simulate a process").click()
+    await expect(f.get_by_role("heading", name="Diagrams", level=1)).to_be_visible()
+    await expect(f.get_by_text("Rollup")).to_have_count(0)
 
 
 async def test_every_page_fits_and_opens_fast(pages):  # noqa: F811

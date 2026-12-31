@@ -483,7 +483,7 @@ const actions = ACTIONS, follows = FOLLOWS, app = document.getElementById('app')
 function ask(words, done) { const w = document.createElement('div'); w.innerHTML = '<div class="behind"></div><div class="window"><p></p><button>Ok</button></div>'; w.querySelector('p').textContent = words; w.querySelector('button').onclick = () => { w.remove(); done?.(); }; document.body.append(w); }
 function draw() {
   const m = /\\/(discrete|montecarlo)\\/action\\/(\\d+)$/.exec(location.pathname);
-  if (!m) { document.title = 'Dashboard'; app.innerHTML = '<main><h1>Project Dashboard</h1><a href="charts">Charts</a></main>'; return; }
+  if (!m) { document.title = location.pathname.split('/').pop(); app.innerHTML = '<main><h1>Project Dashboard</h1><a href="charts">Charts</a></main>'; return; }
   document.title = m[1] === 'discrete' ? 'Discrete Event Simulator' : 'Monte Carlo Simulator';
   app.innerHTML = '<nav><button id="arrow">\u2190</button><button id="play">\u25b7</button></nav><main><h1></h1><p id="time">No Time Elapsed</p><input id="note"></main>';
   app.querySelector('h1').textContent = document.title;
