@@ -78,7 +78,7 @@ function listed(app, kind, hits, wording, idle = []) {
     return n;
   };
   const rows = el('div', { className: 'tbody' });
-  renderPaged(rows, lines, el('p', { className: 'quiet', textContent: 'Nothing matches those filters.' }), build, { onAnnounce: app.announce });
+  renderPaged(rows, lines, el('p', { className: 'quiet', textContent: 'Nothing matches those filters.' }), build, { onAnnounce: app.announce, counts: x => !!x.e });
   if (lines.length) box.append(el('div', { className: 'tr th small quiet', attrs: { 'aria-hidden': 'true' } }, el('span', { textContent: K.title }), from.length ? el('span', { textContent: 'Comes from' }) : null, el('span', { textContent: NEXT[kind] || kind === 'needs' ? 'Leads to' : '' }), el('span')));
   box.append(rows); return box;
 }

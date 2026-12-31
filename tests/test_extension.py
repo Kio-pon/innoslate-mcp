@@ -439,6 +439,7 @@ async def test_overview_large_project_long_text_and_narrow_window(fake, innoslat
     await inner.evaluate(GO, "needs")
     await frame.get_by_role("button", name="No stakeholder requirement (50)").wait_for()
     assert await frame.locator("#view article").count() == 50
+    await expect(frame.get_by_role("button", name="Show 50 more (150 left)")).to_be_visible()   # the heading of the document is not an item
     overflow = await inner.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     assert overflow <= 1, f"Horizontal overflow on narrow viewport: {overflow}px"
     assert not fake.store.posts and not innoslate.errors

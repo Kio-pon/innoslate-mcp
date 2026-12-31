@@ -28,29 +28,29 @@ function plainBtn(text, onclick, ariaLabel) {
 }
 
 // Renders large lists in batches so 1,000+ requirements open instantly without stalling the tab.
-function renderPaged(container, items, emptyNode, buildRow, { pageSize = 50, onAnnounce } = {}) {
+/* counts: which of the lines are items. A heading between them is shown, but not counted. */
+function renderPaged(container, items, emptyNode, buildRow, { pageSize = 50, onAnnounce, counts = () => true } = {}) {
   if (!items.length) { container.replaceChildren(emptyNode); return; }
-  let shown = 0;
+  const total = items.filter(counts).length;
+  let shown = 0, at = 0;   // items shown, and the line they end at
   const moreWrap = el('div', { className: 'more-row' });
   const moreBtn = el('button', { type: 'button', onclick: () => appendBatch(pageSize, true) });
-  const allBtn = plainBtn('Show all', () => appendBatch(items.length - shown, true));
+  const allBtn = plainBtn('Show all', () => appendBatch(total - shown, true));
   moreWrap.append(moreBtn, allBtn);
 
   function appendBatch(n, userTriggered) {
-    const end = Math.min(items.length, shown + n);
-    const frag = document.createDocumentFragment();
-    for (let i = shown; i < end; i++) frag.append(buildRow(items[i]));
-    shown = end;
+    const end = shown + n, frag = document.createDocumentFragment();
+    for (; at < items.length && (shown < end || total === shown); at++) { frag.append(buildRow(items[at])); if (counts(items[at])) shown++; }
     if (moreWrap.parentNode === container) container.insertBefore(frag, moreWrap);
     else container.append(frag);
-    const left = items.length - shown;
+    const left = total - shown;
     if (left > 0) {
       moreBtn.textContent = `Show ${fmtNum(Math.min(pageSize, left))} more (${fmtNum(left)} left)`;
       if (moreWrap.parentNode !== container) container.append(moreWrap);
     } else if (moreWrap.parentNode === container) {
       moreWrap.remove();
     }
-    if (userTriggered && onAnnounce) onAnnounce(`Showing ${fmtNum(shown)} of ${fmtNum(items.length)} items.`);
+    if (userTriggered && onAnnounce) onAnnounce(`Showing ${fmtNum(shown)} of ${fmtNum(total)} items.`);
   }
   container.replaceChildren();
   appendBatch(pageSize, false);
