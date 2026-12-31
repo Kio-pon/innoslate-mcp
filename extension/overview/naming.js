@@ -42,7 +42,7 @@ const fromText = text => text.trim().split(/\s+/).length > 1 ? upper(connector.s
 function nameFaults(kind, name, text, most) {
   const own = name.trim(), named = !!KINDS[kind].nameExample, words = own.split(/\s+/), out = [], say = (code, level, say, why, fix) => out.push({ code, level, say, why, ...(fix && fix !== own ? { fix: { name: fix } } : {}) });
   /* A need says what a person can do. What binds, and how much, comes with the requirement. */
-  if (kind === 'needs') { const binds = /\b(must|shall|should)\b/i.exec(text)?.[1].toLowerCase(); if (binds) say('binds', 'warn', `Says "${binds}"`, 'Say what the person can do. The requirement says what the system shall do.'); }
+  if (kind === 'needs') { const binds = /\b(?:must|shall|should)\b/i.exec(text)?.[0].toLowerCase() ?? /(?<![\p{L}\p{N}_-])\d[\d.,:]*(?![\p{L}\p{N}_]*-\p{L})(?:\s?%)?/u.exec(text)?.[0].replace(/[.,:]+$/, ''); if (binds) say('binds', 'warn', `Says "${binds}"`, 'Say what the person can do. What the system shall do, and how much, goes in the requirement.'); }
   if (!own) { if (named ? !['connections', 'flows'].includes(kind) : !text.trim()) say('noname', 'warn', 'No name', 'Diagrams and tables show it as a blank.', fromText(text)); return out; }
   if (LEFTOVER.test(own)) { say('leftover', 'warn', `"${own}" is a placeholder name`, 'It tells the reader nothing.', text.trim() !== own ? fromText(text) : ''); return out; }
   if (kind === 'files' || kind === 'documents') {

@@ -202,7 +202,8 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   async function checkWording() {
     if (!K.wording || !text.value.trim()) return notes.replaceChildren();
     const { rows } = await connector.check({ rows: [{ text: text.value, rationale: why?.input.value, need: '1' }] });
-    notes.replaceChildren(...rows[0].map(f => el('li', { className: f.level === 'error' ? 'bad' : 'warn', textContent: (f.level === 'error' ? 'Fix: ' : 'Check: ') + f.text })));
+    const bare = labelsNow().some(l => l === S.label('Performance Requirement', classId)) && !/\d|\btbd\b/i.test(text.value) ? [{ level: 'warning', text: 'a technical requirement has a number with its unit, or TBD' }] : [];
+    notes.replaceChildren(...[...bare, ...rows[0]].map(f => el('li', { className: f.level === 'error' ? 'bad' : 'warn', textContent: (f.level === 'error' ? 'Fix: ' : 'Check: ') + f.text })));
   }
   text.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(checkWording, 300); if (!nameTouched) name.placeholder = connector.shortName(text.value); });
   why?.input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(checkWording, 300); });
@@ -216,6 +217,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   const type = labelIds.length && worn.length < 2 ? select([['', 'Not set'], ...labelIds], isNew && kind === 'requirements' && !now ? labelIds[0][0] : now) : null;   // an item with two types keeps both, as boxes below
   const ticks = S.labels(classId).map(n => [S.label(n, classId), n]).filter(([id]) => !type || !labelIds.some(l => l[0] === id)).map(([id, n]) => { const box = el('input', { type: 'checkbox', checked: was.labelIds.includes(id) }); return { id, box, row: el('label', {}, box, el('span', { textContent: n })) }; });
   const labelsNow = () => [...was.labelIds.filter(l => !ticks.some(t => t.id === l) && !(type && labelIds.some(x => x[0] === l))), ...(type?.value ? [Number(type.value)] : []), ...ticks.filter(t => t.box.checked).map(t => t.id)];
+  for (const box of [type, ...ticks.map(t => t.box)]) box?.addEventListener('change', checkWording);
   const labelBox = ticks.length ? el('fieldset', { className: 'ticks' }, el('legend', { textContent: 'Labels in Innoslate' }), ...ticks.map(t => t.row)) : null;
   if (type && kind === 'parts' && isNew) type.onchange = () => { const at = chosen.findIndex(l => l.usual); if (outside()) { if (at >= 0) chosen.splice(at, 1); } else if (root && at < 0 && !chosen.some(l => l.rel === g.REL.parent)) chosen.push({ rel: g.REL.parent, to: root.id, usual: true }); drawLinks(); };
   const more = S.properties(classId).filter(p => EDITABLE.has(p.type) && !props.some(x => x.p.id === p.id) && !(K.unasked?.includes(p.name) && (was.attrs[p.id] ?? '') === '')).map(p => propInput(p, was.attrs[p.id] ?? null));
@@ -344,6 +346,8 @@ function iconBtn(name, label, onclick, { tip: words, className = '', ...props } 
 function wordBtn(name, text, onclick, { className = '', ...props } = {}) { return el('button', { type: 'button', className: `with-icon ${className}`.trim(), onclick, ...props }, icon(name), el('span', { textContent: text })); }
 
 /* What the wording rules found wrong in one text. A repeated text is a finding of its own, on Check the project. */
+/* A technical requirement (Innoslate's label is Performance Requirement) puts a number on a function, or says TBD. */
+const unmeasured = (g, e) => g.labels(e).includes('Performance Requirement') && !/\d|\btbd\b/i.test(textOf(e));
 const faults = row => row.filter(f => f.level === 'error' && !f.text.startsWith('duplicate'));
 
 const numberInside = (g, e) => g.inside(e);
@@ -614,5 +618,5 @@ const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.butt
   if (top) b.classList.add('roomy'); else { b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); } b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
+window.Kit = { unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
 })();

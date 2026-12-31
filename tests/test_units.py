@@ -97,12 +97,20 @@ def test_lint_catches_common_problems():
     by = {i["number"] + i["name"]: [f["message"] for f in i["findings"]] for i in r["items"]}
     assert r["clean"] == ["SR.1.1"]
     bad = " ".join(by["SR.1.2Bad"])
-    assert "should" in bad and "fast" in bad and "etc" in bad and 'missing "shall"' in bad
+    assert "should" in bad and "fast" in bad and "etc" in bad and "states a goal" in bad and "missing" not in bad
     assert any("use one sentence per requirement" in m for m in by["SR.1.3Two"])
     assert any("5 seconds" in m for m in by["SR.1.4Num"])
     assert any("duplicate of SR.1.1" in m for m in by["SR.1.4Dup"])
     assert any("number used more than once" in m for m in by["SR.1.4Dup"])
     assert r["errors"] >= 5
+
+
+def test_lint_takes_the_verbs_the_course_teaches():
+    said = {i["number"]: " ".join(f["message"] for f in i["findings"]) for i in lint.lint_items([{"number": n, "text": t, "rationale": "x"} for n, t in [
+        ("must", "The system must list the alerts."), ("goal", "The system should list the alerts."), ("fact", "The system will list the alerts."), ("may", "The system may list the alerts."),
+        ("two", "The system shall list the alerts and must store the log."), ("none", "The system lists the alerts.")]])["items"]}
+    assert "must" not in said and said["goal"].startswith("'should': states a goal") and "states a fact" in said["fact"] and "allowed or possible" in said["may"]
+    assert 'says "shall" and "must"; use one of them, once' in said["two"] and 'missing "shall" or "must"' in said["none"]
 
 
 def test_lint_at_least_with_a_value_is_exact():

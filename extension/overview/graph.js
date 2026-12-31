@@ -1,5 +1,6 @@
 // Works out what each item is, how the items hang together and where a user need's story stops. No DOM access.
 (() => {
+const BINDS = /\b(shall|must|should)\b/i;   // the verbs of a requirement
 const { CHAIN, KINDS, OUTSIDE, rank } = window.Chain;
 const numCmp = new Intl.Collator('en', { numeric: true }).compare;
 const byNumber = (a, b) => (!a.number - !b.number) || numCmp(a.number, b.number) || numCmp(a.name, b.name);   // items without a number come last
@@ -73,7 +74,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   /* A section title, a table or template guidance: not written as a requirement, joined to nothing, and shaped like a section. */
   const JOINED = ['traced from', 'traced to', 'satisfies', 'satisfied by', 'verifies', 'verified by', 'refines', 'refined by'].map(id).filter(x => x != null);
   function isHeading(e) {
-    if (e.draft || /\bshall\b/i.test(e.html) || e.rels.some(r => JOINED.includes(r.relationId))) return false;
+    if (e.draft || BINDS.test(e.html) || e.rels.some(r => JOINED.includes(r.relationId))) return false;
     const words = e.html.replace(/<[^>]*>/g, ' ').trim(), kids = e.rels.some(r => r.relationId === REL.child);
     if (!words) return kids || /^\d+(\.\d+)*\.?$/.test(e.number);
     return /^(?:[A-Z]\.)?\d+(?:\.\d+)*\.?$/.test(e.number) && (kids || words.length > 300 || /^guidance:/i.test(words) || /^\d+\.$/.test(e.number) || /<(table|ul|ol|h\d|img)\b/i.test(e.html));
@@ -107,7 +108,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
       if (k && k !== 'report') return k;
       if (own.includes('Verification Requirement')) return 'checks';
       // text that came in with an imported file: a requirement only when it reads like one or is linked like one
-      return doc && !/\bshall\b/i.test(e.html) && !e.rels.some(r => r.relationId === REL.traced || r.relationId === REL.met) ? 'notes' : 'system';
+      return doc && !BINDS.test(e.html) && !e.rels.some(r => r.relationId === REL.traced || r.relationId === REL.met) ? 'notes' : 'system';
     }
     if (is(e, 'Statement')) { const k = said(e) ?? holds(doc); return own.includes('User Need') || k === 'needs' ? 'needs' : ['scenarios', 'report'].includes(k) ? k : 'notes'; }
     if (is(e, 'Decision')) return 'decisions';

@@ -329,10 +329,10 @@ function absorb(back, list) {
 const COMPILED_RULES = RULES.map(([p, l, w]) => [new RegExp(p), l, w]);
 const UNIT_RE = new RegExp(UNIT, 'gi');
 const DIGIT_RE = /\d/;
-const SHALL_RE = /\bshall\b/gi;
+const VERB_RE = /\b(?:shall|must|should)\b/g;
 const SENT_CHECK_RE = /[.!?]\s/;
 const SENT_SPLIT_RE = /(?<=[.;!?])\s+/;
-const COMPOUND_RE = /\bshall\b[^.]*\b(and|or)\b[^.]*\b(shall|display|allow|record|send|store|show|provide|generate|notify)\b/i;
+const COMPOUND_RE = /\b(?:shall|must|should)\b[^.]*\b(and|or)\b[^.]*\b(shall|must|should|display|allow|record|send|store|show|provide|generate|notify)\b/i;
 const START_RE = /^(the|each|every|all|when|while|if|where|upon|after|before|during|in)\b/;
 const NON_ASCII_RE = /[^\x00-\x7f]/;
 const ASCII_KEY_RE = /[^a-z0-9_]+/g;
@@ -341,7 +341,7 @@ const TBD_RE = /\btbd\b/;
 const findingCache = new Map();
 
 function shortName(v) {
-  const w = text(v).replace(/^(the\s+)?(system|product|solution)\s+shall\s+/i, '').replace(/^(.{3,}?[.!?]["”’)]?)\s+\p{Lu}.*$/su, '$1').replace(/\.+$/, '').split(/\s+/), cut = w.length > 8;
+  const w = text(v).replace(/^(the\s+)?(system|product|solution)\s+(?:shall|must|should)\s+/i, '').replace(/^(.{3,}?[.!?]["”’)]?)\s+\p{Lu}.*$/su, '$1').replace(/\.+$/, '').split(/\s+/), cut = w.length > 8;
   w.length = Math.min(w.length, 8);
   if (cut && w.length > 1 && /^\d[\d.,]*%?$/.test(w.at(-1))) w.pop();   // "within 1" without its unit says less than nothing
   while (w.length > 1 && DANGLING.has(w.at(-1).toLowerCase().replace(/^[,;]+|[,;]+$/g, ''))) w.pop();
@@ -355,12 +355,12 @@ function singleFindings(t, hasRationale) {
   let cached = findingCache.get(cacheKey);
   if (cached) return cached;
   const f = [], add = (level, text) => f.push({ level, text }), low = t.toLowerCase();
-  let shalls = 0;
-  if (low.includes('shall')) { SHALL_RE.lastIndex = 0; while (SHALL_RE.exec(t)) shalls++; }
-  if (!shalls) add('error', 'missing "shall"');
-  else if (shalls > 1) add('error', `has "shall" ${shalls} times; split it into ${shalls} requirements`);
+  /* One verb, used once: shall or must when it binds, should for a goal. */
+  const verbs = low.match(VERB_RE) ?? [], used = [...new Set(verbs)];
+  if (!verbs.length && !/\b(will|may|might|could|ought)\b/.test(low)) add('error', 'missing "shall" or "must"');
+  else if (verbs.length > 1) add('error', used.length > 1 ? `says ${used.map(v => `"${v}"`).join(' and ')}; use one of them, once` : `has "${used[0]}" ${verbs.length} times; split it into ${verbs.length} requirements`);
   if (t.includes(';') || (SENT_CHECK_RE.test(t) && t.split(SENT_SPLIT_RE).filter(x => x.trim()).length > 1)) add('error', 'use one sentence per requirement');
-  if (shalls && COMPOUND_RE.test(t)) add('warning', '"and"/"or" may combine two requirements; split them if you\'d test them separately');
+  if (verbs.length && COMPOUND_RE.test(t)) add('warning', '"and"/"or" may combine two requirements; split them if you\'d test them separately');
   let words = 1;
   for (let i = 0; i < t.length; i++) if (t.charCodeAt(i) === 32) words++;
   if (words > 40) add('warning', `${words} words; cut it to 40 or fewer`);
