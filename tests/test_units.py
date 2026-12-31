@@ -105,6 +105,11 @@ def test_lint_catches_common_problems():
     assert r["errors"] >= 5
 
 
+def test_lint_at_least_with_a_value_is_exact():
+    r = lint.lint_items([{"number": n, "text": f"The system shall list {words} alerts.", "rationale": "x"} for n, words in [("A", "at least 20"), ("B", "at least TBD"), ("C", "at least a few")]])
+    assert r["clean"] == ["A", "B"]
+
+
 def test_lint_extra_banned():
     r = lint.lint_items([{"number": "X", "text": "The system shall use facial recognition."}],
                         extra_banned={r"\bfacial\b": "no worker identification"})

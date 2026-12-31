@@ -19,7 +19,7 @@ RULES: list[tuple[str, str, str]] = [
      "error", "drop the escape clause so this can be tested"),
     (r"\buser[- ]friendly\b|\beasy\b|\beasily\b|\bintuitive\b|\bfast\b|\bquick(ly)?\b|\befficient(ly)?\b|\brobust\b|\bseamless(ly)?\b|\bflexible\b|\bsimple\b|\bmodern\b|\bstate[- ]of[- ]the[- ]art\b|\bminimi[sz]e\b|\bmaximi[sz]e\b|\boptimi[sz]e\b|\badequate\b|\bsufficient\b|\breasonable\b|\bappropriate\b|\bnormal\b|\bsignificant\b",
      "error", "too vague; add a number, condition, or TBD"),
-    (r"\bat least\b|\bapproximately\b|\babout\b|\baround\b|\bseveral\b|\bmany\b|\bfew\b|\bsome\b|\bmost\b",
+    (r"\bat least\b(?!\s+(\d|tbd\b))|\bapproximately\b|\babout\b|\baround\b|\bseveral\b|\bmany\b|\bfew\b|\bsome\b|\bmost\b",
      "warning", "imprecise amount; use \"at least <value or TBD>\""),
     (r"\b100 ?%|\balways\b|\bnever\b|\bevery time\b|\ball the time\b", "warning", "hard to prove an absolute; set a measurable limit"),
     (r"\betc\.?|\band so on\b|\band/or\b|\bincluding but not limited to\b|\bsuch as\b", "error", "open-ended list; name every item you need"),
