@@ -16,6 +16,7 @@ const JOBS = [
   ['Draw and simulate', [
     ['Draw or edit a diagram', 'Choose "Create Diagram", or open one you have.', 'diagrams'],
     ['Simulate a process', 'Press "Simulate" on an action diagram. You see which steps still need a duration, and Innoslate then runs the steps and shows the total time.', '#diagrams'],
+    ['Add up weight or cost', 'Say how many of each part there are, what one weighs and what it costs. The dashboard adds it up and compares it with your limit.', '#amounts'],
   ]],
   ['Plan the work', [
     ['Make a Gantt chart, task board, or calendar', 'Choose "Create Chart" and pick the type.', 'charts'],
@@ -31,11 +32,12 @@ const JOBS = [
 ];
 
 const GROUP_ICON = { 'Finish and tidy': 'check-page', 'Draw and simulate': 'diagrams', 'Plan the work': 'measures', 'Check and control': 'validation' };
+const PAGE = { '#diagrams': 'Diagrams', '#amounts': 'Weight and cost' };
 window.Views.screens = (host, app) => {
   const open = (to, how) => to.startsWith('/') ? connector.leave(app.ctx.home.replace(/\/p\/(\d+)$/, (_, id) => to.replace('*', id))) : app.under(to, how).catch(e => app.announce(connector.saying(e)));
   host.append(pageHead('Innoslate screens', 'Some jobs only work on Innoslate\'s own screens. Here is where each one is.'),
     el('div', { className: 'screens' }, ...JOBS.map(([name, list]) => el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon(GROUP_ICON[name] ?? 'screens'), name),
-      el('ul', { className: 'jobs' }, ...list.map(([job, how, to]) => el('li', {}, el('div', {}, el('h3', { textContent: job }), el('p', { className: 'quiet', textContent: how })), to.startsWith('#') ? window.Kit.iconBtn('diagrams', `Go to Diagrams: ${job}`, () => app.go(to.slice(1)), { tip: 'Go to Diagrams' }) : window.Kit.iconBtn('open', `Open Innoslate: ${job}`, () => open(to, how), { tip: 'Open in Innoslate' }))))))),
+      el('ul', { className: 'jobs' }, ...list.map(([job, how, to]) => el('li', {}, el('div', {}, el('h3', { textContent: job }), el('p', { className: 'quiet', textContent: how })), to.startsWith('#') ? window.Kit.iconBtn(to.slice(1), `Go to ${PAGE[to]}: ${job}`, () => app.go(to.slice(1)), { tip: `Go to ${PAGE[to]}` }) : window.Kit.iconBtn('open', `Open Innoslate: ${job}`, () => open(to, how), { tip: 'Open in Innoslate' }))))))),
     el('p', { className: 'small quiet', textContent: 'These open in this tab, and your draft stays here. "Back to the dashboard" or "Project overview" at the top of Innoslate brings you back.' }));
 };
 })();

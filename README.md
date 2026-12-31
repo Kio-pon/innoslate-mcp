@@ -219,6 +219,7 @@ A "Project overview" button in Innoslate's top bar opens a page over the project
 - A copy of the extension without Jira has a switch in the bar at the top. It opens the dashboard for a student or for an instructor.
 - Lists, tables, diagrams, single documents and hand-in items download as Word, PDF, Excel or CSV, with where each item comes from and where it goes. The PDF and Word copies explain themselves to a reader who has never used Innoslate. For a gate, the parts you tick go in one file.
 - How it links has three tabs. Story shows every need as one line and marks where it stops. The traceability matrix links two stages when you click a cell. In numbers counts what is covered.
+- Weight and cost, a tab of Parts, has one table for the weight and the cost of every part. It adds them up for each assembly and the whole product and compares them with the limits in the technical measures. A part without a value makes the total say "at least". A weight is saved in Innoslate as a Characteristic of the part, a cost as a Cost. How many of a part there are is saved on its link to the assembly, so one part can be there 2 times in one and 4 times in another. The own cost of an assembly is only added to its parts when you tick that.
 - Diagrams shows the pictures Innoslate keeps and draws a diagram from the links where there is none.
 - Trade studies (Pugh matrix and weighted scores, and studies written in Innoslate), risks and open questions.
 - Files to upload, a project report, and a list of every item of any class.

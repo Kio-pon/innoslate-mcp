@@ -111,6 +111,8 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
     if (is(e, 'Decision')) return 'decisions';
     if (is(e, 'Risk')) return 'risks';
     if (is(e, 'Issue')) return 'issues';
+    /* What a part weighs and costs is a value of that part, not a number the team tracks. */
+    if (is(e, 'Cost') || is(e, 'Characteristic') && !is(e, 'Measure') && window.Totals.isWeight(e.name) && to(e, id('specifies')).some(p => is(p, 'Asset'))) return 'amounts';
     if (is(e, 'Characteristic')) return 'measures';
     if (is(e, 'Artifact')) {
       if (own.includes('Trade Study')) return 'studies';

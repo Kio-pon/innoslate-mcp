@@ -75,7 +75,7 @@ const Draft = {
   landed(items, sure = false) {
     fresh();
     const { says, drawnMark } = window.connector, byId = new Map(items.map(e => [e.id, e])), ids = Object.fromEntries(Object.entries(d.sent).filter(([, id]) => sure || byId.has(id))), all = sure || Object.keys(ids).length > 0;
-    const moved = l => ({ ...l, a: ids[l.a] ?? l.a, b: ids[l.b] ?? l.b }), tied = l => !!byId.get(l.a)?.rels.some(r => r.relationId === l.rel && r.targetId === l.b), out = (l, so) => l.sent && !isNew(l.a) && !isNew(l.b) && (all || so);
+    const moved = l => ({ ...l, a: ids[l.a] ?? l.a, b: ids[l.b] ?? l.b }), tied = l => !!byId.get(l.a)?.rels.some(r => r.relationId === l.rel && r.targetId === l.b && Object.entries(l.of ?? {}).every(([k, v]) => typeof v !== 'string' || r.attrs?.[k] === v)), out = (l, so) => l.sent && !isNew(l.a) && !isNew(l.b) && (all || so);
     /* A drawing names its boxes in text, with the temporary ids of the new ones. */
     const named = v => JSON.parse(JSON.stringify(v).replace(/"new:\d+(?=\\*")/g, k => byId.get(ids[k.slice(1)])?.gid ? '"' + byId.get(ids[k.slice(1)]).gid : k));
     const since = d.create.filter(c => c.key in ids && !c.sent).flatMap(c => {
@@ -132,6 +132,11 @@ const Draft = {
   link(from, rel, to, back, quiet = false, of) {   // of: what the link itself says, like Trigger
     const same = l => (l.a === from && l.rel === rel && l.b === to) || (l.a === to && l.rel === back && l.b === from);
     change(() => { from = real(from); to = real(to); const n = d.unlink.length; d.unlink = d.unlink.filter(l => !same(l)); const had = d.link.find(same); if (had) { if (of) { had.of = of; delete had.sent; } } else if (d.unlink.length === n || of) d.link.push({ a: from, rel, b: to, back, quiet, ...(of && { of }) }); });
+  },
+  /* What the link says is as Innoslate has it again. there: the link itself is in Innoslate too, so nothing of it is left to save. */
+  unsay(from, rel, to, back, there) {
+    const same = l => (l.a === from && l.rel === rel && l.b === to) || (l.a === to && l.rel === back && l.b === from);
+    change(() => { from = real(from); to = real(to); if (there) d.link = d.link.filter(l => !same(l)); else { const had = d.link.find(same); if (had) { delete had.of; delete had.sent; } } });
   },
   unlink(from, rel, to, back) {
     const same = l => (l.a === from && l.rel === rel && l.b === to) || (l.a === to && l.rel === back && l.b === from);

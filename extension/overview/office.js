@@ -344,7 +344,7 @@ function menu(label, icon, choices, pick) {
 const downloads = (getDoc, { label = 'Download' } = {}) => menu(label, 'download', Object.entries(FORMATS).map(([id, f]) => [id, f.name]), async id => { await window.Rounds.ready(); return save(id, await getDoc(id)); });
 
 /* ---------- templates ---------- */
-const VERSION = 1, STAMP = 'ProjectTemplate', SKIP = new Set(['documents', 'files', 'studies', 'report', 'other', 'headings']);   // kinds that nobody writes in a table
+const VERSION = 1, STAMP = 'ProjectTemplate', SKIP = new Set(['documents', 'files', 'studies', 'report', 'amounts', 'other', 'headings']);   // kinds that nobody writes in a table
 const TEMPLATES = Object.keys(KINDS).filter(k => !SKIP.has(k));
 const sayField = n => Kit.FIELD_WORDS?.[n] ?? n;
 const START = 'Numbers you can use', NAMED = 'Number above';   // the headings of the look-up lists, which are never read back

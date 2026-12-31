@@ -16,13 +16,13 @@ const STEPS = [
   ['needs', ['validation'], 'were validated with users', null, 'validation-needs'],
 ];
 
-const num = v => { const n = parseFloat(String(v ?? '').replace(/,/g, '')); return Number.isFinite(n) ? n : null; };
-/* Where a tracked number stands. When the goal is below the limit, lower is better. */
-function standing(limit, goal, now) {
+const num = v => window.Totals.number(/^\s*[\u2212-]?[\d.,]+/.exec(String(v ?? ''))?.[0].replace(/[.,]$/, ''));
+/* Where a tracked number stands. Lower is better for a weight or a cost, and when the goal is below the limit. */
+function standing(limit, goal, now, light = false) {
   const [l, o, n] = [limit, goal, now].map(num);
   if (n == null) return ['quiet', 'No value yet'];
   if (l == null && o == null) return ['quiet', 'Set a limit first'];
-  const down = l != null && o != null && o < l, meets = x => x == null ? null : down ? n <= x : n >= x;
+  const down = l != null && o != null && o !== l ? o < l : light, meets = x => x == null ? null : down ? n <= x : n >= x;
   if (meets(o)) return ['good', 'Meets goal'];
   if (meets(l) === false) return ['bad', 'Misses limit'];
   return ['quiet', o == null ? 'Within limit' : l == null ? 'Short of goal' : 'Within limit, short of goal'];
@@ -63,15 +63,30 @@ function measures(host, app) {
   const kinds = new Map(); for (const e of g.lists.system) for (const l of g.labels(e)) if (/requirement$/i.test(l)) kinds.set(l, (kinds.get(l) ?? 0) + 1);
   if (kinds.size) wording.append(el('div', { className: 'subgroup' }, el('h3', { textContent: 'System requirement types' }), el('ul', { className: 'key small tabular' }, ...[...kinds].sort((a, b) => b[1] - a[1]).map(([l, n]) => el('li', { textContent: `${l.replace(/ requirement$/i, '')} ${fmtNum(n)}` })))));
 
+  const T = window.Totals, t = T.of(app.ctx), weighed = t.can.some(w => T.say(w, t.whole(w)));
+  const amounts = el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { className: 'panel-head' }, window.Kit.icon('amounts'), 'Weight and cost'), plainBtn(weighed ? 'Open the table' : 'Add weights and costs', () => app.go('amounts'), 'Open the table of weights and costs')),
+    weighed ? el('div', { className: 'am-pair' }, ...t.can.map(w => window.Amounts.summary(app, w, filter => app.go('amounts', { filter })))) : el('p', { className: 'quiet', textContent: 'Give each part its weight and cost, and see here whether the product stays under its limits.' }));
+  /* What the parts add up to, under the number the team wrote down. It is copied only when somebody presses the button. */
+  function parts(e) {
+    const l = t.limits.find(l => l.item === e); if (!l) return null;
+    if (!l.part && !l.whole) return el('p', { className: 'small quiet', textContent: 'To compare this with the parts, open it and pick the part it is about.' });
+    const total = l.part ? t.total(l.part, l.what) : t.whole(l.what), fits = T.fit(l.what, total, l), said = T.say(l.what, total, fits?.unit); if (!said) return null;
+    const same = fits && num(get(e, 'Projected Value')) === fits.n, sum = fits && `${fits.n} ${fits.unit}`;
+    return el('p', { className: 'small quiet' }, `Parts${l.part ? ` in ${t.inAll(l.part) > 1 ? 'one ' : ''}${title(l.part)}` : ''}: ${said.replace(/^At least/, 'at least')}. `, fits && !same ? plainBtn(`Use ${sum}`, () => use(e, fits), `Use ${sum} from the parts as the current value of ${title(e)}`) : null);
+  }
+  function use(e, { n, unit }) {
+    const p = name => app.ctx.S.property(name, e.classId);
+    window.Draft.edit(e, { attrs: { [p('Projected Value')]: String(n), ...(get(e, 'Units') ? {} : { [p('Units')]: unit }) } }); app.refresh(); app.announce(`Current value of ${title(e)} is now ${n} ${unit}, in draft.`);
+  }
   const M = KINDS.measures, list = g.lists.measures, get = (e, p) => g.attr(e, p) ?? '';
   const tracked = el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { textContent: M.title }), el('p', { className: 'quiet', textContent: M.what })), el('div', { className: 'head-acts' }, ...window.Kit.fileIcons(app, 'measures', () => list), window.Kit.wordBtn('plus', 'Add measure', () => app.create('measures'), { id: 'add' }))));
   if (!list.length) tracked.append(el('p', { className: 'quiet', textContent: 'No measures yet. Example: alert time, limit 5 s, goal 2 s, current 3.4 s.' }));
   else tracked.append(el('div', { className: 'table' }, el('table', {}, el('thead', {}, el('tr', {}, ...['Measure', 'Limit', 'Goal', 'Current', 'Result'].map(t => el('th', { textContent: t, attrs: { scope: 'col' } })))), el('tbody', {}, ...list.map(e => {
-    const v = ['Threshold Value', 'Objective Value', 'Projected Value'].map(p => get(e, p)), unit = get(e, 'Units'), [tone, words] = standing(...v);
-    return el('tr', {}, el('th', { attrs: { scope: 'row' } }, el('button', { type: 'button', className: 'open', onclick: () => app.edit(e), textContent: title(e), attrs: { 'aria-label': `Open ${title(e)}` } }), ' ', mark(e), refs(app, 'For', e.rels.map(r => g.byId.get(r.targetId)).filter(x => x && ['system', 'requirements'].includes(g.kind(x))))),
-      ...v.map(x => el('td', { className: 'tabular', textContent: x === '' ? 'Not set' : `${x} ${unit}`.trim() })), el('td', { className: tone, textContent: words }));
+    const v = ['Threshold Value', 'Objective Value', 'Projected Value'].map(p => get(e, p)), unit = get(e, 'Units'), [tone, words] = standing(...v, !!T.about(e.name));
+    return el('tr', {}, el('th', { attrs: { scope: 'row' } }, el('button', { type: 'button', className: 'open', onclick: () => app.edit(e), textContent: title(e), attrs: { 'aria-label': `Open ${title(e)}` } }), ' ', mark(e), refs(app, 'For', e.rels.map(r => g.byId.get(r.targetId)).filter(x => x && ['system', 'requirements', 'parts'].includes(g.kind(x))))),
+      ...v.map((x, i) => el('td', { className: 'tabular' }, x === '' ? 'Not set' : `${x} ${unit}`.trim(), i === 2 ? parts(e) : null)), el('td', { className: tone, textContent: words }));
   })))));
-  host.append(steps, el('div', { className: 'halves' }, tests, wording), tracked);
+  host.append(steps, el('div', { className: 'halves' }, tests, wording), ...(t.parts.some(p => p !== t.root) && t.can.length ? [amounts] : []), tracked);
 
   function copy() {
     const tested = ['tests', 'validation'].map(k => g.leaves(g.lists[k])), percent = (a, b) => b ? Math.round(100 * a / b) : '', some = (title, head, list) => list.length ? [{ title, head, rows: list }] : [];
@@ -79,7 +94,7 @@ function measures(host, app) {
       ...some('Stage coverage', ['Measure', 'Done', 'Out of', 'Percent'], rows.map(({ s, total, covered }) => [`${KINDS[s[0]].title} that ${s[2]}`, covered, total, percent(covered, total)])),
       { title: 'Tests and validation', text: window.Rounds.source(g, tested.flat()), head: ['Result', 'Tests', 'Validation'], rows: window.Rounds.RESULTS.map(([s]) => [window.Rounds.say(s), ...tested.map(l => l.filter(e => g.result(e).status === s).length)]) },
       ...some('Requirement wording', ['Type', 'Pass the wording rules', 'Out of', 'Percent'], Object.entries(worded).map(([k, [a, b]]) => [KINDS[k].title, a, b, percent(a, b)])),
-      ...some('Technical measures', ['Measure', 'Limit', 'Goal', 'Current', 'Units', 'Result'], list.map(e => { const v = ['Threshold Value', 'Objective Value', 'Projected Value'].map(p => get(e, p)); return [title(e), ...v, get(e, 'Units'), standing(...v)[1]]; }))] };
+      ...some('Technical measures', ['Measure', 'Limit', 'Goal', 'Current', 'Units', 'Result'], list.map(e => { const v = ['Threshold Value', 'Objective Value', 'Projected Value'].map(p => get(e, p)); return [title(e), ...v, get(e, 'Units'), standing(...v, !!T.about(e.name))[1]]; })), ...window.Amounts.copy(app).slice(0, weighed ? 1 : 0)] };
   }
 }
 window.Views = Object.assign(window.Views ?? {}, { measures });

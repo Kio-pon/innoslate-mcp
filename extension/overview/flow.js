@@ -30,13 +30,13 @@ const TABS = {
   check: [['check', 'What to fix'], ['gaps', 'Missing links'], ['docs', 'Documents']],
   story: [['story', 'Story'], ['matrix', 'Traceability matrix'], ['measures', 'In numbers']],
   functions: [['functions', 'Functions'], ['flows', 'Inputs and outputs']],
-  parts: [['parts', 'Parts'], ['connections', 'Connections']],
+  parts: [['parts', 'Parts'], ['connections', 'Connections'], ['amounts', 'Weight and cost']],
   documents: [['documents', 'Documents and files'], ['all', 'All items']],
   guide: [['guide', 'Help'], ['screens', 'Innoslate screens']],
 };
 const homeOf = page => page === 'draw' ? 'diagrams' : Object.keys(TABS).find(k => TABS[k].some(t => t[0] === page)) ?? page;
 /* What the search finds pages by, besides their name. */
-const ALSO = { overview: 'overview start next', changes: 'new since last milestone baseline difference history removed', handin: 'gate milestone deliverables submit', report: 'story narrative write text overview document thesis', gaps: 'orphans filter not linked', docs: 'document check quality', check: 'mistakes errors review', matrix: 'traceability table', story: 'trace chain', measures: 'progress coverage numbers', all: 'filter search list', documents: 'upload download export pdf word excel', studies: 'pugh decisions', risks: 'issues tbd open questions', checks: 'verification requirements', guide: 'how it works welcome', screens: 'baseline', flows: 'interfaces signals data', connections: 'interfaces cables', diagrams: 'action physical context draw simulate simulation simulator duration time run', notes: 'interview stakeholders evidence' };
+const ALSO = { amounts: 'weight mass cost price budget money total kg bill of materials bom', overview: 'overview start next', changes: 'new since last milestone baseline difference history removed', handin: 'gate milestone deliverables submit', report: 'story narrative write text overview document thesis', gaps: 'orphans filter not linked', docs: 'document check quality', check: 'mistakes errors review', matrix: 'traceability table', story: 'trace chain', measures: 'progress coverage numbers', all: 'filter search list', documents: 'upload download export pdf word excel', studies: 'pugh decisions', risks: 'issues tbd open questions', checks: 'verification requirements', guide: 'how it works welcome', screens: 'baseline', flows: 'interfaces signals data', connections: 'interfaces cables', diagrams: 'action physical context draw simulate simulation simulator duration time run', notes: 'interview stakeholders evidence' };
 
 /* n: how many items of each kind the whole project has. The template's own ACT.1 and AST.1 are not counted: they are there before anybody has done anything. */
 function counts(g) { return Object.fromEntries(Object.entries(g.lists).map(([k, list]) => [k, list.filter(e => !g.isTop(e) && !g.isSystem(e)).length])); }
