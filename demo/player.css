@@ -1,0 +1,60 @@
+/* The guides beside the practice project. Colours, type and buttons come from the dashboard's own shared.css. */
+body.demo { height: 100dvh; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 340px; overflow: hidden; }
+#stage { grid-area: 1 / 1; position: relative; min-width: 0; }
+#stage iframe { display: block; width: 100%; height: 100%; border: 0; }
+#stage iframe.loading { visibility: hidden; }   /* an empty frame is white, also in the dark */
+#guide { grid-area: 1 / 2; min-height: 0; display: flex; flex-direction: column; background: var(--side); border-left: 1px solid var(--rule); overflow-wrap: anywhere; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+#guide .scroll { flex: 1; min-height: 0; overflow: auto; padding: 20px; display: flex; flex-direction: column; gap: 20px; scrollbar-color: var(--edge) transparent; }
+#guide h1, #guide h2 { font-size: 1.25rem; line-height: 1.3; font-weight: 600; text-wrap: balance; }
+#guide h3 { margin: 0 0 4px; font-size: 1rem; font-weight: 600; }
+#guide .lead { display: grid; gap: 8px; }
+#guide ul, #guide ol { list-style: none; margin: 0; padding: 0; }
+#guide .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+#guide button.plain { justify-self: start; min-height: 32px; }
+#guide .pick { display: block; width: calc(100% + 16px); margin-inline: -8px; padding: 8px; min-height: 40px; border-color: transparent; background: none; font-weight: 400; line-height: 1.35; text-align: start; }
+@media (hover: hover) { #guide .pick:hover { background: var(--hover); } }
+
+/* The steps of one guide. The one that is on now is the only one in full ink. */
+#guide .steps { display: grid; gap: 2px; counter-reset: step; }
+#guide .steps li { counter-increment: step; display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); padding: 6px 0; color: var(--quiet); }
+#guide .steps li::before { content: counter(step); font-variant-numeric: tabular-nums; }
+#guide .steps li[aria-current] { color: var(--ink); }
+#guide .steps li[aria-current]::before { color: var(--thread); font-weight: 700; }
+#guide .steps .words { grid-column: 2; margin-top: 6px; padding: 8px 10px; background: var(--well); border: 1px solid var(--rule); border-radius: 6px; white-space: pre-line; user-select: all; }
+#guide .foot { padding: 14px 20px; display: grid; gap: 10px; border-top: 1px solid var(--rule); background: var(--side); }
+#guide .foot .acts > button { flex: 1 1 auto; padding-inline: 12px; }
+#guide .speed { display: flex; align-items: center; gap: 8px; } #guide .speed select { width: auto; }
+#guide .help { display: grid; gap: 8px; } #guide .help:empty { display: none; }
+
+/* Closed: a line along the bottom that still says what this is. */
+body.demo.closed { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+.closed #guide { grid-area: 2 / 1; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 6px 20px; border: 0; border-top: 1px solid var(--rule); }
+.closed #guide p { flex: 1 1 auto; } .closed #guide button { min-height: 36px; padding-block: 5px; }
+body.demo.bare { grid-template-columns: minmax(0, 1fr) 0; } .bare :is(#guide, #mark) { display: none; }   /* pictures of the page alone */
+
+/* ---------- what points ---------- */
+#mark { position: fixed; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+#mark > * { position: absolute; left: 0; top: 0; }
+#ring { border: 3px solid var(--thread); border-radius: 10px; box-shadow: 0 0 0 2px var(--ground), inset 0 0 0 1px var(--ground); }
+#call { max-width: min(320px, calc(100vw - 24px)); padding: 8px 12px; background: var(--ink); color: var(--ground); border-radius: 6px; font-weight: 600; line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; box-shadow: 0 4px 14px var(--shade); }
+#hand { fill: var(--ink); stroke: var(--ground); stroke-width: 1.5; stroke-linejoin: round; filter: drop-shadow(0 2px 3px var(--shade)); transform-origin: 20% 10%; }
+#mark:not(.shows) #hand { display: none; }
+#ring, #call { opacity: 0; transition: opacity .15s ease-out; }
+#mark.on :is(#ring, #call) { opacity: 1; }
+#hand { scale: 1; transition: scale .15s ease-out; } #mark.press #hand { scale: .8; }
+@media (prefers-reduced-motion: no-preference) {
+  #ring { scale: 1.08; transition: opacity .15s ease-out, scale .25s cubic-bezier(.2, 0, 0, 1); } #mark.on #ring { scale: 1; } #mark.press #ring { scale: .97; }
+}
+
+/* ---------- a phone: the page on top, the guide under it ---------- */
+@media (max-width: 860px) {
+  body.demo { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  #guide { grid-area: 2 / 1; max-height: 62dvh; border: 0; border-top: 1px solid var(--rule); }
+  #guide .scroll { padding: 14px 16px; gap: 14px; } #guide .foot { padding: 10px 16px; gap: 8px; }
+  .playing #guide .steps li:not([aria-current]) { display: none; } .playing #guide .lead p { display: none; } .playing #guide .lead h2 { font-size: 1rem; }
+  .playing #guide .scroll { max-height: 34dvh; }
+  #guide .foot .acts > button { padding-inline: 8px; }
+  body.demo.bare { grid-template: minmax(0, 1fr) 0 / minmax(0, 1fr); }
+}
