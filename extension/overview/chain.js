@@ -47,6 +47,7 @@ const KINDS = {
   studies: { title: 'Trade studies', one: 'trade study', many: 'trade studies', cls: 'Artifact', prefix: 'ART', what: 'Weigh your options side by side before picking one.', newLabels: ['Trade Study'] },
   decisions: { title: 'Decisions', one: 'decision', many: 'decisions', cls: 'Decision', prefix: 'DEC', what: 'What you chose and why.', ask: 'What was decided?', example: 'Use a vibration sensor on each machine.', nameExample: 'Sensor type', fields: ['Justification', 'Assumptions'] },
   measures: { title: 'Technical measures', one: 'measure', many: 'measures', cls: 'Measure', prefix: 'M', bare: true, what: 'Numbers you track as you design, like alert time or weight.', ask: 'What does this measure track?', example: 'Time from machine stop to supervisor alert.', nameExample: 'Alert time', fields: ['Threshold Value', 'Objective Value', 'Projected Value', 'Units'], labels: ['MOE', 'MOP', 'KPP', 'TPM'] },
+  amounts: { title: 'Weights and costs', one: 'weight or cost', many: 'weights and costs', cls: 'Characteristic', prefix: '', bare: true, what: 'What one part weighs or costs.', ask: 'Where does this number come from?', example: 'Weighed on the lab scale.', nameExample: 'Weight of vibration sensor', fields: ['Value', 'Amount', 'Units', 'Rate'] },
   documents: { title: 'Documents', one: 'document', many: 'documents', cls: 'Artifact', prefix: 'DOC', what: 'Documents and test suites that hold your items.' },
   files: { title: 'Files', one: 'file', many: 'files', cls: 'Artifact', prefix: 'ART', what: 'Drawings, photos, datasheets, and other proof you upload.', ask: 'What does this file show?', example: 'Photos from the factory visit.', nameExample: 'Factory visit photos' },
   /* The text a team writes for its stage report, one item for each section. pages/report.js knows the sections. */
@@ -92,6 +93,7 @@ const LINKS = [
   ['decisions', 'parts', 'result of', 'Selects'],
   ['measures', 'system', 'specifies', 'Measures'],
   ['measures', 'requirements', 'specifies', 'Measures'],
+  ['measures', 'parts', 'specifies', 'Limit for part'],
   /* A part of something bigger of the same kind. */
   ...[['requirements', 'Part of'], ['system', 'Part of'], ['functions', 'Step of'], ['parts', 'Inside'], ['scenarios', 'Step of']].map(([k, word]) => [k, k, 'decomposes', word]),
   ['functions', 'scenarios', 'decomposes', 'Step of'],
