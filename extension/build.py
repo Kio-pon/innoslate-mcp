@@ -76,7 +76,7 @@ def build(out: Path = HERE / "dist", for_tests: bool = False, jira: dict | None 
     background = [(HERE / name).read_text(encoding="utf-8") for name in ("background.js", "jira.js")]
     (out / "background.js").write_text("\n".join([f"const JIRA = {json.dumps(settings)};", *background]), encoding="utf-8")
 
-    for f in ("launcher.js", "icon.png"):
+    for f in ("launcher.js", "icon.png", "icon-16.png", "icon-32.png", "icon-48.png"):
         shutil.copyfile(HERE / f, out / f)
     if for_tests:   # the tests do not wait half a minute for an answer that never comes
         for f in (out / "launcher.js", out / "background.js"):
