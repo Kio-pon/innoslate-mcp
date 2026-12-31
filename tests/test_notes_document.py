@@ -31,8 +31,8 @@ def named(store) -> list[str]:
     return [x["name"] for x in store.schema["labels"] if re.sub(r"\s", "", x["name"]).lower() == "notesdocument"]
 
 
-async def first_note(frame, every: bool = True) -> None:
-    await go(frame, "notes", every=every)
+async def first_note(frame) -> None:
+    await go(frame, "notes")
     await frame.locator("#view").get_by_role("button", name="Add note", exact=True).first.click()
     sheet = frame.locator("dialog.sheet[open]")
     await sheet.get_by_label("What did the source say?").fill(SAID)
@@ -137,7 +137,7 @@ MOVE = """ids => { const S = MODEL.schema, r = S.relation('sourced by').id, doc 
 async def drafted(pages, script: str = MORE):  # noqa: F811
     """A first note and other work in the draft of a project that has no type for notes."""
     page, frame, js = await pages(chain, "overview")
-    await first_note(frame, every=False)
+    await first_note(frame)
     await js.evaluate("async () => { window.MODEL = await connector.model(); }")
     await js.evaluate(script, page.ids)
     await page.reload()   # the pages read what was put in the draft
@@ -257,7 +257,7 @@ async def test_no_answer_is_no_refusal(pages, fault, words):  # noqa: F811
 
 async def test_a_person_is_not_asked_what_they_said(pages):  # noqa: F811
     _, frame, _ = await pages(with_label("Notes Document"), "overview")
-    await go(frame, "notes", every=True)
+    await go(frame, "notes")
     await frame.locator("#view").get_by_role("button", name="Add note", exact=True).first.click()
     sheet = frame.locator("dialog.sheet[open]")
     await expect(sheet.get_by_label("What did the source say?")).to_be_visible()

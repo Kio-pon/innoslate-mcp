@@ -29,10 +29,6 @@ def one_requirement(store) -> dict:
     return i
 
 
-async def closed(f) -> list[str]:
-    return [x.split("\n")[0] for x in await f.locator("#pages .later").all_inner_texts()]
-
-
 async def test_home_and_missing_links_say_the_same(pages):  # noqa: F811
     _, f, _ = await pages(samples.chain, "overview")
     await expect(f.locator("[data-stage=needs]")).to_contain_text("4 to fix")   # it said "Complete" while three pages listed these four
@@ -87,63 +83,6 @@ async def test_diagrams_wait_for_the_first_need(pages):  # noqa: F811
     assert await f.locator("#view button").all_inner_texts() == ["Go to user needs"]
     await f.locator("#view .main").click()
     await expect(f.get_by_role("heading", name="User needs", level=1)).to_be_visible()
-
-
-async def test_pages_open_one_by_one(pages):  # noqa: F811
-    page, f, _ = await pages(samples.empty, "requirements")
-    assert await closed(f) == ["Scenarios", "Stakeholder requirements", "System requirements", "Functions", "Parts", "Verification plan", "Tests", "Validation"]
-    view = f.locator("#view")
-    await expect(view).to_contain_text("Opens when you have a user need")
-    await expect(f.get_by_role("button", name=re.compile("^Stakeholder requirements.*Opens when you have a user need$"))).to_be_enabled()   # it can be reached and read
-    await view.get_by_role("button", name="Upload the file").click()   # work that exists already is never turned away
-    await f.locator("dialog[open]").wait_for()
-    await page.keyboard.press("Escape")
-    await view.get_by_role("button", name="Go to user needs").click()
-    await view.get_by_role("button", name="Add user need").first.click()
-    await f.locator("dialog.sheet[open]").get_by_label("What do they need?").fill("Nurses need to see which bed is free.")
-    await f.locator("dialog.sheet[open]").get_by_role("button", name="Add user need").click()
-    # a need in draft is enough
-    assert await closed(f) == ["System requirements", "Functions", "Parts", "Verification plan", "Tests", "Validation"]
-    await expect(f.locator("[role=status]").filter(has_text="Open now: Scenarios and Stakeholder requirements.")).to_have_count(1)
-    await expect(f.locator("#pages .fresh")).to_have_count(2)
-    await expect(f.locator("#bar")).to_contain_text("1 user need in draft")   # it said two changes, the second was a document nobody asked for
-    await f.locator("#save").click()
-    await f.get_by_role("button", name="Save to Innoslate").click()
-    await expect(f.locator("dialog[open]")).to_contain_text("Next: Link a source to UN.1.1")
-    await f.get_by_role("button", name="Done", exact=True).click()
-    await page.goto(page.url)
-    _, f, _ = await pages.again("requirements")
-    assert not await f.locator("#pages .fresh").count()   # only the change that opened them is news
-    await expect(f.locator("#view")).not_to_contain_text("Opens when")
-
-
-async def test_nothing_that_exists_is_hidden(pages):  # noqa: F811
-    _, f, js = await pages(samples.chain, "overview")
-    assert await closed(f) == []
-    # whatever a project has, the page of each kind in it is open, and one more item never closes anything
-    wrong = await js.evaluate("""() => {
-        const kinds = Object.keys(Flow.counts(Kit.now())), stages = Flow.PATH.map(p => p[0]), wrong = [];
-        let seed = 7; const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-        for (let i = 0; i < 2000; i++) {
-            const n = Object.fromEntries(kinds.map(k => [k, chance() < .25 ? 1 : 0])), open = Flow.open(Flow.list(n));
-            for (const k of stages) if (n[k] && !open.includes(k)) wrong.push(`${k} is closed with an item in it`);
-            for (const k of kinds) { const more = Flow.open(Flow.list({ ...n, [k]: n[k] + 1 })); if (open.some(p => !more.includes(p))) wrong.push(`one more of ${k} closed a page`); }
-        }
-        return wrong.slice(0, 5);
-    }""")
-    assert wrong == []
-
-
-async def test_show_all_pages_and_a_start_in_the_middle(pages):  # noqa: F811
-    page, f, _ = await pages(samples.empty, "overview")
-    await f.get_by_role("button", name="Show all pages").click()
-    assert await closed(f) == []
-    await go(f, "checks")
-    await page.goto(page.url)
-    _, f, _ = await pages.again("checks")   # and this browser remembers
-    assert await closed(f) == []
-    await f.get_by_role("button", name="Show fewer pages").click()
-    assert len(await closed(f)) == 8
 
 
 async def test_a_page_seen_while_empty_asks_for_the_right_thing_later(pages):  # noqa: F811

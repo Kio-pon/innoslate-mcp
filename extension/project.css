@@ -67,12 +67,9 @@ button.skip-link:not(:focus-visible) { min-height: 0; }
 .thread li.done + li::before { background: var(--thread); }
 #pages .thread li:is(.done, .part) button > .ic { color: var(--thread); } #pages .thread li.failed button > .ic { color: var(--bad); }
 
-/* A page that is not open yet: grey, still a button, and it says what opens it. */
-#pages .later button { color: var(--quiet); font-weight: 400; } #pages .later button > .ic { opacity: .65; }
 #pages .foot { position: sticky; bottom: 0; z-index: 2; margin-top: auto; padding-block: 6px; border-top: 1px solid var(--rule); background: var(--side); } #pages .foot ul { display: grid; grid-template-columns: 1fr 1fr; }
-#pages #all-pages { display: block; min-height: 32px; margin-top: -6px; padding: 4px 10px 4px 40px; text-align: start; font-weight: 400; color: var(--thread); }
-/* What the last change opened is tinted once, so the eye finds it. */
-@media (prefers-reduced-motion: no-preference) { #pages .fresh button { animation: opened 1.6s ease-out; } @keyframes opened { from { background: var(--press); } } }
+/* What was just added or opened is tinted once, so the eye finds it. */
+@media (prefers-reduced-motion: no-preference) { @keyframes opened { from { background: var(--press); } } }
 /* Brought into view, an item stops clear of the bar above and the draft bar below. A new one is tinted once, the same way. */
 [data-id], .it.write { scroll-margin-block: calc(var(--top) + 12px) calc(var(--foot, 70px) + 12px); }
 @media (prefers-reduced-motion: no-preference) { #view .arrived { animation: opened 1.6s ease-out; } }

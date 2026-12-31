@@ -377,7 +377,6 @@ async def test_6_a_context_diagram_is_not_a_part(pages):  # noqa: F811
 async def test_a_page_has_one_filled_button_at_most(pages):  # noqa: F811
     """Also when the project is empty, where a page has a button of its own in the middle."""
     _, f, js = await pages(samples.empty, "overview")
-    await f.locator("#all-pages").click()
     two = []
     for name in await js.evaluate(EVERY):
         await js.evaluate(GO, name)

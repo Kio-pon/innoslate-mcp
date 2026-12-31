@@ -42,7 +42,7 @@ const leave = app => { Welcome.end(app); app.go(window.View.home()); };
 const next = (app, step) => { if (step === 'jira' && !lacksJira(app)) return leave(app); app.state.welcome.step = step; app.go('welcome'); };
 
 const facts = app => [
-  ['needs', 'The list of pages is your project', Object.values(app.has).some(Boolean) ? 'Everything your team made is already there. Grey steps open as you go.' : 'Two steps are open now. The grey ones open as you go.'],
+  ['needs', 'The list of pages is your project', Object.values(app.has).some(Boolean) ? 'Everything your team made is already there.' : 'Start with user needs, or with what you already have.'],
   window.View.get() === 'instructor' ? ['overview', 'Review shows what needs you', 'Comments that came back, late tickets, and what changed since you last looked.'] : ['overview', 'Home tells you what to do next', "Come back to it whenever you're not sure."],
   ['save', 'Nothing is saved until you say so', 'Your changes wait on this computer until you press "Preview and save". Then your team sees them in Innoslate.'],
 ];

@@ -493,7 +493,6 @@ async def test_a_second_tab_and_a_part_with_two_weights(pages):  # noqa: F811
 
 async def test_no_parts_yet(pages):  # noqa: F811
     _, f, _ = await pages(samples.empty, "guide")
-    await f.locator("#all-pages").click()
     await go(f, "amounts")
     await expect(f.locator("#view")).to_contain_text("No parts yet")
     await f.get_by_role("button", name="Go to parts").click()

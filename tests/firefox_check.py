@@ -85,8 +85,6 @@ def main():
             until("the window is closed", lambda: not see("dialog[open]") or webdriver.ActionChains(d).send_keys(Keys.ESCAPE).pause(.3).perform())
 
             d.execute_script("window.faults = []; addEventListener('error', e => faults.push(e.message)); addEventListener('unhandledrejection', e => faults.push(String(e.reason)))")
-            if more := see("#all-pages"):
-                more.click()
             pages = d.execute_script(f"return ({EVERY})()")
             assert len(pages) > 10, pages
             for n, page in enumerate(pages):

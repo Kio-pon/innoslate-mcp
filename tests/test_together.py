@@ -52,7 +52,7 @@ async def test_tests_from_a_file_land_in_their_group(pages):  # noqa: F811
 async def test_the_first_tests_of_a_project_come_from_a_file(pages):  # noqa: F811
     """There is no test plan yet, so it is made with the group, once for both groups. Each group has the name the student gave it."""
     page, f, js = await pages(standard.empty, "overview")
-    await go(f, "tests", every=True)
+    await go(f, "tests")
     s = page.store
     await upload(f, "runs.xlsx", excel([TESTS[:3], ["", "Bench run", "Switch it on."], ["", "Yard run", "Take it outside."]]))
     window = f.locator("dialog.of-upload[open]")

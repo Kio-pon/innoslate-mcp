@@ -372,7 +372,7 @@ const CONTEXT = ['Context Diagram for As-is Architecture', 'Context Diagram for 
 const drawnYet = (g, e) => !!(e.drawing || Object.keys(e.diagrams ?? {}).length || g.children(e).length);
 /* What can be drawn, by the same rule as the pages: each kind opens when the project has what it starts from. list: what it can be a drawing of. says, from: what is missing, and where to get it. */
 function kinds(app) {
-  const { g, S, items } = app.ctx, F = window.Flow, all = F.all() || window.View.get() === 'instructor', ready = (...ids) => all || ids.some(id => app.has[id]) || F.ready(app.has, ids[0]), told = ready('scenarios', 'functions'), is = (e, cls) => S.className(e.classId) === cls;
+  const { g, S, items } = app.ctx, F = window.Flow, all = window.View.get() === 'instructor', ready = (...ids) => all || ids.some(id => app.has[id]) || F.ready(app.has, ids[0]), told = ready('scenarios', 'functions'), is = (e, cls) => S.className(e.classId) === cls;
   const acts = items.filter(e => is(e, 'Action')).sort(window.Kit.byNumber), assets = items.filter(e => is(e, 'Asset')).sort(window.Kit.byNumber), frames = assets.filter(g.isFrame), scenes = g.lists.scenarios.filter(e => !g.isTop(e)), own = assets.filter(a => !g.isFrame(a) && !g.isOutside(a));
   return [
     { id: 'steps', name: 'Action diagram', what: 'What happens in a scenario, step by step, and what passes from one step to the next.', type: 'action', of: 'Scenario or function', fresh: 'New scenario', list: [...scenes, ...acts.filter(a => !scenes.includes(a))], open: told, says: 'a user need', from: 'needs' },

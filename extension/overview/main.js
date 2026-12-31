@@ -122,42 +122,27 @@ function rebuild() {
 /* ---------- the list of pages ---------- */
 /* Text a student left unsaved on the earlier writing page. Its way in stays until that is saved or removed. */
 function oldDraft() { try { const d = JSON.parse(localStorage.getItem('innoslate-guided:' + home))?.draft; return !!d && [...(d.needs ?? []), ...(d.rows ?? [])].some(x => x.text?.trim()); } catch { return false; } }
-const everything = () => window.View.get() === 'instructor' || window.Flow.all();
-/* The path as it stands, and what the last change opened in it. */
-let was = null, fresh = [];
-app.pages = () => window.Flow.list(app.has, { all: everything(), here: view, comments: app.ctx.comments.length });
-app.shut = page => app.pages().flatMap(x => x.pages).find(p => p.id === window.Flow.homeOf(page) && !p.open);
-function opened(list) {
-  const now = window.Flow.open(list), kinds = window.Flow.PATH.map(p => p[0]);
-  fresh = was && !everything() ? now.filter(id => kinds.includes(id) && !was.includes(id)) : [];
-  was = now;
-  if (!fresh.length) return;
-  const before = $('ov-status').textContent;   // said after what the change itself has to say
-  queueMicrotask(() => { const said = $('ov-status').textContent; announce(`${said === before ? '' : said + ' '}Open now: ${window.Kit.andList(fresh.map(k => KINDS[k].title))}.`); });
-}
+app.pages = () => window.Flow.list();
 function pages() {
   const { g } = app.ctx, steps = new Map(g.overall().map(s => [s.kind, s])), F = window.Flow, list = app.pages(), here = F.homeOf(view);
-  opened(list);
   const pick = app.pieces.length > 1 ? window.Kit.select([['', 'Whole project'], ...app.pieces.map(d => [d.id, window.Kit.title(d)])], app.focus?.id ?? '', { id: 'look', onchange: ev => app.look(ev.target.value) }) : null;
   const said = window.Comments.open(app), waits = id => id === 'comments' && said.n ? el('span', { className: `n${said.late ? ' bad' : ''}` }, String(said.n), el('span', { className: 'sr-only', textContent: ` open${said.late ? `, ${said.late} late` : ''}` })) : null;
-  const line = ({ id, title, open, says }, path) => {
-    const s = steps.get(id), n = path && g.lists[id].length, b = el('button', { type: 'button', onclick: () => { menu(false); id === 'write' ? app.openWrite() : app.go(id); }, attrs: { 'data-page': id } }, window.Kit.icon(window.Kit.pageIconOf(id)), el('span', { textContent: title }), path ? n || open ? el('span', { className: 'n', textContent: fmtNum(n) }) : null : waits(id));
+  const line = ({ id, title }, path) => {
+    const s = steps.get(id), n = path && g.lists[id].length, b = el('button', { type: 'button', onclick: () => { menu(false); id === 'write' ? app.openWrite() : app.go(id); }, attrs: { 'data-page': id } }, window.Kit.icon(window.Kit.pageIconOf(id)), el('span', { textContent: title }), path ? el('span', { className: 'n', textContent: fmtNum(n) }) : waits(id));
     if (id === here) b.setAttribute('aria-current', 'page');
-    const [tone, now] = s && open ? window.Gaps.stateOf(app, s) : [], words = open ? now : says;
-    if (words) { b.title = open ? sayStep(s) : says; b.append(el('span', { className: 'sr-only', textContent: `, ${open ? words.toLowerCase() : words}` })); }
-    return el('li', { className: [s && open ? s.state === 'done' && tone !== 'good' ? 'part' : s.state : '', open ? '' : 'later', fresh.includes(id) ? 'fresh' : ''].filter(Boolean).join(' ') }, b);
+    const [tone, now] = s ? window.Gaps.stateOf(app, s) : [];
+    if (now) { b.title = sayStep(s); b.append(el('span', { className: 'sr-only', textContent: `, ${now.toLowerCase()}` })); }
+    return el('li', { className: s ? s.state === 'done' && tone !== 'good' ? 'part' : s.state : '' }, b);
   };
-  const more = window.View.get() !== 'instructor' && (F.all() || F.open(list).length < F.open(F.list(app.has, { all: true })).length)
-    ? el('button', { type: 'button', className: 'plain', id: 'all-pages', textContent: F.all() ? 'Show fewer pages' : 'Show all pages', onclick: () => { F.showAll(!F.all()); app.refresh(); $('all-pages')?.focus(); } }) : null;
-  const extra = [...(oldDraft() ? [{ id: 'write', title: 'Unsaved requirements', open: true }] : []), ...window.View.pages().map(([id, title]) => ({ id, title, open: true }))];
+  const extra = [...(oldDraft() ? [{ id: 'write', title: 'Unsaved requirements' }] : []), ...window.View.pages().map(([id, title]) => ({ id, title }))];
   /* Whose view this is stands in the bar above. A longer word about it, or a way to sign in, stays in the list. */
   const as = window.View.what(app), long = as.matches('.look'), last = x => x.name === 'foot';
   $('leave').querySelector('.view-as')?.remove(); if (!long) $('back').after(as);
   $('pages').replaceChildren(...[long ? as : null, pick ? el('div', { className: 'look' }, el('label', { htmlFor: 'look', textContent: 'Show' }), pick) : null].filter(Boolean),
-    ...[...(extra.length ? [{ name: '', pages: extra }] : []), ...list].flatMap(x => [last(x) ? more : null, el('div', { className: x.path ? 'thread' : last(x) ? 'foot' : '' }, x.name && !last(x) ? el('h2', { textContent: x.name }) : null, el('ul', {}, ...x.pages.map(p => line(p, x.path))))]).filter(Boolean));
+    ...[...(extra.length ? [{ name: '', pages: extra }] : []), ...list].flatMap(x => [el('div', { className: x.path ? 'thread' : last(x) ? 'foot' : '' }, x.name && !last(x) ? el('h2', { textContent: x.name }) : null, el('ul', {}, ...x.pages.map(p => line(p, x.path))))]).filter(Boolean));
 }
 /* Every page by its name and by other words people use for it. */
-const findable = () => window.Flow.list(app.has, { all: true }).flatMap(x => x.pages).flatMap(p => (window.Flow.TABS[p.id] ?? [[p.id, p.title]]).map(([page, words]) => ({ page, title: page === p.id ? p.title : `${p.title}: ${words.toLowerCase()}`, also: window.Flow.ALSO[page] })));
+const findable = () => window.Flow.list().flatMap(x => x.pages).flatMap(p => (window.Flow.TABS[p.id] ?? [[p.id, p.title]]).map(([page, words]) => ({ page, title: page === p.id ? p.title : `${p.title}: ${words.toLowerCase()}`, also: window.Flow.ALSO[page] })));
 /* Pages that share a line in the list are tabs of each other. */
 function tabs() {
   const list = window.Flow.TABS[window.Flow.homeOf(view)]; if (!list) return null;

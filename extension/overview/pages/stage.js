@@ -16,11 +16,6 @@ const VIEW = 'stage-view', viewed = () => { try { return localStorage.getItem(VI
 
 /* What the items here come from: what the student picked, or the usual one. A choice made while the project was empty does not stick once there is something to come from. */
 const sourceOf = (app, kind, st) => st.src && (st.srcPicked || app.ctx.g.lists[st.src].length) ? st.src : window.Linked.usual(app, kind);
-/* What a stage shows while nothing opens it yet: the sentence, the reason, and the way there. A file is taken all the same. */
-const closed = (app, kind, { says, why, from }) => el('div', { className: 'panel' }, el('div', { className: 'first', attrs: { 'data-closed': kind } }, icon(kind), el('h2', { textContent: says }), el('p', { textContent: why }),
-  el('button', { type: 'button', className: 'main', textContent: `Go to ${KINDS[from].title.toLowerCase()}`, onclick: () => app.go(from) }),
-  el('p', { className: 'small quiet' }, `Already have ${KINDS[kind].many} in Word or Excel? `, plainBtn('Upload the file', () => window.Office.upload(app, kind)))));
-
 /* What is wrong with an item: its number and name first, then its wording. One line, and the rest on request. */
 function problems(app, e, wording) {
   if (app.ctx.g.unfilled(e)) return el('ul', { className: 'issues' }, el('li', { className: 'line bad' }, icon('alert'), el('span', { textContent: 'Nobody has filled this in yet. Innoslate wrote the sentence, but the real value is still missing.' })));
@@ -119,7 +114,6 @@ function stage(kind) {
     const later = st.filter === 'wording';   // that filter is known once the wording has been checked
     if (!later && st.filter !== 'gaps' && !filters.some(f => f[0] === st.filter)) st.filter = 'all';
 
-    const shut = app.shut(kind); if (shut) return void host.append(pageHead(K.title, K.what), closed(app, kind, shut));
 
     const chosen = () => K.doc && !app.grouped(kind) && st.doc !== 'all' ? st.doc : null;   // the document that is shown is the one to add to
     host.append(pageHead(K.title, K.what,
