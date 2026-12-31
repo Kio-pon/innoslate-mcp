@@ -244,6 +244,8 @@ function panel(app, f, st, redraw) {
   return el('section', { className: 'panel ck' + (names ? ' nm' : open ? ' all' : ''), id: 'ck-' + f.id, attrs: { 'aria-labelledby': `ck-${f.id}-h` } }, el('div', {}, el('h3', { id: `ck-${f.id}-h`, tabIndex: -1, className: f.id === 'failed' ? 'bad' : f.tier === 1 || f.id === 'twice' ? 'warn' : '', textContent: f.name(n) }), el('p', { className: 'quiet ck-why', textContent: f.why }), names ? tickAll(f, st) : null), list, more);
 }
 
+/* Work that is left, not a mistake: on the standard it is counted at its gate, on Missing links. The hand-in page can still ask for one of them here. */
+const WAITS = new Set(['need', 'target', 'doer', 'part', 'test', 'check']);
 window.Views.check = (host, app, params) => {
   const { g } = app.ctx, st = app.state.check ??= {}, box = el('div', { className: 'ck-page' });
   if (!g.shown.length) return host.append(pageHead('Check the project', 'Finds what a reviewer would circle, before they do.'), el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { textContent: 'Nothing to check yet' }), el('p', { textContent: 'This page checks every item you add.' }), el('button', { type: 'button', className: 'main', textContent: 'Add first user need', onclick: () => app.create('needs') }))));
@@ -261,7 +263,7 @@ window.Views.check = (host, app, params) => {
       rows: some.flatMap(f => f.list.map(([e, note, , found]) => [TIERS.find(t => t[0] === f.tier)[1], f.name(1).replace(/^1 /, ''), e.number, nameOf(e), KINDS[g.kind(e)].one, g.docOf(e) ? title(g.docOf(e)) : '', note, better(found)])) }] };
   });
   function draw() {
-    const left = leftAlone(app), found = find(app);
+    const left = leftAlone(app), everything = find(app), found = everything.filter(f => !app.ctx.g.strict || !WAITS.has(f.id) || st.open.has(f.id)), later = everything.some(f => !found.includes(f) && f.list.length);
     groups = found.map(f => ({ ...f, list: f.list.filter(([e]) => !left.has(keyOf(f, e))) }));
     const some = groups.filter(f => f.list.length), clean = groups.filter(f => !f.list.length), size = l => l.reduce((n, f) => n + f.list.length, 0), hidden = size(found) - size(groups), at = box.contains(document.activeElement) ? document.activeElement.id : '';
     save.hidden = !some.length;
@@ -269,6 +271,7 @@ window.Views.check = (host, app, params) => {
     box.replaceChildren(...TIERS.flatMap(([tier, name]) => { const l = some.filter(f => f.tier === tier); return l.length ? [el('section', { className: 'ck-tier' }, el('h2', { textContent: name }), tier === 1.5 ? el('div', { className: 'nm-groups' }, el('p', { className: 'quiet ck-why', textContent: 'Tick the suggestions you agree with, then change them in one go. They wait in your draft until you save.' }), ...l.map(f => panel(app, f, st, redraw)), orderPanel(app, st), tickBar(app, st, l)) : el('div', { className: 'ck-grid' }, ...l.map(f => panel(app, f, st, redraw))))] : []; }),
       ...(some.length ? [] : [el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { className: 'good', textContent: 'No problems found' }), el('p', { textContent: `This page looked for ${FINDINGS.length} kinds of mistakes and found none. It can't tell if an idea is good, so ask somebody outside your team to read it too.` })))]),
       ...(some.length && clean.length ? [el('details', { className: 'ck-clean' }, el('summary', { textContent: `${count(clean.length, 'other check')} found nothing` }), el('ul', {}, ...clean.map(f => el('li', { className: 'quiet', textContent: f.name(0) }))))] : []),
+      ...(later ? [el('p', { className: 'quiet' }, 'What has no link yet is counted gate by gate. ', plainBtn('Open Missing links', () => app.go('gaps')))] : []),
       ...(hidden ? [el('p', { className: 'quiet' }, `You left ${count(hidden, 'finding')} as ${hidden === 1 ? 'it is' : 'they are'}. `, plainBtn('Show again', () => { leave(app, new Set()); redraw(some[0]?.id); app.announce('Showing everything again.'); }))] : []));
     st.total();
     if (at) $(at)?.focus({ preventScroll: true });

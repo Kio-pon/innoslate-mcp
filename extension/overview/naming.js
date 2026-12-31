@@ -99,6 +99,8 @@ function keyed(pool, words) {
 
 /* ---------- one reading of the project ---------- */
 const NEEDED = ['needs', 'requirements', 'system', 'checks', 'tests', 'validation'];
+/* On a project that follows the standard these have numbers too. An action with no parent may stand on a context diagram only, and that one has none. */
+const OWED = ['functions', 'scenarios', 'parts', 'risks', 'issues', 'decisions'];
 const older = (a, b) => (!!a.draft - !!b.draft) || (a.created ?? Infinity) - (b.created ?? Infinity) || numCmp(String(a.id), String(b.id));
 const called = e => { const n = window.Kit.nameOf(e); return !n ? 'an item with no name' : n.length > 48 ? `"${n.slice(0, n.lastIndexOf(' ', 46) > 20 ? n.lastIndexOf(' ', 46) : 46)}..."` : `"${n}"`; };   // short enough for one line
 const suite = kind => !!KINDS[kind].doc?.prefix;   // tests are numbered across suites
@@ -225,7 +227,7 @@ function numberFaults(st, x) {
   const loose = KINDS[kind].inside && !parent && !st.g.ownStyle(kind);   // the number of a step comes from its scenario, so there is none to suggest yet
   const say = (code, say, why) => [{ code, level: 'warn', say, why, ...(loose ? {} : { fix: { number: free(st, kind, doc, parent, e, code) } }) }];
   if (kind === 'documents' || kind === 'headings') return [];
-  if (!own) return NEEDED.includes(kind) || group?.numbered && !/\b(diagram|lanes?)\b/i.test(x.name) ? say('missing', 'No number', 'Reviewers point at items by number, and so do your tables.') : [];
+  if (!own) return NEEDED.includes(kind) || st.g.strict && OWED.includes(kind) && (parent || !['functions', 'scenarios'].includes(kind)) || group?.numbered && !/\b(diagram|lanes?)\b/i.test(x.name) ? say('missing', 'No number', 'Reviewers point at items by number, and so do your tables.') : [];
   if (doc && keyOf(own) === keyOf(doc.number)) return [];
   const up = parent && parse(parent.number);
   if (up?.head && p && alike(p, up) && st.nested[kind]) return under(p, up) ? [] : say('parent', `Inside ${parent.number}, but numbered differently`, `Others here do, like ${parent.number}.1.`);

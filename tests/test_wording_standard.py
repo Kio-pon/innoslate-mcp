@@ -44,3 +44,28 @@ async def test_a_requirement_form_knows_the_verbs(pages):  # noqa: F811
     await expect(notes).to_have_text(["Check: a technical requirement has a number with its unit, or TBD"])
     await text.fill("The system shall list TBD crossings.")
     await expect(notes.filter(has_text="technical requirement")).to_have_count(0)
+
+
+def early(store) -> dict:
+    """Week three: a need nobody answered yet and a requirement without a check. Both are work left for the gate. A part, a risk and a step without a number are not."""
+    i, a = standard.clean(store), store.add
+    a("Statement", "UN.1.3", "Driver: see the gate", "The driver can see the gate.", links=[("sourced by", i["un"]), ("traced from", i["x1"])])
+    a("Requirement", "SR.1.3", "Gate light", "The system shall light the gate.", ["Functional Requirement"], links=[("sourced by", i["sr"]), ("traced from", i["n1"]), ("satisfied by", i["sc1"])])
+    a("Asset", "", "Acme lamp", "Lights the gate.", ["Selected Component"], links=[("decomposes", i["read"])])
+    a("Risk", "", "The lamp breaks", "https://example.atlassian.net/browse/LD-8", links=[("caused by", i["part"])])
+    a("Action", "", "Switch on the lamp", links=[("decomposes", i["st2"]), ("performed by", i["read"])])
+    a("Action", "", "Bring the pallet", links=[("performed by", i["loader"])])
+    return i
+
+
+async def test_coverage_waits_for_its_gate_and_missing_numbers_do_not(pages):  # noqa: F811
+    _, f, js = await pages(early, "check")
+    numbers = f.locator("#ck-number")
+    await expect(numbers).to_contain_text("3 items have no number")
+    for name in ("Acme lamp", "The lamp breaks", "Switch on the lamp"):
+        await expect(numbers).to_contain_text(name)
+    await expect(numbers).not_to_contain_text("Bring the pallet")   # on a context diagram only
+    for one in ("need", "target", "check"):
+        await expect(f.locator(f"#ck-{one}")).to_have_count(0)
+    await f.get_by_role("button", name="Open Missing links").click()
+    await expect(f.get_by_role("button", name="By gate 2 (")).to_be_visible()
