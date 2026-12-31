@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Project overview for Innoslate (demo)",
+  "name": "Silsila",
   "version": "0.1.0",
   "description": "Follow your Innoslate project from user needs to validation on simple pages that open over it. Not made by or connected to SPEC Innovations.",
   "minimum_chrome_version": "120",
