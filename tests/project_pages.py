@@ -38,7 +38,7 @@ async def pages(tmp_path):
                 return page, frame, next(f for f in page.frames if f.url.startswith("chrome-extension://"))
             start.again = again
             yield start
-            assert not page.errors
+            assert not page.errors, page.errors
             await ctx.close()
 
 

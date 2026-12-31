@@ -49,21 +49,19 @@ function open(back) {
   const dark = back ? back.endsWith('#dark') : isDark(), title = 'Project overview';
   const src = chrome.runtime.getURL('overview.html') + (back ?? `?home=${encodeURIComponent(location.href)}${dark ? '#dark' : ''}`);
   cover = shadow(`<style>
-    dialog { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden;
+    dialog { position: fixed; inset: 0; z-index: 2147483000; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden;
       background: ${dark ? '#161513' : '#f7f5f3'}; opacity: 1; clip-path: inset(0); transition: opacity .2s cubic-bezier(.23, 1, .32, 1), transform .2s cubic-bezier(.23, 1, .32, 1), clip-path .35s cubic-bezier(.2, 0, 0, 1); }
     @starting-style { dialog { opacity: 0; transform: translateY(16px); } }
-    /* Rolled up behind the bar. It keeps its size, so the page in it keeps its scroll place, and it is never taken off the page, which would load it again. */
-    dialog.rolled { display: block; z-index: 2147483000; clip-path: inset(0 0 100%); visibility: hidden; pointer-events: none; transition: clip-path .25s cubic-bezier(.2, 0, 0, 1), visibility 0s .25s; }
+    /* Rolled up behind the bar. Nothing else about it changes, so the page in it stays loaded and keeps its scroll place. */
+    dialog.rolled { clip-path: inset(0 0 100%); visibility: hidden; pointer-events: none; transition: clip-path .25s cubic-bezier(.2, 0, 0, 1), visibility 0s .25s; }
     @media (prefers-reduced-motion: reduce) { dialog { transition: opacity .2s; } @starting-style { dialog { transform: none; } } dialog.rolled { clip-path: none; opacity: 0; transition: opacity .2s, visibility 0s .2s; } }
     iframe { display: block; width: 100%; height: 100%; border: 0; }
-  </style><dialog aria-label="${title}"><iframe title="${title}" src="${src}"></iframe></dialog>`);
+  </style><dialog open aria-modal="true" aria-label="${title}"><iframe title="${title}" src="${src}"></iframe></dialog>`);
   document.documentElement.append(cover);
-  const dialog = cover.shadowRoot.querySelector('dialog');
-  dialog.oncancel = e => e.preventDefault();   // Escape must not throw away what is being typed
-  dialog.showModal();
-  dialog.querySelector('iframe').focus();
+  document.body.inert = true;   // in place of a modal dialog: going into the browser's top layer and out of it sometimes made the page in the frame lose its scroll place
+  cover.shadowRoot.querySelector('iframe').focus();
 }
-function close() { cover?.remove(); cover = null; prefetched = null; dropBar()?.remove(); place(); button.focus(); }
+function close() { document.body.inert = false; cover?.remove(); cover = null; prefetched = null; dropBar()?.remove(); place(); button.focus(); }
 
 /* ---------- one of Innoslate's own screens, with the dashboard waiting behind a thin bar ---------- */
 const ROLL = 400;   // milliseconds until the dashboard covers Innoslate again
@@ -119,16 +117,16 @@ function tellBar() {
   if (p.textContent !== now) p.textContent = now;
 }
 function roll() {
-  const dialog = cover.shadowRoot.querySelector('dialog');
-  dialog.classList.add('rolled'); dialog.close();   // a modal would keep Innoslate from being used
+  cover.shadowRoot.querySelector('dialog').classList.add('rolled'); document.body.inert = false;
   bar.host.shadowRoot.querySelector('div').focus();
 }
 /* Back to the dashboard, as it was. After a reload there is none any more, so it opens on the same page. */
 function grow(wentBack) {
+  if (!bar) return;   // pressed twice
   const { note } = bar, host = dropBar();
   if (!cover) { host.remove(); return open(note.back); }
   const dialog = cover.shadowRoot.querySelector('dialog'), frame = dialog.querySelector('iframe');
-  dialog.showModal(); dialog.classList.remove('rolled'); frame.focus();
+  document.body.inert = true; dialog.classList.remove('rolled'); frame.focus();
   frame.style.pointerEvents = 'none';   // the second half of a double click would press "Back to Innoslate", which lies in the same place
   /* Once Innoslate is covered again, it goes back to where it was too, so the browser's Back has nothing left over. */
   wentHome = new Promise(done => setTimeout(() => {
