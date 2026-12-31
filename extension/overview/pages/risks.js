@@ -90,7 +90,7 @@ function questions(app) {
   const box = el('section', { className: 'panel', attrs: { 'aria-labelledby': 'iss-h' } },
     el('div', { className: 'sechead' }, el('div', {}, el('h2', { id: 'iss-h', textContent: K.title }), el('p', { className: 'small quiet', textContent: all.length ? `${left} of ${count(all.length, 'question')} open` : K.what })), el('div', { className: 'head-acts' }, ...window.Kit.fileIcons(app, 'issues', () => all), window.Kit.wordBtn('plus', 'Add open question', () => app.create('issues'), { id: 'add-issue' }))), list);
   renderPaged(list, all, el('p', { textContent: `Example: ${K.example}` }), e => {
-    const priority = g.attr(e, 'Priority'), settled = g.settledBy(e), status = settled.length ? 'Settled' : g.attr(e, 'Status') || 'Open';
+    const priority = g.attr(e, 'Priority'), settled = g.settledBy(e), status = g.standing(e);
     return row({ id: e.id, text: wordsOf(e) === nameOf(e) ? '' : wordsOf(e),
       name: [openBtn(app, e), said(done(e) ? 'good' : 'quiet', status), priority ? said(!done(e) && URGENT.includes(priority) ? 'bad' : 'quiet', `${priority} priority`) : null, mark(e)],
       acts: [editBtn(app, e)], side: [linkEdit(app, e, 'About', 'caused by', reach('issues', 'caused by'), '', 'What is this question about?'), linkLine(app, 'Settled by', settled), window.Jira.line(app, e)] });

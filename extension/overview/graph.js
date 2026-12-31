@@ -59,6 +59,8 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   /* ACT.1 is everything the system and its surroundings do, with one block for each scenario. Where ACT.2 stands beside it, ACT.1 is a function like any other. */
   const only1 = pre => !items.some(e => new RegExp(`^${pre}\\.([2-9]|[1-9]\\d+)$`, 'i').test(e.number)), tree = { ACT: only1('ACT'), AST: only1('AST') };
   const isTop = e => tree.ACT && /^ACT\.1$/i.test(e.number) && is(e, 'Action'), isSystem = e => tree.AST && /^AST\.1$/i.test(e.number) && is(e, 'Asset');
+  /* A project that starts from the template follows the standard. There, a link counts under its own name only, and what a requirement is inside of says nothing. Older projects are read as they were made. */
+  const strict = items.some(e => isTop(e) || isSystem(e)), FLAT = ['needs', 'requirements', 'system', 'checks'];
   /* A context diagram is an asset in Innoslate, but it is a drawing with parts on it and not a part of the system. */
   const isFrame = e => is(e, 'Asset') && starts(e, 'OCD');
   /* What new scenarios and parts go under, when the project has it: the top-level action and the system itself. */
@@ -146,7 +148,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
     if (line.has(e.id)) return line.get(e.id);
     const k = kindOf.get(e.id), out = new Set([e]);
     const walk = (x, next) => { for (const y of next(x)) if (kindOf.get(y.id) === k && !out.has(y)) { out.add(y); walk(y, next); } };
-    walk(e, up); walk(e, down);
+    if (!strict || !FLAT.includes(k)) { walk(e, up); walk(e, down); }
     line.set(e.id, [...out]);
     return line.get(e.id);
   }
@@ -154,10 +156,10 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   /* The checks of a need are those of its stakeholder requirements. It was validated when a test with its users closed one of them, or when an older project says so directly. */
   const checksOf = need => [...new Set(family(need).flatMap(n => follows(n, 'requirements')).flatMap(family).flatMap(r => follows(r, 'checks')))];
   const reaches = (e, kinds) => meets(e, kinds) || kinds.includes('validation') && kindOf.get(e.id) === 'needs' && checksOf(e).some(c => meets(c, ['validation']));
-  const leaves = list => list.filter(e => !isTop(e) && !children(e).some(c => kindOf.get(c.id) === kindOf.get(e.id)));
+  const leaves = list => list.filter(e => !isTop(e) && (strict && FLAT.includes(kindOf.get(e.id)) || !children(e).some(c => kindOf.get(c.id) === kindOf.get(e.id))));
   /* Which level a requirement or a check belongs to: 1 stakeholder, 2 system, 3 subsystem. A check has the level of what it verifies, and can have more than one. */
   const SUB = /^(SUBSYS|SSR|SUB)(?![a-z])/i, binding = e => /\b(shall|must)\b/i.test(e.html);
-  const isSub = e => SUB.test(e.number) || SUB.test(docOf(e)?.number ?? '') || /sub-?systems?\b/i.test(docOf(e)?.name ?? '') || up(e).some(binding);
+  const isSub = e => SUB.test(e.number) || SUB.test(docOf(e)?.number ?? '') || /sub-?systems?\b/i.test(docOf(e)?.name ?? '') || !(strict && starts(e, 'SYS')) && up(e).some(binding);
   const levelOf = e => { const k = kindOf.get(e.id); return k === 'requirements' ? 1 : k === 'system' ? isSub(e) ? 3 : 2 : 0; };
   /* The level a document is for, by its name or its number. 0: it takes any. */
   const docLevel = d => /sub-?systems?\b/i.test(d.name) || SUB.test(d.number) ? 3 : /stakeholder/i.test(d.name) ? 1 : /\bsystem\b/i.test(d.name) ? 2 : /^VR\.[23]$/i.test(d.number) ? Number(d.number.at(-1)) : 0;
@@ -171,7 +173,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   /* A risk or an open question is open until a Decision is the result of it. A project that still closes them by their status is followed too. */
   const SHUT = ['Closed', 'Resolved', 'Declined', 'Duplicate'];
   const settledBy = e => e.rels.filter(r => REL.settled.includes(r.relationId)).map(r => byId.get(r.targetId)).filter(d => d && kindOf.get(d.id) === 'decisions').sort(byNumber);
-  const isOpen = e => !settledBy(e).length && !SHUT.includes(attr(e, 'Status')), standing = e => settledBy(e).length ? 'Settled' : attr(e, 'Status') || 'Open';   // standing: the same in one word, for a copy
+  const isOpen = e => !settledBy(e).length && (strict || !SHUT.includes(attr(e, 'Status'))), standing = e => settledBy(e).length ? 'Settled' : !strict && attr(e, 'Status') || 'Open';   // standing: the same in one word, for a copy
 
   /* Nothing before it: neither the item nor anything it is a part of comes from an earlier stage. */
   const placed = e => isTop(e) || kindOf.get(e.id) === 'functions' && parents(e).some(p => kindOf.get(p.id) === 'scenarios');   // a step stands in its scenario, and needs no requirement of its own
@@ -287,7 +289,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
     return rows;
   }
 
-  return { byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
+  return { strict, byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
 }
 
 window.Graph = { build, byNumber, numCmp, PASSED, FAILED };

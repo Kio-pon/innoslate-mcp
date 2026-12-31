@@ -24,10 +24,10 @@ const blockOf = (g, e) => LEVELS.includes(g.kind(e)) ? 'level' + g.levelOf(e) : 
 
 /* What the rules ask of an item. */
 function look(g, S) {
-  const rel = Object.fromEntries(['caused by', 'result of', 'mitigated by'].map(n => [n, relId(S, n)])), ends = e => e.rels.map(r => [r.relationId, g.byId.get(r.targetId)]).filter(x => x[1]);
+  const rel = Object.fromEntries(['caused by', 'result of', 'mitigated by', 'traced from', 'verifies'].map(n => [n, relId(S, n)])), ends = e => e.rels.map(r => [r.relationId, g.byId.get(r.targetId)]).filter(x => x[1]);
   const kinds = (...k) => k.flatMap(x => g.lists[x]), direct = (e, ...k) => ends(e).some(([, t]) => k.includes(g.kind(t)));
   /* An item with what it is a part of and the parts it has, on the same level: what one of them is linked to counts for all. */
-  const kin = e => { const out = new Set([e]), k = g.kind(e), walk = (x, next) => next(x).forEach(y => { if (g.kind(y) === k && !out.has(y)) { out.add(y); walk(y, next); } }); walk(e, g.parents); walk(e, g.children); return [...out]; };
+  const kin = e => { if (g.strict) return [e]; const out = new Set([e]), k = g.kind(e), walk = (x, next) => next(x).forEach(y => { if (g.kind(y) === k && !out.has(y)) { out.add(y); walk(y, next); } }); walk(e, g.parents); walk(e, g.children); return [...out]; };
   const has = (e, ...k) => kin(e).some(x => direct(x, ...k)), labelled = (e, ...l) => g.labels(e).some(x => l.includes(x));
   const chosen = e => labelled(e, 'Selected Component'), whole = e => g.isSystem(e) || labelled(e, 'System'), ours = g.lists.parts.filter(e => !g.isOutside(e) && !whole(e));
   const subsystem = e => ours.includes(e) && !chosen(e) && (labelled(e, 'Subsystem') || g.parents(e).some(whole));
@@ -37,7 +37,9 @@ function look(g, S) {
   const open = e => g.isOpen(e) && !window.Draft.isNew(e.id) && !/atlassian\.net/i.test(e.html);
   /* An OR, SYNC or LOOP block is an action in Innoslate too. It is named after the question it asks, and nobody performs it. */
   const block = e => /\?\s*$/.test(e.name) || /^(or|and|sync|loop)\b/i.test(e.name.trim());
-  return { g, S, rel, ends, kinds, direct, has, labelled, chosen, whole, ours, subsystem, level, leaf, linkedTo, carried, open, block, tbd: e => /\btbd\b/i.test(`${e.name} ${textOf(e)}`) };
+  /* On the standard the link has to have the right name. In an older project any link to an earlier stage will do. */
+  const named = (e, name, older) => g.strict ? e.rels.some(r => r.relationId === rel[name]) : older();
+  return { g, S, rel, named, ends, kinds, direct, has, labelled, chosen, whole, ours, subsystem, level, leaf, linkedTo, carried, open, block, tbd: e => /\btbd\b/i.test(`${e.name} ${textOf(e)}`) };
 }
 
 const edit = where => (app, e) => window.Kit.review.editAt(app, e, where), add = kind => Object.assign((app, e) => app.create(kind, [e]), { adds: kind }), tell = (n, one, many) => n === 1 ? one : many;
@@ -46,20 +48,20 @@ const runOf = (g, e) => { const from = g.comesFrom(e); return from.length && fro
 /* id, when it is due (a number, or one for each item), what is wrong with n of them, why it matters, the button (words, or what gives them for one item), what it does, and find: the items. */
 const RULES = [
   ['A4', 0, n => tell(n, 'has', 'have') + ' no source', "Link each one to the sentence it came from. Without a source, it's still a question to ask somebody.", 'Link a source', (app, e) => window.Kit.review.source(app, e),
-    x => x.leaf(x.kinds('needs')).filter(e => !x.g.grounded(e))],
+    x => x.leaf(x.kinds('needs')).filter(e => !x.named(e, 'traced from', () => x.g.grounded(e)))],
   ['A1', 0, n => tell(n, 'does not say where it comes from', 'do not say where they come from'), "Link each one to the user need or requirement it answers. If there's none, ask yourselves why you need it.", 'Link it', edit('links'),
-    x => x.kinds(...LEVELS).filter(e => !x.g.comesFrom(e).length && !x.g.up(e).length)],
+    x => x.kinds(...LEVELS).filter(e => !x.named(e, 'traced from', () => x.g.comesFrom(e).length || x.g.up(e).length))],
   ['A5', 0, n => tell(n, 'belongs', 'belong') + ' to no subsystem', 'Say which subsystem has to meet it.', 'Link it', edit('Met by'), x => x.level(3).filter(e => !x.carried(e))],
   ['A15', 0, n => tell(n, 'is', 'are') + ' not used in any scenario', 'Link it to a scenario where the system has to do this.', 'Link it', edit('Used in'),
     x => x.level(1).filter(e => x.labelled(e, 'Functional Requirement') && !x.has(e, 'scenarios'))],
   ['A9', 0, n => tell(n, 'says', 'say') + ' TBD, and no open question asks for the answer', 'Add an open question, so somebody goes and finds the answer.', 'Add question', add('issues'), x => x.kinds(...WRITTEN).filter(e => x.tbd(e) && !x.direct(e, 'issues'))],
   ['A16', 0, n => tell(n, 'has a number', 'have numbers') + ' the course does not use', 'Requirements start with SR, SYS or SUBSYS, and checks with VR. Searches in Innoslate miss anything else.', 'Change number', edit('Number'), x => x.kinds(...WRITTEN).filter(e => !/^(SR|SYS|SUBSYS|VR)\.\d/i.test(e.number.trim()))],
-  ['A2', 0, n => tell(n, 'is', 'are') + ' for no requirement', "Link it to the requirement it's for.", 'Link it', edit('links'), x => x.kinds('checks').filter(e => !x.g.comesFrom(e).length && !x.g.up(e).length)],
-  ['A3', 0, n => tell(n, 'proves', 'prove') + ' nothing yet', 'Link it to the checks it closes.', 'Link it', edit('links'), x => x.leaf(x.kinds('tests', 'validation')).filter(e => !x.has(e, 'needs', ...WRITTEN))],
+  ['A2', 0, n => tell(n, 'is', 'are') + ' for no requirement', "Link it to the requirement it's for.", 'Link it', edit('links'), x => x.kinds('checks').filter(e => !x.named(e, 'verifies', () => x.g.comesFrom(e).length || x.g.up(e).length))],
+  ['A3', 0, n => tell(n, 'proves', 'prove') + ' nothing yet', 'Link it to the checks it closes.', 'Link it', edit('links'), x => x.leaf(x.kinds('tests', 'validation')).filter(e => !x.named(e, 'verifies', () => x.has(e, 'needs', ...WRITTEN)))],
   ['A10', 0, n => tell(n, 'meets', 'meet') + ' no requirement', 'Link it to what it was chosen to meet, or take it out of the design.', 'Link it', edit('links'), x => x.ours.filter(e => x.chosen(e) ? !x.direct(e, ...LEVELS) : !x.subsystem(e) && x.leaf([e]).length && x.g.alone(e))],
   ['A14', 0, n => tell(n, 'sits', 'sit') + ' in no subsystem', 'Put it inside the subsystem it belongs to.', 'Place it', edit('links'), x => x.ours.filter(e => x.chosen(e) && !x.g.parents(e).some(p => x.g.kind(p) === 'parts'))],
   ['A8', 0, n => tell(n, 'is', 'are') + ' about nothing', "Link it to what it settled: a study, a risk, a question, or the item it's about.", 'Link it', edit('links'),
-    x => x.kinds('decisions').filter(e => !x.ends(e).some(([r, t]) => r === x.rel['result of'] || !['documents', 'files', 'decisions'].includes(x.g.kind(t))))],
+    x => x.kinds('decisions').filter(e => !x.named(e, 'result of', () => x.ends(e).some(([r, t]) => r === x.rel['result of'] || !['documents', 'files', 'decisions'].includes(x.g.kind(t)))))],
   ['A6', 0, n => tell(n, 'is', 'are') + ' about nothing', 'Link it to what it threatens.', 'Link it', edit('links'), x => x.kinds('risks').filter(e => !about(x, e))],
   ['A7', 0, n => tell(n, 'is', 'are') + ' about nothing', "Link it to the item it's about.", 'Link it', edit('links'), x => x.kinds('issues').filter(e => !about(x, e))],
   ['A18', 0, n => tell(n, 'has', 'have') + ' no Jira ticket', 'The ticket says who looks after it and by when. A decision to accept the risk closes it too.', 'Go to risks', app => app.go('risks'), x => x.kinds('risks').filter(x.open)],
@@ -75,8 +77,8 @@ const RULES = [
   ['B9', 4, n => tell(n, 'has', 'have') + ' no subsystem requirement', 'Split it into what each subsystem has to do.', 'Add requirement', (app, e) => window.Kit.addInside(app, e), x => x.level(2).filter(e => !x.linkedTo(e, 3))],
   ['B10', 4, n => tell(n, 'has a number', 'have numbers') + ' with no source', 'Link the study, report or standard the number came from.', 'Link it', edit('Number from'),
     x => [...x.level(2), ...x.level(3)].filter(e => !x.tbd(e) && (x.labelled(e, 'Interface Requirement') || x.labelled(e, 'Performance Requirement') && /\d/.test(textOf(e))) && !x.direct(e, 'studies', 'files'))],
-  ['C9', 4, n => tell(n, 'is', 'are') + ' done by nobody', 'Say which part, person or outside system does it.', 'Add part', add('parts'), x => x.leaf(x.kinds('functions')).filter(e => !x.block(e) && !x.has(e, 'parts'))],
-  ['M15', 4, n => tell(n, 'has', 'have') + ' no requirement for the subsystem that does it', 'Write what that subsystem shall do.', 'Add requirement', add('system'), x => x.leaf(x.kinds('functions')).filter(e => !x.block(e) && x.ends(e).some(([, t]) => x.subsystem(t)) && !x.has(e, ...LEVELS))],
+  ['C9', 4, n => tell(n, 'is', 'are') + ' done by nobody', 'Say which part, person or outside system does it.', 'Add part', add('parts'), x => (x.g.strict ? x.kinds('functions').filter(e => !x.g.isTop(e)) : x.leaf(x.kinds('functions'))).filter(e => !x.block(e) && !x.has(e, 'parts'))],
+  ['M15', 4, n => tell(n, 'has', 'have') + ' no requirement for the subsystem that does it', 'Write what that subsystem shall do.', 'Add requirement', add('system'), x => (x.g.strict ? x.kinds('functions') : x.leaf(x.kinds('functions'))).filter(e => !x.block(e) && x.ends(e).some(([, t]) => x.subsystem(t)) && !x.has(e, ...LEVELS))],
   ['M7', 4, n => tell(n, 'carries', 'carry') + ' no system requirement', "Link it to the system requirements it carries, or ask why it's there.", 'Link it', edit('links'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 2))],
   ['M9', 4, n => tell(n, 'has no requirements of its own', 'have no requirements of their own'), 'Write what it has to do.', 'Add requirement', add('system'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 3))],
   ['M12', 4, n => tell(n, 'is', 'are') + ' not met by any chosen part', 'Link the part you picked for it.', 'Link it', edit('Met by'),
@@ -87,7 +89,7 @@ const RULES = [
 /* Where a block holds more than one kind of thing, a rule says which one it means. */
 const NOUN = { A14: ['chosen part', 'chosen parts'], A8: ['decision', 'decisions'], A6: ['risk', 'risks'], A7: ['question', 'questions'], A18: ['open risk', 'open risks'], A17: ['open question', 'open questions'], B7: ['trade study', 'trade studies'], M7: ['subsystem', 'subsystems'], M9: ['subsystem', 'subsystems'] };
 /* What a risk or a question is caused by. Older projects joined a risk to its study in another way. */
-const about = (x, e) => x.ends(e).some(([r, t]) => r === x.rel['caused by'] || r !== x.rel['mitigated by'] && !['documents', 'files', 'decisions'].includes(x.g.kind(t)));
+const about = (x, e) => x.named(e, 'caused by', () => x.ends(e).some(([r, t]) => r === x.rel['caused by'] || r !== x.rel['mitigated by'] && !['documents', 'files', 'decisions'].includes(x.g.kind(t))));
 /* Linked to nothing at all. An item another rule already names is not told twice. */
 const ALONE = { id: 'A13', due: 0, name: n => tell(n, 'is', 'are') + ' linked to nothing', why: 'Link it to what it belongs with, or delete it in Innoslate.', button: 'Link it', fix: (app, e) => app.edit(e) };
 const FILED = ['Matrix', 'Slide Set', 'Presentation', 'Compilation'];
