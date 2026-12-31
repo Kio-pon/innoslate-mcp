@@ -177,6 +177,10 @@ function stage(page) {
     const views = both ? el('div', { className: 'views', attrs: { role: 'group', 'aria-label': 'View' } }, ...[['linked', 'Beside what they come from'], ['list', 'As a list']].map(([v, words]) => iconBtn(v, words, () => turn(v), { id: `view-${v}`, attrs: { 'aria-pressed': String(v === view) } }))) : null;
     const lone = from.length && !both && kind !== 'needs' ? { title: `Add ${andList(from.map(k => KINDS[k].many)).replace(' and ', ' or ')}, so ${all.length === 1 ? `this ${K.one} has` : `these ${K.many} have`} something to come from`, button: `Add ${KINDS[src].one}`, go: () => app.create(src) } : null;
     const loose = apart && view === 'list' ? { title: `None of the ${fmtNum(all.length)} ${K.many} is linked to ${andList(from.map(k => `a ${KINDS[k].one}`)).replace(' and ', ' or ').replace(/\ba (?=[aeio])/g, 'an ')} yet`, button: 'Link them', go: () => turn('linked') } : null;
+    if (kind === 'scenarios' && g.strict) {
+      const kinds = all.map(e => window.Kit.opening(kind, textOf(e)).said.Kind ?? textOf(e).split(/[.\n]/)[0]), n = k => kinds.filter(x => x.toLowerCase().includes(k.split(' ')[0].toLowerCase())).length, none = window.Chain.SCENARIO_KINDS.filter(k => !n(k));
+      host.append(el('p', { className: 'small', id: 'sc-kinds' }, window.Chain.SCENARIO_KINDS.filter(n).map(k => `${k}: ${n(k)}`).join(', '), none.length ? el('span', { className: 'warn', textContent: `${none.length < 5 ? '. ' : ''}No scenario yet for: ${none.join(', ').toLowerCase()}.` }) : '.'));
+    }
     host.append(nextHere(app, page, lone ?? loose), ...(isTest(kind) ? window.Rounds.section(app, kind) : []), el('div', { className: 'bar' }, tabs, el('div', { className: 'controls-end' }, phase, doc, own ? wordBtn('documents', 'New document', () => window.Homes.create(app, { kind, of: sub ? 'doc:SUBSYS' : 'new', then: id => { if (view === 'linked') { st.doc = String(id); app.refresh(); } app.create(page, [], undefined, id); } })) : null, all.length > 8 ? search : null, views)), list);
     draw();
     if (K.wording) connector.check({ rows: all.map(e => ({ text: textOf(e), rationale: '1', need: '1' })) }).then(({ rows }) => {

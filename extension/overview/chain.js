@@ -11,6 +11,8 @@ const CHAIN = ['needs', 'requirements', 'system', 'functions', 'parts', 'checks'
 const REQUIREMENT_TYPES = ['Functional Requirement', 'Performance Requirement', 'Interface Requirement', 'Environmental Requirement', 'Reliability Requirement', 'Safety Requirement'];
 const METHODS = ['Test', 'Analysis', 'Demonstration', 'Inspection', 'Modeling & Simulation'];
 const REQ_DOC = { label: 'Requirements Document', link: 'sourced by' }, SUITE = { label: 'Test Suite', link: 'references' };
+/* lead: the opening lines of a description, each "Word: answer". [word, what the form asks, choices or example, only for, how it reads in a description somebody wrote freely] */
+const SCENARIO_KINDS = ['Nominal', 'Start-up and shut-down', 'Abnormal but expected', 'Failure and fault', 'Recovery'];
 const KINDS = {
   needs: { title: 'User needs', one: 'user need', many: 'user needs', cls: 'Statement', prefix: 'UN', doc: { ...REQ_DOC, name: 'User Needs Document' },
     what: 'What each person can do once their problem is solved. It names no solution and no number.',
@@ -26,11 +28,13 @@ const KINDS = {
     ask: 'What does this function do?', example: 'Compare the sensor reading with the limit.', nameExample: 'Detect a machine stop' },
   parts: { title: 'Parts', one: 'part', many: 'parts', cls: 'Asset', prefix: 'AST.1',
     what: 'The hardware, software and people that carry out the functions, and how they connect.',
-    ask: 'What is this part and what does it do?', example: 'Measures vibration on one machine.', nameExample: 'Vibration sensor', labels: ['System', 'Subsystem', 'Selected Component', 'External System', 'Personnel', 'Environment'] },
+    ask: 'What is this part and what does it do?', example: 'Measures vibration on one machine.', nameExample: 'Vibration sensor', labels: ['System', 'Subsystem', 'Selected Component', 'External System', 'Personnel', 'Environment'],
+    lead: [['Mission', 'What is this subsystem for, in one line?', 'Notices every machine stop', 'subsystem', /\w/], ['Grouped because', 'Why do these parts belong together?', 'They sit on the machine and share its power', 'subsystem', /\b(because|group|together)/i]] },
   checks: { title: 'Verification plan', one: 'check', many: 'checks', cls: 'Requirement', prefix: 'VR', newLabels: ['Verification Requirement'],
     doc: { ...REQ_DOC, number: 'VR.1', name: 'Stakeholder Verification Requirements', also: [['VR.2', 'System Verification Requirements'], ['VR.3', 'Subsystem Verification Requirements']] },
     what: "How you'll check each requirement: the method, the setup and what counts as a pass.",
-    ask: 'How will you check it, and what counts as a pass?', example: 'Stop one machine and time the alert. Pass if the alert arrives within 5 seconds in 10 of 10 trials.', labels: METHODS, labelTitle: 'Method', fields: ['Rationale'] },
+    ask: 'How will you check it, and what counts as a pass?', example: 'Stop one machine and time the alert. Pass if the alert arrives within 5 seconds in 10 of 10 trials.', labels: METHODS, labelTitle: 'Method', fields: ['Rationale'],
+    lead: [['Evidence', 'What will show it?', 'Log of ten alerts', '', /\w[^.]*\.\s+\w[^.]*\.\s+\w/], ['Judged by', 'Who judges it, and where?', 'The night supervisor, on the factory floor', 'level1', /\bjudge/i]] },
   tests: { title: 'Tests', one: 'test', many: 'tests', cls: 'Test Case', prefix: 'TS.1.1', doc: { ...SUITE, prefix: 'TS', name: 'Verification Tests', plan: 'Test Plan', group: 'Development, Integration, Verification' },
     what: 'The tests you ran and what happened.',
     ask: 'What are the test steps?', example: 'Start the machine, trigger a stop, and record the alert time.', nameExample: 'Alert time after machine stop', fields: ['Set Up', 'Expected Result', 'Actual Result', 'Status'] },
@@ -41,7 +45,8 @@ const KINDS = {
   connections: { title: 'Connections', one: 'connection', many: 'connections', cls: 'Conduit', prefix: 'CN', bare: true, what: 'A cable, network or pipe between two parts.', ask: 'What passes through this connection?', example: 'Vibration readings over Wi-Fi.', nameExample: 'Sensor to controller', fields: ['Capacity', 'Units', 'Latency'], labels: ['Interface', 'Cable', 'Network', 'Wireless', 'Pipe'] },
   flows: { title: 'Inputs and outputs', one: 'input or output', many: 'inputs and outputs', cls: 'Input/Output', prefix: 'IO', bare: true, what: 'The data, signals and material that pass between functions.', ask: 'What passes between functions?', example: 'Vibration reading, one sample per second.', nameExample: 'Vibration reading', fields: ['Size', 'Units'], labels: ['Analog', 'Digital', 'Physical', 'Verbal'] },
   notes: { title: 'Evidence and notes', one: 'note', many: 'notes', cls: 'Statement', prefix: 'EX', doc: { label: 'Notes Document', make: true, link: 'sourced by', name: 'Interview and Source Notes', also: [['SD', 'List of Stakeholders']], asks: { SD: ['What does the project have to do with them?', 'Decides what happens when a machine stops.'] } }, what: "What people said and what you saw: interview extracts, meeting minutes and other text that isn't a requirement. User needs link back to these.", ask: 'What did the source say?', example: '"I only find out a machine stopped when I walk past it."' },
-  scenarios: { title: 'Scenarios', one: 'scenario', many: 'scenarios', cls: 'Action', prefix: 'ACT.1', what: 'Step by step, what happens when somebody uses the system, both normally and when things go wrong.', ask: 'What happens, and who is there?', example: 'A machine stops at night. The sensor notices, the supervisor gets an alert and confirms it.', nameExample: 'Machine stops at night', newLabels: ['Scenario'] },
+  scenarios: { title: 'Scenarios', one: 'scenario', many: 'scenarios', cls: 'Action', prefix: 'ACT.1', what: 'Step by step, what happens when somebody uses the system, both normally and when things go wrong.', ask: 'What happens, and who is there?', example: 'A machine stops at night. The sensor notices, the supervisor gets an alert and confirms it.', nameExample: 'Machine stops at night', newLabels: ['Scenario'],
+    lead: [['Kind', 'What kind of scenario is it?', SCENARIO_KINDS, '', /\b(nominal|start-?up|shut-?down|abnormal|failure|fault|recovery)\b/i], ['Priority', 'Priority', ['H', 'M', 'L'], '', /[,(:]\s*(H|M|L|high|medium|low)\b/], ['Who', 'Who is involved?', 'Supervisor, operator', '', /\w/], ['Starts when', 'What starts it?', 'A machine stops', '', /\b(start|trigger|begin|when)/i], ['Ends when', 'How does it end?', 'The supervisor confirms the alert', '', /\b(end|until|finish)/i]] },
   risks: { title: 'Risks', one: 'risk', many: 'risks', cls: 'Risk', prefix: 'RSK', what: 'What could go wrong, how likely it is, and how hard it would hit.', ask: 'What could go wrong, and why?', example: 'The factory Wi-Fi drops and machine stop alerts arrive late.', nameExample: 'Late alerts when the Wi-Fi drops', fields: ['Probability', 'Consequence', 'Consequence Description'], unasked: ['Status'], labels: ['Technical', 'Schedule', 'Cost', 'Other'] },
   issues: { title: 'Open questions', one: 'open question', many: 'open questions', cls: 'Issue', prefix: 'ISS', what: 'Things you still need to find out or decide, including anything marked TBD.', ask: 'What do you still need to find out or decide?', example: 'How long are alerts kept?', nameExample: 'Alert history length', unasked: ['Priority', 'Status', 'Assignee'] },
   studies: { title: 'Trade studies', one: 'trade study', many: 'trade studies', cls: 'Artifact', prefix: 'ART', what: 'Weigh your options side by side before picking one.', newLabels: ['Trade Study'] },
@@ -170,5 +175,5 @@ function sayStep({ kind, have, want }) {
 /* The same, short enough for a column title. */
 const sayShort = ({ kind, have, want }) => `${have} of ${want} ${STEP_WORDS[kind][want === 1 ? 0 : 1].replace(/ (has|have|was|were)$/, '')} covered`;
 
-window.Chain = { PAGES, kindOn, wordsOf, sayStep, sayShort, CHAIN, KINDS, LINKS, ASKED, FROM, METHODS, OUTSIDE, LEVEL_DOC, fit, fromOf, linksOf, linkFor, oldLink, rank: k => CHAIN.indexOf(k) };
+window.Chain = { SCENARIO_KINDS, PAGES, kindOn, wordsOf, sayStep, sayShort, CHAIN, KINDS, LINKS, ASKED, FROM, METHODS, OUTSIDE, LEVEL_DOC, fit, fromOf, linksOf, linkFor, oldLink, rank: k => CHAIN.indexOf(k) };
 })();

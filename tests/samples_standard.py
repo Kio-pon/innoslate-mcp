@@ -33,8 +33,8 @@ def clean(store) -> dict:
     for n, name, kind in [(1, "Load a truck by day", "Nominal, H"), (2, "Load a truck at night", "Abnormal, M")]:
         i[f"sc{n}"] = a("Action", f"ACT.1.{n}", name, f"{kind}. Loader and clerk. Starts when a pallet arrives, ends when the truck leaves.", ["Scenario"], links=[("decomposes", i["top"])])
     i["ast"] = a("Asset", "AST.1", "Crossing log", "Notes what crosses the door.", ["System"])
-    i["read"] = a("Asset", "AST.1.1", "Crossing detection", "Notices every item in the opening.", ["Subsystem"], links=[("decomposes", i["ast"])])
-    i["keep"] = a("Asset", "AST.1.2", "Record keeping", "Keeps the list of crossings.", ["Subsystem"], links=[("decomposes", i["ast"])])
+    i["read"] = a("Asset", "AST.1.1", "Crossing detection", "Notices every item in the opening. Grouped because it all sits at the door.", ["Subsystem"], links=[("decomposes", i["ast"])])
+    i["keep"] = a("Asset", "AST.1.2", "Record keeping", "Keeps the list of crossings. Grouped because it all runs on the office computer.", ["Subsystem"], links=[("decomposes", i["ast"])])
     i["part"] = a("Asset", "AST.1.1.1", "Acme RX-9", "Reads tags at 4 m.", ["Selected Component"], links=[("decomposes", i["read"])])
     i["loader"] = a("Asset", "EXT.1", "Loader", "Carries the items.", ["Personnel"])
     i["gate"] = a("Conduit", "", "Loading operation", links=[("connects to", i["ast"]), ("connects to", i["loader"])])

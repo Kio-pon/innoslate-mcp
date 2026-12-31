@@ -119,6 +119,14 @@ function propInput(p, value) {
 }
 
 /* ---------- the item form ---------- */
+/* The opening lines of a description, apart from the rest of it. */
+function opening(kind, t) {
+  const said = {}, lines = t.split('\n'), words = (KINDS[kind].lead ?? []).map(l => l[0]);
+  for (let w; lines.length && (w = words.find(x => lines[0].toLowerCase().startsWith(x.toLowerCase() + ':')));) said[w] = lines.shift().slice(w.length + 1).trim();
+  return { said, rest: words.length ? lines.join('\n').trim() : t };
+}
+/* Which of them an item owes: some are only for a subsystem, or for the check of a stakeholder requirement. */
+const leadOf = (g, S, e) => (KINDS[g.kind(e)].lead ?? []).filter(l => !l[3] || (l[3] === 'level1' ? g.levelOf(e) === 1 || g.comesFrom(e).some(r => g.levelOf(r) === 1) : window.Gaps.look(g, S).subsystem(e)));
 const RICH = /<(table|img|ul|ol|a|b|strong|i|em|u|h\d|code|sup|sub|figure)\b/i;
 /* Groups of links a kind of item starts from, one group per question: [{ word, rel, kinds }] */
 function linkGroups(kind) {
@@ -196,7 +204,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   }
 
   // the text, with wording help for requirements
-  const formatted = !isNew && RICH.test(was.html), text = area(isNew ? was.text ?? '' : textOf(was), { placeholder: K.example ? 'Example: ' + K.example : '', className: 'main-text' }), notes = el('ul', { className: 'issues', attrs: { 'aria-live': 'polite' } });
+  const formatted = !isNew && RICH.test(was.html), begun = opening(kind, isNew ? was.text ?? '' : textOf(was)), text = area(begun.rest, { placeholder: K.example ? 'Example: ' + K.example : '', className: 'main-text' }), notes = el('ul', { className: 'issues', attrs: { 'aria-live': 'polite' } });
   let rewrite = !formatted, timer;
   const props = (K.fields ?? []).map(n => S.property(n, classId)).filter(id => id != null).map(id => propInput(S.propertyById(id), was.attrs[id] ?? null));
   const why = props.find(x => x.p.name === 'Rationale');
@@ -204,6 +212,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     if (!K.wording || !text.value.trim()) return notes.replaceChildren();
     const { rows } = await connector.check({ rows: [{ text: text.value, rationale: why?.input.value, need: '1' }] });
     const bare = labelsNow().some(l => l === S.label('Performance Requirement', classId)) && !/\d|\btbd\b/i.test(text.value) ? [{ level: 'warning', text: 'a technical requirement has a number with its unit, or TBD' }] : [];
+    if (words() !== K && labelsNow().includes(S.label('Performance Requirement', classId)) && !(/worst/i.test(why?.input.value ?? '') && /margin/i.test(why.input.value))) bare.push({ level: 'warning', text: 'say under "Why?" which worst case the number is for, and the margin' });
     notes.replaceChildren(...[...bare, ...rows[0]].map(f => el('li', { className: f.level === 'error' ? 'bad' : 'warn', textContent: (f.level === 'error' ? 'Fix: ' : 'Check: ') + f.text })));
   }
   text.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(checkWording, 300); if (!nameTouched) name.placeholder = connector.shortName(text.value); });
@@ -231,13 +240,21 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   const more = S.properties(classId).filter(p => EDITABLE.has(p.type) && !props.some(x => x.p.id === p.id) && !(K.unasked?.includes(p.name) && (was.attrs[p.id] ?? '') === '')).map(p => propInput(p, was.attrs[p.id] ?? null));
 
   const nameField = field(K.nameExample ? 'Name' : 'Short name', name, K.nameExample ? 'Example: ' + K.nameExample : 'Leave it empty to use the first few words.');
+  const leads = formatted ? [] : (K.lead ?? []).map(([word, ask, how, only]) => {
+    const old = begun.said[word] ?? '', input = Array.isArray(how) ? select([['', 'Not set'], ...[...new Set([...how, ...(old ? [old] : [])])].map(x => [x, x])], old) : el('input', { type: 'text', dir: 'auto', value: old, placeholder: `Example: ${how}` });
+    return { word, input, only, node: field(ask, input) };
+  });
+  const subsystem = () => type?.selectedOptions[0]?.textContent === 'Subsystem' || !!item && kind === 'parts' && window.Gaps.look(g, S).subsystem(item);
+  const owed = () => { for (const l of leads) l.node.hidden = l.only === 'subsystem' && !subsystem() && !l.input.value || l.only === 'level1' && !l.input.value && !(item ? leadOf(g, S, item).some(x => x[0] === l.word) : links.some(x => g.levelOf(g.byId.get(x.to) ?? {}) === 1)); };
+  owed(); type?.addEventListener('change', owed);
+  const whole = () => [...leads.filter(l => l.input.value.trim()).map(l => `${l.word}: ${l.input.value.trim()}`), text.value.trim()].filter(Boolean).join('\n');
   const textField = el('div', { className: 'field', hidden: formatted }, field(K.ask ?? 'Text', text), notes);
   asked(); if (item) about.textContent = [words().title, g.docOf(item) ? 'in ' + title(g.docOf(item)) : ''].filter(Boolean).join(', ');
   const fields = props.map(x => field(FIELD_WORDS[x.p.name] ?? x.p.name, x.input)), amounts = kind === 'parts' ? window.Amounts.fields(app, item) : null;
   drawLinks(); drawRest();
   body.append(
     place && (place.docs.length > 1 || KINDS[kind].doc.also && !what || doc != null) ? el('div', { className: 'hm-pick' }, ...place.nodes) : '',
-    ...(K.nameExample ? [nameField, asIs, textField] : [asIs, textField, nameField]).filter(Boolean),
+    ...(K.nameExample ? [nameField, ...leads.map(l => l.node), asIs, textField] : [asIs, textField, ...leads.map(l => l.node), nameField]).filter(Boolean),
     linkBox,
     ...(type ? [field(K.labelTitle ?? 'Type', type)] : []),
     ...fields, ...(amounts?.nodes ?? []),
@@ -259,7 +276,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
 
   function keep(again) {
     if (Draft.fresh()) app.refresh(); renumber();
-    const words = text.value.trim(), called = name.value.trim() || connector.shortName(words);
+    const words = whole(), called = name.value.trim() || connector.shortName(text.value.trim());
     if (!called) { err.textContent = `Write ${K.nameExample ? 'a name' : 'the text'} first.`; (K.nameExample ? name : text).focus(); return; }
     const off = [...props, ...more].map(x => [FIELD_WORDS[x.p.name] ?? x.p.name, x.input.querySelector('input') ?? x.input]).find(([, i]) => !i.validity.valid);
     if (off) { const [called, i] = off; err.textContent = `${called} must be ${i.validity.badInput ? 'a number' : i.max ? `between ${i.min} and ${i.max}` : `${i.min} or more`}.`; i.closest('details')?.setAttribute('open', ''); i.setAttribute('aria-invalid', 'true'); i.focus(); return; }
@@ -626,5 +643,5 @@ const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.butt
   if (top) b.classList.add('roomy'); else { b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); } b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
+window.Kit = { opening, leadOf, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
 })();
