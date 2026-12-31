@@ -55,3 +55,29 @@ async def test_an_older_project_keeps_validation_against_needs(pages):  # noqa: 
     _, f, js = await pages(samples.chain, "matrix")
     await f.locator("#pair").select_option(label="Validation vs. user needs")
     await expect(f.get_by_role("gridcell", name="VAL.1, UN.1.1, linked")).to_be_visible()
+
+
+FIVE = {"M7": (["SYS.1.1", "SYS.1.2", "SYS.1.3"], ["AST.1.1", "AST.1.2"]), "M9": (["SUBSYS.1.1", "SUBSYS.1.2", "SUBSYS.1.3", "SUBSYS.1.4"], ["AST.1.1", "AST.1.2"]), "M12": (["SUBSYS.1.2"], ["AST.1.1.1"]),
+        "M14": ([f"VR.{a}.{b}" for a, n in ((1, 2), (2, 3), (3, 4)) for b in range(1, n + 1)], ["TS.1.1.1", "TS.1.2.1"]), "M15": (["SUBSYS.1.1", "SUBSYS.1.3"], ["ACT.1.1.2.1", "ACT.1.1.2.2"])}
+
+
+async def test_the_five_matrices_of_the_standard(pages):  # noqa: F811
+    page, f, js = await pages(standard.clean, "matrix")
+    names = {n.split()[0]: n for n in await f.locator("#pair optgroup[label='From the standard'] option").all_text_contents()}
+    assert list(names) == list(FIVE)
+    for m, (rows, cols) in FIVE.items():
+        await f.locator("#pair").select_option(label=names[m])
+        await expect(f.get_by_role("columnheader").first).to_be_visible()
+        assert sorted(await js.evaluate("[...document.querySelectorAll('.mx-side .num')].map(n => n.textContent)")) == rows, m
+        assert sorted(await js.evaluate(HEADS)) == cols, m
+        await expect(f.locator("#view")).to_contain_text("No empty rows")
+        await expect(f.locator("#view")).to_contain_text("No empty columns")
+    # M7 is where the allocation is entered: the link is written as the standard names it, and an empty column is seen at once
+    await f.locator("#pair").select_option(label=names["M7"])
+    await f.get_by_role("gridcell", name="SYS.1.2, AST.1.2, linked").click()
+    await expect(f.locator("#view")).to_contain_text("1 empty row of 3")
+    await expect(f.locator("#view")).to_contain_text("1 empty column of 2")
+    await f.get_by_role("gridcell", name="SYS.1.2, AST.1.1, not linked").click()
+    await expect(f.locator("#msay")).to_contain_text("is met by")
+    await save(f)
+    assert linked(page.store, page.ids["s2"], "satisfied by", page.ids["read"]) and not linked(page.store, page.ids["s2"], "satisfied by", page.ids["keep"])

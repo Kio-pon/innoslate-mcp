@@ -6,8 +6,18 @@ const { title, short, nameOf, textOf, select, pageHead, relId } = window.Kit;
 
 /* Rows come from the later stage, so each row reads "this comes from that". */
 const PAIRS = [['requirements', 'needs'], ['system', 'requirements'], ['functions', 'system'], ['parts', 'functions'], ['parts', 'system'], ['checks', 'system'], ['checks', 'requirements'], ['tests', 'checks'], ['validation', 'checks'], ['scenarios', 'requirements'], ['risks', 'system'], ['risks', 'parts'], ['measures', 'system']];
+/* The five matrices of the standard, by their own numbers: each holds only the level and the kind of part it names, and counts only direct links. */
+const words = (title, one, many) => ({ title, one, many }), SUBSYSTEMS = words('Subsystems', 'subsystem', 'subsystems');
+const FIVE = [
+  ['system', 'parts', { id: 'M7', R: words('System requirements', 'system requirement', 'system requirements'), C: SUBSYSTEMS, rows: x => x.level(2), cols: x => x.ours.filter(x.subsystem) }],
+  ['system', 'parts', { id: 'M9', R: words('Subsystem requirements', 'subsystem requirement', 'subsystem requirements'), C: SUBSYSTEMS, rows: x => x.level(3), cols: x => x.ours.filter(x.subsystem) }],
+  ['system', 'parts', { id: 'M12', R: words('Technical requirements', 'technical requirement', 'technical requirements'), C: words('Chosen parts', 'chosen part', 'chosen parts'), rows: x => x.level(3).filter(e => x.labelled(e, 'Performance Requirement')), cols: x => x.ours.filter(x.chosen) }],
+  ['checks', 'tests', { id: 'M14', R: words('Checks', 'check', 'checks'), C: words('Tests', 'test', 'tests'), rows: x => x.leaf(x.kinds('checks')), cols: x => x.leaf(x.kinds('tests', 'validation')) }],
+  ['system', 'functions', { id: 'M15', R: words('Functional subsystem requirements', 'functional requirement', 'functional requirements'), C: words('Subsystem actions', 'subsystem action', 'subsystem actions'), rows: x => x.level(3).filter(e => x.labelled(e, 'Functional Requirement')), cols: x => x.lanes() }],
+];
+const SAYS = { M14: ['verified by', 'is proved by'] }, nameOfPair = ([r, c, m]) => m ? `${m.id} ${m.R.title} vs. ${m.C.title.toLowerCase()}` : `${KINDS[r].title} vs. ${KINDS[c].title.toLowerCase()}`;
 /* A project that validates its needs directly, as older ones do, keeps that matrix too. */
-const pairsOf = g => [...PAIRS, ...(g.lists.validation.some(v => g.lists.needs.some(n => between(v, n).length)) ? [['validation', 'needs']] : [])];
+const pairsOf = g => [...PAIRS, ...FIVE, ...(g.lists.validation.some(v => g.lists.needs.some(n => between(v, n).length)) ? [['validation', 'needs']] : [])];
 const NARROW = 40, WIDE = 88, H = 40, HEAD = 112;   // width of a column at least and at most, height of a row and of the heading strip
 
 /* Every relation between two items, as seen from the row. */
@@ -15,29 +25,30 @@ const between = (row, col) => row.rels.filter(r => r.targetId === col.id).map(r 
 
 function matrix(host, app, params) {
   const { g, S, base } = app.ctx, pairs = pairsOf(g), st = app.state.matrix ??= { pair: 0, show: 'all', rowDoc: 'all', colDoc: 'all', query: '', x: 0, y: 0, at: [0, 0] };
-  if (params.filter) { const i = pairs.findIndex(p => p.join('-') === params.filter); if (i >= 0) Object.assign(st, { pair: i, show: 'all', rowDoc: 'all', colDoc: 'all', query: '', x: 0, y: 0, at: [0, 0] }); delete params.filter; }
-  const [rk, ck] = pairs[st.pair] ??= PAIRS[st.pair = 0], R = KINDS[rk], C = KINDS[ck], [, , relName, reads] = linkFor(rk, ck) ?? oldLink(rk, ck), rel = relId(S, relName);
-  const allRows = g.lists[rk], allCols = g.lists[ck], saved = new Map(base.map(e => [e.id, new Set(e.rels.map(r => r.targetId))]));
+  if (params.filter) { const i = pairs.findIndex(p => (p[2]?.id ?? p.join('-')) === params.filter); if (i >= 0) Object.assign(st, { pair: i, show: 'all', rowDoc: 'all', colDoc: 'all', query: '', x: 0, y: 0, at: [0, 0] }); delete params.filter; }
+  const [rk, ck, five] = pairs[st.pair] ??= PAIRS[st.pair = 0], R = five?.R ?? KINDS[rk], C = five?.C ?? KINDS[ck], [relName, reads] = five ? SAYS[five.id] ?? ['satisfied by', 'is met by'] : (linkFor(rk, ck) ?? oldLink(rk, ck)).slice(2), rel = relId(S, relName);
+  const x = five && window.Gaps.look(g, S), allRows = five ? five.rows(x) : g.lists[rk], allCols = five ? five.cols(x) : g.lists[ck], saved = new Map(base.map(e => [e.id, new Set(e.rels.map(r => r.targetId))]));
 
   host.append(pageHead('Traceability matrix', "Shows what's linked to what. A dot is a link. Click a square to add or remove one.",
     allRows.length && allCols.length ? window.Office.menu(copy) : null,
     window.Kit.iconBtn('open', 'Open the matrices in Innoslate', () => app.screen('matrices/traceability'), { className: 'box' })));
 
-  const pick = select(pairs.map((p, i) => [i, `${KINDS[p[0]].title} vs. ${KINDS[p[1]].title.toLowerCase()}`]), st.pair, { id: 'pair', attrs: { 'aria-label': 'Matrix pair' } });
+  const pick = select([], '', { id: 'pair', attrs: { 'aria-label': 'Matrix pair' } }), group = (label, some) => el('optgroup', { label }, ...pairs.flatMap((p, i) => !!p[2] === some ? [new Option(nameOfPair(p), i)] : []));
+  pick.append(group('From the standard', true), group('Other pairs', false)); pick.value = String(st.pair);
   pick.onchange = () => { Object.assign(st, { pair: Number(pick.value), show: 'all', rowDoc: 'all', colDoc: 'all', query: '', x: 0, y: 0, at: [0, 0] }); app.refresh(); };
   const top = el('div', { className: 'bar' }, el('div', { className: 'map-pick' }, pick)), panel = host;
   host.append(top);
   if (!allRows.length || !allCols.length) {
     const lack = allCols.length ? rk : ck;
-    return void panel.append(el('div', { className: 'first' }, window.Kit.icon('matrix'), el('h2', { textContent: `No ${KINDS[lack].many} yet` }), el('p', { textContent: `Add ${C.many} and ${R.many} to use this matrix.` }),
+    return void panel.append(el('div', { className: 'first' }, window.Kit.icon('matrix'), el('h2', { textContent: `No ${(allCols.length ? R : C).many} yet` }), el('p', { textContent: `Add ${C.many} and ${R.many} to use this matrix.` }),
       el('button', { type: 'button', className: 'main', textContent: `Go to ${KINDS[lack].title.toLowerCase()}`, onclick: () => app.go(lack) })));
   }
 
   /* A row or column counts as covered when it, its parent or one of its parts has a link, the same rule as everywhere else. */
   const colIds = new Set(allCols.map(c => c.id)), rowIds = new Set(allRows.map(r => r.id));
-  const linkedTo = (e, ids) => g.family(e).some(x => x.rels.some(r => ids.has(r.targetId)));
-  const looseRows = new Set(g.leaves(allRows).filter(e => !linkedTo(e, colIds))), looseCols = new Set(g.leaves(allCols).filter(e => !linkedTo(e, rowIds)));
-  const nRow = g.leaves(allRows).length, nCol = g.leaves(allCols).length;
+  const linkedTo = (e, ids) => (five ? [e] : g.family(e)).some(x => x.rels.some(r => ids.has(r.targetId)));
+  const least = five ? list => list : g.leaves, looseRows = new Set(least(allRows).filter(e => !linkedTo(e, colIds))), looseCols = new Set(least(allCols).filter(e => !linkedTo(e, rowIds)));
+  const nRow = least(allRows).length, nCol = least(allCols).length;
   const holes = (n, all, one, many, words) => el('p', { className: 'line' }, window.Kit.icon(n ? 'alert' : 'done', n ? 'warn' : 'good'), el('span', { textContent: n ? `${count(n, one, many)} of ${fmtNum(all)} ${words[0]}` : words[1] }));
   const means = el('div', { className: 'mx-means' }, holes(looseRows.size, nRow, 'empty row', 'empty rows', [`(orange number): ${R.many} not linked to any ${C.one}.`, `No empty rows: every ${R.one} is linked to a ${C.one}.`]),
     holes(looseCols.size, nCol, 'empty column', 'empty columns', [`(orange number): ${C.many} with no ${R.one} yet.`, `No empty columns: every ${C.one} has a ${R.one}.`]));
@@ -125,11 +136,11 @@ function matrix(host, app, params) {
 
   /* A wide grid does not fit on paper. Word and PDF then list what each row is linked to, and Excel keeps the grid. */
   function copy(format) {
-    const name = `${R.title} vs ${C.title.toLowerCase()}`, on = e => { const ids = new Set(e.rels.map(r => r.targetId)); return cols.filter(c => ids.has(c.id)); }, project = app.ctx.project, paper = ['docx', 'pdf'].includes(format);
+    const name = `${five ? five.id + ' ' : ''}${R.title} vs ${C.title.toLowerCase()}`, on = e => { const ids = new Set(e.rels.map(r => r.targetId)); return cols.filter(c => ids.has(c.id)); }, project = app.ctx.project, paper = ['docx', 'pdf'].includes(format);
     if (paper && cols.length > 12) return { name, project, sections: [{ title: `${R.title} and the ${C.many} they are linked to`, head: [R.title, C.title], rows: rows.map(e => [title(e), on(e).map(title).join('\n') || 'None']) }, ...(idle => idle.length ? [{ title: `${C.title} linked to none of these`, head: [C.title], rows: idle.map(c => [title(c)]) }] : [])(cols.filter(c => !rows.some(e => on(e).includes(c))))] };
     return { name, project, sections: [{ title: name, head: [`${R.title} \\ ${C.title}`, ...(paper ? [] : ['Text']), ...cols.map(paper ? short : title)], rows: rows.map(e => { const own = new Set(on(e)); return [title(e), ...(paper ? [] : [textOf(e)]), ...cols.map(c => own.has(c) ? 'X' : '')]; }) }] };
   }
 }
-matrix.pairs = PAIRS;
+matrix.pairs = PAIRS; matrix.five = FIVE;
 window.Views = Object.assign(window.Views ?? {}, { matrix });
 })();

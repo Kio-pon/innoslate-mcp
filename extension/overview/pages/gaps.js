@@ -39,7 +39,9 @@ function look(g, S) {
   const block = e => /\?\s*$/.test(e.name) || /^(or|and|sync|loop)\b/i.test(e.name.trim());
   /* On the standard the link has to have the right name. In an older project any link to an earlier stage will do. */
   const named = (e, name, older) => g.strict ? e.rels.some(r => r.relationId === rel[name]) : older();
-  return { g, S, rel, named, ends, kinds, direct, has, labelled, chosen, whole, ours, subsystem, level, leaf, linkedTo, carried, open, block, tbd: e => /\btbd\b/i.test(`${e.name} ${textOf(e)}`) };
+  /* What a subsystem does: the actions in its lane. */
+  const lanes = () => (g.strict ? kinds('functions') : leaf(kinds('functions'))).filter(e => !block(e) && ends(e).some(([, t]) => subsystem(t)));
+  return { g, S, rel, lanes, named, ends, kinds, direct, has, labelled, chosen, whole, ours, subsystem, level, leaf, linkedTo, carried, open, block, tbd: e => /\btbd\b/i.test(`${e.name} ${textOf(e)}`) };
 }
 
 const edit = where => (app, e) => window.Kit.review.editAt(app, e, where), add = kind => Object.assign((app, e) => app.create(kind, [e]), { adds: kind }), tell = (n, one, many) => n === 1 ? one : many;
@@ -78,7 +80,7 @@ const RULES = [
   ['B10', 4, n => tell(n, 'has a number', 'have numbers') + ' with no source', 'Link the study, report or standard the number came from.', 'Link it', edit('Number from'),
     x => [...x.level(2), ...x.level(3)].filter(e => (x.g.strict || !x.tbd(e)) && (x.labelled(e, 'Interface Requirement') || x.labelled(e, 'Performance Requirement') && (x.g.strict || /\d/.test(textOf(e)))) && !x.direct(e, 'studies', 'files'))],
   ['C9', 4, n => tell(n, 'is', 'are') + ' done by nobody', 'Say which part, person or outside system does it.', 'Add part', add('parts'), x => (x.g.strict ? x.kinds('functions').filter(e => !x.g.isTop(e)) : x.leaf(x.kinds('functions'))).filter(e => !x.block(e) && !x.has(e, 'parts'))],
-  ['M15', 4, n => tell(n, 'has', 'have') + ' no requirement for the subsystem that does it', 'Write what that subsystem shall do.', 'Add requirement', add('system'), x => (x.g.strict ? x.kinds('functions') : x.leaf(x.kinds('functions'))).filter(e => !x.block(e) && x.ends(e).some(([, t]) => x.subsystem(t)) && !x.has(e, ...LEVELS))],
+  ['M15', 4, n => tell(n, 'has', 'have') + ' no requirement for the subsystem that does it', 'Write what that subsystem shall do.', 'Add requirement', add('system'), x => x.lanes().filter(e => !x.has(e, ...LEVELS))],
   ['M7', 4, n => tell(n, 'carries', 'carry') + ' no system requirement', "Link it to the system requirements it carries, or ask why it's there.", 'Link it', edit('links'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 2))],
   ['M9', 4, n => tell(n, 'has no requirements of its own', 'have no requirements of their own'), 'Write what it has to do.', 'Add requirement', add('system'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 3))],
   ['M12', 4, n => tell(n, 'is', 'are') + ' not met by any chosen part', 'Link the part you picked for it.', 'Link it', edit('Met by'),
@@ -175,5 +177,5 @@ window.Views = Object.assign(window.Views ?? {}, { gaps(host, app, params) {
     el('div', { className: 'bar' }, tabs, el('div', { className: 'controls-end' }, doc, all.length > 5 ? search : null)), blocks, list);
   draw();
 } });
-window.Gaps = { find, say, buttonOf, grouped, stateOf, RULES: [...RULES, ALONE] };
+window.Gaps = { look, find, say, buttonOf, grouped, stateOf, RULES: [...RULES, ALONE] };
 })();
