@@ -1,5 +1,5 @@
 // Reads what each part weighs and costs, and adds it up for a part and for the whole product. No DOM access.
-// A weight is a Characteristic that specifies the part, a cost is a Cost the part incurs. Nothing is guessed: what cannot be read is named, and is in no total.
+// A weight is a Characteristic that specifies the part, a cost is a Cost the part incurs. Both are those of one: how many there are is on the link to what the part is inside, because it can be 2 in the arm and 4 in the base. Nothing is guessed: what cannot be read is named, and is in no total.
 (() => {
 /* ---------- one number with its unit ---------- */
 const GRAMS = { mg: .001, g: 1, kg: 1000, lb: 453.59237, oz: 28.349523125 };
@@ -29,6 +29,8 @@ function read(what, text, units = '') {
   if (!unit || own && field && unitOf(what, field) !== unit) return { wrong: 'unknown', said: own && field ? `${own}, ${field}` : said };
   return n < 0 ? { wrong: 'below' } : { n: n + 0, unit, per };
 }
+/* How many. Nothing written is one. "1..2", "*" and "a few" are no number to add up with. */
+function many(text) { if (!String(text ?? '').trim()) return { n: 1 }; const n = number(text); return Number.isSafeInteger(n) && n >= 1 ? { n } : { wrong: 'whole' }; }
 
 /* ---------- in words ---------- */
 const digits = max => new Intl.NumberFormat('en', { maximumFractionDigits: max }), WEIGHT = digits(3), EXACT = digits(9), CENTS = new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -49,9 +51,10 @@ function say(what, t, unit) { const l = sums(what, t, unit); return l.length ? (
 const HEAVY = [/^(weight|mass)\b(?!\s+(capacity|it|that|to|per|on|carried|lifted)\b)/i, /(?<!\b(load|payload|lift\w*|carr\w+|pull\w*|push\w*|user|rider|person)\s+)\b(weight|mass)$/i], PRICE = [/^(costs?|price|budget)\b/i, /\b(costs?|price|budget)$/i];
 const LIMIT = /\b(limit|max(imum)?|min(imum)?|target|goal|budget|allowed)\b/i;
 const FILL = /\b(total|overall|whole|full|complete|entire|all|up|parts?|product|system|device|prototype|project|final|max|maximum|limit|target|unit|weight|mass|costs?|price|budget|of|the|for|our)\b/gi;
-const about = name => { const t = name.trim().replace(/\s*\(.*\)$/, '').replace(/\s+(limit|budget)$/i, ''); return HEAVY.some(r => r.test(t)) ? 'weight' : PRICE.some(r => r.test(name.trim())) ? 'cost' : null; };
+const ADDED = { weight: /^added (?=weight of )/i, cost: /^added (?=cost of )/i };   // the value of an assembly that comes on top of its parts
+const about = name => { name = name.trim().replace(ADDED.weight, '').replace(ADDED.cost, ''); const t = name.replace(/\s*\(.*\)$/, '').replace(/\s+(limit|budget)$/i, ''); return HEAVY.some(r => r.test(t)) ? 'weight' : PRICE.some(r => r.test(name)) ? 'cost' : null; };
 /* A Characteristic that says what something weighs, and not what it may weigh. */
-const isWeight = name => about(name) === 'weight' && (/^(weight|mass) of /i.test(name.trim()) || !LIMIT.test(name));
+const isWeight = name => about(name) === 'weight' && (/^(added )?(weight|mass) of /i.test(name.trim()) || !LIMIT.test(name));
 
 /* ---------- the project ---------- */
 const WHAT = {
@@ -62,7 +65,7 @@ const made = new WeakMap();
 function of({ g, S }) { if (!made.has(g)) made.set(g, build(g, S)); return made.get(g); }
 function build(g, S) {
   const rel = Object.fromEntries(Object.keys(WHAT).map(w => { try { S.classId(WHAT[w].cls); return [w, S.relation(WHAT[w].rel)]; } catch { return [w, null]; } }));
-  const isPart = e => g.kind(e) === 'parts' && !g.isOutside(e), parts = g.lists.parts.filter(isPart), root = parts.find(g.isSystem);
+  const mult = S.linkProperty(g.REL.parent, 'Multiplicity'), isPart = e => g.kind(e) === 'parts' && !g.isOutside(e), parts = g.lists.parts.filter(isPart), root = parts.find(g.isSystem);
   const inside = new Map(parts.map(p => [p, g.children(p).filter(isPart)])), above = p => g.parents(p).filter(isPart);
   const loose = parts.filter(p => p !== root && !above(p).length);
   const kids = p => { const own = inside.get(p) ?? g.children(p).filter(isPart); return p === root ? [...own, ...loose] : own; };   // the system holds every part that is not placed yet
@@ -78,36 +81,56 @@ function build(g, S) {
     known[what].set(p, out); return out;
   }
   const has = (p, what) => own(p, what).state !== 'none';
+  /* Where a part is inside, and how many of it are there: [{ in, raw, n }]. n is null when it says something that is not a whole number. */
+  const places = p => above(p).map(q => { const raw = mult == null ? '' : String(p.rels.find(r => r.relationId === g.REL.parent && r.targetId === q.id)?.attrs?.[mult] ?? '').trim(); return { in: q, raw, n: many(raw).n ?? null }; });
+  const at = (p, q) => { const x = places(p).find(x => x.in === q); return x ? x.n : 1; };
+  /* The student asked for the assembly's own value on top of its parts, such as the work of putting it together. The name of the item says so. */
+  const added = (p, what) => { const { values } = own(p, what); return values.length === 1 && ADDED[what].test(values[0].item.name.trim()); };
 
-  /* The parts whose own value counts for this one. The parts inside win over the number on the assembly, so nothing is counted twice.
-     An assembly bought as a whole, with nothing written on the parts inside, counts as itself. A part in two places is there once. */
-  const sets = { weight: new Map(), cost: new Map() }, loops = new Set();
-  function counted(p, what, busy = new Set()) {
-    if (sets[what].has(p)) return { set: sets[what].get(p) };
-    busy.add(p); let looped = false; const set = new Set();
-    for (const c of kids(p)) { if (busy.has(c)) { looped = true; loops.add(c); continue; } const r = counted(c, what, busy); r.set.forEach(x => set.add(x)); looped ||= !!r.looped; }
-    busy.delete(p);
-    const out = !set.size || has(p, what) && ![...set].some(x => has(x, what)) ? new Set([p]) : set;
-    if (!looped) sets[what].set(p, out);
-    return { set: out, looped };
-  }
-  function add(set, what) {
-    const out = { sums: new Map(), given: [], missing: [], bad: [] }, used = new Set();
-    for (const p of [...set].sort(window.Graph.byNumber)) {
-      const o = own(p, what); (o.state === 'none' ? out.missing : o.state === 'bad' ? out.bad : out.given).push(p);
-      if (o.wrong !== 'twice') for (const v of o.values) if (!v.wrong && !(what === 'cost' && used.has(v.item))) { used.add(v.item); const k = what === 'weight' ? 'g' : v.unit + (v.per ? ' per hour' : ''); out.sums.set(k, (out.sums.get(k) ?? 0) + v.n * (what === 'weight' ? GRAMS[v.unit] : 1)); }
-    }
-    return out;
-  }
-  const totals = new Map(), total = (p, what) => { const k = `${what} ${p.id}`; if (!totals.has(k)) totals.set(k, add(counted(p, what).set, what)); return totals.get(k); };
-  /* Everything, each part once. Parts that are only inside each other have no top, so what the tops do not reach is added after them. */
+  /* Every part once, below the first thing it is in. A link that closes a circle is left out of every sum, so adding up always ends. */
+  const cut = new Set(), loops = new Set(), key = (q, c) => `${q.id} ${c.id}`;
   function order() {
-    const seen = new Set(), rows = [], put = (p, depth) => { if (seen.has(p) || !inside.has(p)) return; seen.add(p); rows.push({ p, depth }); kids(p).forEach(c => put(c, depth + 1)); };
-    if (root) put(root, 0); loose.forEach(p => put(p, 0)); parts.forEach(p => put(p, 0)); return rows;
+    const seen = new Set(), rows = [], path = [], put = (p, depth) => {
+      seen.add(p); rows.push({ p, depth }); path.push(p);
+      for (const c of kids(p)) { const from = path.indexOf(c); if (from >= 0) { cut.add(key(p, c)); path.slice(from).forEach(x => loops.add(x)); } else if (!seen.has(c) && inside.has(c)) put(c, depth + 1); }
+      path.pop();
+    };
+    for (const p of [...(root ? [root] : []), ...loose, ...parts]) if (!seen.has(p)) put(p, 0);   // parts that are only inside each other have no top, so they come last
+    return rows;
   }
   const rows = order(), tops = rows.filter(r => !r.depth).map(r => r.p);
-  const whole = what => { const k = what; if (!totals.has(k)) totals.set(k, add(new Set(tops.flatMap(p => [...counted(p, what).set])), what)); return totals.get(k); };
-  Object.keys(WHAT).forEach(whole); parts.forEach(p => counted(p, 'weight'));   // finds every part that is inside itself
+
+  /* The parts whose own value counts for one of this part, and how many of each. The parts inside win over the number on the assembly, unless that one is added.
+     An assembly bought as a whole, with nothing written on the parts inside, counts as itself. A part in two places counts in both.
+     stuck: parts inside whose number cannot be read, so they are in no total. fed: something inside has a value. */
+  const sets = { weight: new Map(), cost: new Map() };
+  function counted(p, what) {
+    if (sets[what].has(p)) return sets[what].get(p);
+    let out = { parts: new Map(), stuck: new Set(), fed: false }; const below = kids(p).filter(c => !cut.has(key(p, c)));
+    for (const c of below) { const r = counted(c, what); merge(out, c, at(c, p), r, what); out.fed ||= r.fed || has(c, what); }
+    if (!below.length || has(p, what) && !out.fed) out = { parts: new Map([[p, 1]]), stuck: new Set(), fed: false }; else if (added(p, what)) out.parts.set(p, 1);
+    sets[what].set(p, out); return out;
+  }
+  function merge(out, c, n, r, what) {
+    if (n == null) { if (r.fed || has(c, what)) return void out.stuck.add(c); n = 1; }   // nothing is written on it, so it is a part without a value like any other
+    for (const [x, k] of r.parts) out.parts.set(x, (out.parts.get(x) ?? 0) + k * n); r.stuck.forEach(x => out.stuck.add(x));
+  }
+  function add({ parts: set, stuck }, what) {
+    const out = { sums: new Map(), given: [], missing: [], bad: new Set(stuck) }, used = new Set();
+    for (const [p, n] of [...set].sort((a, b) => window.Graph.byNumber(a[0], b[0]))) {
+      const o = own(p, what); if (o.state === 'bad') out.bad.add(p); else (o.state === 'none' ? out.missing : out.given).push(p);
+      if (o.wrong !== 'twice') for (const v of o.values) if (!v.wrong && !(what === 'cost' && used.has(v.item))) { used.add(v.item); const k = what === 'weight' ? 'g' : v.unit + (v.per ? ' per hour' : ''); out.sums.set(k, (out.sums.get(k) ?? 0) + n * v.n * (what === 'weight' ? GRAMS[v.unit] : 1)); }
+    }
+    return { ...out, bad: [...out.bad] };
+  }
+  /* total: of one of this part, with what is inside it. whole: of everything. */
+  const totals = new Map(), total = (p, what) => { const k = `${what} ${p.id}`; if (!totals.has(k)) totals.set(k, add(counted(p, what), what)); return totals.get(k); };
+  const whole = what => { if (!totals.has(what)) { const out = { parts: new Map(), stuck: new Set() }; tops.forEach(p => merge(out, p, 1, counted(p, what), what)); totals.set(what, add(out, what)); } return totals.get(what); };
+  /* How many there are in the whole product: 2 arms with 3 motors each are 6 motors. null when one of the numbers cannot be read. */
+  const alls = new Map(), inAll = p => {
+    if (!alls.has(p)) { const up = places(p).filter(x => inside.has(x.in) && !cut.has(key(x.in, p))).map(x => { const n = inAll(x.in); return x.n == null || n == null ? null : x.n * n; }); alls.set(p, !up.length ? 1 : up.includes(null) ? null : up.reduce((a, b) => a + b, 0)); }
+    return alls.get(p);
+  };
 
   /* The limits: a Measure named after weight or cost. One that is linked to a part is about that part, one with a general name is about the whole product, and any other is left alone. */
   const plain = t => t.toLowerCase().replace(FILL, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), names = new Set(['', ...(root ? [plain(root.name)] : [])]);
@@ -118,8 +141,8 @@ function build(g, S) {
   }).filter(Boolean);
   const limitsOf = (what, part = null) => limits.filter(l => l.what === what && (part ? l.part === part || part === root && l.whole : l.whole || root && l.part === root));
 
-  return { can: Object.keys(WHAT).filter(w => rel[w]), rel, root, parts, rows, outside: g.lists.parts.filter(p => g.isOutside(p)), own, total, whole, kids, limits, limitsOf,
-    ignored: (p, what) => has(p, what) && !counted(p, what).set.has(p), loops, twice: p => above(p).length > 1 ? above(p) : [] };
+  return { can: Object.keys(WHAT).filter(w => rel[w]), mult, places, inAll, added, fed: (p, what) => counted(p, what).fed, rel, root, parts, rows, outside: g.lists.parts.filter(p => g.isOutside(p)), own, total, whole, kids, limits, limitsOf,
+    ignored: (p, what) => has(p, what) && !counted(p, what).parts.has(p), loops };
 }
 
 /* A total against a limit: { tone, words, left } or null when there is nothing to compare. Per hour is never mixed with a price. */
@@ -141,5 +164,8 @@ function fit(what, t, limit) {
   return n == null ? null : { n: Number(n.toFixed(2)), unit };
 }
 
-window.Totals = { WHAT, GRAMS, number, read, exact, amount, say, about, isWeight, of, against, fit };
+/* The same total for more than one of the part. */
+const times = (t, n) => ({ ...t, sums: new Map([...t.sums].map(([k, v]) => [k, v * n])) });
+
+window.Totals = { WHAT, number, read, many, exact, say, times, about, isWeight, of, against, fit };
 })();

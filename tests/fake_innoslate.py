@@ -235,10 +235,13 @@ class Store:
                 self.link(eid, rel, target)
             return eid
 
-    def link(self, a: int, rel: str, b: int) -> None:
+    def link(self, a: int, rel: str, b: int, **says) -> None:
+        """says: what the link itself says, by the name of its property, like Multiplicity="2"."""
         r = self.rel[rel]
-        self.E[a]["rels"].append({"relationId": r, "targetId": b, "attrs": {}})
-        self.E[b]["rels"].append({"relationId": self.inv[r], "targetId": a, "attrs": {}})
+        own = next((x.get("propertyIds", []) for x in self.schema["relations"] if x["id"] == r), []) if says else []
+        attrs = {str(p["id"]): says[p["name"]] for p in self.schema["properties"] if p["id"] in own and p["name"] in says}
+        self.E[a]["rels"].append({"relationId": r, "targetId": b, "attrs": dict(attrs)})
+        self.E[b]["rels"].append({"relationId": self.inv[r], "targetId": a, "attrs": dict(attrs)})
 
     # ------------------------------------------------------------ history and baselines, in the shape seen in project 6413 on 30 Dec 2026
     @staticmethod
@@ -364,10 +367,16 @@ class Store:
                         return 400, {"message": "Cannot remove a one-way relationship. Include the target."}
             now = max(int(time.time() * 1000), self.changes[0]["date"] + 1 if self.changes else 0)
             self.changes[:0] = [self.change(self.E.get(e["id"]), e, user, now) for e in payload]
+            said = {(i, r["relationId"], r["targetId"]): dict(r.get("attrs") or {}) for i in by_id if i in self.E for r in self.E[i]["rels"]}
+            sent = {(e["id"], r["relationId"], r["targetId"]): dict(r.get("attrs") or {}) for e in payload for r in e.get("rels", [])}
             ordered = {e["id"] for e in payload if self.E.get(e["id"], {}).get("controlStep")}
             for e in payload:
                 e = copy.deepcopy(e)
                 prev = self.E.get(e["id"])
+                # Seen on 31 Dec 2026, and answered with 200 both times: what a link says changes only when both of its ends say the same, and what is left out stays as it was.
+                for r in e.get("rels", []):
+                    far = sent.get((r["targetId"], self.inv.get(r["relationId"]), e["id"]), {})
+                    r["attrs"] = {**said.get((e["id"], r["relationId"], r["targetId"]), {}), **{k: v for k, v in (r.get("attrs") or {}).items() if v not in (None, "") and far.get(k) == v}}
                 e["isArchived"] = False                    # the real service does not persist archive via API
                 e["version"] = (prev or {}).get("version", 0) + 1
                 e["created"] = (prev or {}).get("created", now)

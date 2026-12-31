@@ -107,6 +107,7 @@ function schemaOf(raw) {
     labels: id => labelsList.filter(l => fits(l, id)).map(l => l.name).sort(),
     property: (name, id) => { const n = norm(name), f = family(id); return propsList.find(p => norm(p.name) === n && f.includes(p.classId))?.id; },
     propertyId: name => { const n = norm(name); return propsList.find(p => norm(p.name) === n && p.classId == null)?.id ?? propsList.find(p => norm(p.name) === n)?.id; },   // a property of a link belongs to no class
+    linkProperty: (rel, name) => (relsById.get(rel)?.propertyIds ?? []).map(id => s.propertyById(id)).find(p => p && norm(p.name) === norm(name))?.id,   // several links have a property of the same name, each with its own id
     propertyById: id => propsList.find(p => String(p.id) === String(id)),
     propertyName: id => s.propertyById(id)?.name,
     family,
@@ -482,7 +483,7 @@ async function store({ s, items, links, updates = [], unlinks = [], sending }) {
     const rel = typeof name === 'number' ? { id: name, back: s.back(name) } : s.relation(name), a = all.get(from), b = all.get(to);
     if (!a || !b) throw problem('A linked item was removed while you were editing. Reload the project.', { details: [] });
     change(a, rel.id, b, of); change(b, rel.back, a, of);
-    return { name: typeof name === 'number' ? s.relationName(name) : name, rel, a, b };
+    return { name: typeof name === 'number' ? s.relationName(name) : name, rel, a, b, of };
   });
   const added = ends(links, (e, id, other, of) => {
     const k = id + ':' + other.id, set = relSets.get(e);
@@ -529,6 +530,9 @@ async function store({ s, items, links, updates = [], unlinks = [], sending }) {
   }
   const holds = ({ rel, a, b }) => [backRelSets.get(a.id)?.has(rel.id + ':' + b.id), backRelSets.get(b.id)?.has(rel.back + ':' + a.id)];
   for (const l of added) if (!holds(l).every(Boolean)) problems.push(`${l.a.number} ${l.name} ${l.b.number}: link missing`);
+  /* Innoslate answers that all is well when it leaves out what a link says, so that is compared too. Only text: a yes or no may come back in another form. */
+  const says = (from, rel, to, k) => back.get(from.id)?.rels?.find(r => r.relationId === rel && r.targetId === to.id)?.attrs?.[k];
+  for (const { rel, a, b, of } of added) for (const [k, v] of Object.entries(of ?? {})) if (typeof v === 'string' && !(same(says(a, rel.id, b, k), v) && same(says(b, rel.back, a, k), v))) problems.push(`${a.number} ${a.name} in ${b.number} ${b.name}: ${s.propertyName(k)} differs`);
   for (const l of removed) if (holds(l).some(Boolean)) problems.push(`${l.a.number} ${l.name} ${l.b.number}: link still present`);
   return { made, problems, back, changeList };
 }

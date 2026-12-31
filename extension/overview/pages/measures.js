@@ -72,7 +72,7 @@ function measures(host, app) {
     if (!l.part && !l.whole) return el('p', { className: 'small quiet', textContent: 'To compare this with the parts, open it and pick the part it is about.' });
     const total = l.part ? t.total(l.part, l.what) : t.whole(l.what), fits = T.fit(l.what, total, l), said = T.say(l.what, total, fits?.unit); if (!said) return null;
     const same = fits && num(get(e, 'Projected Value')) === fits.n, sum = fits && `${fits.n} ${fits.unit}`;
-    return el('p', { className: 'small quiet' }, `Parts${l.part ? ` in ${title(l.part)}` : ''}: ${said.replace(/^At least/, 'at least')}. `, fits && !same ? plainBtn(`Use ${sum}`, () => use(e, fits), `Use ${sum} from the parts as the current value of ${title(e)}`) : null);
+    return el('p', { className: 'small quiet' }, `Parts${l.part ? ` in ${t.inAll(l.part) > 1 ? 'one ' : ''}${title(l.part)}` : ''}: ${said.replace(/^At least/, 'at least')}. `, fits && !same ? plainBtn(`Use ${sum}`, () => use(e, fits), `Use ${sum} from the parts as the current value of ${title(e)}`) : null);
   }
   function use(e, { n, unit }) {
     const p = name => app.ctx.S.property(name, e.classId);

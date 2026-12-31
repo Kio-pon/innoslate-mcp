@@ -250,7 +250,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     const off = [...props, ...more].map(x => [FIELD_WORDS[x.p.name] ?? x.p.name, x.input.querySelector('input') ?? x.input]).find(([, i]) => !i.validity.valid);
     if (off) { const [called, i] = off; err.textContent = `${called} must be ${i.validity.badInput ? 'a number' : i.max ? `between ${i.min} and ${i.max}` : `${i.min} or more`}.`; i.closest('details')?.setAttribute('open', ''); i.setAttribute('aria-invalid', 'true'); i.focus(); return; }
     const unnamed = [chosen.some(l => l.rel === g.REL.parent) ? null : place, moveTo].find(x => x && !x.ask()); if (unnamed) { err.textContent = unnamed.wrong; return; }
-    const no = amounts?.check(); if (no) { err.textContent = no; return; }
+    const ups = [...existing.filter(l => !dropped.has(l)), ...chosen].filter(l => l.rel === g.REL.parent).map(l => l.to), no = amounts?.check(ups); if (no) { err.textContent = no; return; }
     const attrs = Object.fromEntries([...props, ...more].filter(x => x.changed() || (isNew && x.read() != null && x.read() !== '')).map(x => [x.p.id, x.read()]));
     const labels = labelsNow(), relabelled = labels.length !== was.labelIds.length || labels.some(l => !was.labelIds.includes(l));
     let id = item?.id, home;
@@ -273,7 +273,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
       }
       for (const l of dropped) Draft.unlink(item.id, l.rel, l.to, S.back(l.rel));
       for (const l of chosen) Draft.link(id, l.rel, l.to, S.back(l.rel));
-      amounts?.keep(id, called);
+      amounts?.keep(id, called, ups);
     });
     dirty = false; d.close(); app.refresh(); if (isNew) arrive(app, id, again);
     app.announce(isNew ? `Added ${number.value} to draft.` : 'Saved to draft.');
@@ -480,7 +480,9 @@ function changesList(app, d) {
     row('Edit', o, ...['number', 'name'].filter(k => k in u.set).map(k => `${k === 'name' ? 'Name' : 'Number'}: "${o[k]}" to "${u.set[k]}"`), 'html' in u.set ? `Text: "${textOf(o)}" to "${connector.plain(u.set.html)}"` : '', u.set.labelIds ? `Labels: ${names(o.labelIds)} to ${names(u.set.labelIds)}` : '', ...Object.entries(u.set.attrs ?? {}).map(([k, v]) => `${S.propertyName(k)}: "${say(o.attrs[k])}" to "${say(v)}"`));
   }
   for (const c of d.create) if (c.drawing) drawing(c.key);
-  for (const [list, what] of [[d.link.filter(l => !l.quiet), 'Link'], [d.unlink, 'Unlink']]) for (const l of list) { const a = get(l.a), b = get(l.b); if (a && b) rows.push(el('li', {}, el('span', { className: 'num', textContent: what }), el('p', { dir: 'auto', textContent: `${short(a)} ${S.relationName(l.rel)} ${title(b)}` }))); }
+  /* A link that is in Innoslate already is here for what it says now, such as how many. */
+  const before = l => old.get(l.a)?.rels.find(r => r.relationId === l.rel && r.targetId === l.b), told = l => Object.entries(l.of ?? {}).filter(([, v]) => typeof v === 'string').map(([k, v]) => [S.propertyName(k) === 'Multiplicity' ? 'How many' : S.propertyName(k), before(l)?.attrs?.[k] || (S.propertyName(k) === 'Multiplicity' ? '1' : 'empty'), v]);
+  for (const [list, what] of [[d.link.filter(l => !l.quiet), 'Link'], [d.unlink, 'Unlink']]) for (const l of list) { const a = get(l.a), b = get(l.b), says = told(l); if (a && b && what === 'Link' && says.length && before(l)) row('Edit', a, ...says.map(([k, was, v]) => `${k} in ${title(b)}: "${was}" to "${v}"`)); else if (a && b) rows.push(el('li', {}, el('span', { className: 'num', textContent: what }), el('p', { dir: 'auto', textContent: `${short(a)} ${S.relationName(l.rel)} ${title(b)}${says.map(([k, , v]) => `. ${k}: ${v}`).join('')}` }))); }
   return rows;
 }
 /* An earlier save got no answer, or the page was closed during it. A look at its items tells whether it arrived, and then it leaves the draft. */
