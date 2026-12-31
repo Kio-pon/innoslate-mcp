@@ -80,9 +80,11 @@ async function perform(step, n, each) {
     fire(to.n, 'PointerEvent', 'pointerup', b);
   } else if (step.do !== 'look') throw new Error(`"${step.do}" is not something a step can do.`);
 }
+const picked = (step, n) => step.do === 'pick' && !!option(n, step.option)?.selected;
 /* The words beside the ring: what to do there. */
 function callOf(step, n, first) {
   if (first) return 'Press "Pages"';
+  if (picked(step, n)) return `"${clean(n.selectedOptions[0].text)}" is picked already`;
   const name = step.call ?? (typeof step.at.name === 'string' ? step.at.name : clean(n.getAttribute('aria-label') || n.querySelector('span')?.textContent || n.textContent)).slice(0, 80);
   return { click: `Press "${name}"`, type: `Type here:\n${step.text}`, pick: `Pick "${step.option instanceof RegExp ? clean(option(n, step.option)?.text) : step.option}"`, drag: `Drag this to "${step.onto ?? ''}"`, look: step.call ?? 'Look here' }[step.do];
 }
@@ -175,11 +177,11 @@ async function aim(me) {
     const r = await find(step); if (run !== me || step !== me.guide.steps[me.n]) return;
     await point(r.n, { step: r.first ? null : step, words: callOf(step, r.n, r.first), shows: false });
     if (byKeys && step.do !== 'look' && !doc().activeElement?.matches('input, textarea')) r.n.focus({ preventScroll: true });
-    me.opening = r.first;
+    me.opening = r.first; if (picked(step, r.n) !== !!me.passes) { me.passes = !me.passes; draw(); }   // nothing to do here but read
   } catch (e) { stuck(me, e); }
 }
 let typing = 0;
-function did(me) { clearTimeout(typing); me.n++; help(); aim(me); }
+function did(me) { clearTimeout(typing); me.n++; me.passes = false; help(); aim(me); }
 const touches = (ev, n) => !!n && ev.composedPath().includes(n);
 function tried(me, ev) {
   const step = me.guide.steps[me.n], n = pointed?.n; if (!step || !n) return;
@@ -225,12 +227,12 @@ function draw() {
   const had = panel.contains(document.activeElement) ? document.activeElement.dataset.k : null; let kids;
   if (closed) kids = [el('p', { className: 'small', textContent: 'Practice project. Everything in it is made up.' }), aid(), button('Show the guides', () => shut(false))];
   else if (me && !me.over) {
-    const g = me.guide, all = g.steps.length, on = (k, b) => { b.dataset.k = k; return b; }, paused = me.paused;
+    const g = me.guide, all = g.steps.length, on = (k, b) => { b.dataset.k = k; return b; }, paused = me.paused, reads = me.passes || g.steps[me.n]?.do === 'look';
     const steps = el('ol', { className: 'steps' }, ...g.steps.map((s, i) => el('li', { attrs: { 'aria-current': i === me.n ? 'step' : null } }, el('span', { textContent: s.say }), i === me.n && me.mode === 'try' && s.do === 'type' ? el('span', { className: 'words', textContent: s.text }) : null)));
     kids = [box(el('div', { className: 'lead' }, head(g.title), el('p', { className: 'small quiet', textContent: 'Practice project. Everything in it is made up.' })), steps),
       el('div', { className: 'foot' }, aid(), el('p', { className: 'small quiet', textContent: `Step ${Math.min(me.n + 1, all)} of ${all}` }),
         me.mode === 'show' ? el('div', { className: 'acts' }, on('play', button(paused ? 'Play' : 'Pause', () => { me.failed ? play(g, 'show', me.n) : (me.paused = !me.paused, draw()); }, 'main')), on('back', back(me)), on('next', button('Next step', () => { me.skip = true; })))
-          : el('div', { className: 'acts' }, on('do', button(g.steps[me.n]?.do === 'look' ? 'Go on' : 'Do it for me', () => doIt(me), g.steps[me.n]?.do === 'look' ? 'main' : '')), on('back', back(me))),
+          : el('div', { className: 'acts' }, on('do', button(reads ? 'Go on' : 'Do it for me', () => doIt(me), reads ? 'main' : '')), on('back', back(me))),
         el('div', { className: 'acts' }, on('again', button('Start again', () => play(g, me.mode))), on('stop', button('Stop', () => { load(undefined, false); toList(); })), me.mode === 'show' ? el('label', { className: 'speed small' }, 'Speed ', on('speed', pace())) : null))];
     $('said').textContent = me.n < all && !paused ? `Step ${me.n + 1} of ${all}. ${g.steps[me.n].say}` : '';
   } else if (me) {
@@ -239,7 +241,7 @@ function draw() {
       el('div', { className: 'acts' }, me.mode === 'show' ? button('Try it yourself', () => start(me.guide, 'try'), 'main') : null, button(me.mode === 'show' ? 'Watch it again' : 'Try again', () => start(me.guide, me.mode)), button('All guides', toList)),
       next ? el('div', {}, el('h3', { textContent: 'Next guide' }), Object.assign(button(next.title, () => look(next)), { className: 'pick' })) : null, aid())];
   } else if (open) {
-    kids = [box(el('div', { className: 'lead' }, head(open.title), el('p', { textContent: open.why })), el('div', { className: 'acts' }, ...both(open)),
+    kids = [box(el('div', { className: 'lead' }, head(open.title), ...[open.why].flat().map(p => el('p', { textContent: p }))), el('div', { className: 'acts' }, ...both(open)),
       el('p', { className: 'small quiet', textContent: `${open.steps.length} steps. The practice project goes back to how it was at first, so what you changed in it is gone.` }), aid(), Object.assign(button('All guides', toList), { className: 'plain' }))];
   } else {
     kids = [box(el('div', { className: 'lead' }, head('Practice project', 'h1'), el('p', { textContent: 'This is the project dashboard with a made-up factory project in it. Press anything you like. Nothing leaves this browser, and no real project changes.' }), el('div', { className: 'acts' }, button('Start over', async () => { await load(); help('The practice project is as it was at first.'); }), button('Hide the guides', () => shut(true)))), aid(),
@@ -250,7 +252,7 @@ function draw() {
 }
 const back = me => Object.assign(button('Back', () => play(me.guide, me.mode, me.n - 1, { paused: me.mode === 'show' })), { disabled: !me.n });
 const pace = () => { const s = el('select', { onchange: () => { speed = Number(s.value); } }, ...[['.6', 'Slow'], ['1', 'Normal'], ['2', 'Fast']].map(([v, t]) => new Option(t, v))); s.value = String(speed).replace(/^0/, ''); return s; };
-async function doIt(me) { clearTimeout(typing); const n = me.n; try { await advance(me); if (me.n === n + 1) { help(); aim(me); } } catch (e) { stuck(me, e); } }
+async function doIt(me) { clearTimeout(typing); const n = me.n; try { await advance(me); if (me.n === n + 1) { me.passes = false; help(); aim(me); } } catch (e) { stuck(me, e); } }
 
 /* ---------- for the tests, and for the script that makes the Word document ---------- */
 window.Demo = {
