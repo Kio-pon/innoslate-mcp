@@ -31,12 +31,13 @@ function read(what, text, units = '') {
 }
 
 /* ---------- in words ---------- */
-const digits = max => new Intl.NumberFormat('en', { maximumFractionDigits: max }), WEIGHT = digits(3), COST = digits(2), EXACT = digits(9);
+const digits = max => new Intl.NumberFormat('en', { maximumFractionDigits: max }), WEIGHT = digits(3), EXACT = digits(9), CENTS = new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const price = n => Number.isInteger(Math.round(n * 100) / 100) ? EXACT.format(Math.round(n)) : CENTS.format(n);
 /* What goes in a box: every digit that was given, in a form that read() takes back. */
 const exact = v => /^[A-Z]/.test(v.unit) ? `${v.unit} ${EXACT.format(v.n)}${v.per ? ' per hour' : ''}` : `${EXACT.format(v.n)} ${v.unit}`;
 /* One sum. A weight is in grams, and is said in the unit asked for, or in kg from 1 kg up. */
 function amount(what, key, n, unit) {
-  if (what === 'cost') return `${key.replace(' per hour', '')} ${COST.format(n)}${key.endsWith(' per hour') ? ' per hour' : ''}`;
+  if (what === 'cost') return `${key.replace(' per hour', '')} ${price(n)}${key.endsWith(' per hour') ? ' per hour' : ''}`;
   unit ??= n >= 1000 ? 'kg' : 'g'; return `${WEIGHT.format(n / GRAMS[unit])} ${unit}`;
 }
 const sums = (what, t, unit) => [...t.sums].sort((a, b) => a[0].endsWith(' per hour') - b[0].endsWith(' per hour') || b[1] - a[1]).map(([k, n]) => amount(what, k, n, unit));

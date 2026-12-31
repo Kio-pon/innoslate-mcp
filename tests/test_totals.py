@@ -105,3 +105,136 @@ async def test_a_total_against_a_limit(pages):  # noqa: F811
             (["cost", [["Rs", 9000], ["Rs per hour", 500]], "10,000", "Rs"], ["good", "Rs 1,000 left under the limit of Rs 10,000."]), (["cost", [["Rs", 9000], ["USD", 5]], "10000", "PKR"], ["quiet", "Rs 1,000 left under the limit of Rs 10,000, so far."]),
             (["cost", [["Rs", 9000]], "50", "USD"], ["warn", "The limit is USD 50. No cost is in that currency."])]:
         assert await js.evaluate(say, args) == want, args
+
+
+def held(store, part: int, cls: str) -> list[dict]:
+    """The weights or the costs of a part, with their attributes by name."""
+    names = {str(p["id"]): p["name"] for p in store.schema["properties"]}
+    ids = {r["targetId"] for r in store.E[part]["rels"]}
+    return [{names[k]: v for k, v in store.E[x]["attrs"].items()} for x in ids if store.E[x]["classId"] == store.class_id[cls]]
+
+
+async def test_typing_in_the_table_with_the_keyboard(pages):  # noqa: F811
+    def fill(store):
+        i = tree(store, ("arm", "C.1", "Arm"), ("motor", "C.1.1", "Motor", "arm"), ("bolt", "C.1.2", "Bolt", "arm"), ("old", "C.2", "Old frame"))
+        weigh(store, i["old"], "about 3", "kg")
+        return i
+    page, f, js = await pages(fill, "amounts")
+    i, k = page.ids, page.keyboard
+    motor, bolt, old = (f.get_by_role("textbox", name=f"Weight of {n}") for n in ("C.1.1 Motor", "C.1.2 Bolt", "C.2 Old frame"))
+    await expect(old).to_have_value("about 3 kg")
+    await expect(f.locator("#view")).to_contain_text('"about 3 kg" is not a number, so it is not counted.')
+    await motor.focus()
+    await k.type("1,2 kg")
+    await k.press("Enter")
+    await expect(motor).to_have_value("1.2 kg")
+    await expect(bolt).to_be_focused()   # Enter goes down the column
+    await k.type("250")
+    await k.press("Tab")
+    await expect(bolt).to_have_value("250 kg")   # the unit the project uses most by now
+    cost = f.get_by_role("textbox", name="Cost of C.1.2 Bolt")
+    await expect(cost).to_be_focused()   # nothing was drawn again under the student
+    await k.type("4500/-")
+    await k.press("Shift+Tab")
+    await expect(cost).to_have_value("Rs 4,500")
+    await k.type("250 g")   # Tab selects what is in a box
+    await k.press("ArrowUp")
+    await expect(motor).to_be_focused()
+    await expect(f.locator("[data-total=weight]")).to_contain_text("At least 1.45 kg")
+    await expect(f.locator(f"[data-id='{i['arm']}'] .am-inside")).to_contain_text("Weight inside: 1.45 kg")
+    await motor.fill("heavy")
+    await k.press("Tab")
+    await expect(motor).to_have_attribute("aria-invalid", "true")
+    await expect(f.locator("#view")).to_contain_text("Not kept. Write a number and its unit, like 250 g or 1.2 kg.")
+    await motor.focus()
+    await k.press("Escape")
+    await expect(motor).to_have_value("1.2 kg")
+    await save(f)
+    assert held(page.store, i["motor"], "Characteristic") == [{"Value": "1.2", "Units": "kg"}]
+    assert held(page.store, i["bolt"], "Characteristic") == [{"Value": "250", "Units": "g"}]
+    assert held(page.store, i["bolt"], "Cost") == [{"Amount": 4500, "Units": "Rs", "Rate": "Fixed"}]
+    assert held(page.store, i["old"], "Characteristic") == [{"Value": "about 3", "Units": "kg"}]   # nobody touched it
+    names = {e["name"] for e in page.store.E.values()}
+    assert {"Weight of Motor", "Weight of Bolt", "Cost of Bolt"} <= names
+    await expect(motor).to_have_value("1.2 kg")   # read back from Innoslate
+    await motor.fill("3")
+    await k.press("Enter")
+    await expect(motor).to_have_value("3 kg")
+    await bolt.fill("")
+    await k.press("Enter")
+    await expect(f.get_by_role("button", name="No weight (1)")).to_be_visible()
+    await save(f)
+    assert held(page.store, i["motor"], "Characteristic") == [{"Value": "3", "Units": "kg"}]   # the same item, not a second one
+    assert held(page.store, i["bolt"], "Characteristic")[0].get("Value") in ("", None)
+
+
+async def test_weight_and_cost_on_the_form_of_a_part(pages):  # noqa: F811
+    page, f, js = await pages(samples.chain, "parts")
+    i, form = page.ids, f.locator("dialog[open]")
+    await f.get_by_role("button", name="Edit C.1 Vibration sensor").click()
+    await form.get_by_label("Weight", exact=True).fill("heavy")
+    await f.get_by_role("button", name="Save to draft").click()
+    await expect(f.get_by_role("alert").filter(has_text="Weight:")).to_contain_text("Weight: Write a number and its unit, like 250 g or 1.2 kg.")
+    await form.get_by_label("Weight", exact=True).fill("45")
+    await form.get_by_label("Cost", exact=True).fill("$12.5")
+    await f.get_by_role("button", name="Save to draft").click()
+    await f.get_by_role("button", name="Undo").click()   # one step, with everything in it
+    await expect(f.locator("#bar")).to_be_hidden()
+    await f.get_by_role("button", name="Edit C.1 Vibration sensor").click()
+    await form.get_by_label("Weight", exact=True).fill("45")
+    await f.get_by_role("button", name="Save to draft").click()
+    await f.get_by_role("button", name="As a list").click()   # there the button opens the form
+    await f.locator("#add").click()
+    await form.get_by_label("Name", exact=True).fill("Mast")
+    await form.get_by_label("Weight", exact=True).fill("2,5 kg")
+    await form.get_by_label("Cost", exact=True).fill("Rs 500 per hour")
+    await form.locator(".sheet-foot .main").click()
+    await save(f)
+    assert held(page.store, i["p1"], "Characteristic") == [{"Value": "45", "Units": "g"}]
+    mast = next(e for e in page.store.E.values() if e["name"] == "Mast")
+    assert held(page.store, mast["id"], "Characteristic") == [{"Value": "2.5", "Units": "kg"}] and held(page.store, mast["id"], "Cost") == [{"Amount": 500, "Units": "Rs", "Rate": "Per Hour"}]
+    await f.get_by_role("button", name="Edit C.1 Vibration sensor").click()
+    await expect(form.get_by_label("Weight", exact=True)).to_have_value("45 g")
+    await form.get_by_label("Name", exact=True).fill("Motion sensor")
+    await f.get_by_role("button", name="Save to draft").click()
+    await save(f)
+    assert "Weight of Motion sensor" in {e["name"] for e in page.store.E.values()}
+
+
+async def test_no_parts_yet(pages):  # noqa: F811
+    _, f, _ = await pages(samples.empty, "guide")
+    await f.locator("#all-pages").click()
+    await go(f, "amounts")
+    await expect(f.locator("#view")).to_contain_text("No parts yet")
+    await f.get_by_role("button", name="Go to parts").click()
+    await expect(f.locator("#view h1")).to_have_text("Parts")
+
+
+async def test_the_total_in_numbers_and_used_as_the_current_value(pages):  # noqa: F811
+    def fill(store):
+        i = tree(store, ("arm", "C.1", "Arm"), ("motor", "C.1.1", "Motor", "arm"), ("base", "C.2", "Base"))
+        weigh(store, i["motor"], "1.2", "kg"); weigh(store, i["base"], "700", "g")
+        i["total"] = store.add("Measure", "M.3", "Total weight", attrs={"Threshold Value": "2", "Units": "kg"})
+        i["part"] = store.add("Measure", "M.4", "Weight of the arm", attrs={"Threshold Value": "1000", "Units": "g", "Projected Value": "900"}, links=[("specifies", i["arm"])])
+        i["other"] = store.add("Measure", "M.5", "Weight of the box", attrs={"Threshold Value": "1", "Units": "kg", "Projected Value": "0.5"})
+        return i
+    page, f, js = await pages(fill, "measures")
+    row = lambda n: f.get_by_role("row", name=n)  # noqa: E731
+    await expect(f.locator("[data-total=weight]")).to_contain_text("1.9 kg")
+    await expect(f.locator("[data-total=weight]")).to_contain_text("0.1 kg left under the limit of 2 kg.")   # not the box, which is about something else
+    await expect(f.locator("[data-total=cost]")).to_contain_text("No costs yet")
+    await expect(row("M.4 Weight of the arm")).to_contain_text("Within limit")   # a weight below its limit is fine, also without a goal
+    await expect(row("M.4 Weight of the arm")).to_contain_text("Parts in C.1 Arm: 1,200 g.")
+    await expect(row("M.5 Weight of the box")).to_contain_text("pick the part it is about")
+    assert (page.store.E[page.ids["total"]]["attrs"].keys() & {"13"}) == set()   # nothing is written by itself
+    await row("M.3 Total weight").get_by_role("button", name="Use 1.9 kg from the parts").click()
+    await expect(row("M.3 Total weight")).to_contain_text("Within limit")
+    await row("M.4 Weight of the arm").get_by_role("button", name="Use 1200 g").click()
+    await expect(row("M.4 Weight of the arm")).to_contain_text("Misses limit")
+    await expect(row("M.4 Weight of the arm").get_by_role("button", name="Use")).to_have_count(0)
+    await save(f)
+    names = {p["name"]: str(p["id"]) for p in page.store.schema["properties"] if p.get("classId") == page.store.class_id["Measure"]}
+    assert [page.store.E[page.ids[k]]["attrs"][names["Projected Value"]] for k in ("total", "part")] == ["1.9", "1200"]
+    await f.locator("[data-total=cost]").get_by_role("button", name="Set a limit for the total cost").click()
+    await expect(f.get_by_label("Name", exact=True)).to_have_value("Total cost")
+    await expect(f.get_by_label("Units", exact=True)).to_have_value("Rs")

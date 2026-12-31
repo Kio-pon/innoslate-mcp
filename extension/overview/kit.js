@@ -219,14 +219,14 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
 
   const nameField = field(K.nameExample ? 'Name' : 'Short name', name, K.nameExample ? 'Example: ' + K.nameExample : 'Leave blank to fill from the first few words.');
   const textField = el('div', { className: 'field', hidden: formatted }, field(K.ask ?? 'Text', text), notes);
-  const fields = props.map(x => field(FIELD_WORDS[x.p.name] ?? x.p.name, x.input));
+  const fields = props.map(x => field(FIELD_WORDS[x.p.name] ?? x.p.name, x.input)), amounts = kind === 'parts' ? window.Amounts.fields(app, item) : null;
   drawLinks(); drawRest();
   body.append(
     place && (place.docs.length > 1 || KINDS[kind].doc.also && !what || doc != null) ? el('div', { className: 'hm-pick' }, ...place.nodes) : '',
     ...(K.nameExample ? [nameField, asIs, textField] : [asIs, textField, nameField]).filter(Boolean),
     linkBox,
     ...(type ? [field(K.labelTitle ?? 'Type', type)] : []),
-    ...fields,
+    ...fields, ...(amounts?.nodes ?? []),
     el('details', {}, el('summary', { textContent: 'More' }), ...[place && !place.pick.closest('.hm-pick') ? el('div', { className: 'hm-pick' }, ...place.nodes) : null, field('Number', number), moveField, ...more.map(x => field(x.p.name, x.input)), labelBox, el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox), facts(app, item)].filter(Boolean)),
   );
   const tries = item && window.Rounds.tries(app, item); if (tries) body.append(tries);
@@ -250,6 +250,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     const off = [...props, ...more].map(x => [FIELD_WORDS[x.p.name] ?? x.p.name, x.input.querySelector('input') ?? x.input]).find(([, i]) => !i.validity.valid);
     if (off) { const [called, i] = off; err.textContent = `${called} must be ${i.validity.badInput ? 'a number' : i.max ? `between ${i.min} and ${i.max}` : `${i.min} or more`}.`; i.closest('details')?.setAttribute('open', ''); i.setAttribute('aria-invalid', 'true'); i.focus(); return; }
     const unnamed = [chosen.some(l => l.rel === g.REL.parent) ? null : place, moveTo].find(x => x && !x.ask()); if (unnamed) { err.textContent = unnamed.wrong; return; }
+    const no = amounts?.check(); if (no) { err.textContent = no; return; }
     const attrs = Object.fromEntries([...props, ...more].filter(x => x.changed() || (isNew && x.read() != null && x.read() !== '')).map(x => [x.p.id, x.read()]));
     const labels = labelsNow(), relabelled = labels.length !== was.labelIds.length || labels.some(l => !was.labelIds.includes(l));
     let id = item?.id, home;
@@ -272,6 +273,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
       }
       for (const l of dropped) Draft.unlink(item.id, l.rel, l.to, S.back(l.rel));
       for (const l of chosen) Draft.link(id, l.rel, l.to, S.back(l.rel));
+      amounts?.keep(id, called);
     });
     dirty = false; d.close(); app.refresh(); if (isNew) arrive(app, id, again);
     app.announce(isNew ? `Added ${number.value} to draft.` : 'Saved to draft.');
