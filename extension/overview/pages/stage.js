@@ -50,6 +50,10 @@ function about(app, kind, e, wording) {
   };
 }
 
+/* The name of a document above what it holds, with the way to add to it. */
+const docHead = (app, kind, d, n, own) => el('div', { className: 'doc-head', attrs: own && d ? { 'data-doc': String(d.id) } : {} }, el('h3', { className: 'doc-name', dir: 'auto' }, d ? title(d) : 'In no document', el('span', { className: 'quiet', textContent: ` ${fmtNum(n)}` })),
+  own && d ? iconBtn('plus', `Add ${KINDS[kind].one} to ${title(d)}`, () => app.create(kind, [], undefined, d.id), { tip: `Add ${KINDS[kind].one} here` }) : null, n ? null : el('p', { className: 'small quiet', textContent: 'Nothing in it yet.' }));
+
 /* The plain list: one table, one document after the other, sections named where a file came in with them. idle: documents that hold nothing yet. */
 function listed(app, kind, hits, wording, idle = []) {
   const { g } = app.ctx, K = KINDS[kind], inHits = new Set(hits), placed = new Set(), docs = new Map(), side = rank(kind) < 0, from = fromOf(g, kind) ?? [];
@@ -58,14 +62,13 @@ function listed(app, kind, hits, wording, idle = []) {
   const order = [...docs].sort(([a], [b]) => (!a - !b) || (a ? byNumber(a, b) || a.id - b.id : 0)), lines = [], own = K.doc && !app.grouped(kind), many = own || order.length > 1;
   const place = (e, depth) => { if (placed.has(e) || !inHits.has(e)) return; placed.add(e); lines.push({ e, depth }); g.children(e).forEach(c => place(c, depth + 1)); };
   for (const [d, list] of order) {
-    if (many) lines.push({ head: d ? title(d) : 'In no document', n: list.length, doc: own ? d : null }); let section = null;
+    if (many) lines.push({ head: true, doc: d, n: list.length }); let section = null;
     for (const e of list) if (!placed.has(e) && !g.parents(e).some(p => inHits.has(p))) { const p = g.parents(e).find(p => g.kind(p) === 'headings'); if (p && p !== section) lines.push({ section: title(p) }); section = p ?? null; place(e, 0); }
     list.forEach(e => place(e, 0));
   }
   const box = el('div', { className: 'tbl' + (from.length ? '' : ' no-from') });
   const build = x => {
-    if (x.head) return el('div', { className: 'doc-head', attrs: x.doc ? { 'data-doc': String(x.doc.id) } : {} }, el('h3', { className: 'doc-name' }, x.head, el('span', { className: 'quiet', textContent: ` ${fmtNum(x.n)}` })),
-      x.doc ? iconBtn('plus', `Add ${K.one} to ${x.head}`, () => app.create(kind, [], undefined, x.doc.id), { tip: `Add ${K.one} here` }) : null, x.n ? null : el('p', { className: 'small quiet', textContent: 'Nothing in it yet.' }));
+    if (x.head) return docHead(app, kind, x.doc, x.n, own);
     if (x.section) return el('p', { className: 'small quiet section-name', textContent: x.section });
     const { e, depth } = x, f = about(app, kind, e, wording), named = K.nameExample || ownName(e) ? nameOf(e) : '', text = textOf(e), src = from.length ? window.Linked.sourcesOf(g, e, from) : [];
     const n = el('article', { className: 'tr' + (depth ? ' child' : ''), attrs: { 'data-id': String(e.id) } },
@@ -147,7 +150,10 @@ function stage(kind) {
       const test = (filters.find(f => f[0] === st.filter) ?? filters[0])[2], words = st.query.toLowerCase().split(/\s+/).filter(Boolean);
       hits = all.filter(e => test(e) && (st.doc === 'all' || String(g.docOf(e)?.id) === st.doc) && words.every(w => (title(e) + ' ' + textOf(e)).toLowerCase().includes(w)));
       const idle = own && st.filter === 'all' && !words.length ? docs.filter(d => (st.doc === 'all' || String(d.id) === st.doc) && !all.some(e => g.docOf(e) === d)) : [];
-      list.replaceChildren(view === 'list' ? listed(app, kind, hits, wording, idle) : window.Linked.linked(app, kind, src, hits, st, { foot: e => about(app, kind, e, wording), narrowed: st.filter !== 'all' || st.doc !== 'all' || !!words.length }));
+      /* Beside what they come from, the items of one document stand in several places. So the documents are named above them, and picking one shows it alone. */
+      const inside = d => all.filter(e => g.docOf(e) === d).length, lone = docs.find(d => String(d.id) === st.doc);
+      const named = view === 'linked' && own ? lone ? docHead(app, kind, lone, inside(lone), own) : docs.length > 1 ? el('p', { className: 'docs-line' }, el('span', { className: 'quiet', textContent: 'Documents: ' }), ...docs.map(d => el('span', {}, el('button', { type: 'button', className: 'plain', dir: 'auto', textContent: title(d), onclick: () => { doc.value = String(d.id); doc.onchange(); doc.focus(); } }), el('span', { className: 'quiet', textContent: ` ${fmtNum(inside(d))}` })))) : null : null;
+      list.replaceChildren(...[named].filter(Boolean), view === 'list' ? listed(app, kind, hits, wording, idle) : window.Linked.linked(app, kind, src, hits, st, { foot: e => about(app, kind, e, wording), narrowed: st.filter !== 'all' || st.doc !== 'all' || !!words.length, empty: !!lone && !inside(lone) }));
       if (told) app.announce(`Showing ${count(hits.length, K.one, K.many)}.`);
     };
     let timer;
@@ -156,7 +162,7 @@ function stage(kind) {
     const views = both ? el('div', { className: 'views', attrs: { role: 'group', 'aria-label': 'View' } }, ...[['linked', 'Beside what they come from'], ['list', 'As a list']].map(([v, words]) => iconBtn(v, words, () => turn(v), { id: `view-${v}`, attrs: { 'aria-pressed': String(v === view) } }))) : null;
     const lone = from.length && !both && kind !== 'needs' ? { title: `Add ${andList(from.map(k => KINDS[k].many)).replace(' and ', ' or ')}, so ${all.length === 1 ? `this ${K.one} has` : `these ${K.many} have`} something to come from`, button: `Add ${KINDS[src].one}`, go: () => app.create(src) } : null;
     const loose = apart && view === 'list' ? { title: `None of the ${fmtNum(all.length)} ${K.many} is linked to ${andList(from.map(k => `a ${KINDS[k].one}`)).replace(' and ', ' or ').replace(/\ba (?=[aeio])/g, 'an ')} yet`, button: 'Link them', go: () => turn('linked') } : null;
-    host.append(nextHere(app, kind, lone ?? loose), ...(isTest(kind) ? window.Rounds.section(app, kind) : []), el('div', { className: 'bar' }, tabs, el('div', { className: 'controls-end' }, doc, own ? wordBtn('documents', 'New document', () => window.Homes.create(app, { kind, then: id => app.create(kind, [], undefined, id) })) : null, all.length > 8 ? search : null, views)), list);
+    host.append(nextHere(app, kind, lone ?? loose), ...(isTest(kind) ? window.Rounds.section(app, kind) : []), el('div', { className: 'bar' }, tabs, el('div', { className: 'controls-end' }, doc, own ? wordBtn('documents', 'New document', () => window.Homes.create(app, { kind, then: id => { if (view === 'linked') { st.doc = String(id); app.refresh(); } app.create(kind, [], undefined, id); } })) : null, all.length > 8 ? search : null, views)), list);
     draw();
     if (K.wording) connector.check({ rows: all.map(e => ({ text: textOf(e), rationale: '1', need: '1' })) }).then(({ rows }) => {
       wording = new Map(all.map((e, i) => [e.id, g.unfilled(e) ? [] : window.Kit.faults(rows[i])]));

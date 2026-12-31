@@ -394,3 +394,33 @@ async def test_a_second_document_from_the_page_of_needs(pages):  # noqa: F811
     await f.locator("#view").get_by_label("Document", exact=True).select_option(label="UN.1 User Needs Document")
     await f.locator("#add").click()   # the document that is shown is the one it goes in
     await expect(sheet.get_by_label("Document").locator("option:checked")).to_have_text("UN.1 User Needs Document")
+
+
+async def test_the_documents_show_beside_what_they_come_from(pages):  # noqa: F811
+    """In two columns the items of one document stand in several places, so the documents are named above them, and a new one is shown alone."""
+    page, f, js = await pages(chain, "requirements")
+    view, line, heads = f.locator("#view"), f.locator("#view .docs-line"), f.locator("#view .doc-head")
+    await expect(f.locator("#view .src-card").first).to_be_visible()
+    await expect(line).to_have_count(0)   # one document needs no list of documents
+    await f.get_by_role("button", name="New document", exact=True).click()
+    box = f.locator("dialog[open]")
+    await box.get_by_label("Name").fill("Night shift requirements")
+    await box.get_by_role("button", name="Add document").click()
+    await expect(box.get_by_label("Document").locator("option:checked")).to_have_text("SR.2 Night shift requirements")
+    await page.keyboard.press("Escape")
+    await expect(heads).to_have_count(1)
+    await expect(heads).to_contain_text("SR.2 Night shift requirements 0")
+    await expect(heads).to_contain_text("Nothing in it yet.")
+    await expect(view.locator(".it:not(.brief)")).to_have_count(0)
+    await expect(view).not_to_contain_text("Nothing matches")   # it is empty, no filter hides anything
+    # writing in place goes into the document that is shown
+    await f.locator("#add").click()
+    await expect(view.get_by_label("Document").last.locator("option:checked")).to_have_text("SR.2 Night shift requirements")
+    await page.keyboard.press("Escape")
+    await view.get_by_label("Document", exact=True).first.select_option("all")
+    await expect(line).to_contain_text("SR.1 Stakeholder Requirements Document 3")
+    await expect(line).to_contain_text("SR.2 Night shift requirements 0")
+    await line.get_by_role("button", name="SR.1 Stakeholder Requirements Document").click()
+    await expect(heads).to_contain_text("SR.1 Stakeholder Requirements Document 3")
+    await expect(line).to_have_count(0)
+    await expect(view.get_by_label("Document", exact=True).first).to_be_focused()

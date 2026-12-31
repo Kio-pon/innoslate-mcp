@@ -146,11 +146,11 @@ function composer(app, kind, src, st) {
 /* Start writing beside a source, or at the top of the page. There the source is known already when the project has only one. */
 function write(app, kind, id, st) {
   const { g } = app.ctx, all = fromOf(g, kind).flatMap(k => g.lists[k]);
-  st.compose = { ...(st.compose?.text ? { text: st.compose.text, name: st.compose.name } : {}), src: id, from: id != null ? [id] : all.length === 1 ? [all[0].id] : [] }; app.refresh(); const box = document.getElementById(named(kind) ? 'cp-name' : 'cp-text'); box?.focus({ preventScroll: true }); box?.closest('.it').scrollIntoView({ block: 'nearest' });
+  st.compose = { ...(st.compose?.text ? { text: st.compose.text, name: st.compose.name } : {}), src: id, from: id != null ? [id] : all.length === 1 ? [all[0].id] : [], doc: KINDS[kind].doc ? app.ctx.g.docsFor(kind, false).find(d => String(d.id) === st.doc)?.id : undefined }; app.refresh(); const box = document.getElementById(named(kind) ? 'cp-name' : 'cp-text'); box?.focus({ preventScroll: true }); box?.closest('.it').scrollIntoView({ block: 'nearest' });
 }
 
 /* ---------- the page ---------- */
-function linked(app, kind, src, hits, st, { foot, narrowed }) {
+function linked(app, kind, src, hits, st, { foot, narrowed, empty }) {
   const { g } = app.ctx, K = KINDS[kind], F = KINDS[src], all = group(app, kind, src, hits, { gaps: st.filter === 'gaps', narrowed }), box = el('div', { className: 'lk' });
   const open = (e, words) => el('button', { type: 'button', className: 'open', dir: 'auto', onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }, el('span', { className: 'num', textContent: e.number || (words ? '' : 'No number') }), words ? (e.number ? ' ' : '') + words : '');
   const body = (k, e, cls) => { const [a, b] = say(k, e), head = named(k) || ownName(e) ? a : '', rest = head ? b : a; return { head, rest: rest ? el('p', { className: `it-text ${cls}`, dir: 'auto', textContent: rest }) : null }; };
@@ -187,7 +187,7 @@ function linked(app, kind, src, hits, st, { foot, narrowed }) {
   tail(`From ${fromOf(g, kind).filter(k => k !== src).map(k => KINDS[k].many).join(' or ') || 'something else'}`, all.other);
   const spare = st.idle || all.idle.length <= 15;   // a few are shown at once, many wait behind a button
   if (all.idle.length) parts.push(() => spare ? el('h3', { className: 'doc-name', textContent: `${F.many[0].toUpperCase()}${F.many.slice(1)} with no ${K.one} of their own` }) : el('div', { className: 'more-row' }, el('button', { type: 'button', textContent: `Show ${count(all.idle.length, F.one, F.many)} with no ${K.one}`, onclick: () => { st.idle = true; app.refresh(); } })), ...(spare ? all.idle.map((x, i) => () => draw(x, none && !i)) : none ? [() => el('div', { className: 'grp loose' }, el('div', { className: 'src' }), el('span', {}), el('div', { className: 'its' }, ...sample(null)))] : []));
-  if (!parts.length && (st.filter === 'gaps' || narrowed)) box.append(el('p', { className: 'quiet', textContent: st.filter === 'gaps' ? `Every ${F.one} has one.` : 'Nothing matches those filters.' }));
+  if (!parts.length && (st.filter === 'gaps' || narrowed) && !empty) box.append(el('p', { className: 'quiet', textContent: st.filter === 'gaps' ? `Every ${F.one} has one.` : 'Nothing matches those filters.' }));
   else if (!parts.length) box.append(el('p', { className: 'quiet', textContent: `No ${F.many} yet. Add them first, so each ${K.one} has something to come from.` }), el('button', { type: 'button', textContent: `Go to ${F.title.toLowerCase()}`, onclick: () => app.go(src) }));
 
   // drawn a screenful at a time
