@@ -367,3 +367,30 @@ async def test_no_document_is_made_for_nothing(pages):  # noqa: F811
     assert [m for m in made if "needs" in m] == ["UN.1 Kitchen needs", "UN.2 Dining room needs"] and len(made) == 4
     await frame.get_by_role("button", name="Undo", exact=True).click()   # one step back takes all of it away
     assert await inner.evaluate("Draft.size()") == 0
+
+
+async def test_a_second_document_from_the_page_of_needs(pages):  # noqa: F811
+    """A new document, its first need and one more for the older document, without leaving the page."""
+    page, f, js = await pages(chain, "needs")
+    heads = f.locator("#view .doc-head")
+    await expect(heads).to_have_count(1)
+    await f.get_by_role("button", name="New document", exact=True).click()
+    box = f.locator("dialog[open]")
+    await expect(box.get_by_label("What goes in it")).to_have_value("needs new")
+    await box.get_by_label("Name").fill("Operator needs")
+    await box.get_by_role("button", name="Add document").click()
+    sheet = f.locator("dialog[open]")   # and right on to what goes in it
+    await expect(sheet.get_by_role("heading", name="New user need")).to_be_visible()
+    await expect(sheet.get_by_label("Document").locator("option:checked")).to_have_text("UN.2 Operator needs")
+    await page.keyboard.press("Escape")
+    await expect(heads).to_have_count(2)   # it shows while it is empty
+    await expect(heads.nth(1)).to_contain_text("Nothing in it yet.")
+    await heads.nth(1).get_by_role("button", name="Add user need to UN.2 Operator needs").click()
+    await sheet.get_by_label("What do they need?").fill("Operators need to hear the alarm over the machine.")
+    await sheet.get_by_role("button", name="Add user need", exact=True).click()
+    await expect(heads.nth(1)).not_to_contain_text("Nothing in it yet.")
+    await expect(f.locator("#view")).to_contain_text("UN.2.1")
+    await expect(sheet).to_have_count(0)
+    await f.locator("#view").get_by_label("Document", exact=True).select_option(label="UN.1 User Needs Document")
+    await f.locator("#add").click()   # the document that is shown is the one it goes in
+    await expect(sheet.get_by_label("Document").locator("option:checked")).to_have_text("UN.1 User Needs Document")
