@@ -113,7 +113,7 @@ async def test_an_empty_project_says_what_comes_first(pages):
 async def test_one_action_diagram(pages):
     page, frame, inner = await pages(line, "diagrams")
     ids = page.ids
-    await frame.get_by_role("button", name="F.4 Handle a machine stop").click()
+    await frame.get_by_role("button", name="F.4 Handle a machine stop", exact=True).click()
     stage, zoom = frame.locator(".dg-stage"), frame.locator(".dg-zoom output")
     await stage.locator("img").wait_for()
     assert await frame.get_by_role("button", name="Picture from Innoslate").get_attribute("aria-pressed") == "true"
