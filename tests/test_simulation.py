@@ -115,10 +115,10 @@ async def test_the_bar_only_says_what_is_true(pages):  # noqa: F811
     page, f, js = await pages(samples.chain, "functions")
     await under(page, js)
     await page.evaluate("history.pushState({}, '', location.pathname.replace(/discrete.*/, 'charts'))")
-    await expect(bar(page)).to_contain_text("You are in Innoslate.")
+    await expect(bar(page)).to_contain_text("You're in Innoslate.")
     await expect(bar(page)).not_to_contain_text("triangle")
     await page.evaluate("history.pushState({}, '', location.pathname.replace('/p/42', '/p/43'))")
-    await expect(bar(page)).to_contain_text("The dashboard still shows the project you came from.")
+    await expect(bar(page)).to_contain_text("The dashboard still shows the one you came from.")
     await page.get_by_role("button", name="Back to the dashboard").click()
     await back(page)
     await js.evaluate("app => connector.model({ fresh: true })")   # still reads its own project
@@ -221,7 +221,7 @@ async def test_times_are_checked_typed_and_saved_before_a_run(pages):  # noqa: F
     await box.fill("30")
     await box.press("Tab")
     await expect(d.locator(".bad:visible")).to_be_hidden()
-    await expect(d.get_by_text("Your draft has changes to this diagram.")).to_be_visible()
+    await expect(d.get_by_text("Your draft has changes to this diagram")).to_be_visible()
     await expect(d.locator(".main")).to_have_text("Preview and save")
     assert duration(page, page.ids["a1"]) is None   # only in the draft
     await d.get_by_role("button", name="Preview and save").click()
@@ -229,7 +229,7 @@ async def test_times_are_checked_typed_and_saved_before_a_run(pages):  # noqa: F
     await f.get_by_role("heading", name="Saved", exact=True).wait_for()
     await f.get_by_role("button", name="Done", exact=True).click()
     assert duration(page, page.ids["a1"]) == {"value": 30, "units": "SECONDS"}
-    await expect(d.get_by_text("Your draft has changes to this diagram.")).to_be_hidden()
+    await expect(d.get_by_text("Your draft has changes to this diagram")).to_be_hidden()
     await expect(d.locator("section").filter(has_text="without a duration")).to_have_count(0)
     await d.get_by_role("button", name="Run it 100 times").click()
     await expect(bar(page)).to_contain_text("Press the triangle on the left to start. 100 runs of ACT.1 A machine stops at night.")
@@ -273,7 +273,7 @@ async def test_simulate_on_the_drawing_page(pages):  # noqa: F811
 
     await drawn("Wake the guard")
     await f.get_by_role("button", name="Simulate").click()
-    await expect(d.get_by_text("Your draft has changes to this diagram.")).to_be_visible()
+    await expect(d.get_by_text("Your draft has changes to this diagram")).to_be_visible()
     await d.get_by_label(re.compile("Duration of .*Wake the guard")).fill("2")
     await js.evaluate("document.querySelector('.dw-stage').id = 'old'")
     await d.get_by_label(re.compile("Duration of .*Wake the guard")).press("Tab")

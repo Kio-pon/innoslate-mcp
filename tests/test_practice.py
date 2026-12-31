@@ -213,7 +213,7 @@ async def test_every_page_opens(opened, who):
         for (const id of [...document.querySelectorAll('#pages [data-page]')].map(b => b.dataset.page)) { document.querySelector(`#pages [data-page="${id}"]`).click(); await wait(); const tabs = [...document.querySelectorAll('[data-tab]')].map(t => t.dataset.tab);
           for (const t of tabs.length ? tabs : [id]) { document.querySelector(`[data-tab="${t}"]`)?.click(); await wait(); out.push([t, document.getElementById('view').dataset.view, document.querySelector('#view h1')?.textContent]); } } return out; }""")
     assert len(seen) > 20
-    assert not [s for s in seen if s[0] != s[1] or not s[2] or "could not open" in s[2]], seen
+    assert not [s for s in seen if s[0] != s[1] or not s[2] or "Couldn't open" in s[2]], seen
 
 
 async def test_files_come_out(opened):

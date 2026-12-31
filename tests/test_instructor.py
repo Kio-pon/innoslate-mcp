@@ -97,7 +97,7 @@ async def test_the_page_without_jira_and_without_comments(world):  # noqa: F811
     await w.inner.evaluate("() => { View.learn('instructor'); }")   # the browser knew it before
     await go(w.frame, "overview")
     await go(w.frame, "review")
-    await expect(w.frame.locator("#view")).to_contain_text("Sign in with Jira once, to see the team's tickets here")
+    await expect(w.frame.locator("#view")).to_contain_text("Sign in with Jira to see the team's tickets here")
     await expect(w.frame.locator("#rv-comments")).to_contain_text("No comments yet.")
     await expect(w.frame.locator("[data-group='kind:issues']")).to_contain_text("2 items")
 
@@ -201,7 +201,7 @@ async def test_the_tickets_when_jira_has_no_time(huddle, busy):
     await go(w.frame, "review")
     await expect(w.frame.locator("#view > .panel").first).to_contain_text("Dates and people may be out of date.")
     if busy:
-        await expect(w.frame.locator("#view > .panel").first).to_contain_text(re.compile(r"slow down\. Try again in 1[45] minutes\."))
+        await expect(w.frame.locator("#view > .panel").first).to_contain_text(re.compile(r"busy right now\. Try again in 1[45] minutes\."))
     await expect(w.frame.locator("#rv-tickets")).to_contain_text("Read from Jira at")
     await expect(w.frame.locator("#rv-tickets .jt-row[data-id]")).to_have_count(1)
 
@@ -214,7 +214,7 @@ async def test_the_sign_in_ends_on_this_page(huddle):
     await w.frame.locator("#jira-reload").click()
     await w.frame.locator("#jira-connect").wait_for()
     await go(w.frame, "review")
-    await expect(w.frame.locator(".rv-jira")).to_contain_text("Your Jira sign-in has ended.")
+    await expect(w.frame.locator(".rv-jira")).to_contain_text("Your Jira sign-in ended.")
     await expect(w.frame.locator("#rv-tickets")).to_have_count(0)
 
 

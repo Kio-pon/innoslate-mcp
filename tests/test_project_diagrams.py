@@ -104,7 +104,7 @@ async def test_an_empty_project_says_what_comes_first(pages):
     page, frame, inner = await pages(empty, "diagrams")
     assert await frame.locator("#view .main").count() == 1
     await inner.evaluate("dispatchEvent(new PopStateEvent('popstate', { state: { view: 'diagrams', params: { item: 'parts' } } }))")   # an old address, or everything undone
-    await frame.get_by_text("There is nothing to draw yet.").wait_for()
+    await frame.get_by_text("Nothing to draw yet.").wait_for()
     await frame.get_by_role("button", name="All diagrams").click()
     await frame.get_by_role("button", name="Draw: Action diagram").click()   # these tests show all pages, so an empty project can start with a scenario
     await expect(frame.get_by_role("dialog", name="New diagram").get_by_label("Name")).to_be_visible()

@@ -251,7 +251,7 @@ async def test_opening_does_not_wait_for_the_rounds(pages, way):  # noqa: F811
             store.silent = ("/baselines",)
         return rounds(store, 2)
     page, frame, inner = await pages(fill, "tests")
-    warn = frame.get_by_text("Innoslate did not show the test rounds")
+    warn = frame.get_by_text("Couldn't read the test rounds from Innoslate")
     if way == "silent":
         assert await warn.count() == 0   # the page is there while the question is still open
     await warn.wait_for(timeout=25000)
@@ -328,7 +328,7 @@ async def test_making_a_round_warns_first_and_then_goes_to_innoslate(pages):  # 
     await frame.get_by_role("button", name="Make a round").click()
     d = frame.locator("dialog[open]")
     said = await d.inner_text()
-    assert "every status goes back to Not Run" in said and '"New Test Cycle"' in said and 'for example "Round 1"' in said and "in draft" not in said
+    assert "Every status goes back to Not Run" in said and '"New Test Cycle"' in said and 'for example "Round 1"' in said and "in draft" not in said
     await d.get_by_role("button", name="Open in Innoslate").click()
     await page.wait_for_url(f"**/test-center/{page.ids['suite']}")
     assert not page.store.baselines and not page.store.posts   # the dashboard makes none itself
@@ -360,7 +360,7 @@ async def test_with_two_suites_the_right_one_is_opened(pages):  # noqa: F811
     d = frame.locator("dialog[open]")
     assert 'for example "Round 2"' in await d.inner_text()
     await d.get_by_label("Test plan or suite").select_option(label="TS.3 Battery Tests")
-    assert 'for example "Round 1"' in await d.inner_text() and "every test of TS.3 Battery Tests" in await d.inner_text()
+    assert 'for example "Round 1"' in await d.inner_text() and "every test in TS.3 Battery Tests" in await d.inner_text()
     await d.get_by_role("button", name="Open in Innoslate").click()
     await page.wait_for_url(f"**/test-center/{page.ids['other']}")
 
@@ -436,11 +436,11 @@ async def test_an_upload_takes_edits_and_never_the_result_of_a_round(pages):  # 
     said = await offered(frame, "status.docx", edited(data, "TC.2", {"Status": "Failed"}))   # a new status in plain words, with the text of the round still beside it
     assert "1 row is different" in said and "Status: Passed in Round 2 to Failed" in said and "still the one from Round 2" in said and "Actual result: empty to" not in said
     said = await offered(frame, "renamed.docx", edited(data, "TC.2", {"Status": "Passed in Round two"}))
-    assert 'Status is "Passed in Round two". The results of a test round stay as they are' in said and "All 3 rows are already in the project." in said and "different" not in said
+    assert 'Status is "Passed in Round two". The results of a test round can\'t be changed' in said and "All 3 rows are already in the project." in said and "different" not in said
     said = await offered(frame, "actual.docx", edited(data, "TC.2", {"Actual result": "Differs by 2 seconds."}))
-    assert "The results of a test round stay as they are" in said and "word for word" not in said and "Actual result: empty to" not in said
+    assert "The results of a test round can't be changed" in said and "word for word" not in said and "Actual result: empty to" not in said
     said = await offered(frame, "new.docx", edited(data, "TC.2", {"Number": "TC.9", "Name": "Another one", "Description": "Another one"}))
-    assert "stay as they are" in said and "Differs by" not in said   # also not with a new item
+    assert "can't be changed" in said and "Differs by" not in said   # also not with a new item
     await upload(frame, "both.docx", edited(data, "TC.2", {"Status": "Failed", "Actual result": "Differs by 9 minutes."}))
     d = frame.locator("dialog[open]")
     await d.get_by_role("button", name="Change it").click()

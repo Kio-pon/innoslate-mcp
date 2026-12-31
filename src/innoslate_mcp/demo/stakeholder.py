@@ -174,7 +174,7 @@ def check(form: dict) -> list[list[dict]]:
         notes = [{"level": x["severity"], "text": x["message"]}
                  for x in (found.get(it["number"], []) if it["text"] else [])]
         if it["text"] and not _text(r.get("need")):
-            notes.insert(0, {"level": "error", "text": "select a user need to link to"})
+            notes.insert(0, {"level": "error", "text": "pick a user need to link to"})
         out.append(notes)
     return out
 

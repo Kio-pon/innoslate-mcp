@@ -102,7 +102,7 @@ async def test_two_people_in_different_paragraphs(pages):  # noqa: F811
     await box(frame, "1.1").fill("Fires start at night.\nNobody hears the alarm.\nPeople lose everything.")
     page.store.rewrite(page.ids["REP.1.1"], LATER, description="<p>Most fires start at night.</p><p>Nobody hears the alarm.</p><p>People lose their homes.</p>")
     await frame.locator("#save").click()
-    await frame.get_by_text("Someone edited this project").wait_for()
+    await frame.get_by_text("Somebody edited this project").wait_for()
     await frame.get_by_role("button", name="Save to Innoslate").click()
     await frame.get_by_role("heading", name="Saved", exact=True).wait_for()
     assert text(page.store, "REP.1.1") == "<p>Most fires start at night.</p><p>Nobody hears the alarm.</p><p>People lose everything.</p>"
@@ -166,7 +166,7 @@ async def test_a_section_a_teammate_deleted_keeps_my_text(pages):  # noqa: F811
     await box(frame, "1.4").fill("My new words.")
     page.store.delete(page.ids["REP.1.4"], LATER)
     await frame.locator("#save").click()
-    await frame.get_by_text("Someone edited this project").wait_for()
+    await frame.get_by_text("Somebody edited this project").wait_for()
     await frame.get_by_role("button", name="Save to Innoslate").click()
     await frame.get_by_role("heading", name="Saved", exact=True).wait_for()
     assert text(page.store, "REP.1.4") == "<p>My new words.</p>"
@@ -193,7 +193,7 @@ async def test_formatted_text_is_left_alone(pages):  # noqa: F811
     page, frame, _ = await pages(formatted, "handin")
     await report(frame)
     await frame.locator("#rp-s-1").click()
-    await expect(part(frame, "1.1")).to_contain_text("formatting that was made in Innoslate")
+    await expect(part(frame, "1.1")).to_contain_text("This text uses Innoslate formatting")
     assert not await box(frame, "1.1").count()
 
 
@@ -201,7 +201,7 @@ async def test_nobody_approves_yet_and_an_approved_stage_is_read_only(pages):  #
     page, frame, inner = await pages(written, "handin")
     await report(frame)
     await frame.locator("#rp-s-1").click()
-    await frame.get_by_text("A stage cannot be approved here yet").wait_for()
+    await frame.get_by_text("The course hasn't decided yet who approves a stage").wait_for()
     await inner.evaluate("window.Report.approved = (app, stage) => stage === 1 ? { by: 'Dr. Coach', date: 1893456000000 } : null")
     await frame.locator("#rp-s-2").click()
     await expect(box(frame, "2.1")).to_be_editable()

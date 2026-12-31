@@ -61,7 +61,7 @@ async def test_the_first_tests_of_a_project_come_from_a_file(pages):  # noqa: F8
     await split.get_by_role("checkbox", name=re.compile("Yard")).check()
     await split.get_by_label("What to call it").fill("Validation in the yard")
     await split.get_by_role("button", name="Move 1 test").click()
-    await expect(split).to_contain_text('Leave out the word "validation".')   # the name decides what the group holds
+    await expect(split).to_contain_text('Leave "validation" out of the name.')   # the name decides what the group holds
     await split.get_by_label("What to call it").fill("Integration in the yard")
     await split.get_by_role("button", name="Move 1 test").click()
     await expect(window).to_contain_text("1 in TS.1.1 Development, Integration, Verification and 1 in TS.1.2 Integration in the yard.")
@@ -177,7 +177,7 @@ async def test_new_documents_keep_the_numbers_that_mean_a_level(pages):  # noqa:
     await box.get_by_role("button", name="Add document").click()
     assert await js.evaluate("Draft.data().create.map(c => c.number + ' ' + c.name)") == ["VR.4 Checks in the yard", "VR.2 System Verification Requirements", "TS.1 Test Plan"]
     await f.get_by_role("button", name="New document", exact=True).click()
-    await expect(box).to_contain_text("Tests need no new document.")
+    await expect(box).to_contain_text("Tests don't need a new document.")
     assert not [o for o in await box.get_by_label("What goes in it").locator("option").all_inner_texts() if "est" in o and "equest" not in o and "takeholder" not in o]
 
 
@@ -192,7 +192,7 @@ async def test_a_new_group_from_the_form_and_a_move_between_groups(pages):  # no
     await sheet.get_by_label("Test plan group").select_option(label="New group: TS.1.3 System Validation 2")
     await sheet.get_by_label("What to call it").fill("Yard trial")
     await sheet.get_by_role("button", name="Add validation").click()
-    await expect(sheet.get_by_role("alert")).to_contain_text('Put the word "validation" in the name.')
+    await expect(sheet.get_by_role("alert")).to_contain_text('Put "validation" in the name.')
     await sheet.get_by_label("What to call it").fill("System Validation in the yard")
     await expect(sheet.get_by_label("Number", exact=True)).to_have_value("TS.1.3.1")
     await sheet.get_by_role("button", name="Add validation").click()

@@ -100,7 +100,7 @@ async def test_students_cannot_miss_it(review):
     await expect(w.frame.locator(".cm-words")).to_have_text(["Late one.", "Fixed one."])   # the two that come first, all of them are one press away
     await expect(row(w, "Late one.")).to_contain_text("2 days late")
     await expect(row(w, "Late one.")).to_contain_text("(you)")
-    await expect(row(w, "Fixed one.")).to_contain_text("Done in Jira. Waiting for somebody to check it")
+    await expect(row(w, "Fixed one.")).to_contain_text("Done in Jira. Somebody has to check it and resolve it here.")
     assert "late" not in (await row(w, "Fixed one.").inner_text()).lower()
     nav = w.frame.locator("[data-page=comments] .n")
     await go(w.frame, "measures")   # from any page
@@ -183,7 +183,7 @@ async def test_without_jira_the_copy_is_called_a_copy(world):
     await go(w.frame, "comments")
     r = row(w, "Name the source.")
     await expect(r).to_contain_text("Jira says who should fix it, and may have a newer date. Sign in to see it.")
-    await expect(r).to_contain_text("That day is over")
+    await expect(r).to_contain_text("That date has passed")
     await expect(r.locator(".bad")).to_have_count(0)   # nobody is called late on an old copy
     await expect(w.frame.locator("[data-page=comments] .n")).to_have_text("1 open")
 
@@ -222,7 +222,7 @@ async def test_the_ticket_is_made_but_its_address_does_not_reach_innoslate(revie
     await w.open("comments")   # the window was closed. It is finished later, and no second ticket is made
     await row(w, "Name the source.").get_by_role("button", name="Add a person").click()
     d = w.frame.locator("dialog[open]")
-    await expect(d).to_contain_text("CAP-1 was made earlier.")
+    await expect(d).to_contain_text("CAP-1 was already created.")
     await d.get_by_role("button", name="Create ticket").click()
     await expect(d).to_contain_text("Everything is linked both ways.")
     assert list(w.jira.issues) == ["CAP-1"] and w.store.comments[0]["description"].count("CAP-1") == 1
@@ -254,7 +254,7 @@ async def test_a_lost_answer_from_innoslate_posts_no_second_comment(review, arri
     if arrived:
         await row(w, "Name the source.").wait_for()
     else:
-        await expect(d).to_contain_text("Nothing was posted. Try again.")
+        await expect(d).to_contain_text("your comment wasn't posted. Try again.")
         await w.page.unroute("**/comments", lose)
         await d.get_by_role("button", name="Post comment").click()
         await row(w, "Name the source.").wait_for()
@@ -282,7 +282,7 @@ async def test_resolved_here_and_open_in_jira(review):
 async def test_what_the_window_refuses(review):
     w = review
     d = await write(w, "UN.1.1", "Name the source.", "acc-2")
-    for due, words in ((None, "Pick a day as well"), (on(-1), "That day is over.")):
+    for due, words in ((None, "Pick a date too"), (on(-1), "That date has passed.")):
         if due:
             await d.get_by_label("By when").fill(due)
         await d.get_by_role("button", name="Post and create ticket").click()

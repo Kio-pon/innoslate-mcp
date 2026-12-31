@@ -44,7 +44,7 @@ async def test_the_account_decides(door, email, role, page):  # noqa: F811
         await f.get_by_role("button", name="Not now").click()
     await expect(f.get_by_role("heading", name=page, exact=True).first).to_be_visible()
     side = f.locator(".view-as")
-    await expect(side).to_contain_text("Review view, because your Jira account has a staff address." if role == "instructor" else "Student view" if role == "student" else "your Jira account does not show a Habib address")
+    await expect(side).to_contain_text("Review view, because your Jira account has a staff address." if role == "instructor" else "Student view" if role == "student" else "your Jira account doesn't show a Habib address")
     if email:   # the address is saved nowhere
         inside = await w.worker.evaluate("async () => JSON.stringify(await chrome.storage.local.get(null))")
         page_keeps = await w.inner.evaluate("() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }])")
@@ -120,7 +120,7 @@ async def test_the_role_in_the_project_makes_a_coach(world, mine, others, says):
     coach = says.startswith("Review")
     await expect(f.locator("[data-page=review]")).to_have_count(1 if coach else 0)
     if mine == "no list":
-        await expect(f.locator("#view")).not_to_contain_text("not allowed")
+        await expect(f.locator("#view")).not_to_contain_text("isn't allowed")
     keeps = await w.inner.evaluate("() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }])") + await w.worker.evaluate("async () => JSON.stringify(await chrome.storage.local.get(null))")
     assert await kept(w) == "student" and "student@uni.example" not in keeps and "roleId" not in keeps
 

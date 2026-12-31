@@ -189,7 +189,7 @@ async def test_nothing_is_made_twice_until_the_student_has_looked(ready):
     # the page is closed and opened again: it still knows
     await w.open("risks")
     d = await w.ticket_window(w.ids["iss"])
-    await expect(d).to_contain_text("Jira did not answer the last time.")
+    await expect(d).to_contain_text("Jira didn't answer last time.")
     w.jira.down = None
     await d.get_by_role("button", name="Create ticket").click()
     await expect(d).to_contain_text("Everything is linked both ways.")
@@ -397,7 +397,7 @@ async def test_a_failed_link_back_is_not_called_done(ready):
 # ------------------------------------------------------------ what Jira can refuse
 
 @pytest.mark.parametrize("status, body, words", [
-    (401, {}, "Sign in again"), (403, {}, "not allowed"), (404, {}, "could not find"), (429, {}, "slow down"), (400, {"errorMessages": ["Bad word."]}, "Jira said: Bad word."), (503, {}, "may or may not have gone through")])
+    (401, {}, "Sign in again"), (403, {}, "isn't allowed"), (404, {}, "couldn't find"), (429, {}, "busy right now"), (400, {"errorMessages": ["Bad word."]}, "Jira said: Bad word."), (503, {}, "may or may not have gone through")])
 async def test_every_refusal_is_told_and_makes_nothing(ready, status, body, words):
     w = ready
     for _ in range(2):   # a 401 is tried once more with a new sign-in
@@ -416,7 +416,7 @@ async def test_a_required_field_of_the_jira_project(ready):
     mine = w.jira.seed_issue("CAP", "Made in Jira")
     await w.frame.locator(f"#jira-{w.ids['iss']}").click()
     d = w.frame.locator("dialog[open]")
-    await expect(d).to_contain_text("This kind of ticket also needs Team Label, which can only be filled in Jira.")
+    await expect(d).to_contain_text("This kind of ticket also needs Team Label, which this page can't fill that in.")
     create, join = d.get_by_role("button", name="Create ticket"), d.get_by_label("Or link an open ticket")
     await expect(create).to_be_disabled()
     await d.get_by_label("Resolve by").fill("2027-01-15")
@@ -468,15 +468,15 @@ async def test_the_picker_says_which_kinds_of_ticket_jira_would_refuse(world):
     kind, page = w.frame.get_by_label("Kind of ticket"), w.frame.locator(".jira-page")
     await expect(kind.locator("option")).to_have_text(["Epic (needs Components)", "Planned Task (needs Components and Parent)", "Unplanned Task"])
     await expect(kind).to_have_value("3")   # the first one that works
-    await expect(page).not_to_contain_text("can only be filled in Jira")
+    await expect(page).not_to_contain_text("this page can't fill that in")
     await kind.select_option("2")
-    await expect(page).to_contain_text("Planned Task also needs Components and Parent, which can only be filled in Jira.")
+    await expect(page).to_contain_text("Planned Task also needs Components and Parent, which this page can't fill that in.")
     await w.frame.get_by_role("button", name="Use this project").click()
     await expect(page).to_contain_text("as Planned Task.")
     await w.frame.get_by_role("button", name="Change project").click()
     await expect(kind).to_have_value("2")   # what is in use now
     await kind.select_option("3")
-    await expect(page).not_to_contain_text("can only be filled in Jira")
+    await expect(page).not_to_contain_text("this page can't fill that in")
 
 
 async def test_only_projects_that_take_new_tickets_are_listed(world):
@@ -562,7 +562,7 @@ async def test_an_account_that_cannot_assign(ready):
     w.jira.inject(r"/user/assignable/search$", method="GET", status=403, body={})
     d = await w.ticket_window(w.ids["risk"])
     await expect(d.get_by_label("Owner")).to_have_count(0)
-    await expect(d).to_contain_text("Jira did not say who is on the team")
+    await expect(d).to_contain_text("Jira didn't say who's on the team")
     await d.get_by_role("button", name="Create ticket").click()
     await expect(d).to_contain_text("Everything is linked both ways.")
 
@@ -580,11 +580,11 @@ async def test_a_project_without_a_right_to_make_tickets(world):
     w.jira.inject(r"/createmeta/LOCK/issuetypes$", method="GET", status=200, body={"issueTypes": [], "total": 0})
     await go(w.frame, "jira")
     await w.frame.get_by_role("combobox", name="Jira project").select_option("LOCK")
-    await expect(w.frame.locator(".jira-page")).to_contain_text("You cannot make tickets in this project.")
+    await expect(w.frame.locator(".jira-page")).to_contain_text("You can't create tickets in this project.")
     await expect(w.frame.get_by_role("button", name="Use this project")).to_be_disabled()
     await w.frame.get_by_role("combobox", name="Jira project").select_option("CAP")
     await expect(w.frame.get_by_role("button", name="Use this project")).to_be_enabled()
-    await expect(w.frame.locator(".jira-page")).not_to_contain_text("You cannot make tickets in this project.")
+    await expect(w.frame.locator(".jira-page")).not_to_contain_text("You can't create tickets in this project.")
 
 
 # ------------------------------------------------------------ the sign-in
@@ -594,7 +594,7 @@ async def test_a_sign_in_that_would_end_within_the_hour_is_refused(world):
     await w.out()
     w.jira.token_behavior = {"no_refresh": True}
     await w.frame.locator("#gate-in").click()
-    await expect(w.frame.locator("#gate [role=status]")).to_contain_text("ends after an hour, so it was not kept")
+    await expect(w.frame.locator("#gate [role=status]")).to_contain_text("didn't give a sign-in that lasts")
     assert await w.kept() is None
     await w.connect()
 
@@ -611,7 +611,7 @@ async def test_closing_the_sign_in_window(world):
     await expect(w.frame.locator("#gate [role=status]")).to_have_text("The Jira sign-in window was closed before it finished.")
     w.jira.auth_behavior = {"error": "access_denied"}
     await w.frame.locator("#gate-in").click()
-    await expect(w.frame.locator("#gate [role=status]")).to_contain_text("access was not allowed")
+    await expect(w.frame.locator("#gate [role=status]")).to_contain_text("access wasn't allowed")
     assert await w.kept() is None
     await w.connect()
 
@@ -757,7 +757,7 @@ async def test_jira_is_busy_when_the_ticket_is_made(ready):
     d = await w.ticket_window(w.ids["iss"])
     w.jira.rest_until = time.time() + 40
     await d.get_by_role("button", name="Create ticket").click()
-    await expect(d).to_contain_text(re.compile(r"slow down\. Try again in \d+ seconds\."))
+    await expect(d).to_contain_text(re.compile(r"busy right now\. Try again in \d+ seconds\."))
     assert not w.jira.issues
     w.jira.rest_until = 0
     await w.worker.evaluate("() => { const now = Date.now; Date.now = () => now() + 60000; }")   # a minute later

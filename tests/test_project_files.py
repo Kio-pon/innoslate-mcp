@@ -215,8 +215,8 @@ async def test_a_file_that_cannot_be_read_says_what_to_do(pages):
     page, frame, inner = await pages(empty, "needs")
     good, old = word([["Number", "Need"], ["", "I need a horn."]]), bytes.fromhex("d0cf11e0a1b11ae1") + b"\0" * 600
     await pick(frame, "Add from a file", "Upload a filled-in file")()
-    for name, data, words in [("old.doc", old, "Save as"), ("locked.xlsx", old + "EncryptedPackage".encode("utf-16le"), "password"), ("half.docx", good[: len(good) // 2], "damaged"),
-                              ("none.docx", b"", "empty"), ("big.docx", b"PK\3\4" + b"\0" * 10_500_000, "10 MB"), ("photo.png", b"\x89PNG", "not a Word, Excel or CSV file")]:
+    for name, data, words in [("old.doc", old, "Save it as"), ("locked.xlsx", old + "EncryptedPackage".encode("utf-16le"), "password"), ("half.docx", good[: len(good) // 2], "damaged"),
+                              ("none.docx", b"", "empty"), ("big.docx", b"PK\3\4" + b"\0" * 10_500_000, "10 MB"), ("photo.png", b"\x89PNG", "isn't a Word, Excel or CSV file")]:
         await frame.locator("input[type=file]").set_input_files({"name": name, "mimeType": "", "buffer": data})
         alert = frame.locator("dialog.of-upload [role=alert]").filter(has_text=words)
         await alert.wait_for()

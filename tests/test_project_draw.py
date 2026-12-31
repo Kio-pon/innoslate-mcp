@@ -247,7 +247,7 @@ def somebody(e, change, *numbers):
 def test_a_teammate_changed_the_name(e):
     """Their words stay, and so does the drawing."""
     e.open(0); e.drop("Step", e.line("o::1"), "Check the clock"); somebody(e, lambda x: x.update(name="A machine stops in the night"), "ACT.1.1")
-    e.preview(); expect(e.p.locator("dialog[open]")).to_contain_text("Someone edited this project"); e.save(); eq(e.order("A machine stops in the night").split(", then ")[:2], ["Measure the vibration", "Check the clock"])
+    e.preview(); expect(e.p.locator("dialog[open]")).to_contain_text("Somebody edited this project"); e.save(); eq(e.order("A machine stops in the night").split(", then ")[:2], ["Measure the vibration", "Check the clock"])
 
 def test_a_teammate_changed_the_diagram(e):
     """Nothing of theirs is overwritten, nothing of the student is lost, and both ways out are there."""

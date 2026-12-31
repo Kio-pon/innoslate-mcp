@@ -234,8 +234,8 @@ async def phase2_normal_and_edge():
             # First test Section 4 Sign-in error paths by stubbing launchWebAuthFlow in SW
             sign_in_cases = [
                 ("close window", "() => Promise.reject(new Error('closed'))", "closed before it finished"),
-                ("refuse access", "(opts) => { const u = new URL(opts.url); const r = u.searchParams.get('redirect_uri'); const s = u.searchParams.get('state'); return Promise.resolve(`${r}?error=access_denied&state=${s}`); }", "access was not allowed"),
-                ("wrong state", "(opts) => { const u = new URL(opts.url); const r = u.searchParams.get('redirect_uri'); return Promise.resolve(`${r}?code=abc&state=wrong-state`); }", "did not come from this window"),
+                ("refuse access", "(opts) => { const u = new URL(opts.url); const r = u.searchParams.get('redirect_uri'); const s = u.searchParams.get('state'); return Promise.resolve(`${r}?error=access_denied&state=${s}`); }", "access wasn't allowed"),
+                ("wrong state", "(opts) => { const u = new URL(opts.url); const r = u.searchParams.get('redirect_uri'); return Promise.resolve(`${r}?code=abc&state=wrong-state`); }", "didn't come from this window"),
             ]
             for label, fn_src, expect_txt in sign_in_cases:
                 await sw.evaluate(f"() => {{ chrome.identity.launchWebAuthFlow = {fn_src}; }}")
@@ -327,17 +327,17 @@ async def phase2_normal_and_edge():
 
             # Test server 500
             jira.store.token_behavior = {"status": 500}
-            await do_connect_via_ui("did not finish")
+            await do_connect_via_ui("didn't finish")
             record("4-signin", "Sign-in error: /token returns 500", "PASS")
 
             # Test server down
-            await do_connect_via_ui("did not answer", server_down=True)
+            await do_connect_via_ui("didn't answer", server_down=True)
             await sw.evaluate("() => { if (globalThis.__realFetch) globalThis.fetch = globalThis.__realFetch; }")
             record("4-signin", "Sign-in error: /token server down", "PASS")
 
             # Test no refresh token returned: it would die after an hour, so it is not kept
             jira.store.token_behavior = {"no_refresh": True}
-            await do_connect_via_ui("ends after an hour, so it was not kept")
+            await do_connect_via_ui("didn't give a sign-in that lasts")
             tok_no_ref = await sw.evaluate("async () => (await chrome.storage.local.get('jira-tokens'))['jira-tokens'] ?? null")
             record("4-signin", "Sign-in with missing refresh_token is refused and not kept", "PASS" if tok_no_ref is None else "FAIL", f"kept={list((tok_no_ref or {}).keys())}")
 
@@ -347,7 +347,7 @@ async def phase2_normal_and_edge():
             await do_connect_via_ui()
             await frame.locator("#work").wait_for()
             await go(frame, "jira")
-            await frame.locator(".jira-page").get_by_text("no Jira site", exact=False).wait_for()
+            await frame.locator(".jira-page").get_by_text("any of your Jira sites yet", exact=False).wait_for()
             record("4-signin", "Sign-in with no Jira site shows warning", "PASS")
             jira.store.sites = saved_sites
             await frame.get_by_role("button", name="Disconnect Jira").click()
@@ -609,7 +609,7 @@ async def phase2_normal_and_edge():
             await frame.locator(f"#jira-{e_n2}").click()
             tdlg = frame.locator("dialog[open]")
             await tdlg.get_by_role("button", name="Create ticket").click()
-            await tdlg.get_by_text("is in Jira, but its address is not in Innoslate yet", exact=False).wait_for()
+            await tdlg.get_by_text("is in Jira, but its link isn't saved in Innoslate yet", exact=False).wait_for()
             issues_mid = len(jira.store.issues)
             # Screenshot 5: Error state
             await page.screenshot(path=str(SHOT_DIR / "5-jira-error.png"))
@@ -624,7 +624,7 @@ async def phase2_normal_and_edge():
             await go(frame, "risks")
             await frame.locator(f"#jira-{e_n2}").click()
             tdlg = frame.locator("dialog[open]")
-            await tdlg.get_by_text("was made earlier", exact=False).wait_for()
+            await tdlg.get_by_text("was already created", exact=False).wait_for()
             await tdlg.get_by_role("button", name="Create ticket").click()
             await tdlg.get_by_text("Everything is linked both ways.").wait_for()
             await tdlg.get_by_role("button", name="Done").click()
@@ -659,7 +659,7 @@ async def phase2_normal_and_edge():
             await frame.locator(f"#jira-{e_rl}").click()
             tdlg = frame.locator("dialog[open]")
             await tdlg.get_by_role("button", name="Create ticket").click()
-            await tdlg.get_by_text("link back to Innoslate could not be added", exact=False).wait_for()
+            await tdlg.get_by_text("link back to Innoslate couldn't be added", exact=False).wait_for()
             await tdlg.get_by_role("button", name="Done").click()
             record("4-dedup", "Remotelink failure keeps ticket and shows warning", "PASS")
 
@@ -749,7 +749,7 @@ async def phase2_normal_and_edge():
             p429_get = await inner.evaluate(f"async () => await Jira.ask('projects', {{ cloud: 'cloud-1' }})")
             jira.store.inject(r"/rest/api/3/project/search", method="GET", status=429)
             p429_nora = await inner.evaluate(f"async () => await Jira.ask('projects', {{ cloud: 'cloud-1' }})")
-            record("4-trouble", "403/404/429 handled cleanly (a short 429 on any read is waited out, w/ & w/o Retry-After)", "PASS" if ("not allowed" in e403 and "could not find" in e404 and "Project permission missing." in e403_msg and e429_ra == "" and len(p429_get) >= 2 and len(p429_nora) >= 2) else "FAIL", f"403={e403!r}, 403_msg={e403_msg!r}, 404={e404!r}, 429={e429_ra!r}, get429_len={len(p429_get)}, get429_nora_len={len(p429_nora)}")
+            record("4-trouble", "403/404/429 handled cleanly (a short 429 on any read is waited out, w/ & w/o Retry-After)", "PASS" if ("isn't allowed" in e403 and "couldn't find" in e404 and "Project permission missing." in e403_msg and e429_ra == "" and len(p429_get) >= 2 and len(p429_nora) >= 2) else "FAIL", f"403={e403!r}, 403_msg={e403_msg!r}, 404={e404!r}, 429={e429_ra!r}, get429_len={len(p429_get)}, get429_nora_len={len(p429_nora)}")
 
             # Required extra field + no date/owner field
             jira.store.type_fields[("CAP", "10001")] = [

@@ -291,7 +291,7 @@ async def test_a_fault_of_ours_is_told_in_plain_words_and_try_again_reads_everyt
     before = full_reads(fake.store)
     await inner.evaluate("""() => { const real = Graph.build; let n = 0; Graph.build = (...a) => { if (!n++) throw new TypeError("Cannot read properties of undefined (reading 'map')"); return real(...a); }; }""")
     await frame.locator("#reload").click()
-    await expect(frame.locator("#cmsg")).to_contain_text("could not open your project")
+    await expect(frame.locator("#cmsg")).to_contain_text("Couldn't open your project")
     await expect(frame.locator("body")).not_to_contain_text("undefined")
     await frame.locator("#retry").click()
     await frame.locator("#work").wait_for()

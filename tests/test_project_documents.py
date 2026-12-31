@@ -110,7 +110,7 @@ async def test_new_documents_by_hand_in_one_draft(pages):  # noqa: F811
     await expect(box.get_by_role("alert")).to_have_text("Give the document a name first.")
     await box.get_by_label("Name").fill("user needs document")
     await box.get_by_role("button", name="Add document").click()
-    await expect(box.get_by_role("alert")).to_contain_text("UN.1 User Needs Document has that name already.")
+    await expect(box.get_by_role("alert")).to_contain_text("UN.1 User Needs Document already has this name.")
     await box.get_by_label("Name").fill("Operator needs")
     await box.get_by_label("Number").fill("OP.1")
     await box.get_by_role("button", name="Add document").click()
@@ -333,7 +333,7 @@ async def test_one_file_for_a_gate(pages, tmp_path):  # noqa: F811
 
     name, data = await download(page, lambda: box.get_by_role("button", name="Download Word").click())
     words = docx.Document(io.BytesIO(data))
-    assert [p.text for p in words.paragraphs if p.style.name.lower() == "heading 1"] == parts and [p.text for p in words.paragraphs[4:10]].count(parts[0]) == 1
+    assert [p.text for p in words.paragraphs if p.style.name.lower() == "heading 1"] == parts and [p.text for p in words.paragraphs[3:8]].count(parts[0]) == 1
     # the choice is still there the next time, for this gate only
     await box.get_by_role("button", name="Close").click()
     await frame.locator("#gate-file").click()

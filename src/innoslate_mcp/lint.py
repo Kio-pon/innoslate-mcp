@@ -53,15 +53,15 @@ def lint_items(items: list[dict], extra_banned: dict[str, str] | None = None, re
             if n_shall == 0:
                 add("error", "missing \"shall\"")
             elif n_shall > 1:
-                add("error", f"has {n_shall} \"shall\" statements; split into {n_shall} requirements")
+                add("error", f"has \"shall\" {n_shall} times; split it into {n_shall} requirements")
             sentences = [s for s in re.split(r"(?<=[.;!?])\s+", text) if s.strip()]
             if len(sentences) > 1 or ";" in text:
                 add("error", "use one sentence per requirement")
             if re.search(r"\bshall\b[^.]*\b(and|or)\b[^.]*\b(shall|display|allow|record|send|store|show|provide|generate|notify)\b", text, re.I):
-                add("warning", "\"and\"/\"or\" may combine two requirements; split them if they are tested separately")
+                add("warning", "\"and\"/\"or\" may combine two requirements; split them if you'd test them separately")
             words = len(text.split())
             if words > 40:
-                add("warning", f"{words} words; trim it under 40")
+                add("warning", f"{words} words; cut it to 40 or fewer")
             low = text.lower()
             for pat, sev, why in rules:
                 m = re.search(pat, low)
@@ -71,7 +71,7 @@ def lint_items(items: list[dict], extra_banned: dict[str, str] | None = None, re
                 if require_tbd_source and not it.get("rationale"):
                     add("warning", f"Say under \"Why?\" where \"{m.group(0)}\" comes from. If nobody knows yet, write TBD.")
             if re.search(r"\btbd\b", low) and not it.get("rationale"):
-                add("warning", "TBD has no rationale; track it with an open question")
+                add("warning", "TBD has no rationale; add an open question for it")
             if not re.match(r"^(the|each|every|all|when|while|if|where|upon|after|before|during|in)\b", low):
                 add("warning", "start with the subject (\"The system shall ...\") or a condition (\"When ..., the system shall ...\")")
         if len(name.split()) > 8:

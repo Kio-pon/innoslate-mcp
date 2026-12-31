@@ -149,7 +149,7 @@ async def test_disconnecting_takes_more_than_one_press(week):
     await expect(d).to_have_count(0)
     await out.click()
     await expect(d.get_by_role("button", name="Stay connected")).to_be_focused()
-    for words in ("signed out of Jira in this browser, for every Innoslate project", "Every ticket, and the links", "until you remove it there"):
+    for words in ("Signs you out of Jira in this browser, for all your Innoslate projects", "All tickets and their links to Innoslate", "until you remove it there"):
         await expect(d).to_contain_text(words)
     await expect(d.get_by_role("link", name="Connected apps")).to_have_attribute("href", "https://id.atlassian.com/manage-profile/apps")
     await w.page.keyboard.press("Enter")   # the key that is pressed without reading
@@ -242,7 +242,7 @@ async def test_the_end_of_a_sign_in_is_said_and_mended(week):
     w.jira.revoke_refresh_tokens()
     await w.frame.locator("#jira-reload").click()
     page = w.frame.locator(".jira-page")
-    for words in ("Sign in with Jira again", "90 days without use", "Nothing is lost.", "6 items here already have a ticket"):
+    for words in ("Sign in with Jira again", "90 days without use", "are all still there", "6 items here already have a ticket"):
         await expect(page).to_contain_text(words)
     await w.page.goto(w.innoslate.project_url)   # the next time it is said before the dashboard opens
     await w.page.get_by_role("button", name="Project overview").click()
@@ -273,7 +273,7 @@ async def test_jira_asks_everybody_to_slow_down(week):
     await expect(rows(w)).to_have_count(5)   # what was read before stays
     before = len(w.jira.requests)
     said = await w.ask("tickets", home=await w.home(), keys=["CAP-1"])
-    assert "slow down" in said["error"] and not said["gone"] and len(w.jira.requests) == before
+    assert "busy right now" in said["error"] and not said["gone"] and len(w.jira.requests) == before
 
 
 async def test_a_short_wait_is_waited_out(week):

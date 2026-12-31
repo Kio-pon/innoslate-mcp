@@ -71,7 +71,7 @@ async def test_edit_unlink_undo_and_a_teammate_in_between(pages):  # noqa: F811
     await expect(f.get_by_role("button", name="Save to Innoslate")).to_be_enabled()
     s.E[f1]["description"], s.E[f1]["version"] = "<p>Words from a teammate.</p>", s.E[f1]["version"] + 1
     await f.get_by_role("button", name="Save to Innoslate").click()
-    await expect(f.locator("dialog[open]")).to_contain_text("Someone edited this project while you were working")
+    await expect(f.locator("dialog[open]")).to_contain_text("Somebody edited this project while you were working")
     assert s.E[f1]["name"] == "Detect a machine stop"
     await f.get_by_role("button", name="Save to Innoslate").click()
     await f.get_by_role("heading", name="Saved", exact=True).wait_for()
@@ -122,7 +122,7 @@ async def test_record_a_result(pages):  # noqa: F811
     await box.get_by_label("Passed").check()
     await box.get_by_label("Actual result").fill("")
     await box.get_by_role("button", name="Save to draft").click()
-    await expect(box.get_by_role("alert")).to_contain_text("Write what happened")
+    await expect(box.get_by_role("alert")).to_contain_text("Write down what happened")
     await box.get_by_label("Actual result").fill("The summary and the log agree.")
     await box.get_by_role("button", name="Save to draft").click()
     await save(f)

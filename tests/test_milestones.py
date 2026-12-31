@@ -48,7 +48,7 @@ async def test_new_changed_and_removed_since_a_baseline(pages):  # noqa: F811
     risk = frame.locator(f'.row[data-id="{page.ids["risk"]}"]')
     assert "The Wi-Fi drops on the factory floor" in await risk.inner_text() and await risk.locator("button.open").count() == 0   # a deleted item still says what it was
     text = await frame.locator(".ch-lists").inner_text()
-    assert "Battery pack" in text and "sound" in text and "It was drawn again" in text and "Passed" in text
+    assert "Battery pack" in text and "sound" in text and "Redrawn" in text and "Passed" in text
     assert "SYS.1.1" not in text   # what did not change is not listed
 
 
@@ -56,9 +56,9 @@ async def test_without_a_baseline_a_day_does_and_says_who_can_make_one(pages):  
     page, frame, _ = await pages(lambda s: moved_on(s, baseline=False), "handin")
     await frame.locator("[data-tab=changes]").click()
     await changes(frame)
-    assert "no baseline yet" in await frame.locator("section[aria-label='Compare with']").inner_text()
+    assert "No baseline yet" in await frame.locator("section[aria-label='Compare with']").inner_text()
     await frame.get_by_text("About this comparison").click()
-    assert "Only the owner of the project can make one" in await frame.locator("details").inner_text()
+    assert "Only the project owner" in await frame.locator("details").inner_text()
     day = await frame.locator("body").evaluate(f"() => Past.isoDay({GATE2 + 5 * DAY})")
     await frame.get_by_label("Day").fill(day)
     await frame.get_by_label("Day").dispatch_event("change")

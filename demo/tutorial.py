@@ -36,13 +36,13 @@ RINGS = """() => {
   const box = n => { const f = frame().getBoundingClientRect(), b = n.getBoundingClientRect(); return { x: f.x + b.x, y: f.y + b.y, w: b.width, h: b.height }; };
   const same = (n, p) => { const b = box(n); return Math.abs(b.x - p.x) + Math.abs(b.y - p.y) + Math.abs(b.w - p.width) + Math.abs(b.h - p.height) < 2; };
   const under = p => doc().elementFromPoint(p.x + p.width / 2, p.y + p.height / 2);
-  const free = n => { if (!n.isConnected) return false; const b = box(n), hit = under({ x: b.x, y: b.y, width: b.w, height: b.h }); return !!hit && (n.contains(hit) || hit.contains(n)) && b.y >= 0 && b.y + b.h <= innerHeight; };
+  const free = n => { if (!n.isConnected) return false; const b = box(n), seen = (i, j) => { const hit = doc().elementFromPoint(b.x + b.w * i, b.y + b.h * j); return !!hit && (n.contains(hit) || hit.contains(n)); }; return b.y >= 0 && b.y + b.h <= innerHeight && seen(.5, .5) && seen(.1, .2) && seen(.9, .2) && seen(.1, .8) && seen(.9, .8); };
   const around = l => { const x = Math.min(...l.map(b => b.x)), y = Math.min(...l.map(b => b.y)); return { x, y, w: Math.max(...l.map(b => b.x + b.w)) - x, h: Math.max(...l.map(b => b.y + b.h)) - y }; };
-  /* Is there something to read or press where the number would go? */
-  const busy = (x, y, wide) => [0, .5, 1].some(i => [.2, .5, .8].some(j => {
+  /* How much there is to read or press where the number would go. */
+  const busy = (x, y, wide) => [0, .5, 1].flatMap(i => [.2, .5, .8].map(j => [i, j])).filter(([i, j]) => {
     const at = [x + wide * i, y + 28 * j], n = doc().elementFromPoint(...at); if (!n) return true; if (n.closest('button, a, input, select, textarea, summary, svg')) return true;
     return [...n.childNodes].some(k => { if (k.nodeType !== 3 || !k.data.trim()) return false; const range = doc().createRange(); range.selectNodeContents(k); return [...range.getClientRects()].some(c => at[0] > c.left - 2 && at[0] < c.right + 2 && at[1] > c.top && at[1] < c.bottom); });
-  }));
+  }).length;
   /* The same picture once the text is in. */
   window.again = () => places.every(q => free(q.n)) ? draw() : null;
   /* What fades or slides has to be over first. */
@@ -61,7 +61,8 @@ RINGS = """() => {
     const h = Math.min(innerHeight, Math.max(window_ ? 0 : 260, all.h + (window_ ? 40 : 130))), clip = { x: window_ ? into(all.x + all.w / 2 - w / 2, innerWidth - w) : all.x >= list ? list : 0, y: into(all.y + all.h / 2 - h / 2, innerHeight - h), width: w, height: h };
     layer.replaceChildren(...places.flatMap(q => {
       const b = box(q.n), l = Math.max(clip.x + 3, b.x - 5), t = Math.max(clip.y + 3, b.y - 5), r = Math.min(clip.x + w - 3, b.x + b.w + 5), d = Math.min(clip.y + h - 3, b.y + b.h + 5), wide = q.at > 9 ? 27 : 15, mid = (t + d) / 2 - 14;
-      const [x, y] = [[r + 4, mid], [l - wide - 4, mid], [r - wide, t - 27], [r - wide, d + 1], [l, d + 1]].find(([x, y]) => x > clip.x && x + wide < clip.x + w && y > clip.y && y + 28 < clip.y + h && !busy(x, y, wide)) ?? [r - wide - 6, mid];
+      const spots = [[r + 4, mid], [l - wide - 4, mid], [r - wide, t - 27], [r - wide, d + 1], [l, d + 1]].filter(([x, y]) => x > clip.x && x + wide < clip.x + w && y > clip.y && y + 28 < clip.y + h).map(([x, y]) => [x, y, busy(x, y, wide)]).sort((a, b) => a[2] - b[2]);
+      const [x, y] = spots.length && (!spots[0][2] || r - l < 90) ? spots[0] : [r - wide - 6, mid];   // inside only where there is room beside the words
       const ring = document.createElement('div'), number = document.createElement('b');
       ring.style = `position:absolute;left:${l}px;top:${t}px;width:${r - l}px;height:${d - t}px;box-sizing:border-box;border:3px solid #c2410c;border-radius:9px`;
       number.textContent = q.at; number.style = `position:absolute;left:${x}px;top:${y}px;font:700 22px/28px sans-serif;color:#c2410c;-webkit-text-stroke:5px #fff;paint-order:stroke fill`;
@@ -225,6 +226,7 @@ def write(guides: list[dict], out: Path, numbers: dict[str, int]):
             line = parse_xml(f'<a:ln {nsdecls("a")} w="6350"><a:solidFill><a:srgbClr val="C9CDD4"/></a:solidFill></a:ln>')   # a picture of a white page needs an edge on white paper
             picture._inline.graphic.graphicData.pic.spPr.append(line)
             picture._inline.docPr.set("descr", " ".join(step["say"] for step in group["steps"]))
+            p.paragraph_format.keep_with_next = bool(g["ends"]) and group is g["groups"][-1]
         if g["ends"]:
             doc.add_paragraph(g["ends"])
     foot = s.footer.paragraphs[0]

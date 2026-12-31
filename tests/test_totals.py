@@ -266,7 +266,7 @@ async def test_the_cost_of_an_assembly_on_top_of_its_parts(pages):  # noqa: F811
     await expect(total).to_contain_text("Rs 2,003")
     await expect(cost).not_to_be_checked()   # off until the student says so
     await expect(row).to_contain_text("Not counted, because the parts inside it have a cost too.")
-    assert await f.get_by_label("Add this").count() == 2   # not on the base, which has two costs, and not on a part with nothing inside
+    assert await f.get_by_label("Count this").count() == 2   # not on the base, which has two costs, and not on a part with nothing inside
     await expect(f.locator(f"[data-id='{i['base']}']")).to_contain_text("Not counted, because the parts inside it have a cost too.")
     await cost.focus()
     await k.press("Space")
@@ -515,7 +515,7 @@ async def test_the_total_in_numbers_and_used_as_the_current_value(pages):  # noq
     await expect(f.locator("[data-total=cost]")).to_contain_text("No costs yet")
     await expect(row("M.4 Weight of the arm")).to_contain_text("Within limit")   # a weight below its limit is fine, also without a goal
     await expect(row("M.4 Weight of the arm")).to_contain_text("Parts in C.1 Arm: 1,200 g.")
-    await expect(row("M.5 Weight of the box")).to_contain_text("pick the part it is about")
+    await expect(row("M.5 Weight of the box")).to_contain_text("pick the part it's about")
     assert (page.store.E[page.ids["total"]]["attrs"].keys() & {"13"}) == set()   # nothing is written by itself
     await row("M.3 Total weight").get_by_role("button", name="Use 1.9 kg from the parts").click()
     await expect(row("M.3 Total weight")).to_contain_text("Within limit")

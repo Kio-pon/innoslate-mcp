@@ -173,7 +173,7 @@ async def test_the_rest_is_saved_and_the_notes_wait(pages):  # noqa: F811
     page, frame, _ = await refused(pages)
     s, i = page.store, page.ids
     window = frame.locator("dialog[open]")
-    await expect(window).to_contain_text("your Innoslate account is not allowed to add it. Ask the project owner to add it in Innoslate: Schema Editor, Labels, New Label, class Artifact.")
+    await expect(window).to_contain_text("your Innoslate account isn't allowed to add it. Ask the project owner to add it in Innoslate: Schema Editor, Labels, New Label, class Artifact.")
     await expect(window.get_by_role("heading", level=3)).to_have_text(['Stays in your draft until "Notes Document" is added', "Can be saved now"])
     waits, now = window.locator(".list").first, window.locator(".list").last
     await expect(waits.locator("li")).to_have_text([re.compile(x) for x in ("AddEX.1.1 ", "AddEX.1 ", "AddEX.1.1.1 ", "Link.*EX.1.1.1", "Link.*UN.1.5 traced from EX.1.1", "Link.*UN.1.1 traced from EX.1.1.1")])

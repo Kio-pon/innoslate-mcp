@@ -145,7 +145,7 @@ async def test_edit_a_study_and_leave_a_foreign_one_alone(pages):  # noqa: F811
 
     # unfinished work waits on the list, even after the page was closed
     await f.locator("#view").get_by_role("button", name="Trade studies", exact=True).click()
-    await expect(ours).to_contain_text("not in your draft yet")
+    await expect(ours).to_contain_text("aren't in your draft yet")
     await page.reload()
     page, f, js = await pages.again("studies")
     ours = f.locator(f"[data-id='{page.ids['study']}']")
