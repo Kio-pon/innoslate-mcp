@@ -70,6 +70,11 @@ const app = {
   address(e) { const { g } = app.ctx, k = g.kind(e); return `${home}/${k === 'documents' ? (g.isSuite(e) ? 'test-center' : 'documents') : 'database/entity'}/${e.id}`; },
   openIn: e => connector.leave(app.address(e)),
   screen: path => connector.leave(`${home}/${path}`),
+  /* The same, with this page kept as it is behind a thin bar. The project may be changed there, so it is read again on the way back, and drawn again only when it was. */
+  async under(path, words) {
+    await connector.show(`${home}/${path}`, words);
+    addEventListener('focus', async () => { try { if ((await connector.model()).items !== app.model.items) await app.reload(); } catch { /* the next read says what is wrong */ } }, { once: true });
+  },
   jumpTo(id) { $(id)?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }); },
   // used by the overview
   openWrite(p = {}) { connector.switchTo('page.html', p); },

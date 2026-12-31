@@ -23,14 +23,13 @@ button.onclick = () => open();
 
 // Innoslate redraws its top bar as you move around, so the button is put back whenever it goes missing.
 function place() {
-  if (!inProject()) return entry.remove();
+  tellBar();
+  if (!inProject() || bar) return entry.remove();   // the bar is the way back while it is there
   const icons = innerWidth >= 1220 && document.getElementById('navbar-switch-projects')?.closest('ul');   // narrower, it would cover the menu
   entry.classList.toggle('loose', !icons);
   if (icons ? icons.firstChild !== entry : entry.parentNode !== document.body) (icons || document.body).prepend(entry);
 }
-place(); setInterval(place, 1000);
-
-let cover = null, prefetched = null;
+let cover = null, prefetched = null, bar = null;   // bar: { host, note } while Innoslate's own screen shows
 function isDark() {
   const [r, g, b, a = 1] = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).map(Number);
   return a > 0 && r * .3 + g * .6 + b * .1 < 100;
@@ -42,16 +41,20 @@ function prefetchChanges() {
   const url = `${location.origin}/api/v4/o/${m[1]}/p/${m[2]}/entities/changes?limit=1&offset=0`;
   prefetched = { url, at: Date.now(), promise: request({ url }) };
 }
-function open() {
-  if (cover || !inProject()) return;
-  prefetchChanges();
-  const dark = isDark(), title = 'Project overview';
-  const src = `${chrome.runtime.getURL('overview.html')}?home=${encodeURIComponent(location.href)}${dark ? '#dark' : ''}`;
+/* back: the page of the dashboard to open, as its address had it. */
+function open(back) {
+  if (bar) return grow();
+  if (cover || !(back || inProject())) return;
+  if (!back) prefetchChanges();
+  const dark = back ? back.endsWith('#dark') : isDark(), title = 'Project overview';
+  const src = chrome.runtime.getURL('overview.html') + (back ?? `?home=${encodeURIComponent(location.href)}${dark ? '#dark' : ''}`);
   cover = shadow(`<style>
     dialog { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden;
-      background: ${dark ? '#161513' : '#f7f5f3'}; opacity: 1; transition: opacity .2s cubic-bezier(.23, 1, .32, 1), transform .2s cubic-bezier(.23, 1, .32, 1); }
+      background: ${dark ? '#161513' : '#f7f5f3'}; opacity: 1; clip-path: inset(0); transition: opacity .2s cubic-bezier(.23, 1, .32, 1), transform .2s cubic-bezier(.23, 1, .32, 1), clip-path .35s cubic-bezier(.2, 0, 0, 1); }
     @starting-style { dialog { opacity: 0; transform: translateY(16px); } }
-    @media (prefers-reduced-motion: reduce) { dialog { transition: opacity .2s; } @starting-style { dialog { transform: none; } } }
+    /* Rolled up behind the bar. It keeps its size, so the page in it keeps its scroll place, and it is never taken off the page, which would load it again. */
+    dialog.rolled { display: block; z-index: 2147483000; clip-path: inset(0 0 100%); visibility: hidden; pointer-events: none; transition: clip-path .25s cubic-bezier(.2, 0, 0, 1), visibility 0s .25s; }
+    @media (prefers-reduced-motion: reduce) { dialog { transition: opacity .2s; } @starting-style { dialog { transform: none; } } dialog.rolled { clip-path: none; opacity: 0; transition: opacity .2s, visibility 0s .2s; } }
     iframe { display: block; width: 100%; height: 100%; border: 0; }
   </style><dialog aria-label="${title}"><iframe title="${title}" src="${src}"></iframe></dialog>`);
   document.documentElement.append(cover);
@@ -60,7 +63,74 @@ function open() {
   dialog.showModal();
   dialog.querySelector('iframe').focus();
 }
-function close() { cover?.remove(); cover = null; prefetched = null; button.focus(); }
+function close() { cover?.remove(); cover = null; prefetched = null; dropBar(); place(); button.focus(); }
+
+/* ---------- one of Innoslate's own screens, with the dashboard waiting behind a thin bar ---------- */
+const NOTE = 'overview-bar';   // kept for this tab, so the bar is still there after a reload
+const at = url => new URL(url).pathname === location.pathname, projectOf = url => /^\/[^/]+\/p\/\d+/.exec(new URL(url).pathname)?.[0];
+/* note: { url: the screen, words: what the bar says there, back: the page of the dashboard, from: where Innoslate was before } */
+async function show({ url, words, back }) {
+  if (bar || !cover || !url.startsWith(location.origin + '/')) return false;
+  const note = { url, words, back, from: location.href }, title = document.title, same = at(url);
+  try { sessionStorage.setItem(NOTE, JSON.stringify(note)); } catch { /* then a reload loses the bar, and the button in the top bar is the way back */ }
+  history.pushState({}, '', url);
+  if (!same) {
+    dispatchEvent(new PopStateEvent('popstate', { state: history.state }));   // Innoslate follows its address without a reload, seen in 4.15
+    for (let i = 0; i < 80 && document.title === title; i++) await new Promise(r => setTimeout(r, 50));
+    if (!cover) { dropBar(); return false; }   // closed while Innoslate was busy
+    if (document.title === title) { location.reload(); return true; }   // it did not follow. Its address is right already, so loading it shows the screen, with the bar from the note
+  }
+  putBar(note); roll();
+  return true;
+}
+function putBar(note) {
+  const dark = note.back.endsWith('#dark'), [ground, ink, rule, control, hover, ring] = dark ? ['#161513', '#efeeed', '#494745', '#272624', '#2c2b29', '#90aefe'] : ['#f7f5f3', '#1f1e1b', '#c6c4c0', '#ffffff', '#ebe9e6', '#3c56ab'];
+  /* Innoslate's own top bar is 52 px high and everything else starts under it. Its windows have z-index 1050 and more, so they open over this bar. */
+  const host = shadow(`<style>
+    div { position: fixed; inset: 0 0 auto; z-index: 1029; box-sizing: border-box; height: 52px; padding: 0 12px; display: flex; align-items: center; gap: 16px; background: ${ground}; color: ${ink}; border-bottom: 1px solid ${rule};
+      font: 15px/1.3 Seravek, "Gill Sans Nova", Ubuntu, Calibri, "Noto Sans", sans-serif; }
+    div:focus { outline: none; }
+    p { flex: 1; min-width: 0; margin: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+    button { flex: none; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid ${rule}; border-radius: 6px; background: ${control}; color: inherit; font: inherit; font-weight: 600; cursor: pointer; transition: transform .15s ease-out; }
+    button:hover { background: ${hover}; } button:active { transform: scale(.96); } button:focus-visible { outline: 3px solid ${ring}; outline-offset: 2px; }
+    svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .stay svg { display: none; }
+    @media (max-width: 640px) { div { gap: 10px; padding: 0 8px; font-size: 14px; line-height: 1.2; } button { padding: 0 9px; } .stay span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .stay svg { display: block; } }
+  </style><div role="region" aria-label="Project overview" tabindex="-1">
+    <button type="button" class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>Back to the dashboard</button>
+    <p role="status"></p>
+    <button type="button" class="stay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>Stay in Innoslate</span></button></div>`);
+  const $ = s => host.shadowRoot.querySelector(s);
+  $('.back').onclick = () => grow(); $('.stay').onclick = close;
+  bar = { host, note };
+  document.body.before(host);   // first with the Tab key, then Innoslate
+  place(); $('div').focus();
+}
+function dropBar() { bar?.host.remove(); bar = null; try { sessionStorage.removeItem(NOTE); } catch { /* nothing was kept */ } }
+/* The person can go anywhere in Innoslate while the bar is there, so the bar only says what is still true. */
+function tellBar() {
+  if (!bar) return;
+  const { url, words } = bar.note, p = bar.host.shadowRoot.querySelector('p'), now = at(url) ? words : projectOf(url) === projectOf(location.href) ? 'You are in Innoslate. The dashboard is as you left it.' : 'You are outside this project. The dashboard still shows the project you came from.';
+  if (p.textContent !== now) p.textContent = now;
+}
+function roll() {
+  const dialog = cover.shadowRoot.querySelector('dialog');
+  dialog.classList.add('rolled'); dialog.close();   // a modal would keep Innoslate from being used
+  bar.host.shadowRoot.querySelector('div').focus();
+}
+/* Back to the dashboard, as it was. After a reload there is none any more, so it opens on the same page. */
+function grow(wentBack) {
+  const { note } = bar;
+  dropBar();
+  if (!cover) return open(note.back);
+  if (!wentBack && at(note.url)) history.back();   // Innoslate goes back to where it was too, so the browser's Back has nothing left over
+  const dialog = cover.shadowRoot.querySelector('dialog');
+  dialog.showModal(); dialog.classList.remove('rolled'); dialog.querySelector('iframe').focus();
+}
+/* The browser's Back, and the arrow in Innoslate's simulators, which does the same. */
+addEventListener('popstate', ev => { if (!ev.isTrusted || !bar) return; if (location.href === bar.note.from) grow(true); else tellBar(); });
+place(); setInterval(place, 1000);
+try { const note = JSON.parse(sessionStorage.getItem(NOTE)); if (note && at(note.url) && note.back.startsWith('?')) putBar(note); } catch { /* no bar */ }
 
 const WAIT = 25000;   // milliseconds for one read. Without a limit, one answer that never comes would leave the page loading for ever.
 async function request({ method = 'GET', url, body }) {
@@ -101,6 +171,7 @@ async function requests(list) {
 }
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (message === 'open') open();
+  else if (message.show) { show(message.show).then(reply); return true; }
   else if (message === 'where') reply(location.href);
   else if (message.title && cover) {
     const dialog = cover.shadowRoot.querySelector('dialog'), frame = dialog?.querySelector('iframe');

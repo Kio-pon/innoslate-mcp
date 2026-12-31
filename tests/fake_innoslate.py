@@ -163,6 +163,7 @@ class Store:
                           "created": 1_780_100_000_000, "description": "<p>Avoid 'should'.</p>"}]
         if self.full:
             self.comments = []
+        self.follows = True   # its screens follow the address without a reload
         self.login_style = "single"   # or "two-step", or "sso" (login form on another origin)
         self.qc_runs = 0
         self.changes: list[dict] = []   # newest first, one row per saved entity
@@ -471,6 +472,28 @@ document.getElementById('nx').onclick=go;
 document.getElementById('email').addEventListener('keydown',e=>{{if(e.key==='Enter'){{e.preventDefault();go();}}}});
 </script>{err}</body></html>"""
 
+# Every other screen. It follows its address without a reload, like the real one: the top bar is 52 px high, the tools on the left have icons without words,
+# the arrow is the browser's Back, windows lie at z-index 1055, and a simulator of something that is no action says so in a window.
+SCREENS = """<!doctype html><html><head><meta charset="utf-8"><title>Dashboard</title><style>
+body{margin:0;background:#fff;font:16px sans-serif} header{position:fixed;inset:0 0 auto;height:52px;background:#2b3440;color:#fff;z-index:1000} main{padding:60px 20px 0 80px}
+nav{position:fixed;inset:52px auto 0 0;width:52px;background:#eee;z-index:1003} nav button{display:block;width:52px;height:46px}
+.window{position:fixed;inset:20px 30% auto;z-index:1055;padding:20px;background:#fff;border:1px solid #888} .behind{position:fixed;inset:0;z-index:1050;background:#0006}
+</style></head><body><header>MENU</header><div id="app"></div><script>
+const actions = ACTIONS, follows = FOLLOWS, app = document.getElementById('app'); 
+function ask(words, done) { const w = document.createElement('div'); w.innerHTML = '<div class="behind"></div><div class="window"><p></p><button>Ok</button></div>'; w.querySelector('p').textContent = words; w.querySelector('button').onclick = () => { w.remove(); done?.(); }; document.body.append(w); }
+function draw() {
+  const m = /\\/(discrete|montecarlo)\\/action\\/(\\d+)$/.exec(location.pathname);
+  if (!m) { document.title = 'Dashboard'; app.innerHTML = '<main><h1>Project Dashboard</h1><a href="charts">Charts</a></main>'; return; }
+  document.title = m[1] === 'discrete' ? 'Discrete Event Simulator' : 'Monte Carlo Simulator';
+  app.innerHTML = '<nav><button id="arrow">\u2190</button><button id="play">\u25b7</button></nav><main><h1></h1><p id="time">No Time Elapsed</p><input id="note"></main>';
+  app.querySelector('h1').textContent = document.title;
+  document.getElementById('arrow').onclick = () => history.back();
+  document.getElementById('play').onclick = () => { const end = () => { document.getElementById('time').textContent = m[1] === 'discrete' ? 'Total Time 2.00 hours' : '100 / 100'; }; m[1] === 'discrete' ? ask('Prompt: which path?', end) : end(); };
+  if (!actions.includes(Number(m[2]))) ask("Simulation Error Cannot read properties of null (reading 'key')");
+}
+draw(); if (follows) addEventListener('popstate', draw);
+</script></body></html>"""
+
 DOC_PAGE = """<!doctype html><html><head><title>Document</title>
 <style>.menu{{display:none;border:1px solid #888}} .modal{{display:none;position:fixed;top:30%;left:30%;background:#fff;border:2px solid #000;padding:20px}}</style>
 </head><body><h1>{title}</h1>
@@ -567,7 +590,7 @@ def make_handler(store: Store):
                     did = int(dm.group(1))
                     e = store.E.get(did)
                     return self._send(200, DOC_PAGE.format(title=html.escape(e["name"] if e else "?"), org=ORG, pid=PID, doc=did), "text/html")
-                return self._send(200, "<!doctype html><html><body><h1>Project Dashboard</h1></body></html>", "text/html")
+                return self._send(200, SCREENS.replace("ACTIONS", json.dumps([e["id"] for e in store.E.values() if store.class_id["Action"] in store.family(e["classId"])])).replace("FOLLOWS", json.dumps(store.follows)), "text/html")
             if path == "/":
                 return self._send(200, "<html><body>Innoslate</body></html>", "text/html")
             return self._send(404, {"message": "not found"})
