@@ -2,7 +2,7 @@
 // First every need as one row with a stop for each stage, then one need as a map you can drag, scroll and click.
 (() => {
 const { el, plainBtn, renderPaged, count } = window.OverviewUI;
-const { CHAIN, KINDS, sayStep, sayShort, rank } = window.Chain;
+const { CHAIN, KINDS, sayStep, sayShort, rank, wordsOf } = window.Chain;
 const { title, short, nameOf, textOf, mark, pageHead, select } = window.Kit;
 const STOPS = { needs: 'Need', requirements: 'Stakeholder requirement', system: 'System requirement', functions: 'Function', parts: 'Part', checks: 'Check', tests: 'Test', validation: 'Validation' };
 const SVG = 'http://www.w3.org/2000/svg';
@@ -21,7 +21,7 @@ function stopText(g, s) {
 /* The user needs an item leads back to. */
 function rootsOf(g, e) {
   const seen = new Set([e]), out = [];
-  for (const x of seen) { if (g.kind(x) === 'needs') out.push(x); else [...g.comesFrom(x), ...g.parents(x)].forEach(y => seen.add(y)); }
+  for (const x of seen) { if (g.kind(x) === 'needs') out.push(x); else [...g.comesFrom(x), ...g.parents(x), ...g.up(x)].forEach(y => seen.add(y)); }
   return out;
 }
 
@@ -66,7 +66,7 @@ function map(host, app, item) {
   svg.setAttribute('aria-hidden', 'true'); canvas.append(svg);
   const colEls = s.steps.map((x, i) => {
     const kids = s.columns[x.kind], mid = e => { const p = g.comesFrom(e).map(y => place.get(y.id)).filter(n => n != null); return p.length ? p.reduce((a, b) => a + b, 0) / p.length : 1e9; };
-    const order = i ? kids.map(e => [mid(e), e]).sort((a, b) => a[0] - b[0]).map(p => p[1]) : kids;
+    const order = (i ? kids.map(e => [mid(e), e]).sort((a, b) => a[0] - b[0]).map(p => p[1]) : kids).sort((a, b) => (g.pageOf(a) === 'subsystem') - (g.pageOf(b) === 'subsystem'));
     order.forEach((e, n) => place.set(e.id, n));
     const shown = st.open === `${need.id}${x.kind}` ? order : order.slice(0, LIMIT);
     const card = e => {
@@ -79,7 +79,7 @@ function map(host, app, item) {
     return el('section', { className: 'col ' + x.state, attrs: { 'data-kind': x.kind, 'aria-label': KINDS[x.kind].title } },
       el('div', { className: 'col-head' }, el('button', { type: 'button', className: 'plain', textContent: KINDS[x.kind].title, onclick: () => app.go(x.kind) }), el('p', { className: 'small quiet', textContent: x.kind === 'needs' ? 'Start' : x.state === 'waiting' ? 'Later stage' : sayShort(x), title: sayStep(x) })),
       ...x.missing.slice(0, 3).map(gap), x.missing.length > 3 ? el('p', { className: 'small warn', textContent: `${x.missing.length - 3} more missing.` }) : null,
-      ...shown.map(card), shown.length < order.length ? el('button', { type: 'button', textContent: `Show ${order.length - shown.length} more`, onclick: () => { st.open = `${need.id}${x.kind}`; app.refresh(); } }) : null);
+      ...shown.flatMap((e, n) => g.pageOf(e) === 'subsystem' && (!n || g.pageOf(shown[n - 1]) !== 'subsystem') ? [el('div', {}, el('button', { type: 'button', className: 'open', textContent: wordsOf('subsystem').title, onclick: () => app.go('subsystem') })), card(e)] : [card(e)]), shown.length < order.length ? el('button', { type: 'button', textContent: `Show ${order.length - shown.length} more`, onclick: () => { st.open = `${need.id}${x.kind}`; app.refresh(); } }) : null);
   });
   canvas.append(...colEls); host.append(pan);
   const smooth = () => calm() ? 'auto' : 'smooth';
@@ -90,7 +90,7 @@ function map(host, app, item) {
   for (const x of s.steps) {
     for (const e of s.columns[x.kind]) if (cards.has(e.id)) {
       for (const y of g.comesFrom(e)) if (inStory.has(y.id)) edges.push([y.id, e.id, rank(x.kind) - rank(g.kind(y))]);
-      for (const c of g.children(e)) if (inStory.has(c.id) && g.kind(c) === x.kind) edges.push([e.id, c.id, 0]);
+      for (const c of g.down(e)) if (inStory.has(c.id)) edges.push([e.id, c.id, 0]);
     }
     for (const e of x.missing) if (cards.has(`gap:${x.kind}:${e.id}`) && cards.has(e.id) && rank(x.kind) - rank(g.kind(e)) === 1) edges.push([e.id, `gap:${x.kind}:${e.id}`, 1, true]);
   }

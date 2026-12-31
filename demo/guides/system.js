@@ -28,15 +28,17 @@ Demo.guide({
   ends: 'When you write the next one, pick SYS.1 or SYS.2 under Document.',
 });
 Demo.guide({
-  id: 'system-subsystem', page: 'System requirements', title: 'Write a requirement for a subsystem',
-  why: 'Use this when one part of the system has its own team or its own tests.',
+  id: 'system-subsystem', page: 'Subsystem requirements', title: 'Split a system requirement over the subsystems',
+  why: 'Do this once you know the parts, so each subsystem knows what it has to do.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=system]', say: 'Open System requirements.' },
-    { do: 'click', at: { role: 'button', name: /^Edit SYS\.1\.2/ }, call: 'the pencil', say: 'Open the requirement it comes from.' },
-    { do: 'click', at: { role: 'button', name: 'Add requirement under it' }, say: 'Start a new one.' },
-    { do: 'type', at: { role: 'textbox', name: /^What shall the system do/ }, text: 'The alert server shall send each alert within 1 second of receiving a stop.', say: 'Name the subsystem and say what it shall do.' },
-    { do: 'look', at: { role: 'select', name: 'Document' }, call: 'SUBSYS.1', say: 'Requirements of subsystems get a document of their own.' },
-    { do: 'click', at: { role: 'button', name: 'Add system requirement' }, say: 'Add it.' },
+    { do: 'click', at: '[data-page=subsystem]', say: 'Open Subsystem requirements.' },
+    { do: 'click', at: { role: 'button', name: /^Add subsystem requirement for SYS\.1\.2/, nth: 0 }, call: '+', say: 'SYS.1.2 has none yet. Write one.' },
+    { do: 'type', at: '#cp-text', text: 'The alert server shall send each alert within 1 second of receiving a stop.', say: 'Name the subsystem and say what it shall do.' },
+    { do: 'click', at: { role: 'button', name: 'Add', in: '.it.write' }, say: 'Add it. It goes in SUBSYS.1, the Subsystem Requirements Document.' },
+    { do: 'click', at: { role: 'button', name: /^Link SUBSYS\.1\.1 to the subsystem/ }, call: 'No subsystem', say: 'Say which subsystem meets it.' },
+    { do: 'type', at: { role: 'textbox', name: /^Met by: find/ }, text: 'C.2', say: 'Find the part.' },
+    { do: 'click', at: { role: 'option', name: /^C\.2/ }, say: 'Pick it.' },
+    { do: 'click', at: { role: 'button', name: 'Save to draft' }, say: 'Keep it.' },
   ],
 });

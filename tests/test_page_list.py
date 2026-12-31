@@ -41,6 +41,6 @@ async def test_every_page_is_open_in_an_empty_project(pages):  # noqa: F811
     """The lanes of a stage are worked together, so no page waits for another."""
     _, f, js = await pages(samples.empty, "overview")
     assert await js.evaluate("() => Flow.PATH.map(p => p[0]).filter(k => !document.querySelector(`[data-page=${k}]`))") == []
-    for kind in ("parts", "functions", "system", "checks", "tests", "scenarios"):
+    for kind in ("parts", "functions", "system", "subsystem", "checks", "tests", "scenarios"):
         await go(f, kind)
         await expect(f.locator("#add")).to_be_visible()

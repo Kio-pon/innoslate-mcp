@@ -11,7 +11,7 @@ const DUE = [[0, 'Due now', 'due now'], [2, 'By gate 2', 'by gate 2'], [3, 'By g
 /* The blocks: [id, title, one, many, icon] */
 const BLOCKS = [
   ['needs', 'User needs', 'user need', 'user needs', 'needs'], ['level1', 'Stakeholder requirements', 'stakeholder requirement', 'stakeholder requirements', 'requirements'],
-  ['level2', 'System requirements', 'system requirement', 'system requirements', 'system'], ['level3', 'Subsystem requirements', 'subsystem requirement', 'subsystem requirements', 'system'],
+  ['level2', 'System requirements', 'system requirement', 'system requirements', 'system'], ['level3', 'Subsystem requirements', 'subsystem requirement', 'subsystem requirements', 'subsystem'],
   ['checks', 'Verification plan', 'check', 'checks', 'checks'], ['tests', 'Tests and validation', 'test', 'tests', 'tests'],
   ['scenarios', 'Scenarios', 'scenario', 'scenarios', 'scenarios'], ['functions', 'Functions', 'function', 'functions', 'functions'],
   ['parts', 'Parts', 'part', 'parts', 'parts'], ['connections', 'Connections', 'connection', 'connections', 'connections'],
@@ -33,14 +33,14 @@ function look(g, S) {
   const subsystem = e => ours.includes(e) && !chosen(e) && (labelled(e, 'Subsystem') || g.parents(e).some(whole));
   const level = n => kinds(...LEVELS).filter(e => g.levelOf(e) === n), leaf = list => g.leaves(list);
   const linkedTo = (e, n) => ends(e).some(([, t]) => LEVELS.includes(g.kind(t)) && g.levelOf(t) === n);
-  const carried = e => direct(e, 'parts') || ends(e).some(([, t]) => g.kind(t) === 'functions' && direct(t, 'parts'));
+  const carried = e => g.carriers(e).length > 0;
   const open = e => g.isOpen(e) && !window.Draft.isNew(e.id) && !/atlassian\.net/i.test(e.html);
   /* An OR, SYNC or LOOP block is an action in Innoslate too. It is named after the question it asks, and nobody performs it. */
   const block = e => /\?\s*$/.test(e.name) || /^(or|and|sync|loop)\b/i.test(e.name.trim());
   return { g, S, rel, ends, kinds, direct, has, labelled, chosen, whole, ours, subsystem, level, leaf, linkedTo, carried, open, block, tbd: e => /\btbd\b/i.test(`${e.name} ${textOf(e)}`) };
 }
 
-const edit = where => (app, e) => window.Kit.review.editAt(app, e, where), add = kind => Object.assign((app, e) => app.create(kind, [e]), { adds: kind }), tell = (n, one, many) => n === 1 ? one : many;
+const edit = where => (app, e) => window.Kit.review.editAt(app, e, where), add = (kind, adds = kind) => Object.assign((app, e) => app.create(kind, [e]), { adds }), tell = (n, one, many) => n === 1 ? one : many;
 /* What closes a check: a validation when it is for stakeholder requirements only, and a test otherwise. */
 const runOf = (g, e) => { const from = g.comesFrom(e); return from.length && from.every(r => g.kind(r) === 'requirements') ? 'validation' : 'tests'; };
 /* id, when it is due (a number, or one for each item), what is wrong with n of them, why it matters, the button (words, or what gives them for one item), what it does, and find: the items. */
@@ -69,16 +69,16 @@ const RULES = [
   ['B3', 2, n => tell(n, 'calls', 'call') + ' on no requirement', 'Write what the system has to do in this situation.', 'Add requirement', add('requirements'), x => x.kinds('scenarios').filter(e => !x.g.parents(e).some(p => x.g.kind(p) === 'scenarios') && !x.has(e, ...LEVELS))],
   ['B4', (g, e) => g.levelOf(e) + 1, n => tell(n, 'has', 'have') + ' no check', "Without one, you can't show that it was met.", 'Add check', add('checks'), x => x.leaf(x.kinds(...LEVELS)).filter(e => !x.has(e, 'checks', 'tests', 'validation'))],
   ['B5', 3, n => tell(n, 'has', 'have') + ' no system requirement', "The concept doesn't cover it yet.", 'Add system requirement', add('system'), x => x.leaf(x.level(1)).filter(e => !x.has(e, 'system'))],
-  ['B6', (g, e) => g.crosses(e) ? 3 : 4, n => tell(n, 'has', 'have') + ' no requirement', 'Say what has to pass through it, how fast and how much.', 'Add requirement', add('system'), x => x.kinds('connections').filter(e => !x.direct(e, ...LEVELS))],
+  ['B6', (g, e) => g.crosses(e) ? 3 : 4, n => tell(n, 'has', 'have') + ' no requirement', 'Say what has to pass through it, how fast and how much.', 'Add requirement', add('system', (g, e) => g.crosses(e) ? 'system' : 'subsystem'), x => x.kinds('connections').filter(e => !x.direct(e, ...LEVELS))],
   ['B7', 3, n => tell(n, 'has', 'have') + ' no decision', 'Write down what you picked and why.', 'Add decision', add('decisions'), x => x.kinds('studies').filter(e => !x.direct(e, 'decisions'))],
   ['B8', 4, n => tell(n, 'is', 'are') + ' not given to a subsystem', 'Say which parts carry it.', 'Link it', edit('Met by'), x => x.leaf(x.level(2)).filter(e => !x.carried(e))],
-  ['B9', 4, n => tell(n, 'has', 'have') + ' no subsystem requirement', 'Split it into what each subsystem has to do.', 'Add requirement', (app, e) => window.Kit.addInside(app, e), x => x.level(2).filter(e => !x.linkedTo(e, 3))],
+  ['B9', 4, n => tell(n, 'has', 'have') + ' no subsystem requirement', 'Split it into what each subsystem has to do.', 'Add requirement', add('subsystem'), x => x.level(2).filter(e => !x.linkedTo(e, 3))],
   ['B10', 4, n => tell(n, 'has a number', 'have numbers') + ' with no source', 'Link the study, report or standard the number came from.', 'Link it', edit('Number from'),
     x => [...x.level(2), ...x.level(3)].filter(e => !x.tbd(e) && (x.labelled(e, 'Interface Requirement') || x.labelled(e, 'Performance Requirement') && /\d/.test(textOf(e))) && !x.direct(e, 'studies', 'files'))],
   ['C9', 4, n => tell(n, 'is', 'are') + ' done by nobody', 'Say which part, person or outside system does it.', 'Add part', add('parts'), x => x.leaf(x.kinds('functions')).filter(e => !x.block(e) && !x.has(e, 'parts'))],
-  ['M15', 4, n => tell(n, 'has', 'have') + ' no requirement for the subsystem that does it', 'Write what that subsystem shall do.', 'Add requirement', add('system'), x => x.leaf(x.kinds('functions')).filter(e => !x.block(e) && x.ends(e).some(([, t]) => x.subsystem(t)) && !x.has(e, ...LEVELS))],
+  ['M15', 4, n => tell(n, 'has', 'have') + ' no requirement for the subsystem that does it', 'Write what that subsystem shall do.', 'Add requirement', add('subsystem'), x => x.leaf(x.kinds('functions')).filter(e => !x.block(e) && x.ends(e).some(([, t]) => x.subsystem(t)) && !x.has(e, ...LEVELS))],
   ['M7', 4, n => tell(n, 'carries', 'carry') + ' no system requirement', "Link it to the system requirements it carries, or ask why it's there.", 'Link it', edit('links'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 2))],
-  ['M9', 4, n => tell(n, 'has no requirements of its own', 'have no requirements of their own'), 'Write what it has to do.', 'Add requirement', add('system'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 3))],
+  ['M9', 4, n => tell(n, 'has no requirements of its own', 'have no requirements of their own'), 'Write what it has to do.', 'Add requirement', add('subsystem'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 3))],
   ['M12', 4, n => tell(n, 'is', 'are') + ' not met by any chosen part', 'Link the part you picked for it.', 'Link it', edit('Met by'),
     x => x.level(3).filter(e => x.labelled(e, 'Performance Requirement') && !x.ends(e).some(([, t]) => x.chosen(t)))],
   ['B11', 5, n => tell(n, 'has', 'have') + ' no test', 'Link it to the run that closes it. One run can close many checks.', (g, e) => `Add ${KINDS[runOf(g, e)].one}`, Object.assign((app, e) => app.create(runOf(app.ctx.g, e), [e]), { adds: 'tests' }), x => x.leaf(x.kinds('checks')).filter(e => !x.has(e, 'tests', 'validation'))],
@@ -107,9 +107,9 @@ const buttonOf = (rule, g, e) => typeof rule.button === 'function' ? rule.button
 const say = (x, n, short) => { const [, , ...usual] = BLOCKS.find(b => b[0] === x.block), noun = NOUN[x.rule.id] ?? (short ? null : usual); return `${noun ? count(n, noun[0], noun[1]) : fmtNum(n)} ${x.rule.name(n)}`; };
 /* One group for each rule in a block, in the order of the blocks. */
 function grouped(list) { const m = new Map(); for (const x of list) { const k = `${x.block} ${x.rule.id} ${x.due}`; m.has(k) ? m.get(k).push(x) : m.set(k, [x]); } const at = b => BLOCKS.findIndex(x => x[0] === b); return [...m].map(([key, l]) => ({ key, ...l[0], list: l })).sort((a, b) => at(a.block) - at(b.block) || a.due - b.due); }
-/* How a stage stands, as [colour, words]. It counts what Missing links counts, so the two pages never disagree. */
+/* How the page of a step stands, as [colour, words]. It counts what Missing links counts, so the two pages never disagree. */
 function stateOf(app, s) {
-  const { g } = app.ctx, n = g.lists[s.kind].length, fix = new Set(find(app).filter(x => !x.due && g.kind(x.e) === s.kind).map(x => x.e.id)).size;
+  const { g } = app.ctx, n = g.on(s.kind).length, fix = new Set(find(app).filter(x => !x.due && g.pageOf(x.e) === s.kind).map(x => x.e.id)).size;
   if (s.failed.length) return ['bad', `${fmtNum(s.failed.length)} failed${window.Rounds.where(g, s.failed)}`];
   if (n && s.missing.length) return ['warn', `${fmtNum(s.missing.length)} missing`];
   if (fix) return ['warn', `${fmtNum(fix)} to fix`];

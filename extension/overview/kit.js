@@ -1,7 +1,7 @@
 // Pieces the project pages share: item titles, the link picker, the item form, the result form and the save dialog.
 (() => {
 const { $, el, plainBtn, count } = window.OverviewUI;
-const { KINDS, LINKS, ASKED, OUTSIDE, LEVEL_DOC, rank } = window.Chain;
+const { KINDS, LINKS, ASKED, OUTSIDE, LEVEL_DOC, rank, kindOn, wordsOf } = window.Chain;
 const { byNumber } = window.Graph;
 
 /* An item in a list of links: its text, or its name when the text is long, such as the table in a trade study. */
@@ -127,7 +127,7 @@ function linkGroups(kind) {
   return out;
 }
 /* What a new item inside this one is called on the button. */
-const INSIDE = { requirements: 'Add requirement under it', system: 'Add requirement under it', functions: 'Add step', scenarios: 'Add step', parts: 'Add part inside' };
+const INSIDE = { requirements: 'Add requirement under it', system: 'Add subsystem requirement', functions: 'Add step', scenarios: 'Add step', parts: 'Add part inside' };
 /* A step of a scenario is an action like any other, not a scenario of its own. A requirement under a system requirement is one of a subsystem: it is traced from it and has a document of its own. */
 function addInside(app, e) {
   const kind = app.ctx.g.kind(e), S = app.ctx.S;
@@ -137,13 +137,14 @@ function addInside(app, e) {
 function form(app, { kind, item = null, links = [], preset = {}, focus, doc, what }) {
   const { g, S } = app.ctx, classId = item?.classId ?? preset.classId ?? S.classId(KINDS[kind].cls), isNew = !item, K = preset.classId ? { ...KINDS[kind], one: S.className(classId).toLowerCase(), nameExample: 'Short title' } : KINDS[kind];
   const d = dialog('sheet', isNew ? `New ${K.one}` : title(item)), body = el('div', { className: 'sheet-body' }), was = item ?? { number: '', name: '', html: '', labelIds: [], attrs: {}, ...preset };
-  const err = el('p', { className: 'bad', attrs: { role: 'alert' } });
+  const err = el('p', { className: 'bad', attrs: { role: 'alert' } }), head = el('h2', { textContent: item ? title(item) : '', dir: 'auto' }), about = el('p', { className: 'small quiet' }), add = el('button', { type: 'button', className: 'main', textContent: 'Save to draft', onclick: () => keep(false) });
   let dirty = false, typed = false; const touched = () => { dirty = true; err.textContent = ''; d.querySelector('[aria-invalid]')?.removeAttribute('aria-invalid'); };
 
   // where it goes
   let place = null;   // the document a new item goes in
   const under = isNew && links.some(l => l.rel === g.REL.parent);   // it follows the item it is inside, so it gets no document of its own
-  if (isNew && K.doc && !under) place = window.Homes.plan(app, kind, { doc, links, onchange: () => renumber() });
+  if (isNew && K.doc && !under) place = window.Homes.plan(app, kind, { doc, links, onchange: () => { renumber(); asked(); } });
+  const words = () => kind === 'system' && (item ? g.pageOf(item) === 'subsystem' : place?.level === 3) ? wordsOf('subsystem') : K;   // the document says whether a new one is for a subsystem
   /* An item that is already in the project can change documents, or get its first one. One that sits under another item goes where that item goes. */
   const at = item && K.doc ? relId(S, K.doc.link) : null, homes = at == null ? [] : item.rels.map(r => ({ rel: r.relationId, e: g.byId.get(r.targetId) })).filter(({ rel, e }) => e && (rel === at && g.kind(e) === 'documents' || rel === g.REL.parent && g.isGroup(e)));
   let moveTo = null, moveField = null;
@@ -182,7 +183,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     asked();
   }
   /* A list of people asks something else than a list of what they said. */
-  function asked() { const [ask, example] = Object.entries(K.doc?.asks ?? {}).find(([p]) => number.value.startsWith(p + '.'))?.[1] ?? [K.ask ?? 'Text', K.example]; textField.querySelector('label').textContent = ask; text.placeholder = example ? 'Example: ' + example : ''; }
+  function asked() { const [ask, example] = Object.entries(K.doc?.asks ?? {}).find(([p]) => number.value.startsWith(p + '.'))?.[1] ?? [words().ask ?? 'Text', words().example]; textField.querySelector('label').textContent = ask; text.placeholder = example ? 'Example: ' + example : ''; if (isNew) { d.setAttribute('aria-label', `New ${words().one}`); head.textContent = `New ${words().one}`; about.textContent = what ?? words().what; add.textContent = `Add ${words().one}`; } }
   const partIs = types => kind === 'parts' && !g.ownStyle(kind) && types.includes(type?.selectedOptions[0].textContent), outside = () => partIs(OUTSIDE);
   // every other link, both ways, with Innoslate's own names
   const restBox = el('div', { className: 'links' });
@@ -222,7 +223,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
 
   const nameField = field(K.nameExample ? 'Name' : 'Short name', name, K.nameExample ? 'Example: ' + K.nameExample : 'Leave it empty to use the first few words.');
   const textField = el('div', { className: 'field', hidden: formatted }, field(K.ask ?? 'Text', text), notes);
-  asked();
+  asked(); if (item) about.textContent = [words().title, g.docOf(item) ? 'in ' + title(g.docOf(item)) : ''].filter(Boolean).join(', ');
   const fields = props.map(x => field(FIELD_WORDS[x.p.name] ?? x.p.name, x.input)), amounts = kind === 'parts' ? window.Amounts.fields(app, item) : null;
   drawLinks(); drawRest();
   body.append(
@@ -238,7 +239,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   if (item && (rank(kind) >= 0 || INSIDE[kind])) {
     const next = window.Chain.CHAIN.filter(k => rank(k) > rank(kind) && window.Chain.linkFor(k, kind)), then = fn => () => { if (dirty) keep(false); else d.close(); if (!d.open) fn(app.ctx.g.byId.get(Draft.real(item.id)) ?? item); };
     const step = INSIDE[kind] ? el('button', { type: 'button', textContent: INSIDE[kind], onclick: then(e => addInside(app, e)) }) : null;
-    if (next.length || step) body.append(el('div', { className: 'answers' }, el('span', { className: 'flabel', textContent: 'Next stage' }), refs(app, '', g.follows(item)) ?? el('p', { className: 'small quiet', textContent: 'None yet.' }), el('div', {}, ...next.map(k => el('button', { type: 'button', textContent: `Add ${KINDS[k].one}`, onclick: then(e => app.create(k, [e])) })), step)));
+    if (next.length || step) body.append(el('div', { className: 'answers' }, el('span', { className: 'flabel', textContent: 'Next stage' }), refs(app, '', [...(kind === 'system' ? g.down(item) : []), ...g.follows(item)]) ?? el('p', { className: 'small quiet', textContent: 'None yet.' }), el('div', {}, ...next.map(k => el('button', { type: 'button', textContent: `Add ${KINDS[k].one}`, onclick: then(e => app.create(k, [e])) })), step)));
   }
   if (item && !Draft.isNew(item.id)) { const box = app.kit.commentsBox(app, item); body.append(box); if (focus === 'comments') requestAnimationFrame(() => { box.scrollIntoView({ block: 'start' }); box.querySelector('textarea').focus({ preventScroll: true }); }); }
 
@@ -284,10 +285,10 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     if (again) form(app, { kind, links, doc: home });
   }
   d.append(
-    el('div', { className: 'sheet-head' }, el('div', {}, el('h2', { textContent: isNew ? `New ${K.one}` : title(item), dir: 'auto' }), el('p', { className: 'small quiet', textContent: isNew ? what ?? K.what : [K.title, g.docOf(item) ? 'in ' + title(g.docOf(item)) : ''].filter(Boolean).join(', ') })), plainBtn('Close', leave)),
+    el('div', { className: 'sheet-head' }, el('div', {}, head, about), plainBtn('Close', leave)),
     body,
     el('div', { className: 'sheet-foot' }, err, discard,
-      el('button', { type: 'button', className: 'main', textContent: isNew ? `Add ${K.one}` : 'Save to draft', onclick: () => keep(false) }),
+      add,
       isNew ? el('button', { type: 'button', textContent: 'Add and write another', onclick: () => keep(true) }) : null,
       !isNew && window.Chain.rank(kind) >= 0 ? plainBtn('View story', () => { d.close(); app.go('story', { item: item.id }); }) : null,
       !isNew && Draft.isNew(item.id) ? plainBtn('Remove', () => { Draft.drop(item.id); d.close(); app.refresh(); }) : null,
@@ -296,15 +297,17 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   (focus === 'result' ? props.find(x => x.p.name === 'Actual Result')?.input : formatted ? null : K.nameExample ? name : text)?.focus();
   return d;
 }
-/* The document a new item most likely belongs in: the one its neighbours are in, or the last one of the part on screen. */
-function into(app, kind, docs, links = []) {
+/* The document of a page that has its own, and nothing for any other page: there the item itself says where it goes. */
+const docOn = (app, page) => { const { level } = wordsOf(page), kind = kindOn(page); return level ? into(app, kind, app.ctx.g.docsFor(kind, false), [], level) : undefined; };
+/* The document a new item most likely belongs in: the one its neighbours are in, or the last one of the part on screen. want: the level it has to be, when the page says so. */
+function into(app, kind, docs, links = [], want = 0) {
   /* The page shows one document: that one, unless what the item is linked to asks for a document of another level. */
-  const { g } = app.ctx, shown = document.getElementById('view').dataset.view === kind && docs.find(d => String(d.id) === String(app.state[kind]?.doc));
+  const { g } = app.ctx, view = document.getElementById('view').dataset.view, shown = kindOn(view) === kind && docs.find(d => String(d.id) === String(app.state[view]?.doc));
   const near = links.flatMap(l => { const e = g.byId.get(l.to); return e ? [...g.children(e), ...g.follows(e), ...g.down(e)] : []; }).filter(e => g.kind(e) === kind).map(e => g.homeOf(e)), seen = new Set(g.shown);
   /* A system requirement and one of a subsystem have their own documents, and so has a check of each level. An older document that says no level takes them all. */
   if (LEVEL_DOC[kind]) {
-    const ends = links.map(l => g.byId.get(l.to)).filter(Boolean), from = ends.map(g.levelOf).filter(Boolean), inner = e => ['parts', 'functions'].includes(g.kind(e)) || g.kind(e) === 'connections' && !g.crosses(e), level = kind === 'system' ? from.some(l => l > 1) || !from.length && ends.some(inner) ? 3 : 2 : Math.max(1, ...from);
-    if (shown && (!ends.length || [0, level].includes(g.docLevel(shown)))) return shown.id;
+    const ends = links.map(l => g.byId.get(l.to)).filter(Boolean), from = ends.map(g.levelOf).filter(Boolean), inner = e => ['parts', 'functions'].includes(g.kind(e)) || g.kind(e) === 'connections' && !g.crosses(e), level = want || (kind === 'system' ? from.some(l => l > 1) || !from.length && ends.some(inner) ? 3 : 2 : Math.max(1, ...from));
+    if (shown && (!ends.length && !want || [0, level].includes(g.docLevel(shown)))) return shown.id;
     const fits = docs.filter(d => { const at = g.docLevel(d); return at === level || !at && !(kind === 'system' && level === 3); });
     return (fits.find(d => near.includes(d)) ?? fits.findLast(d => seen.has(d)) ?? fits.at(-1))?.id ?? LEVEL_DOC[kind][level];
   }
@@ -350,7 +353,7 @@ const numberInside = (g, e) => g.inside(e);
 
 /* Pasted text as items: one line each, or columns from a spreadsheet. A column that holds the number of an item says where the new one comes from. */
 function linesOf(kind, raw) {
-  const named = !!KINDS[kind].nameExample, from = window.Chain.fromOf(graph, kind) ?? [], byNo = new Map(from.toReversed().flatMap(k => graph.lists[k]).filter(e => e.number).map(e => [e.number.toLowerCase(), e.id])), out = [];
+  const named = !!wordsOf(kind).nameExample, from = window.Chain.fromOf(graph, kind) ?? [], byNo = new Map(from.toReversed().flatMap(k => graph.lists[k]).filter(e => e.number).map(e => [e.number.toLowerCase(), e.id])), out = [];
   for (const one of raw.split('\n')) {
     const line = one.replace(/^\s*(?:[-*\u2022\u2013]|\d+[.)])\s+/, '').trim(); if (!line) continue;
     const all = line.split('\t').map(c => c.trim()).filter(Boolean), ids = c => { const l = c.split(/[,;\s]+/).filter(Boolean).map(x => byNo.get(x.toLowerCase())); return l.length && l.every(x => x != null) ? l : null; };
@@ -391,9 +394,9 @@ function addRows(app, { kind, rows, doc = null, place = null, parent = null }) {
 }
 
 /* Many items at once. Each one shows what it comes from before it is added. */
-function several(app, kind, parent = null, { doc = null, name: called, source, head, what } = {}) {
-  const K = KINDS[kind], { g } = app.ctx, d = dialog('several', `Add several ${K.many}`), named = !!K.nameExample, FROM = parent ? [] : (window.Chain.fromOf(g, kind) ?? []).filter(k => g.lists[k].length);
-  const place = K.doc && !parent ? window.Homes.plan(app, kind, { doc, name: called, source, onchange: () => draw() }) : null, homeOf = new Map();   // homeOf: the document somebody picked for a line, by its words. Empty: the one the others go in
+function several(app, page, parent = null, { doc = null, name: called, source, head, what } = {}) {
+  const K = wordsOf(page), kind = kindOn(page), { g } = app.ctx, d = dialog('several', `Add several ${K.many}`), named = !!K.nameExample, FROM = parent ? [] : (window.Chain.fromOf(g, page) ?? []).filter(k => g.lists[k].length);
+  const place = K.doc && !parent ? window.Homes.plan(app, kind, { doc: doc ?? docOn(app, page), name: called, source, onchange: () => draw() }) : null, homeOf = new Map();   // homeOf: the document somebody picked for a line, by its words. Empty: the one the others go in
   const sum = el('p', { className: 'small quiet' }), split = place?.button(() => { const n = numbers(); place.split(rows.map((r, i) => ({ home: r.home, key: keyOf(r), words: `${n[i]} ${named ? r.name : r.words}` })), l => { for (const x of l) homeOf.set(x.key, x.home ?? ''); draw(); }); });
   const text = area('', { rows: 8, placeholder: named ? `${K.nameExample}: ${K.example}` : K.example }), list = el('ol', { className: 'several-list' }), say = el('p', { className: 'small quiet', attrs: { role: 'status' } }), add = el('button', { type: 'button', className: 'main', textContent: 'Add to draft', disabled: true });
   const plain = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), have = new Set((parent ? g.children(parent) : g.lists[kind]).flatMap(e => [plain(named ? nameOf(e) : textOf(e)), plain(e.name)]).filter(Boolean)), keyOf = r => plain(named ? r.name : r.words);
@@ -608,9 +611,9 @@ function copyIcon(name, getDoc) {
 const headBtn = (name, text, onclick, words = text) => wordBtn(name, text, onclick, { className: 'roomy', attrs: { 'aria-label': words, 'data-tip': words } });
 /* Both file menus of a list, as such buttons at the top of a page and as icons elsewhere. A list that shares its page with something bigger says which list it means. */
 const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.buttons(app, kind, shown).map((m, i, all) => {
-  const b = m.querySelector('button'), words = b.textContent, what = KINDS[kind].title.toLowerCase();
+  const b = m.querySelector('button'), words = b.textContent, what = wordsOf(kind).title.toLowerCase();
   if (top) b.classList.add('roomy'); else { b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); } b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
+window.Kit = { propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
 })();

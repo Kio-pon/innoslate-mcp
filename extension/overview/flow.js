@@ -1,6 +1,6 @@
 // The list of pages, and what Home may suggest next. No page is ever closed.
 (() => {
-const { KINDS } = window.Chain;
+const { wordsOf } = window.Chain;
 
 /* The path, in the order of the course. by: any one of these kinds is enough for Home to suggest it next. */
 const PATH = [
@@ -10,6 +10,7 @@ const PATH = [
   ['system', { by: ['requirements'] }],
   ['functions', { by: ['requirements', 'system', 'scenarios'] }],
   ['parts', { by: ['functions', 'system'] }],
+  ['subsystem', { by: ['system'] }],
   ['checks', { by: ['requirements', 'system'] }],
   ['tests', { by: ['checks'] }],
   ['validation', { by: ['checks'] }],
@@ -35,7 +36,7 @@ const TABS = {
 };
 const homeOf = page => Object.keys(TABS).find(k => TABS[k].some(t => t[0] === page)) ?? page;
 /* What the search finds pages by, besides their name. */
-const ALSO = { amounts: 'weight mass cost price budget money total kg bill of materials bom', overview: 'overview start next', changes: 'new since last milestone baseline difference history removed', handin: 'gate milestone deliverables submit', report: 'story narrative write text overview document thesis', gaps: 'orphans filter not linked', docs: 'document check quality', check: 'mistakes errors review', matrix: 'traceability table', story: 'trace chain', measures: 'progress coverage numbers', all: 'filter search list', documents: 'upload download export pdf word excel', studies: 'pugh decisions', risks: 'issues tbd open questions', checks: 'verification requirements', guide: 'how it works welcome', screens: 'baseline', flows: 'interfaces signals data', connections: 'interfaces cables', diagrams: 'action physical context draw simulate simulation simulator duration time run', notes: 'interview stakeholders evidence' };
+const ALSO = { amounts: 'weight mass cost price budget money total kg bill of materials bom', overview: 'overview start next', changes: 'new since last milestone baseline difference history removed', handin: 'gate milestone deliverables submit', report: 'story narrative write text overview document thesis', gaps: 'orphans filter not linked', docs: 'document check quality', check: 'mistakes errors review', matrix: 'traceability table', story: 'trace chain', measures: 'progress coverage numbers', all: 'filter search list', documents: 'upload download export pdf word excel', studies: 'pugh decisions', risks: 'issues tbd open questions', checks: 'verification requirements', subsystem: 'subsys ssr', guide: 'how it works welcome', screens: 'baseline', flows: 'interfaces signals data', connections: 'interfaces cables', diagrams: 'action physical context draw simulate simulation simulator duration time run', notes: 'interview stakeholders evidence' };
 
 /* n: how many items of each kind the whole project has. The template's own ACT.1 and AST.1 are not counted: they are there before anybody has done anything. */
 function counts(g) { return Object.fromEntries(Object.entries(g.lists).map(([k, list]) => [k, list.filter(e => !g.isTop(e) && !g.isSystem(e)).length])); }
@@ -44,7 +45,7 @@ function list() {
   const page = (id, title) => ({ id, title });
   return [
     { name: '', pages: [page('overview', 'Home'), page('comments', 'Comments'), page('handin', 'What to hand in')] },
-    { name: 'Your project', path: true, pages: PATH.map(([id]) => page(id, KINDS[id].title)) }, { name: 'Across the project', pages: ACROSS.map(([id, title]) => page(id, title)) },
+    { name: 'Your project', path: true, pages: PATH.map(([id]) => page(id, wordsOf(id).title)) }, { name: 'Across the project', pages: ACROSS.map(([id, title]) => page(id, title)) },
     { name: 'foot', pages: [page('jira', 'Jira'), page('guide', 'Help')] },
   ];
 }

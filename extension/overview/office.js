@@ -2,7 +2,7 @@
 // A copy is described once ({ name, project, intro, sections }) and written in any format. A template is such a copy with a mark in it.
 (() => {
 const { el, plainBtn, count, renderPaged, fmtNum: fmt } = window.OverviewUI;
-const { KINDS, OUTSIDE } = window.Chain;
+const { KINDS, OUTSIDE, kindOn, wordsOf } = window.Chain;
 const Kit = window.Kit;
 const { nameOf, title, short, textOf, relId, select, field, dialog, andList } = Kit;
 const told = message => Object.assign(new Error(message), { told: true });   // a message that can be shown as it is
@@ -726,7 +726,7 @@ function wordsGone(was, now) {
 /* Those words stand out, so that a changed number is seen at once. */
 const marked = (was, now, tag = 'del') => el('span', {}, ...wordsGone(was, now).map(r => r.out && r.t.trim() ? el(tag, { textContent: r.t }) : r.t));
 
-function upload(app, wanted = null) {
+function upload(app, wanted = null, doc = null) {
   const d = dialog('of-upload', 'Upload a filled-in file'), body = el('div', { className: 'of-body' }), foot = el('div', { className: 'acts' }), head = el('h2', { textContent: 'Upload a filled-in file', tabIndex: -1 }), say = el('p', { className: 'bad', attrs: { role: 'alert' } });
   const cancel = () => el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() });
   let turn = 0;
@@ -745,7 +745,7 @@ function upload(app, wanted = null) {
   }
   function preview(file, f, found) {
     const { kind, rows, problems } = found, K = KINDS[kind], { g, S } = app.ctx, named = !!K.nameExample, links = linkColumns(kind), linked = linkReader(app)(kind), near = links.some(c => [...c.to.keys()].some(k => g.lists[k].length));   // near: there is something to link to
-    const place = K.doc ? window.Homes.plan(app, kind, { onchange: () => again() }) : null, mean = r => plain(named ? r.name || r.text : r.text || r.name), mine = g.items.filter(e => g.kind(e) === kind);
+    const place = K.doc ? window.Homes.plan(app, kind, { doc: kind === wanted ? doc : null, onchange: () => again() }) : null, mean = r => plain(named ? r.name || r.text : r.text || r.name), mine = g.items.filter(e => g.kind(e) === kind);
     const have = new Map(mine.map(e => [plain(named ? nameOf(e) : textOf(e) || nameOf(e)), e])), byNo = new Map(), seen = new Map(); for (const e of mine) if (e.number) { const k = keyOf(e.number); byNo.has(k) ? byNo.get(k).push(e) : byNo.set(k, [e]); }
     /* Which item of the project a row is about: the one with its number, or else the one with its words. */
     for (const r of rows) { r.asked = r.number; r.on = true; } settle(app, kind, rows, place);
@@ -894,8 +894,8 @@ function explain(app, doc, about = '') {
 }
 
 /* Items of one kind as a copy, with the columns of the template and where each item leads. A column that is empty in every row is left out. reader: for somebody from outside, with plain headings and an explanation. */
-function listDoc(app, kind, items, { reader = false, rounds = false } = {}) {
-  const { g, S, project } = app.ctx, K = KINDS[kind], cols = columnsOf(kind, S, n => items.some(e => g.attr(e, n))), all = g.lists[kind].length, homes = new Set(items.map(e => g.docOf(e))), from = linkReader(app)(kind), to = onward(app);
+function listDoc(app, page, items, { reader = false, rounds = false } = {}) {
+  const { g, S, project } = app.ctx, kind = kindOn(page), K = wordsOf(page), cols = columnsOf(kind, S, n => items.some(e => g.attr(e, n))), all = g.on(page).length, homes = new Set(items.map(e => g.docOf(e))), from = linkReader(app)(kind), to = onward(app);
   /* A copy to read shows the result of the last round when the live plan is empty. One to work with keeps the live plan, because it can be uploaded again. */
   const test = ['tests', 'validation'].includes(kind), told = (name, e) => !reader || !test || !g.result(e).round ? null : { Status: g.sayResult(e), 'Actual Result': g.result(e).actual }[name];
   const read = { number: () => e => e.number, name: () => e => nameOf(e), text: () => e => textOf(e) || (K.nameExample ? '' : nameOf(e)), link: c => e => uniq(from(e, c.key).map(x => x.item)).sort(Kit.byNumber).map(short).join(', '), type: c => e => g.labels(e).filter(l => c.choices.includes(l)).join(', '), field: c => e => told(c.prop.name, e) ?? valueText(g.attr(e, c.prop.name)) };
@@ -904,15 +904,15 @@ function listDoc(app, kind, items, { reader = false, rounds = false } = {}) {
   const last = cols.findLastIndex(c => c.role === 'link'); columns.splice(last < 0 ? cols.findIndex(c => c.role === 'text') + 1 : last + 1, 0, { head: ONWARD, get: e => to(e).map(short).join(', ') });
   const rows = items.map(e => columns.map(c => c.get(e))), kept = columns.map((c, i) => c.keep || rows.some(r => r[i]) ? i : -1).filter(i => i >= 0);
   /* All of one document and nothing else: the copy goes by the name of that document. */
-  const home = homes.size === 1 ? [...homes][0] : null, one = home && items.length < all && items.length === g.lists[kind].filter(e => g.docOf(e) === home).length;
+  const home = homes.size === 1 ? [...homes][0] : null, one = home && items.length < all && items.length === g.on(page).filter(e => g.docOf(e) === home).length;
   const doc = { name: one ? title(home) : K.title, project, stamp: TEMPLATES.includes(kind) ? { [STAMP]: `${kind}/${VERSION}` } : null, intro: items.length < all && !one ? `${items.length} of ${count(all, K.one, K.many)}, as picked on the page.` : '', sections: [{ head: kept.map(i => columns[i].head), rows: rows.map(r => kept.map(i => r[i])) }] };
   if (rounds) { const more = window.Rounds.sections(app, g.leaves(items), kind); if (more.length) { doc.sections[0].title = K.title; doc.sections.push(...more); } }
-  return reader ? explain(app, doc, ABOUT_KIND[kind] ?? K.what) : doc;
+  return reader ? explain(app, doc, ABOUT_KIND[page] ?? K.what) : doc;
 }
 /* The buttons at the top of a stage page. shown() gives the items that are on the page now. */
-const buttons = (app, kind, shown) => [
-  app.ctx.g.lists[kind].length ? downloads(format => listDoc(app, kind, shown(), { reader: forReader(format), rounds: kind === 'tests' || kind === 'validation' })) : null,
-  TEMPLATES.includes(kind) ? menu('Add from a file', 'upload', [['docx', 'Get the Word template'], ['xlsx', 'Get the Excel template'], ['', 'Upload a filled-in file', () => upload(app, kind)]], format => template(kind, format, app)) : null,
+const buttons = (app, page, shown, kind = kindOn(page)) => [
+  app.ctx.g.on(page).length ? downloads(format => listDoc(app, page, shown(), { reader: forReader(format), rounds: kind === 'tests' || kind === 'validation' })) : null,
+  TEMPLATES.includes(kind) ? menu('Add from a file', 'upload', [['docx', 'Get the Word template'], ['xlsx', 'Get the Excel template'], ['', 'Upload a filled-in file', () => upload(app, kind, Kit.docOn(app, page))]], format => template(kind, format, app)) : null,
 ].filter(Boolean);
 
 window.Office = { wordsGone, marked, valueText, linkReader, linkColumns, onward, explain, forReader, ABOUT_KIND, menu: downloads, pick: menu, buttons, listDoc, save, template, templates, upload, read, TEMPLATES };
