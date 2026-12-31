@@ -105,6 +105,17 @@ async def test_show_me_points_at_every_place_without_covering_it(opened):
     await expect(frame.get_by_text("1 user need", exact=True)).to_be_visible()
 
 
+async def test_the_ring_is_gone_before_the_press_changes_the_page(opened):
+    page, _ = await opened()
+    await page.get_by_role("button", name="Make a second user needs").click()
+    await page.get_by_role("button", name="Show me").click()
+    await at(page, 1)
+    await page.evaluate("""() => { window.onAtPress = []; document.querySelector('iframe').contentWindow.addEventListener('click', ev => ev.isTrusted || onAtPress.push(document.querySelector('#mark').classList.contains('on')), true); }""")
+    await page.get_by_role("button", name="Next step").click()
+    await at(page, 2)
+    assert await page.evaluate("onAtPress") == [False]
+
+
 async def test_pressing_the_page_pauses_and_going_back_works(opened):
     page, frame = await opened()
     await page.get_by_role("button", name="Make a second user needs").click()

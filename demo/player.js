@@ -160,7 +160,7 @@ async function show(me) {
       }
       r = await find(step); check(me);   // somebody may have looked around while it was paused
       const quick = me.skip, kept = document.activeElement;
-      mark.classList.add('press'); if (step.do === 'click') await sleep(150);
+      mark.classList.add('press'); if (step.do === 'click') { await sleep(150); pointed = null; mark.classList.remove('on'); }   // the press can change the page, so the ring goes first
       await perform(step, r.n, quick || step.do === 'type' && step.text.length > 160 ? null : async () => { await sleep(22 / speed); check(me); while (me.paused && !me.skip) { await sleep(40); check(me); } });
       mark.classList.remove('press'); check(me); if (panel.contains(kept)) kept.focus({ preventScroll: true });   // the keyboard stays on Pause
       me.n++; me.skip = false; if (step.do !== 'look') { pointed = null; mark.classList.remove('on'); await sleep(350 / speed); check(me); }
