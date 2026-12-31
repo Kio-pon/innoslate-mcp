@@ -65,6 +65,10 @@ async def test_the_parts_inside_count_and_nothing_counts_twice(pages):  # noqa: 
     assert await js.evaluate(SUM, ["cost", i["arm"]]) == ["At least Rs 5,000 and USD 20", 1, 0]   # two prices of one part add up, two currencies do not
     assert await js.evaluate(SUM, ["cost", i["base"]]) == ["At least Rs 100 per hour", 1, 0]
     assert await js.evaluate("() => app.ctx.g.lists.measures.map(e => e.number)") == ["M.1", "M.2"]   # a weight is no measure
+    first, each = await js.evaluate("() => Amounts.copy(app).map(s => s.rows)")   # what a file gets
+    assert first[0] == ["Weight", "At least 1.437 kg", "No limit yet.", "1 part has no weight yet."]
+    assert each[0] == ["C.1 Arm", "5 kg", "", "1.437 kg, At least Rs 5,000 and USD 20", "Weight: Not counted, because parts inside have a weight too."]
+    assert each[1][:3] == ["C.1.1 Motor", "1.2 kg", "Rs 4,500, Rs 500"]
 
 
 async def test_an_assembly_bought_whole_and_values_nobody_can_add(pages):  # noqa: F811
