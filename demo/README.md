@@ -21,13 +21,13 @@ Demo.guide({
   id: 'needs-first',                       // never used twice
   page: 'User needs',                      // a heading of the list: one of PARTS in player.js
   title: 'Write a user need',              // reads on from "How do I..."
-  why: 'Everything later links back to a need.',   // or a list of paragraphs
+  why: 'Everything later links back to a need.',   // 1 or 2 sentences
   start: {},                               // { page: 'draw', params: { item: 'ACT.1.1', type: 'action' }, as: 'instructor' }. Empty: Home, as a student
   steps: [
     { do: 'click', at: '[data-page=needs]', say: 'Open User needs.' },
     { do: 'type', at: { role: 'textbox', name: 'What do they need?' }, text: 'Operators need gloves.', say: 'Write who needs what.' },
   ],
-  ends: 'The need is in your draft.',      // what is different now, and what to do in the real project
+  ends: 'It stays a draft until you save it.',   // one sentence, or leave it out
 });
 ```
 

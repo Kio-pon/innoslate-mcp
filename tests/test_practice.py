@@ -122,7 +122,7 @@ async def test_pressing_the_page_pauses_and_going_back_works(opened):
     await page.get_by_role("button", name="Show me").click()
     await at(page, 1)
     await frame.locator("[data-page=risks]").click()
-    await expect(page.locator(".help")).to_contain_text("Paused, because you pressed something")
+    await expect(page.locator(".help")).to_contain_text("Paused. Press Play to go on.")
     await expect(frame.get_by_role("heading", name="Risks and open questions", level=1)).to_be_visible()
     await page.get_by_label("Speed").select_option(label="Fast")
     await page.get_by_role("button", name="Play").click()
@@ -184,7 +184,7 @@ async def test_what_is_saved_stays_until_start_over(opened):
     await expect(needs).to_have_text("5")
     await page.get_by_role("button", name="Start over").click()
     await expect(needs).to_have_text("4")
-    await expect(page.locator(".help")).to_contain_text("as it was at first")
+    await expect(page.locator(".help")).to_contain_text("Started over.")
 
 
 async def test_nothing_leaves_the_browser(opened):
@@ -199,7 +199,7 @@ async def test_nothing_leaves_the_browser(opened):
     await frame.get_by_role("button", name="Back to Innoslate").click()
     await expect(page.locator(".help")).to_contain_text("In your own project this opens Innoslate.")
     await page.get_by_role("button", name="Hide the guides").click()
-    await expect(page.locator("#guide")).to_contain_text("Practice project. Everything in it is made up.")
+    await expect(page.locator("#guide")).to_contain_text("Practice project")
 
 
 @pytest.mark.parametrize("who", ["student", "instructor"])

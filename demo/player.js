@@ -24,7 +24,7 @@ async function load({ page = '', params = {}, as = 'student' } = {}, fresh = tru
   const mine = frame = el('iframe', { className: 'loading', title: 'Project dashboard, practice project' });
   const q = new URLSearchParams({ ...(page && { view: page }), ...params }), ready = new Promise(done => { mine.onload = done; });
   mine.src = `overview.html${q.size ? '?' + q : ''}${location.hash === '#dark' ? '#dark' : ''}`; stage.append(mine); await ready;
-  if (!mine.contentDocument) { mine.remove(); stage.textContent = 'The practice project cannot run from a file on the computer, because the browser keeps such files apart. Open it from a web server.'; throw LEFT; }
+  if (!mine.contentDocument) { mine.remove(); stage.textContent = 'Open this page from a web server. It cannot run from a file on your computer.'; throw LEFT; }
   const here = panel.contains(document.activeElement);
   /* Who is looking, and which item a number stands for, is only known once the project is there. Then it opens again. */
   const { Practice } = mine.contentWindow, item = fresh && Practice.id(params.item);
@@ -172,7 +172,7 @@ function finish(me) { me.over = true; unpoint(); draw(); panel.querySelector('h2
 function stuck(me, e) {
   mark.classList.remove('press'); if (e === LEFT || run !== me) return;
   console.error(`Guide ${me.guide.id}, step ${me.n + 1}:`, e); me.failed = e; me.paused = true; unpoint(); draw();
-  help('This step cannot find its place. The page may have changed since the step before.', [again(me)]);
+  help('The page has changed, so this step cannot go on.', [again(me)]);
 }
 const again = me => button('Take me to this step', () => play(me.guide, me.mode, me.n));
 
@@ -215,10 +215,10 @@ function watch() {
     if (type === 'keydown') byKeys = true; else if (type === 'pointerdown') byKeys = false;
     const me = run; if (!ev.isTrusted || !me || me.over) return;
     if (me.mode === 'try') return tried(me, ev);
-    if (!me.paused && (type === 'pointerdown' || type === 'keydown')) { me.paused = true; draw(); help('Paused, because you pressed something. Look around, then press Play to go on.'); }
+    if (!me.paused && (type === 'pointerdown' || type === 'keydown')) { me.paused = true; draw(); help('Paused. Press Play to go on.'); }
   }, true);
 }
-addEventListener('message', ev => { if (ev.source === frame?.contentWindow && ev.data?.outside) help(/^https?:/.test(ev.data.outside) ? `This would open ${ev.data.outside}. The practice project stays in this window.` : `In your own project this opens ${/Jira/.test(ev.data.outside) ? 'Jira' : 'Innoslate'}. The practice project has none behind it.`); });
+addEventListener('message', ev => { if (ev.source === frame?.contentWindow && ev.data?.outside) help(/^https?:/.test(ev.data.outside) ? `In your own project this opens ${ev.data.outside}.` : `In your own project this opens ${/Jira/.test(ev.data.outside) ? 'Jira' : 'Innoslate'}.`); });
 
 /* ---------- the panel ---------- */
 let open = null, closed = false;   // open: the guide whose first page is shown
@@ -233,11 +233,11 @@ function draw() {
   const me = run, box = (...kids) => el('div', { className: 'scroll' }, ...kids), aid = () => el('div', { className: 'help' }), head = (words, tag = 'h2') => el(tag, { textContent: words, tabIndex: -1 });
   document.body.classList.toggle('closed', closed); document.body.classList.toggle('playing', !!me && !me.over && !closed);
   const had = panel.contains(document.activeElement) ? document.activeElement.dataset.k : null; let kids;
-  if (closed) kids = [el('p', { className: 'small', textContent: 'Practice project. Everything in it is made up.' }), aid(), button('Show the guides', () => shut(false))];
+  if (closed) kids = [el('p', { className: 'small', textContent: 'Practice project' }), aid(), button('Show the guides', () => shut(false))];
   else if (me && !me.over) {
     const g = me.guide, all = g.steps.length, on = (k, b) => { b.dataset.k = k; return b; }, paused = me.paused, reads = me.passes || g.steps[me.n]?.do === 'look';
     const steps = el('ol', { className: 'steps' }, ...g.steps.map((s, i) => el('li', { attrs: { 'data-n': i + 1, 'aria-current': i === me.n ? 'step' : null } }, el('span', { textContent: s.say }), i === me.n && me.mode === 'try' && s.do === 'type' ? el('span', { className: 'words', textContent: s.text }) : null)));
-    kids = [box(el('div', { className: 'lead' }, head(g.title), el('p', { className: 'small quiet', textContent: 'Practice project. Everything in it is made up.' })), steps),
+    kids = [box(el('div', { className: 'lead' }, head(g.title), el('p', { className: 'small quiet', textContent: 'Practice project' })), steps),
       el('div', { className: 'foot' }, aid(), el('p', { className: 'small quiet', textContent: `Step ${Math.min(me.n + 1, all)} of ${all}` }),
         me.mode === 'show' ? el('div', { className: 'acts' }, on('play', button(paused ? 'Play' : 'Pause', () => { me.failed ? play(g, 'show', me.n) : (me.paused = !me.paused, draw()); }, 'main')), on('back', back(me)), on('next', button('Next step', () => { me.skip = true; })))
           : el('div', { className: 'acts' }, on('do', button(reads ? 'Go on' : 'Do it for me', () => doIt(me), reads ? 'main' : '')), on('back', back(me))),
@@ -245,14 +245,14 @@ function draw() {
     $('said').textContent = me.n < all && !paused ? `Step ${me.n + 1} of ${all}. ${g.steps[me.n].say}` : '';
   } else if (me) {
     const next = later(me.guide);
-    kids = [box(el('div', { className: 'lead' }, head('Done'), el('p', { textContent: me.guide.ends }), el('p', { className: 'quiet', textContent: 'You can look around in the practice project now. It stays like this until the next guide.' })),
+    kids = [box(el('div', { className: 'lead' }, head('Done'), me.guide.ends ? el('p', { textContent: me.guide.ends }) : null),
       el('div', { className: 'acts' }, me.mode === 'show' ? button('Try it yourself', () => start(me.guide, 'try'), 'main') : null, button(me.mode === 'show' ? 'Watch it again' : 'Try again', () => start(me.guide, me.mode)), button('All guides', toList)),
       next ? el('div', {}, el('h3', { textContent: 'Next guide' }), Object.assign(button(next.title, () => look(next)), { className: 'pick' })) : null, aid())];
   } else if (open) {
     kids = [box(el('div', { className: 'lead' }, head(open.title), ...[open.why].flat().map(p => el('p', { textContent: p }))), el('div', { className: 'acts' }, ...both(open)),
-      el('p', { className: 'small quiet', textContent: `${open.steps.length} steps. The practice project goes back to how it was at first, so what you changed in it is gone.` }), aid(), Object.assign(button('All guides', toList), { className: 'plain' }))];
+      el('p', { className: 'small quiet', textContent: `${open.steps.length} steps. Starting clears what you changed in the practice project.` }), aid(), Object.assign(button('All guides', toList), { className: 'plain' }))];
   } else {
-    kids = [box(el('div', { className: 'lead' }, head('Practice project', 'h1'), el('p', { textContent: 'This is the project dashboard with a made-up factory project in it. Press anything you like. Nothing leaves this browser, and no real project changes.' }), el('div', { className: 'acts' }, button('Start over', async () => { await load(); help('The practice project is as it was at first.'); }), button('Hide the guides', () => shut(true)))), aid(),
+    kids = [box(el('div', { className: 'lead' }, head('Practice project', 'h1'), el('p', { textContent: 'The project dashboard, with a made-up factory project in it.' }), el('div', { className: 'acts' }, button('Start over', async () => { await load(); help('Started over.'); }), button('Hide the guides', () => shut(true)))), aid(),
       el('div', { className: 'lead' }, el('h2', { textContent: 'How do I…' }), ...PARTS.map(p => [p, guides.filter(g => g.page === p)]).filter(([, l]) => l.length).map(([p, l]) => el('section', {}, el('h3', { textContent: p }), el('ul', {}, ...l.map(g => el('li', {}, el('button', { type: 'button', className: 'pick', textContent: g.title, onclick: () => look(g), attrs: { 'data-guide': g.id } }))))))))];
   }
   panel.replaceChildren(...kids); if (had) (panel.querySelector(`[data-k="${had}"]`) ?? panel.querySelector('h2'))?.focus({ preventScroll: true });
