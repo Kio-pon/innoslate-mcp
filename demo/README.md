@@ -49,7 +49,7 @@ Demo.guide({
 
 The words beside the ring come from the name of the place. Give `call` when that name is not what a person sees, such as `call: '+'`.
 
-`say` is one or two short sentences: what this step is for, not only which button. Use the words that are on the page.
+`say` is one short sentence: what to do. Add a reason only where the choice is not obvious. Leave out reassurance and anything the page already shows. Use the words that are on the page.
 
 Each guide starts with the project as it was at first, so it may not count on another guide. On a phone the list of pages is behind a button, and the player opens it by itself.
 
