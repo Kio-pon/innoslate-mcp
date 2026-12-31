@@ -3,9 +3,10 @@ Demo.guide({
   why: 'For coaches and instructors. You do not have to read everything again.',
   start: { as: 'instructor' },
   steps: [
-    { do: 'click', at: { role: 'button', name: /^Open UN\.1 / }, call: 'UN.1 Supervisor needs', say: 'Open a document and read it.' },
-    { do: 'click', at: '[data-page=review]', say: 'Go back to Review.' },
-    { do: 'click', at: { css: '[id^="rv-"]', name: 'Not looked at yet', nth: 0 }, say: 'Mark the document as looked at.' },
+    { do: 'click', at: { css: '[id^="rv-"]', name: 'Not looked at yet', nth: 0 }, say: 'Open the changes of a document. The newest is at the top.' },
+    { do: 'click', at: { css: '.rv-changes button', name: 'UN.1.2 Weekly summary' }, say: 'Read what you want to check.' },
+    { do: 'click', at: { role: 'button', name: 'Close' }, say: 'Close it again.' },
+    { do: 'click', at: { css: '.rv-changes button', name: /^Mark / }, call: 'Mark as looked at', say: 'Finish the document.' },
   ],
   ends: 'Next time you only see what changed after today. Only this browser remembers it.',
 });
@@ -19,6 +20,7 @@ Demo.guide({
     { do: 'pick', at: { role: 'select', name: 'Who should fix it' }, option: 'Student A', say: 'Pick who fixes it.' },
     { do: 'type', at: { css: 'input[type=date]', name: 'By when' }, text: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), say: 'Set the last day.' },
     { do: 'click', at: { role: 'button', name: 'Post and create ticket' }, say: 'Post it. The team sees it at once.' },
+    { do: 'click', at: { role: 'button', name: 'Done' }, say: 'Close the window.' },
   ],
   ends: 'When the ticket is done, the comment is back at the top of Review.',
 });

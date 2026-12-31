@@ -8,6 +8,7 @@ Demo.guide({
     { do: 'pick', at: { role: 'select', name: 'Owner' }, option: 'Student B', say: 'Pick who finds the answer.' },
     { do: 'type', at: { css: 'input[type=date]', name: 'Resolve by' }, text: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), say: 'Set the last day.' },
     { do: 'click', at: { role: 'button', name: 'Create ticket' }, say: 'Make the ticket. This goes to Jira at once.' },
+    { do: 'click', at: { role: 'button', name: 'Done' }, say: 'Close the window.' },
   ],
 });
 Demo.guide({

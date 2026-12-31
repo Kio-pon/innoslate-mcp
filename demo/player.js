@@ -61,17 +61,15 @@ async function find(step, wait = 5000) {
   for (const end = Date.now() + wait; ; await sleep(40)) { const r = locate(step.at); if (r.n && !(r.n.disabled && step.do !== 'look')) return r; if (Date.now() > end) throw new Error(r.why ?? `${sayAt(step.at)} is there but cannot be pressed yet.`); }
 }
 const boxOf = n => { const f = frame.getBoundingClientRect(), b = n.getBoundingClientRect(); return { x: f.x + b.x, y: f.y + b.y, width: b.width, height: b.height }; };
-const inView = n => {
-  const b = n.getBoundingClientRect(), top = doc().getElementById('leave')?.offsetHeight ?? 0, acts = [...n.closest('dialog')?.querySelectorAll('.acts') ?? []].find(a => win().getComputedStyle(a).position === 'sticky' && !a.contains(n));   // the buttons at the foot of a window lie over its fields
-  const foot = acts ? acts.getBoundingClientRect().top : win().innerHeight - (n.closest('dialog, #bar') ? 0 : doc().getElementById('bar')?.offsetHeight ?? 0);
-  if (b.top < top + 8 || b.bottom > foot - 8) n.scrollIntoView({ block: b.height > win().innerHeight * .6 ? 'start' : 'center', behavior: 'instant' });
-};
+/* Something that stays in place, such as the buttons at the foot of a window, can lie over it. */
+const under = p => doc().elementFromPoint(p.clientX, p.clientY) ?? doc().body;
+const hidden = (n, b) => [b.y + b.height / 2, b.bottom - 2].some(y => { const over = under({ clientX: b.x + b.width / 2, clientY: y }); return !n.contains(over) && !over.contains(n); });
+const inView = n => { const b = n.getBoundingClientRect(), top = doc().getElementById('leave')?.offsetHeight ?? 0, foot = n.closest('dialog, #bar') ? 0 : doc().getElementById('bar')?.offsetHeight ?? 0; if (b.top < top + 8 || b.bottom > win().innerHeight - foot - 8 || n.closest('dialog') && hidden(n, b)) n.scrollIntoView({ block: b.height > win().innerHeight * .6 ? 'start' : 'center', behavior: 'instant' }); };
 
 /* ---------- doing a step ---------- */
 const fire = (n, Kind, type, more) => n.dispatchEvent(new (win()[Kind])(type, { bubbles: true, cancelable: true, composed: true, view: win(), ...more }));
 const spot = n => { const b = n.getBoundingClientRect(); return { clientX: b.x + b.width / 2, clientY: b.y + b.height / 2, button: 0, pointerId: 1, isPrimary: true, pointerType: 'mouse' }; };
-const under = p => doc().elementFromPoint(p.clientX, p.clientY) ?? doc().body;   // a press can draw the page anew, so what comes after it goes to whatever is there now
-function press(n) {
+function press(n) {   // the press can draw the page anew, so what comes after it goes to whatever is there then
   const at = spot(n); fire(n, 'PointerEvent', 'pointerdown', { ...at, buttons: 1 });
   if (n.ownerSVGElement) return fire(under(at), 'PointerEvent', 'pointerup', at);
   fire(n, 'MouseEvent', 'mousedown', { ...at, buttons: 1 }); n.focus?.({ preventScroll: true }); fire(n, 'PointerEvent', 'pointerup', at); fire(n, 'MouseEvent', 'mouseup', at); fire(n, 'MouseEvent', 'click', { ...at, detail: 1 });   // n.click() looks like the Enter key
