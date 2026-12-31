@@ -46,7 +46,7 @@ function draw(host, app, params) {
   else if (from.notes.length) message = ['alert', from.notes.join(' ')];
 
   /* ---------- the page ---------- */
-  const top = e(params.item), kind = now.kind, title = top.name || top.number, what = { action: 'Action diagram', parts: !g.isFrame(item) && M.right(now, 'inside', params.item).filter(i => e(i)?.cls === 'Asset').length > 1 ? 'Input and output diagram' : 'Context diagram', usecase: 'Use case diagram' }[kind];
+  const kids = M.right(now, 'inside', params.item).map(i => g.byId.get(i)).filter(x => x && g.kind(x) === 'parts'), top = e(params.item), kind = now.kind, title = top.name || top.number, what = { action: 'Action diagram', parts: !g.isFrame(item) && (kids.length > 1 || kids.some(x => !g.isSystem(x) && !g.isOutside(x))) ? 'Input and output diagram' : 'Context diagram', usecase: 'Use case diagram' }[kind];
   const isTop = kind === 'action' && g.isTop(item), file = el('input', { type: 'file', accept: '.drawio,.xml', hidden: true, onchange: async () => { const f = file.files[0]; file.value = ''; if (f) bring(await f.text(), f.name); } });
   const copies = window.Office.pick('Download', 'download', [['png', 'Picture (PNG)'], ['svg', 'Sharp picture (SVG)'], ['drawio', 'draw.io file'], ['docx', 'Word'], ['pdf', 'PDF']], id => copy(id));
   const head = pageHead(title, `${what} of ${top.number || top.name}. Each box is an item in Innoslate, and each line is a link.`, wordBtn('back', 'All diagrams', () => app.go('diagrams')), kind === 'action' ? window.Simulate.button(app, params.item) : null, copies, wordBtn('upload', 'Open draw.io file', () => file.click()), file);

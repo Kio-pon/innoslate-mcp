@@ -66,7 +66,12 @@ const inView = n => { const b = n.getBoundingClientRect(), top = doc().getElemen
 /* ---------- doing a step ---------- */
 const fire = (n, Kind, type, more) => n.dispatchEvent(new (win()[Kind])(type, { bubbles: true, cancelable: true, composed: true, view: win(), ...more }));
 const spot = n => { const b = n.getBoundingClientRect(); return { clientX: b.x + b.width / 2, clientY: b.y + b.height / 2, button: 0, pointerId: 1, isPrimary: true, pointerType: 'mouse' }; };
-function press(n) { const at = spot(n); fire(n, 'PointerEvent', 'pointerdown', { ...at, buttons: 1 }); fire(n, 'MouseEvent', 'mousedown', { ...at, buttons: 1 }); n.focus?.({ preventScroll: true }); fire(n, 'PointerEvent', 'pointerup', at); fire(n, 'MouseEvent', 'mouseup', at); n.click(); }
+const under = p => doc().elementFromPoint(p.clientX, p.clientY) ?? doc().body;   // a press can draw the page anew, so what comes after it goes to whatever is there now
+function press(n) {
+  const at = spot(n); fire(n, 'PointerEvent', 'pointerdown', { ...at, buttons: 1 });
+  if (n.ownerSVGElement) return fire(under(at), 'PointerEvent', 'pointerup', at);
+  fire(n, 'MouseEvent', 'mousedown', { ...at, buttons: 1 }); n.focus?.({ preventScroll: true }); fire(n, 'PointerEvent', 'pointerup', at); fire(n, 'MouseEvent', 'mouseup', at); fire(n, 'MouseEvent', 'click', { ...at, detail: 1 });   // n.click() looks like the Enter key
+}
 const option = (n, name) => [...n.options].find(o => name instanceof RegExp ? name.test(clean(o.text)) : clean(o.text) === name);
 /* each: called between two letters. Without it the text is there at once. */
 async function perform(step, n, each) {
@@ -80,7 +85,7 @@ async function perform(step, n, each) {
     n.focus({ preventScroll: true }); n.value = o.value; fire(n, 'Event', 'input'); fire(n, 'Event', 'change');
   } else if (step.do === 'drag') {
     const to = locate(step.to); if (!to.n) throw new Error(to.why);
-    const a = spot(n), b = spot(to.n), under = p => doc().elementFromPoint(p.clientX, p.clientY) ?? doc().body;   // a press can draw the page anew, so the moves go to whatever is there now
+    const a = spot(n), b = spot(to.n);
     fire(n, 'PointerEvent', 'pointerdown', { ...a, buttons: 1 });
     for (let i = 1; i <= 8; i++) { const p = { ...a, buttons: 1, clientX: a.clientX + (b.clientX - a.clientX) * i / 8, clientY: a.clientY + (b.clientY - a.clientY) * i / 8 }; fire(under(p), 'PointerEvent', 'pointermove', p); await each?.(); }
     fire(under(b), 'PointerEvent', 'pointerup', b);
@@ -200,7 +205,7 @@ function tried(me, ev) {
     else if (ev.type === 'pointerdown' && !touches(ev, n) && n.value.trim()) did(me);   // whoever goes on without waiting has finished typing
   } else if (step.do === 'pick') {
     if (ev.type === 'change' && touches(ev, n)) option(n, step.option)?.selected ? did(me) : help(`You picked "${clean(n.selectedOptions[0]?.text)}". ${callOf(step, n)} for this step.`);
-  } else if (step.do === 'drag') { const to = locate(step.to).n; if (ev.type === 'pointerup' && to) { const b = to.getBoundingClientRect(); if (ev.clientX >= b.left && ev.clientX <= b.right && ev.clientY >= b.top && ev.clientY <= b.bottom) setTimeout(() => did(me)); } }
+  } else if (step.do === 'drag' || step.do === 'click' && n.ownerSVGElement) { const to = locate(step.to ?? step.at).n; if (ev.type === 'pointerup' && to) { const b = to.getBoundingClientRect(); if (ev.clientX >= b.left && ev.clientX <= b.right && ev.clientY >= b.top && ev.clientY <= b.bottom) setTimeout(() => did(me)); } }
   else if (step.do === 'click' && ev.type === 'click') {
     if (touches(ev, n)) return void setTimeout(() => run === me && did(me));
     const other = ev.target.closest?.('button, a, summary, select, input, textarea'); if (other && !(other.labels && n.closest('label')?.contains(other))) setTimeout(() => {

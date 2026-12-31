@@ -31,6 +31,7 @@ def project() -> dict:
     i = samples.rounds(s, 2)
     a, link = s.add, s.link
     s.E[i["un"]]["name"] = "Supervisor needs"
+    samples.ran(s, i["t1"], "Passed", "Longest time was 3.1 seconds.")   # testing has started again since the last round
 
     # evidence: one interview that nobody has written down yet, one that is, and who the project is for
     s.files = {"practice-interview": {"name": "INT_Night-shift.txt", "mime": "text/plain", "size": len(INTERVIEW), "data": base64.b64encode(INTERVIEW.encode()).decode()}}
@@ -47,8 +48,8 @@ def project() -> dict:
     i["top"] = a("Action", "ACT.1", "Watch the factory floor")
     i["scene"] = a("Action", "ACT.1.1", "A machine stops at night", "Starts when a machine stops, ends when the supervisor has confirmed the alert.", ["Scenario"], links=[("decomposes", i["top"]), ("satisfies", i["r1"])])
     i["person"] = a("Asset", "EXT.1", "Supervisor", "Confirms the alert.", ["Personnel"])
-    for n, name, who in [(1, "Notice the stop", "p1"), (2, "Send the alert", "p2"), (3, "Confirm the alert", "person")]:
-        a("Action", f"ACT.1.1.{n}", name, links=[("decomposes", i["scene"]), ("performed by", i[who])])
+    for n, name, who, takes in [(1, "Notice the stop", "p1", 2), (2, "Send the alert", "p2", 3), (3, "Confirm the alert", "person", None)]:
+        a("Action", f"ACT.1.1.{n}", name, attrs=takes and {"Duration": {"value": takes, "units": "SECONDS"}}, links=[("decomposes", i["scene"]), ("performed by", i[who])])
     i["cell"] = a("Asset", "C.1.1", "Battery", "Runs the sensor.", links=[("decomposes", i["p1"])])
     a("Characteristic", "", "Weight of Battery", attrs={"Value": "0.4", "Units": "kg"}, links=[("specifies", i["cell"])])
     a("Cost", "", "Cost of Battery", attrs={"Amount": 1200, "Units": "Rs"}, links=[("incurred by", i["cell"])])
