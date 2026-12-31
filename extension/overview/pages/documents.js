@@ -1,7 +1,7 @@
 // Documents, files, and everything a student hands in: tables for Excel, a printable report and a full copy.
 (() => {
 const { el, plainBtn, count, fmtNum } = window.OverviewUI;
-const { CHAIN, KINDS, rank } = window.Chain;
+const { CHAIN, KINDS, rank, wordsOf } = window.Chain;
 const { title, short, nameOf, textOf, mark, pageHead, row, rich, refs, csv, download, relId, andList } = window.Kit;
 
 /* A file that somebody speaks or writes in. The next step for it is to write down what it says. */
@@ -22,10 +22,10 @@ function documents(host, app) {
   const copyOf = d => { const m = window.Office.menu(format => whole(app, d, format)); m.querySelector('button').setAttribute('aria-label', `Download ${title(d)}`); return m; };
   const docs = el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { className: 'panel-head' }, window.Kit.icon('documents'), 'Documents'), window.Kit.wordBtn('plus', 'New document', () => window.Homes.create(app), { id: 'new-doc' })), g.lists.documents.length
     ? el('div', { className: 'rows' }, ...[...g.lists.documents].sort((a, b) => place(a) - place(b) || g.byLevel(a, b)).map(d => {
-      const m = [...(inside.get(d) ?? [])].sort((a, b) => b[1] - a[1]), kind = m[0]?.[0], holds = main(d), K = KINDS[holds]?.doc ? KINDS[holds] : null;
+      const m = [...(inside.get(d) ?? [])].sort((a, b) => b[1] - a[1]), kind = m[0] && g.pageFor(m[0][0], g.items.filter(e => g.docOf(e) === d && g.kind(e) === m[0][0])), holds = main(d), K = KINDS[holds]?.doc ? KINDS[holds] : null;
       return row({ id: d.id, name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(d), onclick: () => app.edit(d), attrs: { 'aria-label': `Open ${title(d)}` } }), mark(d)],
         main: [el('p', { className: 'small quiet', textContent: m.length ? andList(m.map(([k, n]) => k === 'headings' && g.isSuite(d) ? count(n, 'group') : count(n, sub(d, k) + KINDS[k].one, sub(d, k) + KINDS[k].many))) : K ? `Empty. It's for ${sub(d, holds) + K.many}.` : 'Empty' }), twice.has(d.number) ? el('p', { className: 'small warn', textContent: `Another document has the number ${d.number} too` }) : null],
-        acts: [m.length ? copyOf(d) : null, K ? window.Kit.iconBtn('plus', `Add ${K.one} to ${title(d)}`, () => app.create(holds, [], undefined, d.id), { tip: `Add ${K.one}`, className: m.length ? '' : 'go', attrs: { 'data-first': '' } }) : null, kind && window.Views[kind] ? plainBtn('Show items', () => { app.state[kind] = { filter: 'all', query: '', doc: String(d.id) }; app.go(kind); }, `Show items in ${title(d)}`) : null, window.Draft.isNew(d.id) ? null : plainBtn('Open in Innoslate', () => app.openIn(d), `Open ${title(d)} in Innoslate`)] });
+        acts: [m.length ? copyOf(d) : null, K ? window.Kit.iconBtn('plus', `Add ${sub(d, holds)}${K.one} to ${title(d)}`, () => app.create(holds, [], undefined, d.id), { tip: `Add ${sub(d, holds)}${K.one}`, className: m.length ? '' : 'go', attrs: { 'data-first': '' } }) : null, kind && window.Views[kind] ? plainBtn('Show items', () => { app.state[kind] = { filter: 'all', query: '', doc: String(d.id) }; app.go(kind); }, `Show items in ${title(d)}`) : null, window.Draft.isNew(d.id) ? null : plainBtn('Open in Innoslate', () => app.openIn(d), `Open ${title(d)} in Innoslate`)] });
     }))
     : el('p', { className: 'quiet', textContent: 'No documents yet. Your first user need or requirement makes one for you, or press New document.' }),
     g.lists.documents.length ? el('p', { className: 'small quiet', textContent: 'For ReqIF exports and baselines, open a document in Innoslate and look under Reports and More.' }) : null);
@@ -109,9 +109,9 @@ const insideOf = (g, d) => g.items.filter(e => e !== d && g.docOf(e) === d && g.
 function whole(app, d, format, bare = false) {
   const { g } = app.ctx, inside = new Map(), reader = window.Office.forReader(format); for (const e of g.items) if (e !== d && g.docOf(e) === d && !['headings', 'documents'].includes(g.kind(e))) inside.set(g.kind(e), [...(inside.get(g.kind(e)) ?? []), e]);
   if (reader && isText(g, d)) return { name: title(d), project: app.ctx.project, intro: textOf(d), sections: insideOf(g, d).sort(window.Graph.byNumber).map(e => ({ title: title(e), html: e.html })) };
-  const parts = [...inside].sort((a, b) => b[1].length - a[1].length).map(([k, list]) => [k, window.Office.listDoc(app, k, list.sort(window.Graph.byNumber)), reader && window.Office.listDoc(app, k, list, { reader }).sections[0]]);
-  const doc = { name: title(d), project: app.ctx.project, stamp: parts.length === 1 ? parts[0][1].stamp : null, intro: textOf(d), sections: parts.map(([k, plain, own]) => ({ title: KINDS[k].title, ...(own || plain.sections[0]) })).concat(window.Rounds.sections(app, ['tests', 'validation'].flatMap(k => g.leaves(inside.get(k) ?? [])))) };
-  return reader && !bare ? window.Office.explain(app, doc, parts.map(([k]) => window.Office.ABOUT_KIND[k] ?? KINDS[k].what).join(' ')) : doc;
+  const parts = [...inside].sort((a, b) => b[1].length - a[1].length).map(([kind, list]) => [g.pageFor(kind, list), list]).map(([k, list]) => [k, window.Office.listDoc(app, k, list.sort(window.Graph.byNumber)), reader && window.Office.listDoc(app, k, list, { reader }).sections[0]]);
+  const doc = { name: title(d), project: app.ctx.project, stamp: parts.length === 1 ? parts[0][1].stamp : null, intro: textOf(d), sections: parts.map(([k, plain, own]) => ({ title: wordsOf(k).title, ...(own || plain.sections[0]) })).concat(window.Rounds.sections(app, ['tests', 'validation'].flatMap(k => g.leaves(inside.get(k) ?? [])))) };
+  return reader && !bare ? window.Office.explain(app, doc, parts.map(([k]) => window.Office.ABOUT_KIND[k] ?? wordsOf(k).what).join(' ')) : doc;
 }
 const oneTable = (app, name, [head, ...rows]) => ({ name, project: app.ctx.project, sections: [{ title: name, head, rows }] });
 window.Views = Object.assign(window.Views ?? {}, { documents });

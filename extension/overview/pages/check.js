@@ -65,11 +65,11 @@ const FINDINGS = [
   ['origin', 1, n => n === 1 ? '1 requirement does not say where it comes from' : `${fmtNum(n)} requirements do not say where they come from`, "Link each one to the user need or requirement it answers. If there's none, ask yourselves why you need it.", 'Link it', edit('links'),
     g => g.leaves(worded(g)).filter(e => g.alone(e))],
   ['check', 1, n => have(n, 'requirement', 'requirements', 'no check'), "Without a check, you can't show that the requirement was met.", 'Add check', add('checks'),
-    g => ['requirements', 'system'].flatMap(k => g.coverage(k, g.CHECKED).missing)],
+    g => ['requirements', 'system', 'subsystem'].flatMap(k => g.coverage(k, g.CHECKED).missing)],
 
   ['need', 2, n => have(n, 'user need', 'user needs', 'no requirement'), 'Nothing in the design answers these yet.', 'Add requirement', add('requirements'), missing('needs', ['requirements'], ['requirements'])],
   ['target', 2, n => have(n, 'stakeholder requirement', 'stakeholder requirements', 'no system requirement'), 'Engineers need a target they can design to and measure.', 'Add system requirement', add('system'), missing('requirements', ['system'], ['system'])],
-  ['doer', 2, n => have(n, 'system requirement', 'system requirements', 'no function or part'), 'Nothing in the design does this yet.', 'Add function', add('functions'), missing('system', ['functions', 'parts'], ['functions', 'parts'])],
+  ['doer', 2, n => have(n, 'system requirement', 'system requirements', 'no function or part'), 'Nothing in the design does this yet.', 'Add function', add('functions'), g => ['system', 'subsystem'].flatMap(k => missing(k, ['functions', 'parts'], ['functions', 'parts'])(g))],
   ['part', 2, n => have(n, 'function', 'functions', 'no part'), 'Say which part does the job.', 'Add part', add('parts'), missing('functions', ['parts'], ['parts'])],
   ['test', 2, n => have(n, 'check', 'checks', 'no test'), 'Link it to the run that closes it. One run can close many checks.', 'Add test', add('tests'), missing('checks', ['tests'], ['tests', 'validation'])],
   ['how', 2, n => `${count(n, 'check does', 'checks do')} not say how to check or what counts as a pass`, 'Two people should run the same check and agree on the result.', 'Edit check', (app, e) => methodOf(app.ctx.g, e) ? app.edit(e) : editAt(app, e, KINDS.checks.labelTitle),

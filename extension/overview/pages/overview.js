@@ -7,7 +7,7 @@ const { title, short, textOf, nameOf, pageHead, row: itemRow, day } = window.Kit
 function path(app) {
   const { g } = app.ctx;
   return el('ol', { id: 'stages', className: 'stepper' }, ...g.overall().map(s => {
-    const n = g.lists[s.kind].length, [tone, words] = window.Gaps.stateOf(app, s);
+    const n = g.on(s.kind).length, [tone, words] = window.Gaps.stateOf(app, s);
     return el('li', { className: s.state === 'done' && tone !== 'good' ? 'part' : s.state, title: sayStep(s), attrs: { 'data-stage': s.kind } }, el('button', { type: 'button', className: 'open', textContent: KINDS[s.kind].title, onclick: () => app.go(s.kind) }), el('span', { className: 'tabular step-n', textContent: fmtNum(n) }), el('span', { className: 'small ' + tone, textContent: words }));
   }));
 }
@@ -19,23 +19,23 @@ const FIRST = {
   scenarios: ['Add first scenario', 'Show who uses the system, and what happens step by step.'], functions: ['Add first function', 'Write what the system does, one job at a time.'],
   studies: ['Compare your concepts in a trade study', 'It shows why you picked one design over the others.'], parts: ['Add first part', 'Write what the system is made of, and which part does which function.'],
 };
-const DO = { A4: t => `Link a source to ${t}`, A1: t => `Link ${t} to the need it answers`, B1: t => `Add a stakeholder requirement for ${t}`, B3: t => `Add a requirement for ${t}`, B4: t => `Add a check for ${t}`, B5: t => `Add a system requirement for ${t}`, B7: t => `Add a decision for ${t}`, B11: (t, button) => `${button.replace('Add', 'Add a')} for ${t}` };
-/* kind: only what belongs on the page of that kind, which is what its items lack and what is to be added there. Home leaves it out and gets everything. */
+const DO = { A4: t => `Link a source to ${t}`, A1: (t, _, level) => `Link ${t} to the ${level === 1 ? 'need' : 'requirement'} it answers`, B1: t => `Add a stakeholder requirement for ${t}`, B3: t => `Add a requirement for ${t}`, B4: t => `Add a check for ${t}`, B5: t => `Add a system requirement for ${t}`, B7: t => `Add a decision for ${t}`, B11: (t, button) => `${button.replace('Add', 'Add a')} for ${t}` };
+/* kind: only what belongs on that page, which is what its items lack and what is to be added there. Home leaves it out and gets everything. */
 function nextSteps(app, kind) {
   const { g } = app.ctx, out = [], seen = new Set(), steps = g.overall(), here = (...kinds) => !kind || kinds.includes(kind), failed = steps.filter(s => here(s.kind)).flatMap(s => s.failed), bad = failed[0];
   if (bad) out.push(failed.length > 1 ? { title: `${count(failed.length, 'test')} failed`, note: failed.slice(0, 3).map(title).join(', '), button: 'Show failed tests', go: () => app.go(g.kind(bad), { filter: 'failed' }) }
     : { title: `${title(bad)} failed${g.inRound(bad)}`, note: g.result(bad).actual, button: 'Open test', go: () => app.edit(bad) });
   for (const e of failed) seen.add(e.id);
   if (!g.lists.needs.length && here('needs')) out.push({ title: 'Add first user need', note: 'Every requirement links back to a user need.', button: 'Add user need', go: () => app.create('needs') });
-  const by = new Map(), at = k => { const i = ORDER.indexOf(k); return i < 0 ? ORDER.length : i; };
-  for (const x of window.Gaps.grouped(window.Gaps.find(app).filter(x => here(g.kind(x.e), x.rule.fix.adds)))) { const k = ['B4', 'B6'].includes(x.rule.id) ? `${x.rule.id}.${x.due}` : x.rule.id; if (!by.has(k)) by.set(k, x); }
+  const adds = x => typeof x.rule.fix.adds === 'function' ? x.rule.fix.adds(g, x.e) : x.rule.fix.adds, by = new Map(), at = k => { const i = ORDER.indexOf(k); return i < 0 ? ORDER.length : i; };
+  for (const x of window.Gaps.grouped(window.Gaps.find(app).filter(x => here(g.pageOf(x.e), adds(x))))) { const k = ['B4', 'B6'].includes(x.rule.id) ? `${x.rule.id}.${x.due}` : x.rule.id; if (!by.has(k)) by.set(k, x); }
   for (const k of Object.keys(FIRST)) if (here(k) && g.lists.needs.length && !app.has[k] && window.Flow.ready(app.has, k)) by.set(k, null);
   const draw = window.Diagrams.wanted(app); if (g.lists.needs.length) for (const k in draw) if (here(k === 'steps' ? 'scenarios' : '')) by.set(k, null);
   for (const [k, x] of [...by].sort((a, b) => at(a[0]) - at(b[0]))) {
     if (draw[k]) { out.push(draw[k]); continue; }
     if (!x) { out.push({ title: FIRST[k][0], note: FIRST[k][1], button: k === 'studies' ? 'Open trade studies' : `Add ${KINDS[k].one}`, go: () => k === 'studies' ? app.go(k) : app.create(k) }); continue; }
     const { e } = x.list.find(y => !seen.has(y.e.id)) ?? x.list[0], n = x.list.length, button = window.Gaps.buttonOf(x.rule, g, e); seen.add(e.id);   // another item than the step before, when there is one
-    out.push({ title: DO[x.rule.id]?.(title(e), button) ?? `${title(e)} ${x.rule.name(1)}`, note: n > 1 ? `${window.Gaps.say(x, n)}.` : x.rule.why, button, go: () => x.rule.fix(app, e), all: n > 1 ? () => app.go('gaps', { filter: x.block }) : null });
+    out.push({ title: DO[x.rule.id]?.(title(e), button, g.levelOf(e)) ?? `${title(e)} ${x.rule.name(1)}`, note: n > 1 ? `${window.Gaps.say(x, n)}.` : x.rule.why, button, go: () => x.rule.fix(app, e), all: n > 1 ? () => app.go('gaps', { filter: x.block }) : null });
   }
   /* Validation is with users, about a need. Missing links has no rule for it. */
   const v = steps.find(s => s.kind === 'validation'), e = v?.missing[0];
@@ -86,7 +86,7 @@ function overview(host, app) {
   const worded = ['requirements', 'system'].flatMap(k => g.lists[k]);
   if (steps.length < MOST && worded.length) connector.check({ rows: worded.map(e => ({ text: textOf(e), rationale: '1', need: '1' })) }).then(({ rows }) => {
     const bad = worded.filter((_, i) => window.Kit.faults(rows[i]).length); if (!bad.length) return;
-    steps.push({ title: `Fix wording for ${count(bad.length, 'requirement')}`, note: bad.slice(0, 3).map(short).join(', ') + (bad.length > 3 ? ` and ${fmtNum(bad.length - 3)} more` : ''), button: 'View items', go: () => app.go(g.kind(bad[0]), { filter: 'wording' }) }); draw();
+    steps.push({ title: `Fix wording for ${count(bad.length, 'requirement')}`, note: bad.slice(0, 3).map(short).join(', ') + (bad.length > 3 ? ` and ${fmtNum(bad.length - 3)} more` : ''), button: 'View items', go: () => app.go(g.pageOf(bad[0]), { filter: 'wording' }) }); draw();
   });
 }
 window.Views = Object.assign(window.Views ?? {}, { overview });

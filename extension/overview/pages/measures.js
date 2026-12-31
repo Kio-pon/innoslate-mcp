@@ -1,17 +1,19 @@
 // Progress and measures: how much of the path is joined up, how the tests stand, how clear the wording is, and the numbers the team tracks.
 (() => {
 const { el, plainBtn, count, fmtNum } = window.OverviewUI;
-const { KINDS } = window.Chain;
+const { KINDS, wordsOf } = window.Chain;
 const { title, textOf, mark, pageHead, refs, csv, download } = window.Kit;
 
-/* [stage, what has to follow it, sentence, filter on that stage's page, matrix that shows it] */
+/* [page, what has to follow it, sentence, filter on that stage's page, matrix that shows it] */
 const STEPS = [
   ['needs', ['requirements'], 'have a stakeholder requirement', 'open', 'requirements-needs'],
   ['requirements', ['system'], 'have a system requirement', 'open', 'system-requirements'],
   ['system', ['functions', 'parts'], 'have a function or part', 'open', 'functions-system'],
   ['functions', ['parts'], 'have a part', 'open', 'parts-functions'],
+  ['subsystem', g => e => g.carriers(e).length, 'belong to a subsystem', 'open', 'parts-system'],
   ['requirements', ['checks', 'tests'], 'have a check', 'unchecked', 'checks-requirements'],
   ['system', ['checks', 'tests'], 'have a check', 'unchecked', 'checks-system'],
+  ['subsystem', ['checks', 'tests'], 'have a check', 'unchecked', 'checks-system'],
   ['checks', ['tests'], 'have a test', 'open', 'tests-checks'],
   ['needs', ['validation'], 'were validated with users', null, 'validation-needs'],
 ];
@@ -37,20 +39,20 @@ function results(g, kind) {
 }
 
 function measures(host, app) {
-  const { g } = app.ctx, rows = STEPS.map(s => ({ s, ...g.coverage(s[0], s[1]) }));
+  const { g } = app.ctx, rows = STEPS.map(s => ({ s, ...g.coverage(s[0], typeof s[1] === 'function' ? s[1](g) : s[1]) }));
   host.append(pageHead('In numbers', '',
     window.Office.menu(copy)));
 
   const steps = el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('measures'), 'Stage coverage'), el('div', { className: 'rows' }, ...(rows.some(r => r.total) ? [] : [el('p', { className: 'quiet', textContent: 'Nothing to count yet. Start with a user need.' })]), ...rows.filter(r => r.total).map(({ s: [kind, , words, filter, pair], total, covered }) => {
-    const K = KINDS[kind], left = total - covered;
-    return el('div', { className: 'gauge' }, el('p', {}, el('b', { className: 'tabular', textContent: `${fmtNum(covered)} of ${count(total, K.one, K.many)}` }), ' ' + (total === 1 ? words.replace(/^have/, 'has').replace(/^were/, 'was').replace('carries them', 'carries it').replace('does them', 'does it') : words)), bar(covered, total),
+    const K = wordsOf(kind), left = total - covered;
+    return el('div', { className: 'gauge' }, el('p', {}, el('b', { className: 'tabular', textContent: `${fmtNum(covered)} of ${count(total, K.one, K.many)}` }), ' ' + (total === 1 ? words.replace(/^have/, 'has').replace(/^belong/, 'belongs').replace(/^were/, 'was').replace('carries them', 'carries it').replace('does them', 'does it') : words)), bar(covered, total),
       el('div', { className: 'row-actions' }, left && filter ? plainBtn(`Show ${fmtNum(left)} missing`, () => app.go(kind, { filter }), `Show ${left} ${K.many} that do not ${words}`) : null, total ? plainBtn('Matrix', () => app.go('matrix', { filter: pair }), `Open matrix: ${K.title} (${words})`) : null));
   })));
 
   const tests = el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('tests'), 'Tests and validation'), results(g, 'tests'), results(g, 'validation'));
   const wording = el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon('requirements'), 'Requirement wording'));
-  const spots = ['requirements', 'system'].map(kind => {
-    const every = g.lists[kind], list = every.filter(e => !g.unfilled(e)), blank = every.length - list.length, K = KINDS[kind], out = el('div', { className: 'subgroup' }, el('h3', { textContent: K.title })); wording.append(out);
+  const spots = ['requirements', 'system', ...(g.on('subsystem').length ? ['subsystem'] : [])].map(kind => {
+    const every = g.on(kind), list = every.filter(e => !g.unfilled(e)), blank = every.length - list.length, K = wordsOf(kind), out = el('div', { className: 'subgroup' }, el('h3', { textContent: K.title })); wording.append(out);
     if (!every.length) out.append(el('p', { className: 'small quiet', textContent: `No ${K.many} yet` }));
     if (blank) out.append(el('p', { className: 'small warn' }, `${count(blank, 'was', 'were')} never filled in. `, plainBtn('Show them', () => app.go(kind, { filter: 'blank' }), `Show the ${K.many} that were never filled in`)));
     return { kind, list, K, out };
@@ -91,9 +93,9 @@ function measures(host, app) {
   function copy() {
     const tested = ['tests', 'validation'].map(k => g.leaves(g.lists[k])), percent = (a, b) => b ? Math.round(100 * a / b) : '', some = (title, head, list) => list.length ? [{ title, head, rows: list }] : [];
     return { name: 'In numbers', project: app.ctx.project, sections: [
-      ...some('Stage coverage', ['Measure', 'Done', 'Out of', 'Percent'], rows.map(({ s, total, covered }) => [`${KINDS[s[0]].title} that ${s[2]}`, covered, total, percent(covered, total)])),
+      ...some('Stage coverage', ['Measure', 'Done', 'Out of', 'Percent'], rows.map(({ s, total, covered }) => [`${wordsOf(s[0]).title} that ${s[2]}`, covered, total, percent(covered, total)])),
       { title: 'Tests and validation', text: window.Rounds.source(g, tested.flat()), head: ['Result', 'Tests', 'Validation'], rows: window.Rounds.RESULTS.map(([s]) => [window.Rounds.say(s), ...tested.map(l => l.filter(e => g.result(e).status === s).length)]) },
-      ...some('Requirement wording', ['Type', 'Pass the wording rules', 'Out of', 'Percent'], Object.entries(worded).map(([k, [a, b]]) => [KINDS[k].title, a, b, percent(a, b)])),
+      ...some('Requirement wording', ['Type', 'Pass the wording rules', 'Out of', 'Percent'], Object.entries(worded).map(([k, [a, b]]) => [wordsOf(k).title, a, b, percent(a, b)])),
       ...some('Technical measures', ['Measure', 'Limit', 'Goal', 'Current', 'Units', 'Result'], list.map(e => { const v = ['Threshold Value', 'Objective Value', 'Projected Value'].map(p => get(e, p)); return [title(e), ...v, get(e, 'Units'), standing(...v, !!T.about(e.name))[1]]; })), ...window.Amounts.copy(app).slice(0, weighed ? 1 : 0)] };
   }
 }

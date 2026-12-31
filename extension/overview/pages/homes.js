@@ -71,6 +71,8 @@ function plan(app, kind, { doc = null, name = '', none = '', also = [], links = 
   const homes = {
     docs, nodes: top.nodes, pick: top.pick, ask: top.ask, say,
     get main() { return main; }, set main(v) { v = String(v); main = !isNew(v) ? v : planned(main)?.of === v ? main : planOf(v); sweep(); top.fill(); },
+    /* The level of the document things go in, as in graph.docLevel. */
+    get level() { const m = planned(main); return g.docLevel(m ? { name: m.name, number: number(main) } : now(main) ?? { name: '', number: '' }); },
     /* Whether the student said where things go. Until then the document follows what an item is linked to. */
     get picked() { return picked; },
     /* The document for one row of a list, when what it comes from asks for another one than the rest: a check of a system requirement goes with the checks of system requirements. number: what a file calls the row. above: it comes from a row of its own kind. */
@@ -140,8 +142,8 @@ function make(app, kind, { number, name, source = null }) {
 }
 
 /* ---------- the New document window ---------- */
-/* kind: what goes in it, already picked. then: what comes after, with the id of the new document. */
-function create(app, { kind: first, then } = {}) {
+/* kind, of: what goes in it, already picked. then: what comes after, with the id of the new document. */
+function create(app, { kind: first, of = 'new', then } = {}) {
   const all = Object.keys(KINDS).filter(k => KINDS[k].doc).sort((a, b) => (window.Chain.rank(a) + 1 || 99) - (window.Chain.rank(b) + 1 || 99));
   const { g } = app.ctx, byGroup = app.grouped('tests'), one = byGroup && !g.plan();   // one: the project has no test plan yet, and one is all it needs
   const kinds = all.filter(k => !KINDS[k].doc.prefix || !byGroup || one && k === 'tests').flatMap(k => ['new', ...(KINDS[k].doc.also ?? []).map(([pre]) => 'doc:' + pre)].map(of => [`${k} ${of}`, KINDS[k].doc.prefix && one ? 'Tests and validation' : sortOf(k, of)?.[0] ?? KINDS[k].title]));
@@ -172,7 +174,7 @@ function create(app, { kind: first, then } = {}) {
   }
   d.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.matches('input') && !ev.isComposing) { ev.preventDefault(); add(); } });
   d.append(el('h2', { textContent: 'New document' }), el('div', { className: 'hm-form' }, el('div', {}, field('What goes in it', what), about), field('Name', name), el('div', {}, field('Number', number), hint), spare), err, el('div', { className: 'acts' }, el('button', { type: 'button', className: 'main', textContent: 'Add document', onclick: add }), el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() })));
-  if (first) what.value = `${first} new`;
+  if (first) what.value = `${first} ${of}`;
   show(); d.showModal(); (first ? name : what).focus();
 }
 

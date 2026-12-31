@@ -2,10 +2,10 @@
 // The same code draws every step, from evidence and user needs to validation. Chain.fromOf says what comes from what.
 (() => {
 const { el, count, fmtNum } = window.OverviewUI;
-const { KINDS, fromOf, linkFor, oldLink } = window.Chain;
+const { KINDS, fromOf, linkFor, oldLink, kindOn, wordsOf } = window.Chain;
 const { title, short, textOf, nameOf, ownName, byNumber, icon, iconBtn, wordBtn, mark, dialog, area, select } = window.Kit;
 const BATCH = 40, SVG = 'http://www.w3.org/2000/svg', LINE = 24;   // LINE: how far down a card its line starts
-const named = kind => !!KINDS[kind].nameExample, uniq = l => [...new Set(l)];
+const named = kind => !!wordsOf(kind).nameExample, uniq = l => [...new Set(l)];
 const say = (kind, e) => [named(kind) || ownName(e) ? nameOf(e) : '', textOf(e)].filter((x, i, l) => x && l.indexOf(x) === i);
 
 /* The link a new item of this kind gets to its source, and its other end. */
@@ -15,25 +15,29 @@ function tie(S, kind, from) {
   const rel = l ? S.relation(l[2]).id : S.back(S.relation(r[2]).id);
   return { rel, back: S.back(rel) };
 }
-/* Everything of those kinds an item is linked to, whatever the link is called. */
-const sourcesOf = (g, e, kinds) => uniq(e.rels.map(r => g.byId.get(r.targetId)).filter(x => x && x.id !== e.id && kinds.includes(g.kind(x)))).sort(byNumber);
+/* Everything of those kinds an item is linked to, whatever the link is called. Of its own kind only what is above it. */
+const sourcesOf = (g, e, kinds) => uniq(e.rels.map(r => g.byId.get(r.targetId)).filter(x => x && x.id !== e.id && kinds.includes(g.kind(x)) && (g.kind(x) !== g.kind(e) || g.up(e).includes(x)))).sort(byNumber);
+/* What the items of a page can come from. A function can answer a requirement of either level, and one of a subsystem comes from the level above. */
+const pool = (g, page, k) => page === 'subsystem' ? g.on(k) : g.lists[k];
+/* An item with everything above or below it. */
+const line = (g, e, way) => { const out = new Set([e]); for (const x of out) g[way](x).forEach(y => out.add(y)); return out; };
 
 /* ---------- choosing what something comes from ---------- */
-/* Tick items from a list. onDone gets the ones that were added and the ones that were taken away. */
-function choose(app, { name, kinds, picked, not = null, onDone }) {
-  const { g } = app.ctx, was = new Set(picked), now = new Set(picked), d = dialog('choose', name), first = kinds.find(k => g.lists[k].some(e => was.has(e.id))) ?? kinds.find(k => g.lists[k].length) ?? kinds[0];
+/* Tick items from a list. kinds: pages, and the subsystem requirements stand beside the system ones. not: what cannot be picked. onDone gets the ones that were added and the ones that were taken away. */
+function choose(app, { name, kinds: asked, picked, not = new Set(), onDone }) {
+  const { g } = app.ctx, kinds = asked.flatMap(k => k === 'system' && g.on('subsystem').length ? [k, 'subsystem'] : [k]), was = new Set(picked), now = new Set(picked), d = dialog('choose', name), first = kinds.find(k => g.on(k).some(e => was.has(e.id))) ?? kinds.find(k => g.on(k).length) ?? kinds[0];
   let kind = first;
   const search = el('input', { type: 'search', placeholder: 'Number or word', attrs: { 'aria-label': 'Search' } }), list = el('ul', { className: 'choose-list' }), sum = el('p', { className: 'small quiet', attrs: { role: 'status' } });
   const tabs = kinds.length > 1 ? el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Type' } }) : null;
   const total = () => { sum.textContent = now.size ? `Picked: ${[...now].map(id => g.byId.get(id)).filter(Boolean).sort(byNumber).slice(0, 8).map(short).join(', ')}${now.size > 8 ? ` and ${now.size - 8} more` : ''}` : 'Nothing picked'; };
   function draw() {
-    tabs?.replaceChildren(...kinds.map(k => el('button', { type: 'button', textContent: KINDS[k].title, onclick: () => { kind = k; draw(); }, attrs: { 'aria-pressed': String(k === kind) } })));
-    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean), hits = g.lists[kind].filter(e => e !== not && words.every(w => (title(e) + ' ' + textOf(e)).toLowerCase().includes(w)));
+    tabs?.replaceChildren(...kinds.map(k => el('button', { type: 'button', textContent: wordsOf(k).title, onclick: () => { kind = k; draw(); }, attrs: { 'aria-pressed': String(k === kind) } })));
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean), hits = g.on(kind).filter(e => !not.has(e) && words.every(w => (title(e) + ' ' + textOf(e)).toLowerCase().includes(w)));
     hits.sort((a, b) => was.has(b.id) - was.has(a.id));   // the ones it already has stand first
     list.replaceChildren(...hits.slice(0, 200).map(e => {
       const box = el('input', { type: 'checkbox', checked: now.has(e.id), onchange: () => { box.checked ? now.add(e.id) : now.delete(e.id); total(); } }), [head, more] = say(kind, e);
       return el('li', {}, el('label', {}, box, el('span', { dir: 'auto' }, e.number ? el('b', { className: 'num', textContent: e.number + ' ' }) : null, head ?? 'No text yet', more ? el('span', { className: 'small quiet clamp', textContent: more }) : null)));
-    }), ...(hits.length > 200 ? [el('li', { className: 'quiet', textContent: `${fmtNum(hits.length - 200)} more. Search to find them.` })] : []), ...(hits.length ? [] : [el('li', { className: 'quiet', textContent: words.length ? 'Nothing matches.' : `No ${KINDS[kind].many} yet.` })]));
+    }), ...(hits.length > 200 ? [el('li', { className: 'quiet', textContent: `${fmtNum(hits.length - 200)} more. Search to find them.` })] : []), ...(hits.length ? [] : [el('li', { className: 'quiet', textContent: words.length ? 'Nothing matches.' : `No ${wordsOf(kind).many} yet.` })]));
   }
   let timer; search.oninput = () => { clearTimeout(timer); timer = setTimeout(draw, 120); };
   d.append(el('h2', { textContent: name }), ...[tabs, search, list, sum].filter(Boolean), el('div', { className: 'acts' },
@@ -54,58 +58,58 @@ function join(app, pairs, gone = []) {
   app.refresh(); app.announce(pairs.length + gone.length === 1 ? 'Link changed in draft.' : `${count(pairs.length + gone.length, 'link')} changed in draft.`);
 }
 function chooseSources(app, e) {
-  const { g } = app.ctx, kind = g.kind(e), have = sourcesOf(g, e, fromOf(g, kind)), at = id => g.byId.get(id);
-  choose(app, { name: `Where does ${short(e)} come from?`, kinds: fromOf(g, kind), picked: have.map(x => x.id), not: e, onDone: (more, less) => join(app, more.map(id => [e, at(id)]), less.map(id => [e, at(id)])) });
+  const { g } = app.ctx, from = fromOf(g, g.pageOf(e)), have = sourcesOf(g, e, from), at = id => g.byId.get(id);
+  choose(app, { name: `Where does ${short(e)} come from?`, kinds: from, picked: have.map(x => x.id), not: line(g, e, 'down'), onDone: (more, less) => join(app, more.map(id => [e, at(id)]), less.map(id => [e, at(id)])) });
 }
-function chooseTargets(app, kind, s) {
-  const { g } = app.ctx, have = g.lists[kind].filter(e => e.rels.some(r => r.targetId === s.id)), at = id => g.byId.get(id);
-  choose(app, { name: `Which ${KINDS[kind].many} come from ${short(s)}?`, kinds: [kind], picked: have.map(x => x.id), not: s, onDone: (more, less) => join(app, more.map(id => [at(id), s]), less.map(id => [at(id), s])) });
+function chooseTargets(app, page, s) {
+  const { g } = app.ctx, have = g.on(page).filter(e => e.rels.some(r => r.targetId === s.id)), at = id => g.byId.get(id);
+  choose(app, { name: `Which ${wordsOf(page).many} come from ${short(s)}?`, kinds: [page], picked: have.map(x => x.id), not: line(g, s, 'up'), onDone: (more, less) => join(app, more.map(id => [at(id), s]), less.map(id => [at(id), s])) });
 }
 
 /* ---------- the groups ---------- */
 /* Each source with the items that come from it. An item with several sources stands in full beside the first and as a short line beside the others. */
-function group(app, kind, src, hits, { gaps, narrowed }) {
-  const { g } = app.ctx, inHits = new Set(hits), of = new Map(), full = new Set(), own = new Map(hits.map(e => [e.id, sourcesOf(g, e, [src])]));
+function group(app, page, src, hits, { gaps, narrowed }) {
+  const { g } = app.ctx, kind = kindOn(page), sub = page === 'subsystem', inHits = new Set(hits), of = new Map(), full = new Set(), own = new Map(hits.map(e => [e.id, sourcesOf(g, e, [src]).filter(s => g.pageOf(s) !== page)]));   // one that comes from another one here stands under it
   for (const e of hits) for (const s of own.get(e.id)) of.has(s.id) ? of.get(s.id).push(e) : of.set(s.id, [e]);
   const docs = new Map(), place = e => { const d = g.docOf(e); if (!docs.has(d)) docs.set(d, d ? 0 : 1); return d; };
-  const sources = [...g.lists[src]], seen = new Set(sources.map(e => e.id));
+  const sources = [...pool(g, page, src)], seen = new Set(sources.map(e => e.id));
   for (const id of of.keys()) if (!seen.has(id)) sources.push(g.byId.get(id));   // outside the part on screen, but linked to it
   sources.forEach(place);
   const order = [...docs.keys()].sort((a, b) => (!a - !b) || (a ? g.byLevel(a, b) || byNumber(a, b) || a.id - b.id : 0)), rank = new Map(order.map((d, i) => [d, i]));
   sources.sort((a, b) => rank.get(g.docOf(a)) - rank.get(g.docOf(b)) || byNumber(a, b));
-  const nest = (e, depth, out) => { full.add(e); out.push({ e, depth }); for (const c of g.children(e)) if (inHits.has(c) && !full.has(c) && g.kind(c) === kind && !own.get(c.id).length) nest(c, depth + 1, out); };
+  const nest = (e, depth, out) => { full.add(e); out.push({ e, depth }); for (const c of sub ? g.down(e) : g.children(e)) if (inHits.has(c) && !full.has(c) && g.kind(c) === kind && !own.get(c.id).length) nest(c, depth + 1, out); };
   const tested = src === 'checks' && ['tests', 'validation'].includes(kind);   // either one closes a check, and only a check of a stakeholder requirement asks for a validation
-  const wants = tested ? ['tests', 'validation'] : kind === 'functions' ? ['functions', 'parts'] : kind === 'checks' ? g.CHECKED : [kind], needy = !['notes', 'files', 'tests', 'scenarios'].includes(src) && !(kind === 'scenarios') && !['flows', 'connections'].includes(kind);
+  const wants = tested ? ['tests', 'validation'] : kind === 'functions' ? ['functions', 'parts'] : kind === 'checks' ? g.CHECKED : [kind], needy = !['notes', 'files', 'tests', 'scenarios'].includes(src) && !(kind === 'scenarios') && !['flows', 'connections'].includes(kind) && !(sub && src !== 'system');
   const list = [], idle = [];
   for (const s of sources) {
     const mine = of.get(s.id) ?? [], out = [];
     for (const e of mine.sort(byNumber)) full.has(e) ? out.push({ e, short: true }) : nest(e, 0, out);
-    const missing = needy && !mine.length && !(tested && kind === 'validation' && !g.comesFrom(s, 'requirements').length) && g.leaves([s]).length > 0 && !g.reaches(s, wants);
+    const missing = needy && !mine.length && !(tested && kind === 'validation' && !g.comesFrom(s, 'requirements').length) && g.leaves([s]).length > 0 && !(sub ? g.split(s) : g.reaches(s, wants));
     if (gaps ? missing : mine.length || (missing && !narrowed)) list.push({ s, doc: g.docOf(s), items: out, missing });
     else if (!narrowed && !gaps) idle.push({ s, doc: g.docOf(s), items: [], missing: false });
   }
   const left = gaps ? [] : hits.filter(e => !full.has(e)), other = [], loose = [];
-  for (const e of left) (g.alone(e) && !sourcesOf(g, e, fromOf(g, kind)).length ? loose : other).push(e);
+  for (const e of left) (g.alone(e) && !sourcesOf(g, e, fromOf(g, page)).length ? loose : other).push(e);
   return { list, idle, loose, other, docs: order.length };
 }
 /* How many sources still have nothing that answers them. */
-function gapCount(app, kind, src) { return group(app, kind, src, app.ctx.g.lists[kind], { gaps: true }).list.length; }
+function gapCount(app, page, src) { return group(app, page, src, app.ctx.g.on(page), { gaps: true }).list.length; }
 /* The kind of source to start with: the one most items are linked to, or the first one there is. */
 function usual(app, kind) {
   const { g } = app.ctx, n = Object.fromEntries(fromOf(g, kind).map(k => [k, 0]));
-  for (const e of g.lists[kind]) for (const r of e.rels) { const t = g.byId.get(r.targetId), k = t && g.kind(t); if (k in n) n[k]++; }
+  for (const e of g.on(kind)) for (const r of e.rels) { const t = g.byId.get(r.targetId), k = t && g.kind(t); if (k in n) n[k]++; }
   return fromOf(g, kind).reduce((a, b) => n[b] > n[a] ? b : a, fromOf(g, kind).find(k => g.lists[k].length) ?? fromOf(g, kind)[0]);
 }
 
 /* ---------- writing new ones in place ---------- */
-function composer(app, kind, src, st) {
-  const { g, S } = app.ctx, K = KINDS[kind], c = st.compose, docs = K.doc ? g.docsFor(kind, false) : [], from = () => c.from.map(id => g.byId.get(id)).filter(Boolean).sort(byNumber);
-  const doc = () => c.doc ?? window.Kit.into(app, kind, docs, c.from.map(to => ({ to })));
+function composer(app, page, src, st) {
+  const { g, S } = app.ctx, kind = kindOn(page), K = wordsOf(page), c = st.compose, docs = K.doc ? g.docsFor(kind, false).filter(d => !K.level || g.docLevel(d) === K.level) : [], from = () => c.from.map(id => g.byId.get(id)).filter(Boolean).sort(byNumber);
+  const doc = () => c.doc ?? window.Kit.into(app, kind, docs, c.from.map(to => ({ to })), K.level);
   const number = () => window.Kit.numbersOf(app, kind, [{ from: c.from }], K.doc ? doc() : undefined)[0];
   const name = named(kind) ? el('input', { type: 'text', id: 'cp-name', dir: 'auto', maxLength: 200, value: c.name ?? '', placeholder: K.nameExample, attrs: { 'aria-label': 'Name' } }) : null;
   const text = area(c.text ?? '', { id: 'cp-text', placeholder: K.example ?? '', className: 'main-text', rows: name ? 2 : 2, attrs: { 'aria-label': K.ask ?? `New ${K.one}` } });
   const notes = el('ul', { className: 'issues', attrs: { 'aria-live': 'polite' } }), add = el('button', { type: 'button', className: 'main', textContent: 'Add', disabled: true, onclick: () => commit() });
-  const rows = () => window.Kit.linesOf(kind, name && !/\n/.test(text.value.trim()) ? '' : text.value);
+  const rows = () => window.Kit.linesOf(page, name && !/\n/.test(text.value.trim()) ? '' : text.value);
   const num = el('span', { className: 'num', textContent: number() || `New ${K.one}` });
   let timer;
   function look() {
@@ -141,17 +145,17 @@ function composer(app, kind, src, st) {
   queueMicrotask(look);
   return el('div', { className: 'it write', attrs: { 'data-line': '' } }, el('div', { className: 'it-top' }, num, el('span', { className: 'it-acts' }, iconBtn('close', 'Stop writing', close, { tip: 'Close' }))),
     ...[name, text].filter(Boolean), notes, c.loose && !c.from.length ? el('p', { className: 'line small warn' }, icon('alert'), el('span', { textContent: c.loose })) : '',
-    el('div', { className: 'it-foot' }, el('span', { className: 'line small' + (c.from.length ? '' : ' warn') }, icon('link'), el('span', { textContent: c.from.length ? `From ${lines()}` : `Pick the ${KINDS[src].one} this comes from` }), iconBtn('edit', 'Change where it comes from', () => choose(app, { name: 'Where does it come from?', kinds: fromOf(g, kind), picked: c.from, onDone: (more, less) => { c.from = [...c.from.filter(id => !less.includes(id)), ...more]; app.refresh(); document.getElementById('cp-text')?.focus(); } }))), place, el('span', { className: 'small quiet hint', textContent: 'Press Enter to add it. Paste a list to add several.' }), add));
+    el('div', { className: 'it-foot' }, el('span', { className: 'line small' + (c.from.length ? '' : ' warn') }, icon('link'), el('span', { textContent: c.from.length ? `From ${lines()}` : `Pick the ${KINDS[src].one} this comes from` }), iconBtn('edit', 'Change where it comes from', () => choose(app, { name: 'Where does it come from?', kinds: fromOf(g, page), picked: c.from, onDone: (more, less) => { c.from = [...c.from.filter(id => !less.includes(id)), ...more]; app.refresh(); document.getElementById('cp-text')?.focus(); } }))), place, el('span', { className: 'small quiet hint', textContent: 'Press Enter to add it. Paste a list to add several.' }), add));
 }
 /* Start writing beside a source, or at the top of the page. There the source is known already when the project has only one. */
 function write(app, kind, id, st) {
-  const { g } = app.ctx, all = fromOf(g, kind).flatMap(k => g.lists[k]);
-  st.compose = { ...(st.compose?.text ? { text: st.compose.text, name: st.compose.name } : {}), src: id, from: id != null ? [id] : all.length === 1 ? [all[0].id] : [], doc: KINDS[kind].doc ? app.ctx.g.docsFor(kind, false).find(d => String(d.id) === st.doc)?.id : undefined }; app.refresh(); const box = document.getElementById(named(kind) ? 'cp-name' : 'cp-text'); box?.focus({ preventScroll: true }); box?.closest('.it').scrollIntoView({ block: 'nearest' });
+  const { g } = app.ctx, all = fromOf(g, kind).flatMap(k => pool(g, kind, k));
+  st.compose = { ...(st.compose?.text ? { text: st.compose.text, name: st.compose.name } : {}), src: id, from: id != null ? [id] : all.length === 1 ? [all[0].id] : [], doc: wordsOf(kind).doc ? app.ctx.g.docsFor(kindOn(kind), false).find(d => String(d.id) === st.doc)?.id : undefined }; app.refresh(); const box = document.getElementById(named(kind) ? 'cp-name' : 'cp-text'); box?.focus({ preventScroll: true }); box?.closest('.it').scrollIntoView({ block: 'nearest' });
 }
 
 /* ---------- the page ---------- */
 function linked(app, kind, src, hits, st, { foot, narrowed, empty }) {
-  const { g } = app.ctx, K = KINDS[kind], F = KINDS[src], all = group(app, kind, src, hits, { gaps: st.filter === 'gaps', narrowed }), box = el('div', { className: 'lk' });
+  const { g } = app.ctx, K = wordsOf(kind), F = KINDS[src], sub = kind === 'subsystem', all = group(app, kind, src, hits, { gaps: st.filter === 'gaps', narrowed }), box = el('div', { className: 'lk' });
   const open = (e, words) => el('button', { type: 'button', className: 'open', dir: 'auto', onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }, el('span', { className: 'num', textContent: e.number || (words ? '' : 'No number') }), words ? (e.number ? ' ' : '') + words : '');
   const body = (k, e, cls) => { const [a, b] = say(k, e), head = named(k) || ownName(e) ? a : '', rest = head ? b : a; return { head, rest: rest ? el('p', { className: `it-text ${cls}`, dir: 'auto', textContent: rest }) : null }; };
   const source = s => {
@@ -162,13 +166,13 @@ function linked(app, kind, src, hits, st, { foot, narrowed, empty }) {
   const item = ({ e, depth = 0, short: brief }) => {
     if (brief) return el('button', { type: 'button', className: 'it brief', dir: 'auto', attrs: { 'data-line': '', 'data-id': String(e.id), 'aria-label': `Go to ${title(e)}` }, onclick: () => { const to = box.querySelector(`.it:not(.brief)[data-id="${CSS.escape(String(e.id))}"]`); to?.scrollIntoView({ block: 'center' }); to?.querySelector('button')?.focus({ preventScroll: true }); } }, el('span', { className: 'clamp' }, el('span', { className: 'num', textContent: e.number }), ' ', say(kind, e)[0] ?? ''));
     const { head, rest } = body(kind, e, 'clamp4'), f = foot(e);
-    const n = el('article', { className: 'it' + (depth ? ' child' : ''), attrs: { 'data-id': String(e.id), ...(depth ? {} : { 'data-line': '' }) } }, el('div', { className: 'it-top' }, el('div', { className: 'row-id' }, open(e, head), ...[f.status, mark(e)].filter(Boolean)), el('span', { className: 'it-acts' }, ...f.acts)), rest, f.notes, f.next);
+    const n = el('article', { className: 'it' + (depth ? ' child' : ''), attrs: { 'data-id': String(e.id), ...(depth ? {} : { 'data-line': '' }) } }, el('div', { className: 'it-top' }, el('div', { className: 'row-id' }, open(e, head), ...[f.status, mark(e)].filter(Boolean)), el('span', { className: 'it-acts' }, ...f.acts)), rest, ...f.facts, f.notes, f.next);
     if (depth) n.style.setProperty('--depth', Math.min(depth, 4));
     return n;
   };
   const slot = (s, line = { 'data-line': 'gap' }) => el('button', { type: 'button', className: 'slot', onclick: () => write(app, kind, s?.id ?? null, st), attrs: { ...line, 'aria-label': `Add ${K.one}${s ? ` for ${short(s)}` : ''}` } }, icon('plus'), el('span', { textContent: `Add ${K.one}` }));
   /* Where nothing says that one is missing and there are none yet, the first card shows what one looks like and where it goes. */
-  const none = !g.lists[kind].length && !st.compose && !narrowed, sample = s => [el('p', { className: 'small quiet', textContent: `Example: ${K.nameExample ? K.nameExample + '. ' : ''}${K.example}` }), slot(s, {})];
+  const none = !g.on(kind).length && !st.compose && !narrowed, sample = s => [el('p', { className: 'small quiet', textContent: `Example: ${K.nameExample ? K.nameExample + '. ' : ''}${K.example}` }), slot(s, {})];
   const draw = ({ s, items, missing }, first) => {
     const here = st.compose && String(st.compose.src) === String(s.id), svg = document.createElementNS(SVG, 'svg'); svg.setAttribute('class', 'wires'); svg.setAttribute('aria-hidden', 'true');
     return el('section', { className: 'grp', attrs: { 'aria-label': `${short(s)}: ${count(items.length, K.one, K.many)}` } }, el('div', { className: 'src' }, source(s)), svg, el('div', { className: 'its' }, ...items.map(item), ...(here ? [composer(app, kind, src, st)] : missing ? [slot(s)] : first ? sample(s) : [])));
@@ -181,8 +185,8 @@ function linked(app, kind, src, hits, st, { foot, narrowed, empty }) {
   const parts = [], many = all.docs > 1; let doc, start = 0, cards = 0;   // start: how many parts make the first screens. One source can have many items, so those are counted
   for (const x of all.list) { if (many && x.doc !== doc) { doc = x.doc; parts.push(() => el('h3', { className: 'doc-name', textContent: doc_(x.doc) })); } parts.push(() => draw(x)); cards += 1 + x.items.length; if (cards <= BATCH) start = parts.length; }
   const tail = (words, list, warn) => { if (!list.length) return; parts.push(() => el('h3', { className: 'doc-name' + (warn ? ' warn' : ''), textContent: words })); const seen = new Set(list), done = new Set();
-    const nest = (e, depth, out) => { if (done.has(e)) return out; done.add(e); out.push({ e, depth }); g.children(e).filter(c => seen.has(c)).forEach(c => nest(c, depth + 1, out)); return out; };
-    const flat = list.filter(e => !g.parents(e).some(p => seen.has(p))).flatMap(e => nest(e, 0, [])); for (let i = 0; i < flat.length; i += 10) parts.push(() => el('div', { className: 'grp loose' }, el('div', { className: 'src' }), el('span', {}), el('div', { className: 'its' }, ...flat.slice(i, i + 10).map(item)))); };
+    const nest = (e, depth, out) => { if (done.has(e)) return out; done.add(e); out.push({ e, depth }); (sub ? g.down(e) : g.children(e)).filter(c => seen.has(c)).forEach(c => nest(c, depth + 1, out)); return out; };
+    const flat = list.filter(e => !(sub ? g.up(e) : g.parents(e)).some(p => seen.has(p))).flatMap(e => nest(e, 0, [])); for (let i = 0; i < flat.length; i += 10) parts.push(() => el('div', { className: 'grp loose' }, el('div', { className: 'src' }), el('span', {}), el('div', { className: 'its' }, ...flat.slice(i, i + 10).map(item)))); };
   tail(`Not linked to any ${F.one} yet`, all.loose, true);
   tail(`From ${fromOf(g, kind).filter(k => k !== src).map(k => KINDS[k].many).join(' or ') || 'something else'}`, all.other);
   const spare = st.idle || all.idle.length <= 15;   // a few are shown at once, many wait behind a button

@@ -107,7 +107,7 @@ async def test_a_stage_page_names_the_same_next_step_as_home(pages):  # noqa: F8
     await go(f, "tests")
     await expect(f.locator("#next-here")).to_contain_text(f"Next here: {first}.")
     await go(f, "parts")   # Home calls this stage complete
-    await expect(f.locator("#next-here")).to_contain_text("Nothing missing here. Next: Verification plan")
+    await expect(f.locator("#next-here")).to_contain_text("Nothing missing here. Next: Subsystem requirements")
 
 
 async def test_an_empty_stage_page_has_one_filled_button(pages):  # noqa: F811

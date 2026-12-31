@@ -57,6 +57,15 @@ const KINDS = {
   other: { title: 'Other items', one: 'item', many: 'items', prefix: '', what: 'Anything in the project outside the eight stages.' },
 };
 
+/* A page that lists part of a kind. Subsystem requirements are system requirements one level down (graph.levelOf), written once the parts are known.
+   level: the documents its new items go in, see LEVEL_DOC. */
+const PAGES = {
+  subsystem: { ...KINDS.system, kind: 'system', level: 3, title: 'Subsystem requirements', one: 'subsystem requirement', many: 'subsystem requirements',
+    what: 'What each subsystem shall do, so that together they meet the system requirements.',
+    ask: 'What shall the subsystem do, with a number you can measure?', example: 'The alert server shall send each alert within 1 second of a machine stop.' },
+};
+const kindOn = id => PAGES[id]?.kind ?? id, wordsOf = id => PAGES[id] ?? KINDS[id];
+
 /* Which link joins two kinds: [from, to, link name as Innoslate has it, what the student reads]. The first match is the one written.
    Every link between two stages is read, whatever it is called. */
 const ABOUT = ['needs', 'requirements', 'system', 'checks', 'tests', 'scenarios', 'functions', 'parts', 'connections', 'studies', 'documents'];
@@ -112,7 +121,7 @@ const OLD = [
 ];
 /* What an item of each kind comes from, the usual one first. The stage pages put these beside each other. */
 const FROM = {
-  needs: ['notes', 'files'], requirements: ['needs'], system: ['requirements'], functions: ['system', 'requirements'], parts: ['functions', 'system'],
+  needs: ['notes', 'files'], requirements: ['needs'], system: ['requirements'], subsystem: ['system'], functions: ['system', 'requirements'], parts: ['functions', 'system'],
   checks: ['system', 'requirements'], tests: ['checks', 'system', 'requirements'], validation: ['checks'],
   scenarios: ['requirements'], flows: ['functions'], connections: ['parts'],
 };
@@ -121,6 +130,7 @@ const inUse = (g, [from, to]) => g.lists[from].some(e => e.rels.some(r => { cons
 function fromOf(g, kind) {
   const old = OLD.filter(l => l[0] === kind && !FROM[kind]?.includes(l[1]) && inUse(g, l)).map(l => l[1]);
   if (kind === 'functions' && g.lists.scenarios.some(g.byStandard)) old.push('scenarios');   // a step comes from the scenario it is in
+  if (kind === 'subsystem' && g.on(kind).some(e => g.comesFrom(e, 'requirements').length)) old.push('requirements');   // an older project can skip a level
   return FROM[kind] && old.length ? [...FROM[kind], ...old] : FROM[kind];
 }
 const linkFor = (from, to) => [...LINKS, ...ASKED].find(l => l[0] === from && l[1] === to);
@@ -144,6 +154,7 @@ const STEP_WORDS = {
   needs: ['user need', 'user needs', 'written'],
   requirements: ['user need has', 'user needs have', 'a stakeholder requirement'],
   system: ['stakeholder requirement has', 'stakeholder requirements have', 'a system requirement'],
+  subsystem: ['system requirement has', 'system requirements have', 'a subsystem requirement'],
   functions: ['requirement has', 'requirements have', 'a function or part'],
   parts: ['function has', 'functions have', 'a part'],
   checks: ['requirement has', 'requirements have', 'a check'],
@@ -159,5 +170,5 @@ function sayStep({ kind, have, want }) {
 /* The same, short enough for a column title. */
 const sayShort = ({ kind, have, want }) => `${have} of ${want} ${STEP_WORDS[kind][want === 1 ? 0 : 1].replace(/ (has|have|was|were)$/, '')} covered`;
 
-window.Chain = { sayStep, sayShort, CHAIN, KINDS, LINKS, ASKED, FROM, METHODS, OUTSIDE, LEVEL_DOC, fit, fromOf, linksOf, linkFor, oldLink, rank: k => CHAIN.indexOf(k) };
+window.Chain = { PAGES, kindOn, wordsOf, sayStep, sayShort, CHAIN, KINDS, LINKS, ASKED, FROM, METHODS, OUTSIDE, LEVEL_DOC, fit, fromOf, linksOf, linkFor, oldLink, rank: k => CHAIN.indexOf(k) };
 })();

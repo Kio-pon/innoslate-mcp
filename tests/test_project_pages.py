@@ -303,6 +303,7 @@ async def test_add_several_and_a_new_kind_of_document(pages):  # noqa: F811
     await save(f)
     n = by_number(page.store)
     assert n["SUBSYS.1"]["name"] == "Subsystem Requirements Document" and linked(page.store, n["SUBSYS.1.2"]["id"], "sourced by", n["SUBSYS.1"]["id"])
+    await go(f, "subsystem")
     await expect(f.locator(f"[data-id='{n['SUBSYS.1.1']['id']}']")).to_be_visible()
 
 
@@ -339,7 +340,7 @@ async def test_innoslate_screens_open_the_right_place(pages):  # noqa: F811
 async def test_every_page_fits_and_opens_fast(pages):  # noqa: F811
     page, f, js = await pages(samples.big, "overview")
     names = await js.evaluate(EVERY)
-    assert len(names) == 32 and {'flows', 'connections'} <= set(names)   # both are a tab now
+    assert len(names) == 33 and {'flows', 'connections'} <= set(names)   # both are a tab now
     for width in (1360, 800, 390):
         await page.set_viewport_size({"width": width, "height": 860})
         for name in names:

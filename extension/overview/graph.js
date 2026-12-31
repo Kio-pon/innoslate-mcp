@@ -161,7 +161,13 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   /* Which level a requirement or a check belongs to: 1 stakeholder, 2 system, 3 subsystem. A check has the level of what it verifies, and can have more than one. */
   const SUB = /^(SUBSYS|SSR|SUB)(?![a-z])/i, binding = e => /\b(shall|must)\b/i.test(e.html);
   const isSub = e => SUB.test(e.number) || SUB.test(docOf(e)?.number ?? '') || /sub-?systems?\b/i.test(docOf(e)?.name ?? '') || !(strict && starts(e, 'SYS')) && up(e).some(binding);
-  const levelOf = e => { const k = kindOf.get(e.id); return k === 'requirements' ? 1 : k === 'system' ? isSub(e) ? 3 : 2 : 0; };
+  const levels = new Map(), levelOf = e => { if (!levels.has(e.id)) { const k = kindOf.get(e.id); levels.set(e.id, k === 'requirements' ? 1 : k === 'system' ? isSub(e) ? 3 : 2 : 0); } return levels.get(e.id); };
+  /* The page an item is on, and what a page lists. pageFor: the page for a few items of one kind. */
+  const pageOf = e => levelOf(e) === 3 ? 'subsystem' : kindOf.get(e.id), on = page => ['system', 'subsystem'].includes(page) ? lists.system.filter(e => pageOf(e) === page) : lists[page];
+  const pageFor = (kind, list) => kind === 'system' && list.length && list.every(e => pageOf(e) === 'subsystem') ? 'subsystem' : kind;
+  /* The parts that meet a requirement, linked to it or to a function of it. split: a subsystem has its share of a system requirement. */
+  const partsOf = e => e.rels.map(r => byId.get(r.targetId)).filter(t => t && kindOf.get(t.id) === 'parts'), carriers = e => [...new Set([...partsOf(e), ...follows(e, 'functions').flatMap(partsOf)])].sort(byNumber);
+  const split = e => e.rels.some(r => { const t = byId.get(r.targetId); return t && levelOf(t) === 3; });
   /* The level a document is for, by its name or its number. 0: it takes any. */
   const docLevel = d => /sub-?systems?\b/i.test(d.name) || SUB.test(d.number) ? 3 : /stakeholder/i.test(d.name) ? 1 : /\bsystem\b/i.test(d.name) ? 2 : /^VR\.[23]$/i.test(d.number) ? Number(d.number.at(-1)) : 0;
 
@@ -205,8 +211,9 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   /* What has to follow each stage. A requirement that a part meets directly needs no function. */
   const NEXT = { needs: ['requirements'], requirements: ['system'], system: ['functions', 'parts'], functions: ['parts'], checks: ['tests', 'validation'] };
   const CHECKED = ['checks', 'tests'];
+  /* kind: a page. by: kinds, or a test of its own. */
   function coverage(kind, by) {
-    const all = leaves(lists[kind]), missing = all.filter(e => !reaches(e, [].concat(by)));
+    const all = leaves(on(kind)), missing = all.filter(e => typeof by === 'function' ? !by(e) : !reaches(e, [].concat(by)));
     return { total: all.length, covered: all.length - missing.length, missing };
   }
 
@@ -217,7 +224,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
     for (const e of queue) {
       const k = kindOf.get(e.id);
       if (k === 'validation') continue;
-      for (const x of [...follows(e), ...children(e).filter(c => kindOf.get(c.id) === k)])
+      for (const x of [...follows(e), ...down(e)])
         if (!seen.has(x.id)) { seen.add(x.id); cols[kindOf.get(x.id)].add(x); queue.push(x); }
     }
     const columns = Object.fromEntries(CHAIN.map(k => [k, [...cols[k]].sort(byNumber)])), steps = walk(columns);
@@ -247,6 +254,11 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   }
   let whole = null;
   const overall = () => whole ??= walk(lists);
+  /* The same for the page of subsystem requirements, which is no stage of its own. */
+  function splits() {
+    const want = on('system').filter(e => split(e) || leaves([e]).length), missing = want.filter(e => !split(e)), have = want.length - missing.length;
+    return { kind: 'subsystem', state: !want.length ? 'waiting' : !have ? 'none' : missing.length ? 'part' : 'done', have, want: want.length, missing, failed: [], open: [] };
+  }
 
   /* The next free number under a stem. A number is given once: what a deleted item had stays used. */
   const taken = items.map(e => e.number);
@@ -290,7 +302,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
     return rows;
   }
 
-  return { strict, byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
+  return { strict, byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, pageOf, pageFor, on, carriers, split, splits, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
 }
 
 window.Graph = { build, byNumber, numCmp, PASSED, FAILED };

@@ -17,7 +17,7 @@ function linkLine(app, word, list, none) {
 function linkEdit(app, e, word, rel, kinds, none, ask) {
   const { g, S } = app.ctx, id = relId(S, rel), list = linked(app, e, rel).filter(x => kinds.includes(g.kind(x))), line = linkLine(app, word, list, none) ?? el('p', { className: 'small refs' }, el('span', { className: 'quiet', textContent: word }));
   if (id == null) return line;
-  const b = window.Kit.iconBtn('link', `${word}: change links of ${title(e)}`, () => window.Linked.choose(app, { name: ask, kinds, picked: list.map(x => x.id), not: e, onDone(more, less) {
+  const b = window.Kit.iconBtn('link', `${word}: change links of ${title(e)}`, () => window.Linked.choose(app, { name: ask, kinds, picked: list.map(x => x.id), not: new Set([e]), onDone(more, less) {
     if (!more.length && !less.length) return;
     window.Draft.batch(() => { for (const to of more) window.Draft.link(e.id, id, to, S.back(id)); for (const to of less) window.Draft.unlink(e.id, id, to, S.back(id)); });
     app.refresh(); app.announce('Links changed in draft.'); document.getElementById(b.id)?.focus();

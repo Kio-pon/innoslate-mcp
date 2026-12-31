@@ -1,7 +1,7 @@
 // Opens the project, draws the list of pages and the bar with unsaved changes, and shows one page at a time.
 (() => {
 const { $, el, plainBtn, count, fmtNum } = window.OverviewUI;
-const { CHAIN, KINDS, sayStep } = window.Chain;
+const { CHAIN, KINDS, sayStep, kindOn, wordsOf } = window.Chain;
 const VIEWS = window.Views = window.Views ?? {};
 
 let home = '', view = 'overview', params = {};
@@ -17,9 +17,10 @@ const app = {
   refresh() { rebuild(); show(false); },
   async reload(fresh) { const at = Date.now(); app.model = await connector.model({ fresh }); app.readAt = at; app.refresh(); },
   edit(item, more) { if (app.ctx.g.kind(item) === 'report') return window.Report.open(app, item, more); window.Kit.form(app, { kind: app.ctx.g.kind(item), item, ...more }); },
-  /* from: items the new one starts out linked to */
-  create(kind, from = [], preset, doc) {
-    const { g, S } = app.ctx, links = [];
+  /* from: items the new one starts out linked to. page: a kind, or a page with documents of its own */
+  create(page, from = [], preset, doc) {
+    const { g, S } = app.ctx, links = [], kind = kindOn(page);
+    doc ??= window.Kit.docOn(app, page);
     if (kind === 'validation') from = [...new Set(from.flatMap(e => g.kind(e) === 'needs' ? g.checksOf(e) : [e]))];   // a need is validated through the checks of its requirements
     for (const e of from) { const l = window.Linked.tie(S, kind, g.kind(e)); if (l) links.push({ rel: l.rel, to: e.id }); }
     window.Kit.form(app, { kind, links, preset, doc });
@@ -124,11 +125,11 @@ function rebuild() {
 function oldDraft() { try { const d = JSON.parse(localStorage.getItem('innoslate-guided:' + home))?.draft; return !!d && [...(d.needs ?? []), ...(d.rows ?? [])].some(x => x.text?.trim()); } catch { return false; } }
 app.pages = () => window.Flow.list();
 function pages() {
-  const { g } = app.ctx, steps = new Map(g.overall().map(s => [s.kind, s])), F = window.Flow, list = app.pages(), here = F.homeOf(view);
+  const { g } = app.ctx, steps = new Map([...g.overall(), g.splits()].map(s => [s.kind, s])), F = window.Flow, list = app.pages(), here = F.homeOf(view);
   const pick = app.pieces.length > 1 ? window.Kit.select([['', 'Whole project'], ...app.pieces.map(d => [d.id, window.Kit.title(d)])], app.focus?.id ?? '', { id: 'look', onchange: ev => app.look(ev.target.value) }) : null;
   const said = window.Comments.open(app), waits = id => id === 'comments' && said.n ? el('span', { className: `n${said.late ? ' bad' : ''}` }, String(said.n), el('span', { className: 'sr-only', textContent: ` open${said.late ? `, ${said.late} late` : ''}` })) : null;
   const line = ({ id, title }, path) => {
-    const s = steps.get(id), n = path && g.lists[id].length, b = el('button', { type: 'button', onclick: () => { menu(false); id === 'write' ? app.openWrite() : app.go(id); }, attrs: { 'data-page': id } }, window.Kit.icon(window.Kit.pageIconOf(id)), el('span', { textContent: title }), path ? el('span', { className: 'n', textContent: fmtNum(n) }) : waits(id));
+    const s = steps.get(id), n = path && g.on(id).length, b = el('button', { type: 'button', onclick: () => { menu(false); id === 'write' ? app.openWrite() : app.go(id); }, attrs: { 'data-page': id } }, window.Kit.icon(window.Kit.pageIconOf(id)), el('span', { textContent: title }), path ? el('span', { className: 'n', textContent: fmtNum(n) }) : waits(id));
     if (id === here) b.setAttribute('aria-current', 'page');
     const [tone, now] = s ? window.Gaps.stateOf(app, s) : [];
     if (now) { b.title = sayStep(s); b.append(el('span', { className: 'sr-only', textContent: `, ${now.toLowerCase()}` })); }
@@ -154,7 +155,7 @@ function menu(open) { $('pages').classList.toggle('open', open); $('menu').setAt
 function foot() { const h = $('bar').offsetHeight; if (h) document.documentElement.style.setProperty('--foot', h + 'px'); }
 /* "1 user need in draft" when that is all it is. A document the dashboard adds by itself is not counted, the preview names it. */
 function drafted(n) {
-  const made = app.ctx.g.items.filter(e => Draft.isNew(e.id)), docs = made.filter(e => app.ctx.g.kind(e) === 'documents').length, kinds = [...new Set(made.map(e => app.ctx.g.kind(e)))].filter(k => k !== 'documents'), K = kinds.length === 1 && KINDS[kinds[0]];
+  const made = app.ctx.g.items.filter(e => Draft.isNew(e.id)), docs = made.filter(e => app.ctx.g.kind(e) === 'documents').length, kinds = [...new Set(made.map(app.ctx.g.pageOf))].filter(k => k !== 'documents'), K = kinds.length === 1 && wordsOf(kinds[0]);
   if (made.length < n || !kinds.length) return `${count(n - (kinds.length ? docs : 0), 'change')} in draft`;
   if (made.every(app.ctx.g.isFrame)) return `${count(n, 'context diagram')} in draft`;
   return `${K ? count(n - docs, K.one, K.many) : count(n - docs, 'new item')} in draft`;

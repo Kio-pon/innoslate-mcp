@@ -69,7 +69,7 @@ async def test_each_button_opens_what_closes_the_gap(pages):  # noqa: F811
         await page.keyboard.press("Enter")
         await sheet.get_by_role("button", name="Save to draft").click()
         await expect(f.locator(f"[data-rule={rule}]")).to_have_count(0)
-    for rule, words, add in (("B3", "The system shall close the door in a storm.", "Add stakeholder requirement"), ("B6", "The power line shall carry 2 A.", "Add system requirement"), ("B9", "The record keeping shall keep it.", "Add system requirement"), ("M9", "The mounting shall hold 5 kg.", "Add system requirement")):
+    for rule, words, add in (("B3", "The system shall close the door in a storm.", "Add stakeholder requirement"), ("B6", "The power line shall carry 2 A.", "Add subsystem requirement"), ("B9", "The record keeping shall keep it.", "Add subsystem requirement"), ("M9", "The mounting shall hold 5 kg.", "Add subsystem requirement")):
         await press(rule)
         await sheet.locator(".main-text").fill(words)
         await sheet.get_by_role("button", name=add, exact=True).click()

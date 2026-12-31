@@ -6,7 +6,7 @@ const button = (textContent, onclick, className = '') => el('button', { type: 'b
 const sleep = ms => new Promise(done => setTimeout(done, ms)), clamp = (low, x, high) => Math.min(Math.max(x, low), high);
 
 /* The parts of the list, in the order of the dashboard's own list of pages. A guide names one of them. */
-const PARTS = ['Home', 'Comments', 'What to hand in', 'Evidence and notes', 'User needs', 'Scenarios', 'Stakeholder requirements', 'System requirements', 'Functions', 'Parts', 'Verification plan', 'Tests', 'Validation', 'Check the project', 'How it links', 'Diagrams', 'Trade studies', 'Risks and open questions', 'Documents and files', 'Stage report', 'Jira', 'Review', 'Save and undo', 'Sign in', 'Help'];
+const PARTS = ['Home', 'Comments', 'What to hand in', 'Evidence and notes', 'User needs', 'Scenarios', 'Stakeholder requirements', 'System requirements', 'Functions', 'Parts', 'Subsystem requirements', 'Verification plan', 'Tests', 'Validation', 'Check the project', 'How it links', 'Diagrams', 'Trade studies', 'Risks and open questions', 'Documents and files', 'Stage report', 'Jira', 'Review', 'Save and undo', 'Sign in', 'Help'];
 const guides = [];
 function guide(g) {
   if (!PARTS.includes(g.page)) throw new Error(`Guide ${g.id}: "${g.page}" is not in PARTS of player.js`);

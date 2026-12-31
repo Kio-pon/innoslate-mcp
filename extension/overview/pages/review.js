@@ -66,7 +66,7 @@ function groups(app) {
   }
   const make = (id, name, items, doc, kind) => {
     const at = seen[id] ?? 0, all = doc ? [doc, ...items] : items, changed = all.filter(e => (e.modified ?? 0) > at).sort((a, b) => b.modified - a.modified), ids = new Set(all.map(e => e.id));
-    const from = e => window.Chain.fromOf(g, g.kind(e)) ?? [], loose = items.filter(e => from(e).length && !window.Linked.sourcesOf(g, e, from(e)).length && !g.parents(e).length).length, blank = items.filter(g.unfilled).length, failed = items.filter(e => ['tests', 'validation'].includes(g.kind(e)) && g.leaves([e]).length && g.result(e).status === 'Failed').length;
+    const from = e => window.Chain.fromOf(g, g.pageOf(e)) ?? [], loose = items.filter(e => from(e).length && !window.Linked.sourcesOf(g, e, from(e)).length && !g.parents(e).length).length, blank = items.filter(g.unfilled).length, failed = items.filter(e => ['tests', 'validation'].includes(g.kind(e)) && g.leaves([e]).length && g.result(e).status === 'Failed').length;
     return { id, name, items, doc, kind, at, changed, gaps: [failed && `${fmtNum(failed)} failed`, loose && `${fmtNum(loose)} not linked`, blank && `${fmtNum(blank)} never filled in`].filter(Boolean), notes: notes.filter(r => ids.has(r.c.entityId)) };
   };
   const place = ([d, items]) => { const i = window.Chain.rank(items[0] ? g.kind(items[0]) : window.Homes.kindOf(g, d)); return i < 0 ? 99 : i; };   // user needs first, tests last
@@ -86,7 +86,7 @@ function documents(app) {
   };
   const row = x => {
     const words = !x.at ? 'Not looked at yet' : x.changed.length ? `${count(x.changed.length, 'change')} since ${day(x.at)}` : `Nothing new since ${day(x.at)}`, on = st.open === x.id, late = x.notes.filter(r => r.late).length, check = x.notes.filter(r => r.check).length;
-    const go = () => { if (!x.kind) return app.edit(x.doc); (app.state[x.kind] ??= { filter: 'all', query: '', doc: 'all' }).doc = x.doc ? x.id : 'all'; app.go(x.kind); };
+    const go = () => { if (!x.kind) return app.edit(x.doc); const page = app.ctx.g.pageFor(x.kind, x.items); (app.state[page] ??= { filter: 'all', query: '', doc: 'all' }).doc = x.doc ? x.id : 'all'; app.go(page); };
     return el('article', { className: 'jt-row', attrs: { 'data-group': x.id } },
       el('div', { className: 'jt-what' }, icon(x.doc ? 'documents' : x.kind), el('div', {}, el('button', { type: 'button', className: 'open', dir: 'auto', textContent: x.name, onclick: go, attrs: { 'aria-label': `Open ${x.name}` } }), p('small quiet', x.items.length ? count(x.items.length, 'item') : 'Empty'), x.gaps.length ? p('small warn', x.gaps.join(', ')) : null)),
       cell('Changes', x.changed.length ? el('button', { type: 'button', className: 'ref', id: `rv-${x.id}`, textContent: words, onclick: () => { st.open = on ? null : x.id; app.refresh(); document.getElementById(`rv-${x.id}`)?.focus(); }, attrs: { 'aria-expanded': String(on) } }) : p('quiet', words), x.changed[0]?.modifiedBy ? p('small quiet', `Last by ${x.changed[0].modifiedBy}, ${day(x.changed[0].modified)}`) : null),

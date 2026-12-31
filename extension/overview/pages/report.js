@@ -27,7 +27,7 @@ const STAGES = [
   ]],
   [3, 4, 'First system architecture', [
     [1, 'The parts and how they work together', 'What are the parts, and what passes between them?', [['3.8', 0, [0, 1, 2], 'part', 'parts', 'parts'], ['3.2', 0, [0, 1, 2, 3], 'connection', 'connections', 'connections']], '3.2'],
-    [2, 'What each subsystem has to do', 'How did you divide the work, and which requirements are still open?', [['3.5', 0, [0, 1, 3], 'subsystem requirement', 'subsystem requirements', 'system']]],
+    [2, 'What each subsystem has to do', 'How did you divide the work, and which requirements are still open?', [['3.5', 0, [0, 1, 3], 'subsystem requirement', 'subsystem requirements', 'subsystem']]],
     [3, 'The components you chose', 'Which components did you compare, and why did you pick these?', [['3.7', 0, [0, 1, 2, 3], 'trade study for components', 'trade studies for components', 'studies']]],
     [4, 'Does the design hold', 'What did your calculations or simulations show? Give the numbers.', []],
     [5, 'How you will check the subsystems', 'What will you test first, and what counts as a pass?', [['3.6', 0, [0, 1, 3, 4], 'planned check', 'planned checks', 'checks', has(2)]]],
