@@ -26,7 +26,7 @@ Demo.guide({
   steps: [
     { do: 'click', at: '[data-page=check]', say: 'Open Check the project.' },
     { do: 'pick', at: '#nm-place', option: /^Functions/, say: 'Pick the list or document.' },
-    { do: 'look', at: '#nm-order-go', call: 'Old and new numbers are below', say: 'Compare the old and new numbers.' },
+    { do: 'look', at: '.nm-order .nm-list', call: 'Old and new numbers', say: 'Compare the old and new numbers.' },
     { do: 'click', at: '#nm-order-go', say: 'Change them.' },
   ],
 });

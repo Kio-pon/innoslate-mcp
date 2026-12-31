@@ -36,9 +36,7 @@ Demo.guide({
   start: {},
   steps: [
     { do: 'click', at: '[data-page=studies]', say: 'Open Trade studies.' },
-    { do: 'click', at: { role: 'button', name: /^Add decision for ART\.3/ }, call: 'Add decision', say: 'Find the comparison.' },
-    { do: 'type', at: { role: 'textbox', name: 'Name' }, text: 'Sensor type', say: 'Name what you decided about.' },
-    { do: 'type', at: { role: 'textbox', name: 'What was decided?' }, text: 'Each machine gets a vibration sensor.', say: 'Write what you chose.' },
+    { do: 'click', at: { role: 'button', name: /^Add decision for ART\.3/ }, call: 'Add decision', say: 'Find the comparison. Its winner is filled in for you.' },
     { do: 'type', at: { role: 'textbox', name: 'Selects: find part' }, call: 'Selects', text: 'Vibration', say: 'Find the part you chose.' },
     { do: 'click', at: { role: 'option', name: /^C\.1 / }, call: 'C.1', say: 'Pick it.' },
     { do: 'type', at: { role: 'textbox', name: 'Why did you pick this?' }, text: 'It works in the dark.', say: 'Write the reason that settled it.' },

@@ -61,7 +61,11 @@ async function find(step, wait = 5000) {
   for (const end = Date.now() + wait; ; await sleep(40)) { const r = locate(step.at); if (r.n && !(r.n.disabled && step.do !== 'look')) return r; if (Date.now() > end) throw new Error(r.why ?? `${sayAt(step.at)} is there but cannot be pressed yet.`); }
 }
 const boxOf = n => { const f = frame.getBoundingClientRect(), b = n.getBoundingClientRect(); return { x: f.x + b.x, y: f.y + b.y, width: b.width, height: b.height }; };
-const inView = n => { const b = n.getBoundingClientRect(), top = doc().getElementById('leave')?.offsetHeight ?? 0, foot = n.closest('dialog, #bar') ? 0 : doc().getElementById('bar')?.offsetHeight ?? 0; if (b.top < top + 8 || b.bottom > win().innerHeight - foot - 8) n.scrollIntoView({ block: b.height > win().innerHeight * .6 ? 'start' : 'center', behavior: 'instant' }); };
+const inView = n => {
+  const b = n.getBoundingClientRect(), top = doc().getElementById('leave')?.offsetHeight ?? 0, acts = [...n.closest('dialog')?.querySelectorAll('.acts') ?? []].find(a => win().getComputedStyle(a).position === 'sticky' && !a.contains(n));   // the buttons at the foot of a window lie over its fields
+  const foot = acts ? acts.getBoundingClientRect().top : win().innerHeight - (n.closest('dialog, #bar') ? 0 : doc().getElementById('bar')?.offsetHeight ?? 0);
+  if (b.top < top + 8 || b.bottom > foot - 8) n.scrollIntoView({ block: b.height > win().innerHeight * .6 ? 'start' : 'center', behavior: 'instant' });
+};
 
 /* ---------- doing a step ---------- */
 const fire = (n, Kind, type, more) => n.dispatchEvent(new (win()[Kind])(type, { bubbles: true, cancelable: true, composed: true, view: win(), ...more }));

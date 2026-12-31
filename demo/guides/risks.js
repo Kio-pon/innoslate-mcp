@@ -10,7 +10,7 @@ Demo.guide({
     { do: 'type', at: { role: 'textbox', name: /^Affects: find/ }, call: 'Affects', text: 'Battery', say: 'Find what it would hurt.' },
     { do: 'click', at: { role: 'option', name: /^C\.1\.1/ }, call: 'C.1.1', say: 'Pick it.' },
     { do: 'type', at: { role: 'textbox', name: 'Probability (%)' }, text: '50', say: 'Guess how likely it is.' },
-    { do: 'type', at: { role: 'textbox', name: 'Impact (%)' }, text: '90', say: 'Guess how bad it would be. 100 stops the project.' },
+    { do: 'type', at: { role: 'textbox', name: 'Impact (%)' }, text: '90', say: 'Guess how much harm it would do.' },
     { do: 'click', at: { css: 'dialog[open] button.main', name: 'Add risk' }, say: 'Add it.' },
   ],
   ends: 'The two numbers put it in the table at the top.',

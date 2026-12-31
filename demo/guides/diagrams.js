@@ -111,7 +111,7 @@ Demo.guide({
     { do: 'click', at: '[data-page=diagrams]', say: 'Open Diagrams.' },
     { do: 'click', at: { role: 'button', name: 'ACT.1.1 A machine stops at night' }, say: 'Open the diagram.' },
     { do: 'click', at: { role: 'button', name: 'Download' }, say: 'Get it as a file.' },
-    { do: 'click', at: { role: 'button', name: 'Picture (PNG)', in: ':popover-open' }, say: 'Pick a picture for a slide, Word for a report.' },
+    { do: 'click', at: { role: 'button', name: 'PNG picture', in: ':popover-open' }, say: 'Pick the kind of file.' },
   ],
 });
 }
