@@ -45,6 +45,8 @@ RINGS = """() => {
   }));
   /* The same picture once the text is in. */
   window.again = () => places.every(q => free(q.n)) ? draw() : null;
+  /* What fades or slides has to be over first. */
+  window.still = () => Promise.race([Promise.allSettled(doc().getAnimations().map(a => a.finished)), new Promise(done => setTimeout(done, 700))]).then(() => {});
   window.shoot = p => {
     let n = under(p); for (let up = n; up; up = up.parentElement) if (same(up, p)) { n = up; break; }
     const joins = places.length > 0 && places.every(q => free(q.n)) && (b => b.w < 900 && b.h < 560)(around([...places.map(q => box(q.n)), box(n)]));
@@ -52,7 +54,8 @@ RINGS = """() => {
     return { joins, clip: draw() };
   };
   const draw = () => {
-    const window_ = [...doc().querySelectorAll('dialog[open]')].at(-1), all = around([...places.map(q => box(q.n)), ...window_ ? [box(window_)] : []]);
+    const window_ = [...doc().querySelectorAll('dialog[open]')].at(-1), rings = around(places.map(q => box(q.n))), all = window_ ? around([rings, box(window_)]) : rings;
+    if (all.h > 480) Object.assign(all, { y: rings.y - 60, h: rings.h + 120 });   // of a tall window only what is around the places
     /* A window with a little around it, or the page without the list beside it, or the list. */
     const list = doc().getElementById('pages')?.getBoundingClientRect().right ?? 0, into = (v, max) => Math.max(0, Math.min(v, max)), w = window_ ? Math.min(innerWidth, Math.max(700, all.w + 60)) : all.x >= list ? innerWidth - list : 800;
     const h = Math.min(innerHeight, Math.max(window_ ? 0 : 260, all.h + (window_ ? 40 : 130))), clip = { x: window_ ? into(all.x + all.w / 2 - w / 2, innerWidth - w) : all.x >= list ? list : 0, y: into(all.y + all.h / 2 - h / 2, innerHeight - h), width: w, height: h };
@@ -105,6 +108,7 @@ async def one(page, guide: str) -> list[dict]:
     await page.evaluate("id => { fresh(); return Demo.open(id, { bare: true }); }", guide)
     groups: list[dict] = []
     while place := await page.evaluate("Demo.place()"):
+        await page.evaluate("still()")
         shot = await page.evaluate("p => shoot(p)", place)
         if not shot["joins"]:
             groups.append({"steps": []})
