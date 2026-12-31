@@ -17,8 +17,8 @@ from pathlib import Path
 
 from docx import Document
 from docx.enum.text import WD_TAB_ALIGNMENT, WD_TAB_LEADER
-from docx.oxml import OxmlElement
-from docx.oxml.ns import qn
+from docx.oxml import OxmlElement, parse_xml
+from docx.oxml.ns import nsdecls, qn
 from docx.shared import Cm, Pt, RGBColor
 from playwright.async_api import async_playwright
 
@@ -222,6 +222,8 @@ def write(guides: list[dict], out: Path, numbers: dict[str, int]):
             p = doc.add_paragraph()
             p.paragraph_format.space_before, p.paragraph_format.space_after = Pt(4), Pt(12)
             picture = p.add_run().add_picture(io.BytesIO(group["picture"]), width=Cm(WIDTH))
+            line = parse_xml(f'<a:ln {nsdecls("a")} w="6350"><a:solidFill><a:srgbClr val="C9CDD4"/></a:solidFill></a:ln>')   # a picture of a white page needs an edge on white paper
+            picture._inline.graphic.graphicData.pic.spPr.append(line)
             picture._inline.docPr.set("descr", " ".join(step["say"] for step in group["steps"]))
         if g["ends"]:
             doc.add_paragraph(g["ends"])
