@@ -359,9 +359,9 @@ function linkColumns(kind) {
   const out = cols.map((c, i) => { const first = [...c.to.values()][0].word; return { key: i ? first : 'from', head: first === 'From' ? 'Comes from' : first, to: c.to }; });
   known.set(kind, out); return out;
 }
-/* What a row of one kind is made of, in the order of the item form. */
-function columnsOf(kind, S) {
-  const K = KINDS[kind], classId = S.classId(K.cls), props = (K.fields ?? []).map(n => S.propertyById(S.property(n, classId))).filter(Boolean), labels = (K.labels ?? []).filter(n => S.label(n, classId) != null);
+/* What a row of one kind is made of, in the order of the item form. held: whether a field the form only shows when it holds something is a column too. */
+function columnsOf(kind, S, held = () => false) {
+  const K = KINDS[kind], classId = S.classId(K.cls), props = [...(K.fields ?? []), ...(K.unasked ?? []).filter(held)].map(n => S.propertyById(S.property(n, classId))).filter(Boolean), labels = (K.labels ?? []).filter(n => S.label(n, classId) != null);
   return [{ role: 'number', head: 'Number' }, ...(K.nameExample ? [{ role: 'name', head: 'Name' }] : []), { role: 'text', head: K.ask }, ...linkColumns(kind).map(c => ({ role: 'link', ...c })),
     ...(labels.length ? [{ role: 'type', head: K.labelTitle ?? 'Type', choices: labels }] : []), ...props.map(p => ({ role: 'field', head: sayField(p.name), prop: p, choices: p.type === 'ENUMERATION' ? p.typeParameters?.choices ?? [] : p.type === 'BOOLEAN' ? ['Yes', 'No'] : null }))];
 }
@@ -510,7 +510,7 @@ const uniq = l => [...new Set(l)];
 const NUMBER_WORDS = ['number', 'numbers', 'no', 'nr', 'num', 'id', 'ids', 'identifier', 'ref', 'item', 'item no', 'item number', 's no', 'sr no', 'serial', 'code'];
 /* Which headings mean which column, for one kind. The same word can mean two things: "User need" is the text in a list of needs, and the source in a list of requirements. */
 function headings(kind, S) {
-  const K = KINDS[kind], cols = columnsOf(kind, S), known = new Map(), own = [K.one, K.many, K.title], say = (words, c) => { for (const w of words) { const p = plain(w); if (p && !known.has(p)) known.set(p, c); } };
+  const K = KINDS[kind], cols = columnsOf(kind, S, () => true), known = new Map(), own = [K.one, K.many, K.title], say = (words, c) => { for (const w of words) { const p = plain(w); if (p && !known.has(p)) known.set(p, c); } };
   const role = r => cols.find(c => c.role === r), kinship = kind === 'requirements' || kind === 'system' || kind === 'checks' ? ['requirement', 'requirements'] : kind === 'needs' ? ['need', 'needs'] : [];
   for (const c of cols) say([c.head], c);
   for (const c of cols) if (c.role === 'field') say([c.prop.name], c);
@@ -591,7 +591,7 @@ const ofRound = (kind, p, t) => ['tests', 'validation'].includes(kind) && (p.typ
 async function read(file, app, kind = null) { return understand(await openFile(file), app, kind); }
 function understand(f, app, wanted = null, here = null) {
   const { g, S } = app.ctx, line = /template:\s*(.+?),\s*version\s*(\d+)/i.exec([f.words, ...f.loose.map(p => p.text), ...f.tables.flatMap(t => t.rows.slice(0, 25).map(r => r.cells[0]))].join('\n')), [stamped, v] = (f.stamp ?? '').split('/');
-  const marked = TEMPLATES.find(k => k === stamped) ?? (line && TEMPLATES.find(k => plain(KINDS[k].many) === plain(line[1]))), kind = wanted ?? marked ?? guess(f, S, here), K = KINDS[kind], cols = columnsOf(kind, S), col = r => cols.find(c => c.role === r);
+  const marked = TEMPLATES.find(k => k === stamped) ?? (line && TEMPLATES.find(k => plain(KINDS[k].many) === plain(line[1]))), kind = wanted ?? marked ?? guess(f, S, here), K = KINDS[kind], cols = columnsOf(kind, S, () => true), col = r => cols.find(c => c.role === r);
   const version = marked ? Number(v ?? line?.[2]) || 1 : null, problems = [], rows = [], used = new Map(g.items.filter(e => e.number).map(e => [keyOf(e.number), e.number]));
   if (version > VERSION) problems.push('This template comes from a newer version of the extension. Check the rows carefully, or update the extension.');
   const add = (cells, map, lineNo, where, down = new Set()) => {
@@ -895,7 +895,7 @@ function explain(app, doc, about = '') {
 
 /* Items of one kind as a copy, with the columns of the template and where each item leads. A column that is empty in every row is left out. reader: for somebody from outside, with plain headings and an explanation. */
 function listDoc(app, kind, items, { reader = false, rounds = false } = {}) {
-  const { g, S, project } = app.ctx, K = KINDS[kind], cols = columnsOf(kind, S), all = g.lists[kind].length, homes = new Set(items.map(e => g.docOf(e))), from = linkReader(app)(kind), to = onward(app);
+  const { g, S, project } = app.ctx, K = KINDS[kind], cols = columnsOf(kind, S, n => items.some(e => g.attr(e, n))), all = g.lists[kind].length, homes = new Set(items.map(e => g.docOf(e))), from = linkReader(app)(kind), to = onward(app);
   /* A copy to read shows the result of the last round when the live plan is empty. One to work with keeps the live plan, because it can be uploaded again. */
   const test = ['tests', 'validation'].includes(kind), told = (name, e) => !reader || !test || !g.result(e).round ? null : { Status: g.sayResult(e), 'Actual Result': g.result(e).actual }[name];
   const read = { number: () => e => e.number, name: () => e => nameOf(e), text: () => e => textOf(e) || (K.nameExample ? '' : nameOf(e)), link: c => e => uniq(from(e, c.key).map(x => x.item)).sort(Kit.byNumber).map(short).join(', '), type: c => e => g.labels(e).filter(l => c.choices.includes(l)).join(', '), field: c => e => told(c.prop.name, e) ?? valueText(g.attr(e, c.prop.name)) };

@@ -93,11 +93,12 @@ async def test_a_word_template_comes_back_as_items_with_their_links(pages):
     page, frame, inner = await pages(chain, "requirements")
     name, template = await download(page, pick(frame, "Add from a file", "Get the Word template"))
     assert name == "Stakeholder requirements template.docx"
-    filled = word([["", "The system shall sound a horn within 2 seconds.", "UN.1.1", "Performance Requirement", "From the interview", "In review"],
-                   ["SR.1.9", "The system shall work in \u201cnight\u201d mode.", "un 1.2 and 1.3", "", "", ""],
-                   ["", "The system shall show the volume.", "SR.1.9", "", "", ""],
-                   ["SR.1.1", "The system shall print a log.", "UN.9.9", "", "", ""],
-                   ["", "The system shall record who confirmed each alert.", "UN.1.3", "", "", ""]], template)
+    assert "Status" not in zipfile.ZipFile(io.BytesIO(template)).read("word/document.xml").decode()   # the standard asks for none. A file that has the column is still read, see the edited copy below
+    filled = word([["", "The system shall sound a horn within 2 seconds.", "UN.1.1", "Performance Requirement", "From the interview"],
+                   ["SR.1.9", "The system shall work in \u201cnight\u201d mode.", "un 1.2 and 1.3", "", ""],
+                   ["", "The system shall show the volume.", "SR.1.9", "", ""],
+                   ["SR.1.1", "The system shall print a log.", "UN.9.9", "", ""],
+                   ["", "The system shall record who confirmed each alert.", "UN.1.3", "", ""]], template)
     await upload(frame, "ours.docx", filled)
     await frame.get_by_role("heading", name="5 stakeholder requirements in ours.docx").wait_for()
     rows = frame.locator(".of-rows > li")
@@ -127,7 +128,7 @@ async def test_a_word_template_comes_back_as_items_with_their_links(pages):
     await save(frame)
     ids, horn, night = page.ids, item(page, "SR.1.4"), item(page, "SR.1.9")
     targets = lambda e: {r["targetId"] for r in e["rels"]}
-    assert "sound a horn" in horn["description"] and {ids["n1"], ids["sr"]} <= targets(horn) and {"From the interview", "In Review"} <= set(horn["attrs"].values()) and len(horn["labelIds"]) == 1
+    assert "sound a horn" in horn["description"] and {ids["n1"], ids["sr"]} <= targets(horn) and "From the interview" in horn["attrs"].values() and len(horn["labelIds"]) == 1
     assert {ids["n2"], ids["n3"]} <= targets(night) and "\u201cnight\u201d" in night["description"]
     assert night["id"] in targets(item(page, "SR.1.9.1"))   # a requirement that comes from another one is a part of it
     assert horn["id"] in targets(page.store.E[ids["n1"]])    # the need knows about it too
