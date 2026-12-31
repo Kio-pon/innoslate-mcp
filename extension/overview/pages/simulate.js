@@ -65,5 +65,5 @@ function ask(app, id) {
   };
   draw(); if (!d.isConnected) return; d.showModal(); d.querySelector('h2')?.focus();
 }
-window.Simulate = { ask, button: (app, id) => wordBtn('play', 'Simulate', () => ask(app, id), { className: 'sm-go' }) };
+window.Simulate = { ask, button: (app, id) => { const e = app.ctx.items.find(e => e.id === id); return wordBtn('play', 'Simulate', () => ask(app, id), { className: 'sm-go', attrs: e ? { 'aria-label': `Simulate ${title(e)}` } : {} }); } };
 })();

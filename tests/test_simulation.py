@@ -194,7 +194,8 @@ def duration(page, item):
 async def asked(f, words):
     """Presses Simulate at a diagram in the list."""
     box = f.locator("#view :is(.dg-card, .row)").filter(has_text=words)
-    await box.get_by_role("button", name="Simulate").click()
+    # the button says which diagram it is for, also to somebody who only hears it
+    await box.get_by_role("button", name=re.compile(rf"^Simulate .*{re.escape(words)}")).click()
     d = f.locator("dialog.sm[open]")
     await expect(d).to_be_visible()
     return d
