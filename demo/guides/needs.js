@@ -8,7 +8,7 @@ Demo.guide({
     { do: 'type', at: { role: 'textbox', name: 'Name' }, text: 'Operator needs', say: 'Name it after the people it is about. Then everybody can tell the two documents apart.' },
     { do: 'look', at: { role: 'textbox', name: 'Number' }, call: 'The number is already there', say: 'UN.1 is taken, so this one becomes UN.2. Its needs will be UN.2.1, UN.2.2 and so on.' },
     { do: 'click', at: { role: 'button', name: 'Add document' }, say: 'Add the document. The window for its first need opens straight away.' },
-    { do: 'pick', at: { role: 'select', name: 'Document' }, option: 'UN.2 Operator needs', say: 'This line decides which document the need goes in. Look at it every time you write a need.' },
+    { do: 'pick', at: { role: 'select', name: 'Document' }, option: /^UN\.2 /, say: 'This line decides which document the need goes in. Look at it every time you write a need.' },
     { do: 'type', at: { role: 'textbox', name: 'What do they need?' }, text: 'Operators need to notice an alert while they wear ear protection.', say: 'Write who needs what, in everyday words. How the system will do it comes later, in the requirements.' },
     { do: 'click', at: { role: 'button', name: 'Add user need' }, say: 'Add the need. It gets the number UN.2.1.' },
     { do: 'click', at: '#save', say: 'The document and the need are only a draft on your computer so far. Open the preview.' },

@@ -1,6 +1,6 @@
 /* The guides beside the practice project. Colours, type and buttons come from the dashboard's own shared.css. */
 body.demo { height: 100dvh; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 340px; overflow: hidden; }
-#stage { grid-area: 1 / 1; position: relative; min-width: 0; }
+#stage { grid-area: 1 / 1; min-width: 0; padding: 0; } #stage:not(:has(iframe)) { padding: 24px; max-width: 65ch; }
 #stage iframe { display: block; width: 100%; height: 100%; border: 0; }
 #stage iframe.loading { visibility: hidden; }   /* an empty frame is white, also in the dark */
 #guide { grid-area: 1 / 2; min-height: 0; display: flex; flex-direction: column; background: var(--side); border-left: 1px solid var(--rule); overflow-wrap: anywhere; }
@@ -12,14 +12,14 @@ body.demo { height: 100dvh; display: grid; grid-template: minmax(0, 1fr) / minma
 #guide .lead { display: grid; gap: 8px; }
 #guide ul, #guide ol { list-style: none; margin: 0; padding: 0; }
 #guide .acts { display: flex; flex-wrap: wrap; gap: 8px; }
-#guide button.plain { justify-self: start; min-height: 32px; }
+#guide button.plain { align-self: start; min-height: 32px; }
 #guide .pick { display: block; width: calc(100% + 16px); margin-inline: -8px; padding: 8px; min-height: 40px; border-color: transparent; background: none; font-weight: 400; line-height: 1.35; text-align: start; }
 @media (hover: hover) { #guide .pick:hover { background: var(--hover); } }
 
 /* The steps of one guide. The one that is on now is the only one in full ink. */
-#guide .steps { display: grid; gap: 2px; counter-reset: step; }
-#guide .steps li { counter-increment: step; display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); padding: 6px 0; color: var(--quiet); }
-#guide .steps li::before { content: counter(step); font-variant-numeric: tabular-nums; }
+#guide .steps { display: grid; gap: 2px; }
+#guide .steps li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); padding: 6px 0; color: var(--quiet); }
+#guide .steps li::before { content: attr(data-n); font-variant-numeric: tabular-nums; }
 #guide .steps li[aria-current] { color: var(--ink); }
 #guide .steps li[aria-current]::before { color: var(--thread); font-weight: 700; }
 #guide .steps .words { grid-column: 2; margin-top: 6px; padding: 8px 10px; background: var(--well); border: 1px solid var(--rule); border-radius: 6px; white-space: pre-line; user-select: all; }
@@ -37,7 +37,8 @@ body.demo.bare { grid-template-columns: minmax(0, 1fr) 0; } .bare :is(#guide, #m
 /* ---------- what points ---------- */
 #mark { position: fixed; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
 #mark > * { position: absolute; left: 0; top: 0; }
-#ring { border: 3px solid var(--thread); border-radius: 10px; box-shadow: 0 0 0 2px var(--ground), inset 0 0 0 1px var(--ground); }
+/* In the colour of the text, because the dashboard's own ring around the field with the keyboard is blue. */
+#ring { border: 3px solid var(--ink); border-radius: 10px; box-shadow: 0 0 0 2px var(--ground), inset 0 0 0 1px var(--ground); }
 #call { max-width: min(320px, calc(100vw - 24px)); padding: 8px 12px; background: var(--ink); color: var(--ground); border-radius: 6px; font-weight: 600; line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; box-shadow: 0 4px 14px var(--shade); }
 #hand { fill: var(--ink); stroke: var(--ground); stroke-width: 1.5; stroke-linejoin: round; filter: drop-shadow(0 2px 3px var(--shade)); transform-origin: 20% 10%; }
 #mark:not(.shows) #hand { display: none; }
@@ -55,6 +56,7 @@ body.demo.bare { grid-template-columns: minmax(0, 1fr) 0; } .bare :is(#guide, #m
   #guide .scroll { padding: 14px 16px; gap: 14px; } #guide .foot { padding: 10px 16px; gap: 8px; }
   .playing #guide .steps li:not([aria-current]) { display: none; } .playing #guide .lead p { display: none; } .playing #guide .lead h2 { font-size: 1rem; }
   .playing #guide .scroll { max-height: 34dvh; }
-  #guide .foot .acts > button { padding-inline: 8px; }
+  #guide .foot { display: flex; flex-wrap: wrap; align-items: center; } #guide .foot > .acts { display: contents; } #guide .foot > :is(.help, .quiet) { flex-basis: 100%; }
+  #guide .foot .acts > button { padding: 6px 8px; font-size: .9375rem; }
   body.demo.bare { grid-template: minmax(0, 1fr) 0 / minmax(0, 1fr); }
 }

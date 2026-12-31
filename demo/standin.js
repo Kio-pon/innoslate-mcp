@@ -22,8 +22,8 @@ if (!S) { S = begin(); sessionStorage.setItem('dashboard-welcome', 'seen'); }
 const keep = () => { try { sessionStorage.setItem(KEPT, JSON.stringify(S)); } catch { /* a big file: the project lasts until the page is loaded again */ } };
 
 /* ---------- Innoslate ---------- */
-const list = k => schema[k], named = (k, name) => list(k).find(x => x.name === name), inverse = new Map(list('relations').map(r => [r.id, r.inverseId])), parent = new Map(list('classes').map(c => [c.id, c.parentId ?? c.parent]));
-const family = id => { const out = []; for (; parent.has(id) && !out.includes(id); id = parent.get(id)) out.push(id); return out; };
+const list = k => schema[k], named = (k, name) => list(k).find(x => x.name === name), inverse = new Map(list('relations').map(r => [r.id, r.inverseId])), above = new Map(list('classes').map(c => [c.id, c.parentId ?? c.parent]));
+const family = id => { const out = []; for (; above.has(id) && !out.includes(id); id = above.get(id)) out.push(id); return out; };
 const isAction = e => family(e.classId).includes(named('classes', 'Action').id), PARTS = named('relations', 'decomposed by').id;
 const allocate = n => Array.from({ length: n }, () => ({ id: ++S.next, globalId: 'I_' + S.next.toString(16).toUpperCase().padStart(12, '0') }));
 /* An item as a list of single facts, the way Innoslate's history keeps it. */

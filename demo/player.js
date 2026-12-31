@@ -11,7 +11,7 @@ const guides = [];
 function guide(g) {
   if (!PARTS.includes(g.page)) throw new Error(`Guide ${g.id}: "${g.page}" is not in PARTS of player.js`);
   if (guides.some(x => x.id === g.id)) throw new Error(`Two guides are called ${g.id}`);
-  guides.push(g);
+  guides.push(g); guides.sort((a, b) => PARTS.indexOf(a.page) - PARTS.indexOf(b.page));
 }
 
 /* ---------- the dashboard in its frame ---------- */
@@ -24,10 +24,13 @@ async function load({ page = '', params = {}, as = 'student' } = {}, fresh = tru
   const q = new URLSearchParams({ ...(page && { view: page }), ...params }), mine = frame = el('iframe', { className: 'loading', title: 'Project dashboard, practice project' });
   const src = `overview.html${q.size ? '?' + q : ''}${location.hash === '#dark' ? '#dark' : ''}`, there = () => new Promise(done => { mine.onload = done; });
   let ready = there(); mine.src = src; stage.append(mine); await ready;
+  if (!mine.contentDocument) { mine.remove(); stage.textContent = 'The practice project cannot run from a file on the computer, because the browser keeps such files apart. Open it from a web server.'; throw LEFT; }
+  const here = panel.contains(document.activeElement);
   if (fresh && as !== 'student') { mine.contentWindow.Practice.as(as); ready = there(); mine.contentWindow.location.reload(); await ready; }
   mine.onload = watch;   // the dashboard can load itself again
   watch(); mine.classList.remove('loading');
   for (let i = 0; mine === frame && i < 200 && (doc().getElementById('work')?.hidden ?? true); i++) await sleep(25);
+  if (here && mine === frame && !panel.contains(document.activeElement)) panel.querySelector('h1, h2')?.focus();   // the dashboard takes the keyboard when it opens
 }
 
 /* ---------- finding a place ---------- */
@@ -90,33 +93,35 @@ function callOf(step, n, first) {
 }
 
 /* ---------- pointing ---------- */
-let pointed = null, hand = null;   // hand: where the pointer is now
-function follow() {
-  if (!pointed) return;
-  requestAnimationFrame(follow);
-  if (!pointed.n.isConnected || !seen(pointed.n)) { const r = pointed.step && locate(pointed.step.at); if (r?.n) pointed.n = r.n; else return mark.classList.remove('on'); }
-  const b = boxOf(pointed.n), s = stage.getBoundingClientRect(), pad = 6, x = clamp(s.left + 2, b.x - pad, s.right - 20), y = clamp(s.top + 2, b.y - pad, s.bottom - 20), w = Math.min(b.x + b.width + pad, s.right - 2) - x, h = Math.min(b.y + b.height + pad, s.bottom - 2) - y;
+const covered = n => { const top = [...doc().querySelectorAll('dialog[open]')].at(-1); return !!top && !top.contains(n); };
+let pointed = null, hand = null, turn = 0;   // hand: where the pointer is now
+function follow(p) {
+  if (pointed !== p) return;
+  requestAnimationFrame(() => follow(p));
+  if (!p.n.isConnected || !seen(p.n)) p.n = p.step && locate(p.step.at).n || p.n;
+  const there = p.n.isConnected && seen(p.n) && !covered(p.n);
+  mark.classList.toggle('on', there && !!p.placed); if (!there) return;
+  if (p.lost) { p.lost = false; help(); }   // the window over it was closed
+  const b = boxOf(p.n), s = stage.getBoundingClientRect(), pad = 6, x = clamp(s.left + 2, b.x - pad, s.right - 20), y = clamp(s.top + 2, b.y - pad, s.bottom - 20), w = Math.min(b.x + b.width + pad, s.right - 2) - x, h = Math.min(b.y + b.height + pad, s.bottom - 2) - y;
   Object.assign($('ring').style, { translate: `${x}px ${y}px`, width: `${Math.max(w, 12)}px`, height: `${Math.max(h, 12)}px` });
   /* The words go where they do not cover the place: under it, above it, beside it. */
   const c = $('call'), cw = c.offsetWidth, ch = c.offsetHeight, gap = 26, left = clamp(s.left + 8, x, s.right - cw - 8), mid = clamp(s.top + 8, y, s.bottom - ch - 8);
   const at = y + h + gap + ch < s.bottom ? [left, y + h + gap] : y - 10 - ch > s.top ? [left, y - 10 - ch] : x - 10 - cw > s.left ? [x - 10 - cw, mid] : x + w + gap + cw < s.right ? [x + w + gap, mid] : null;
   c.hidden = !at; if (at) c.style.translate = `${at[0]}px ${at[1]}px`;
-  if (hand && !hand.moving) { hand.x = b.x + Math.min(b.width / 2, 120); hand.y = b.y + b.height / 2; $('hand').style.translate = `${hand.x}px ${hand.y}px`; }
+  hand = { x: b.x + Math.min(b.width / 2, 120), y: b.y + b.height / 2 }; $('hand').style.translate = `${hand.x}px ${hand.y}px`; p.placed = true;
 }
 /* glide: milliseconds, 0 for at once. */
 async function point(n, { step, words, glide = 0, shows }) {
-  inView(n); await sleep(30);
-  mark.hidden = false; mark.classList.toggle('shows', shows); mark.classList.remove('on');
-  const b = boxOf(n), to = { x: b.x + Math.min(b.width / 2, 120), y: b.y + b.height / 2 }, from = hand ?? { x: innerWidth / 2, y: innerHeight / 2 }, still = !pointed;
+  const mine = ++turn; pointed = null; mark.classList.remove('on'); inView(n); await sleep(30); if (mine !== turn) return;
+  mark.hidden = false; mark.classList.toggle('shows', shows);
+  const b = boxOf(n), to = { x: b.x + Math.min(b.width / 2, 120), y: b.y + b.height / 2 }, from = hand ?? { x: innerWidth / 2, y: innerHeight / 2 };
   if (shows && glide && !calm.matches) {
-    hand = { ...from, moving: true };
     const far = Math.hypot(to.x - from.x, to.y - from.y), ms = clamp(300, far * .9, 750) * glide, move = $('hand').animate([{ translate: `${from.x}px ${from.y}px` }, { translate: `${to.x}px ${to.y}px` }], { duration: ms, easing: 'cubic-bezier(.45, .05, .25, 1)' });
-    $('hand').style.translate = `${to.x}px ${to.y}px`; await move.finished.catch(() => {});
+    $('hand').style.translate = `${to.x}px ${to.y}px`; await move.finished.catch(() => {}); if (mine !== turn) return;
   }
-  hand = { ...to }; $('call').textContent = words; pointed = { n, step }; if (still) follow();
-  requestAnimationFrame(() => requestAnimationFrame(() => pointed && mark.classList.add('on')));
+  $('call').textContent = words; follow(pointed = { n, step });
 }
-function unpoint() { pointed = null; mark.hidden = true; mark.classList.remove('on'); }
+function unpoint() { turn++; pointed = null; mark.hidden = true; mark.classList.remove('on'); }
 
 /* ---------- playing ---------- */
 /* run: { guide, mode: 'show' or 'try', n: the step, paused, skip, over }. Only the newest one counts, and one that was left stops at its next look. */
@@ -155,7 +160,7 @@ async function show(me) {
       mark.classList.add('press'); if (step.do === 'click') await sleep(150);
       await perform(step, r.n, quick || step.do === 'type' && step.text.length > 160 ? null : async () => { await sleep(22 / speed); check(me); while (me.paused && !me.skip) { await sleep(40); check(me); } });
       mark.classList.remove('press'); check(me); if (panel.contains(kept)) kept.focus({ preventScroll: true });   // the keyboard stays on Pause
-      me.n++; me.skip = false; if (step.do !== 'look') { mark.classList.remove('on'); await sleep(350 / speed); check(me); }
+      me.n++; me.skip = false; if (step.do !== 'look') { pointed = null; mark.classList.remove('on'); await sleep(350 / speed); check(me); }
     }
     finish(me);
   } catch (e) { stuck(me, e); }
@@ -184,12 +189,12 @@ let typing = 0;
 function did(me) { clearTimeout(typing); me.n++; me.passes = false; help(); aim(me); }
 const touches = (ev, n) => !!n && ev.composedPath().includes(n);
 function tried(me, ev) {
-  const step = me.guide.steps[me.n], n = pointed?.n; if (!step || !n) return;
+  const step = me.guide.steps[me.n], n = pointed?.n ?? (step && locate(step.at).n); if (!step || !n) return;   // quicker than the ring
   if (me.opening) { if (ev.type === 'click' && touches(ev, n)) { me.opening = false; setTimeout(() => aim(me)); } return; }
   if (step.do === 'type') {
     clearTimeout(typing);
     if (ev.type === 'input' && touches(ev, n) && n.value.trim()) typing = setTimeout(() => run === me && did(me), 1200);
-    else if (ev.type === 'pointerdown' && !touches(ev, n) && n.value.trim()) { did(me); const next = me.guide.steps[me.n], r = next && locate(next.at); if (r?.n) pointed.n = r.n; }   // whoever goes on without waiting has finished typing
+    else if (ev.type === 'pointerdown' && !touches(ev, n) && n.value.trim()) did(me);   // whoever goes on without waiting has finished typing
   } else if (step.do === 'pick') {
     if (ev.type === 'change' && touches(ev, n)) option(n, step.option)?.selected ? did(me) : help(`You picked "${clean(n.selectedOptions[0]?.text)}". ${callOf(step, n)} for this step.`);
   } else if (step.do === 'drag') { const to = locate(step.to).n; if (ev.type === 'pointerup' && to) { const b = to.getBoundingClientRect(); if (ev.clientX >= b.left && ev.clientX <= b.right && ev.clientY >= b.top && ev.clientY <= b.bottom) setTimeout(() => did(me)); } }
@@ -197,7 +202,7 @@ function tried(me, ev) {
     if (touches(ev, n)) return void setTimeout(() => run === me && did(me));
     const other = ev.target.closest?.('button, a, summary, select, input, textarea'); if (other && !(other.labels && n.closest('label')?.contains(other))) setTimeout(() => {
       const what = `That was "${nameOf(other).slice(0, 60) || 'another button'}".`, r = locate(step.at);
-      r.n && !r.n.disabled ? help(`${what} ${callOf(step, r.n)}, where the ring is.`) : help(`${what} This step needs a button that is not there now.`, [again(me)]);
+      r.n && !covered(r.n) && !r.n.disabled ? help(`${what} ${callOf(step, r.n)}, where the ring is.`) : (pointed && (pointed.lost = true), help(`${what} ${covered(n) ? 'Close its window to go on.' : 'The place for this step is gone.'}`, [again(me)]));
     }, 250);
   }
 }
@@ -228,16 +233,16 @@ function draw() {
   if (closed) kids = [el('p', { className: 'small', textContent: 'Practice project. Everything in it is made up.' }), aid(), button('Show the guides', () => shut(false))];
   else if (me && !me.over) {
     const g = me.guide, all = g.steps.length, on = (k, b) => { b.dataset.k = k; return b; }, paused = me.paused, reads = me.passes || g.steps[me.n]?.do === 'look';
-    const steps = el('ol', { className: 'steps' }, ...g.steps.map((s, i) => el('li', { attrs: { 'aria-current': i === me.n ? 'step' : null } }, el('span', { textContent: s.say }), i === me.n && me.mode === 'try' && s.do === 'type' ? el('span', { className: 'words', textContent: s.text }) : null)));
+    const steps = el('ol', { className: 'steps' }, ...g.steps.map((s, i) => el('li', { attrs: { 'data-n': i + 1, 'aria-current': i === me.n ? 'step' : null } }, el('span', { textContent: s.say }), i === me.n && me.mode === 'try' && s.do === 'type' ? el('span', { className: 'words', textContent: s.text }) : null)));
     kids = [box(el('div', { className: 'lead' }, head(g.title), el('p', { className: 'small quiet', textContent: 'Practice project. Everything in it is made up.' })), steps),
       el('div', { className: 'foot' }, aid(), el('p', { className: 'small quiet', textContent: `Step ${Math.min(me.n + 1, all)} of ${all}` }),
         me.mode === 'show' ? el('div', { className: 'acts' }, on('play', button(paused ? 'Play' : 'Pause', () => { me.failed ? play(g, 'show', me.n) : (me.paused = !me.paused, draw()); }, 'main')), on('back', back(me)), on('next', button('Next step', () => { me.skip = true; })))
           : el('div', { className: 'acts' }, on('do', button(reads ? 'Go on' : 'Do it for me', () => doIt(me), reads ? 'main' : '')), on('back', back(me))),
-        el('div', { className: 'acts' }, on('again', button('Start again', () => play(g, me.mode))), on('stop', button('Stop', () => { load(undefined, false); toList(); })), me.mode === 'show' ? el('label', { className: 'speed small' }, 'Speed ', on('speed', pace())) : null))];
+        el('div', { className: 'acts' }, on('again', button('Start again', () => play(g, me.mode))), on('stop', button('Stop', toList)), me.mode === 'show' ? el('label', { className: 'speed small' }, 'Speed ', on('speed', pace())) : null))];
     $('said').textContent = me.n < all && !paused ? `Step ${me.n + 1} of ${all}. ${g.steps[me.n].say}` : '';
   } else if (me) {
     const next = later(me.guide);
-    kids = [box(el('div', { className: 'lead' }, head('Done'), el('p', { textContent: me.guide.ends }), el('p', { className: 'quiet', textContent: 'You can look around in the project now. It stays like this until the next guide.' })),
+    kids = [box(el('div', { className: 'lead' }, head('Done'), el('p', { textContent: me.guide.ends }), el('p', { className: 'quiet', textContent: 'You can look around in the practice project now. It stays like this until the next guide.' })),
       el('div', { className: 'acts' }, me.mode === 'show' ? button('Try it yourself', () => start(me.guide, 'try'), 'main') : null, button(me.mode === 'show' ? 'Watch it again' : 'Try again', () => start(me.guide, me.mode)), button('All guides', toList)),
       next ? el('div', {}, el('h3', { textContent: 'Next guide' }), Object.assign(button(next.title, () => look(next)), { className: 'pick' })) : null, aid())];
   } else if (open) {
@@ -248,7 +253,7 @@ function draw() {
       el('div', { className: 'lead' }, el('h2', { textContent: 'How do I…' }), ...PARTS.map(p => [p, guides.filter(g => g.page === p)]).filter(([, l]) => l.length).map(([p, l]) => el('section', {}, el('h3', { textContent: p }), el('ul', {}, ...l.map(g => el('li', {}, el('button', { type: 'button', className: 'pick', textContent: g.title, onclick: () => look(g), attrs: { 'data-guide': g.id } }))))))))];
   }
   panel.replaceChildren(...kids); if (had) (panel.querySelector(`[data-k="${had}"]`) ?? panel.querySelector('h2'))?.focus({ preventScroll: true });
-  panel.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  panel.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
 }
 const back = me => Object.assign(button('Back', () => play(me.guide, me.mode, me.n - 1, { paused: me.mode === 'show' })), { disabled: !me.n });
 const pace = () => { const s = el('select', { onchange: () => { speed = Number(s.value); } }, ...[['.6', 'Slow'], ['1', 'Normal'], ['2', 'Fast']].map(([v, t]) => new Option(t, v))); s.value = String(speed).replace(/^0/, ''); return s; };
@@ -263,6 +268,6 @@ window.Demo = {
   async place() { const me = run, step = me.guide.steps[me.n]; if (!step) return null; try { const r = await find(step); inView(r.n); await sleep(50); return { n: me.n, do: step.do, say: step.say, call: callOf(step, r.n, r.first), first: !!r.first, ...boxOf(r.n) }; } catch (e) { throw new Error(`Guide ${me.guide.id}, step ${me.n + 1} (${step.say}): ${e.message}`); } },
   /* Does that step. */
   async next() { const me = run, step = me.guide.steps[me.n]; try { await advance(me); await sleep(60); } catch (e) { throw new Error(`Guide ${me.guide.id}, step ${me.n + 1} (${step.say}): ${e.message}`); } },
-  begin() { draw(); const g = guides.find(x => x.id === new URLSearchParams(location.search).get('guide')); load(undefined, false); if (g) look(g); },
+  begin() { draw(); const g = guides.find(x => x.id === new URLSearchParams(location.search).get('guide')); load(undefined, false).catch(() => {}); if (g) look(g); },
 };
 })();
