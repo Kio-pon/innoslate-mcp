@@ -3,7 +3,7 @@ Demo.guide({
   why: 'A function is one job the system does, whatever part does it.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=functions]', say: 'Open Functions.' },
+    { do: 'click', at: '[data-page=functions]', say: 'Open All functions.' },
     { do: 'pick', at: { role: 'select', name: 'Come from' }, option: 'System requirements', say: 'Pick what your functions should answer.' },
     { do: 'click', at: { role: 'button', name: /^Add function for SYS\.1\.2/, nth: 0 }, call: '+', say: 'Start at the requirement.' },
     { do: 'type', at: '#cp-name', text: 'Send the alert again', say: 'Start with a verb.' },
@@ -16,7 +16,7 @@ Demo.guide({
   why: 'It shows which data, signals or material the parts have to pass on.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=functions]', say: 'Open Functions.' },
+    { do: 'click', at: '[data-page=functions]', say: 'Open All functions.' },
     { do: 'click', at: { role: 'button', name: 'Inputs and outputs' }, say: 'Open the second tab.' },
     { do: 'click', at: { role: 'button', name: /^Add input or output for F\.1/, nth: 0 }, call: '+', say: 'Start at the function that makes it.' },
     { do: 'type', at: '#cp-name', text: 'Stop signal', say: 'Name what is handed over.' },

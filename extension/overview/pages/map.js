@@ -13,46 +13,54 @@ const ARROWS = [
   ['scenarios', 'high'], ['high', 'low', 'decomposition', true], ['pio', 'low', 'functional allocation', true],
 ];
 
-/* The boxes: { id, stage, lane, name, sub, n, words, lack, go }. lack: what is missing, as the page Missing links finds it. */
+/* The page of a box, where its name is not the same. */
+const PAGE = { sources: 'notes', sr: 'requirements', sys: 'system', ts1: 'concept', pio: 'subsystems', ts2: 'sizing', ts3: 'choosing', chosen: 'components', sub: 'subsystem' };
+/* What a study was for: what it, or the decision it led to, is linked to. The same reading as on What to hand in. */
+function studiesFor(g, S) {
+  const x = window.Gaps.look(g, S), L = g.lists.studies, aim = s => uniq([s, ...window.Kit.review.decisionsOf(g, s)].flatMap(e => e.rels.map(r => g.byId.get(r.targetId)).filter(Boolean)));
+  const choosing = L.filter(s => aim(s).some(x.chosen)), sizing = L.filter(s => !choosing.includes(s) && aim(s).some(e => g.pageOf(e) === 'subsystem'));
+  return { concept: L.filter(s => !choosing.includes(s) && !sizing.includes(s)), sizing, choosing };
+}
+/* One page can be two boxes, such as the study for a concept and the concept. -> { n, lack, draw } */
+function of(app, page) { const l = boxes(app).filter(b => b.page === page); return l.length ? { stage: l[0].stage, n: Math.max(...l.map(b => b.n)), lack: l.flatMap(b => b.lack), draw: l.find(b => b.draw)?.draw } : null; }
+
+/* The boxes: { id, page, stage, lane, name, sub, n, words, lack, go, draw }. draw: its diagram. lack: what is missing, as the page Missing links finds it. */
 function boxes(app) {
   const { g, S } = app.ctx, x = window.Gaps.look(g, S), L = g.lists, all = window.Gaps.find(app), R = window.Kit.review, has = (e, l) => g.labels(e).includes(l);
   const level = n => g.leaves([...L.requirements, ...L.system].filter(e => g.levelOf(e) === n)), numeric = e => g.levelOf(e) === 3 && has(e, 'Performance Requirement');
   const ids = l => { const s = new Set(l); return e => s.has(e); }, kind = e => g.kind(e), lvl = e => ['requirements', 'system'].includes(kind(e)) ? g.levelOf(e) : 0;
   const asks = new Map(); const of = (rules, keep = () => true) => { for (const r of rules) asks.set(r, [...(asks.get(r) ?? []), keep]); return all.filter(f => rules.includes(f.rule.id) && keep(f.e)); };
-  const planOf = e => { const from = g.comesFrom(e).map(lvl).filter(Boolean); return from.length ? Math.max(...from) : Number(/^VR\.(\d)/i.exec(e.number)?.[1]) || g.docLevel(g.docOf(e) ?? { name: '', number: '' }) || 2; };
-  const checks = n => L.checks.filter(e => planOf(e) === n), people = [...L.notes.filter(e => /^(SH|SD|STK)(?![a-z])/i.test(e.number) || /stakeholder/i.test(g.docOf(e)?.name ?? '')), ...L.parts.filter(e => has(e, 'Personnel') || has(e, 'Organization'))];
+  const checks = n => g.on(`vr${n}`), people = [...g.on('people'), ...L.parts.filter(e => has(e, 'Personnel') || has(e, 'Organization'))];
   const sourced = relId(S, 'sourced by'), notes = L.documents.filter(d => has(d, 'Notes Document') && !/^(SD|STK|SH)\b/i.test(d.number)), sources = uniq(notes.flatMap(d => d.rels.filter(r => r.relationId === sourced).map(r => g.byId.get(r.targetId)).filter(Boolean)));
-  /* What a study was for: what it, or the decision it led to, is linked to. The same reading as on What to hand in. */
-  const aim = s => uniq([s, ...R.decisionsOf(g, s)].flatMap(e => e.rels.map(r => g.byId.get(r.targetId)).filter(Boolean)));
-  const forParts = L.studies.filter(s => aim(s).some(x.chosen)), forNumbers = L.studies.filter(s => !forParts.includes(s) && aim(s).some(e => lvl(e) === 3)), concept = L.studies.filter(s => !forParts.includes(s) && !forNumbers.includes(s));
+  const { concept, sizing: forNumbers, choosing: forParts } = studiesFor(g, S);
   const made = uniq(concept.flatMap(s => R.decisionsOf(g, s))), subs = x.ours.filter(x.subsystem), chosen = x.ours.filter(x.chosen), around = L.connections.filter(g.crosses), within = L.connections.filter(e => !g.crosses(e));
-  const top = e => !g.parents(e).some(p => kind(p) === 'functions' && !g.isTop(p)), high = L.functions.filter(e => !g.isTop(e) && top(e)), low = L.functions.filter(e => !g.isTop(e) && !top(e));
+  const high = g.on('high'), low = g.on('low');
   const frames = g.items.filter(g.isFrame), page = (id, p) => () => app.go(id, p), frame = frames.find(f => g.children(f).some(g.isSystem)) ?? frames.at(-1), whole = g.rootOf('parts');
-  const box = (id, stage, lane, name, sub, list, words, lack, go) => ({ id, stage, lane, name, sub, n: list.length, words: count(list.length, ...words), lack, go });
-  const plan = (n, id, against) => box(id, n, 0, 'Verification Requirements', `against ${against} requirements`, checks(n), ['check', 'checks'], [...of(['B4'], e => lvl(e) === n), ...of(['A2', 'B11', 'A9', 'B12', 'A16', 'A13'], ids(checks(n)))].filter(f => f.due <= n + 1), page('checks'));
+  const box = (id, stage, lane, name, sub, list, words, lack, go, draw) => ({ id, page: PAGE[id] ?? id, draw, stage, lane, name, sub, n: list.length, words: count(list.length, ...words), lack, go });
+  const plan = (n, id, against) => box(id, n, 0, 'Verification Requirements', `against ${against} requirements`, checks(n), ['check', 'checks'], [...of(['B4'], e => lvl(e) === n), ...of(['A2', 'B11', 'A9', 'B12', 'A16', 'A13'], ids(checks(n)))].filter(f => f.due <= n + 1), page(id));
   return [
-    box('people', 1, 0, 'List of Stakeholders', '', people, ['stakeholder', 'stakeholders'], [], people.length ? page(kind(people[0]) ?? 'notes') : () => window.Kit.several(app, 'notes', null, { doc: 'doc:SD', head: 'List stakeholders', what: 'One per line: a person, a group or an organisation the project affects.' })),
+    box('people', 1, 0, 'List of Stakeholders', '', people, ['stakeholder', 'stakeholders'], [], page('people')),
     box('sources', 1, 0, 'Source Documents', '', sources, ['source', 'sources'], of(['A13'], e => kind(e) === 'files'), page('documents')),
     box('needs', 1, 0, 'User Needs', '', g.leaves(L.needs), ['need', 'needs'], of(['A4', 'A13'], e => kind(e) === 'needs'), page('needs')),
     box('sr', 1, 0, 'Stakeholder Requirements', '', level(1), ['requirement', 'requirements'], [...of(['B1']), ...of(['A1', 'A15', 'A9', 'A16', 'A13'], e => lvl(e) === 1)], page('requirements')),
     plan(1, 'vr1', 'stakeholder'),
-    box('context', 1, 1, 'Context Diagram', '', around, ['connection', 'connections'], of(['B6'], g.crosses).filter(f => f.due <= 2), page('diagrams', frame ? { item: frame.id } : {})),
+    box('context', 1, 1, 'Context Diagram', '', around, ['connection', 'connections'], of(['B6'], g.crosses).filter(f => f.due <= 2), page('context'), page('diagrams', frame ? { item: frame.id } : {})),
     box('scenarios', 1, 2, 'Scenarios', '', L.scenarios.filter(e => !g.parents(e).some(p => kind(p) === 'scenarios')), ['scenario', 'scenarios'], of(['B3', 'A13'], e => kind(e) === 'scenarios'), page('scenarios')),
-    box('high', 1, 2, 'High-Level Action Diagram', '', high, ['step', 'steps'], of(['A13'], e => high.includes(e)), page('functions')),
+    box('high', 1, 2, 'High-Level Action Diagram', '', high, ['step', 'steps'], of(['A13'], e => high.includes(e)), page('high')),
 
     box('sys', 2, 0, 'System Requirements', '', level(2), ['requirement', 'requirements'], [...of(['B5']), ...of(['B6'], g.crosses), ...of(['A1', 'A9', 'A16', 'A13'], e => lvl(e) === 2)], page('system')),
     plan(2, 'vr2', 'system'),
-    { ...box('ts1', 2, 1, 'Trade Study', 'for system-level concept selection', concept, ['study', 'studies'], of(['A13'], ids(concept)), page('studies')), choice: true },
-    box('concept', 2, 1, 'System Concept', '', made, ['decision', 'decisions'], of(['B7'], ids(concept)), made.length ? () => app.edit(made[0]) : page('studies')),
+    { ...box('ts1', 2, 1, 'Trade Study', 'for system-level concept selection', concept, ['study', 'studies'], of(['A13'], ids(concept)), page('concept')), choice: true },
+    box('concept', 2, 1, 'System Concept', '', made, ['decision', 'decisions'], of(['B7'], ids(concept)), page('concept')),
 
-    box('pio', 3, 1, 'Physical I/O Diagram of Subsystem Decomposition', '', subs, ['subsystem', 'subsystems'], [...of(['B8', 'M7']), ...of(['B6'], e => !g.crosses(e)), ...of(['A13'], e => subs.includes(e) || within.includes(e))], page('diagrams', whole ? { item: whole.id, type: 'LML_PHYSICAL_INPUT_OUTPUT_DIAGRAM' } : {})),
-    { ...box('ts2', 3, 1, 'Trade Study', 'to derive technical requirements', forNumbers, ['study', 'studies'], of(['B7', 'A13'], ids(forNumbers)), page('studies')), choice: true },
-    box('tech', 3, 1, 'Technical Requirements on the Physical I/O Diagram', '', level(3).filter(numeric), ['requirement', 'requirements'], of(['B10', 'A9', 'B12'], numeric).filter(f => f.due <= 4), page('subsystem')),
-    { ...box('ts3', 3, 1, 'Trade Study', 'for component selection', forParts, ['study', 'studies'], of(['B7', 'A13'], ids(forParts)), page('studies')), choice: true },
-    box('chosen', 3, 1, 'Physical I/O Diagram with Selected Components', '', chosen, ['part', 'parts'], [...of(['M12', 'A10', 'A14']), ...of(['A13'], ids(chosen))], page('parts')),
+    box('pio', 3, 1, 'Physical I/O Diagram of Subsystem Decomposition', '', subs, ['subsystem', 'subsystems'], [...of(['B8', 'M7']), ...of(['B6'], e => !g.crosses(e)), ...of(['A13'], e => subs.includes(e) || within.includes(e))], page('subsystems'), page('diagrams', whole ? { item: whole.id, type: 'LML_PHYSICAL_INPUT_OUTPUT_DIAGRAM' } : {})),
+    { ...box('ts2', 3, 1, 'Trade Study', 'to derive technical requirements', forNumbers, ['study', 'studies'], of(['B7', 'A13'], ids(forNumbers)), page('sizing')), choice: true },
+    box('tech', 3, 1, 'Technical Requirements on the Physical I/O Diagram', '', level(3).filter(numeric), ['requirement', 'requirements'], of(['B10', 'A9', 'B12'], numeric).filter(f => f.due <= 4), page('tech')),
+    { ...box('ts3', 3, 1, 'Trade Study', 'for component selection', forParts, ['study', 'studies'], of(['B7', 'A13'], ids(forParts)), page('choosing')), choice: true },
+    box('chosen', 3, 1, 'Physical I/O Diagram with Selected Components', '', chosen, ['part', 'parts'], [...of(['M12', 'A10', 'A14']), ...of(['A13'], ids(chosen))], page('components')),
     box('sub', 3, 0, 'Subsystem Requirements', '', level(3), ['requirement', 'requirements'], [...of(['B9', 'A5', 'M9', 'M15']), ...of(['A1', 'A16', 'A13'], e => lvl(e) === 3), ...of(['B10', 'A9'], e => lvl(e) === 3 && !numeric(e))], page('subsystem')),
     plan(3, 'vr3', 'subsystem'),
-    box('low', 3, 2, 'Low-Level Action Diagrams', '', low, ['action', 'actions'], [...of(['C9']), ...of(['A13'], e => low.includes(e))], page('functions')),
+    box('low', 3, 2, 'Low-Level Action Diagrams', '', low, ['action', 'actions'], [...of(['C9']), ...of(['A13'], e => low.includes(e))], page('low')),
   ];
 }
 
@@ -98,5 +106,5 @@ window.Views.map = (host, app) => {
   }
   new ResizeObserver(draw).observe(grid); draw();
 };
-window.ProcessMap = { boxes };
+window.ProcessMap = { boxes, of, studiesFor };
 })();

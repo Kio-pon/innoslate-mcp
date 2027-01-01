@@ -7,11 +7,19 @@ GO = "n => { const q = s => document.querySelector(s), h = Flow.homeOf(n); q(`[d
 EVERY = "() => [...document.querySelectorAll('[data-page]')].flatMap(b => (Flow.TABS[b.dataset.page] ?? [[b.dataset.page]]).map(t => t[0]))"
 
 
+async def open_stage(frame, page: str) -> None:
+    """The line of a page shows once its stage is open."""
+    head = frame.locator(f".stages:has([data-page={page}]) .stage[aria-expanded=false]")
+    if await head.count():
+        await head.click()
+
+
 async def go(frame, page: str) -> None:
     """To a page, the way a person gets there: its line in the list, then its tab."""
     if await frame.locator("#menu").is_visible() and await frame.locator("#menu").get_attribute("aria-expanded") != "true":   # a narrow window
         await frame.locator("#menu").click()
     home = TABS.get(page, page)
+    await open_stage(frame, home)
     await frame.locator(f"[data-page={home}]").click()
     if home != page:
         await frame.locator(f"[data-tab={page}]").click()

@@ -163,7 +163,15 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   const isSub = e => SUB.test(e.number) || SUB.test(docOf(e)?.number ?? '') || /sub-?systems?\b/i.test(docOf(e)?.name ?? '') || !(strict && starts(e, 'SYS')) && up(e).some(binding);
   const levels = new Map(), levelOf = e => { if (!levels.has(e.id)) { const k = kindOf.get(e.id); levels.set(e.id, k === 'requirements' ? 1 : k === 'system' ? isSub(e) ? 3 : 2 : 0); } return levels.get(e.id); };
   /* The page an item is on, and what a page lists. pageFor: the page for a few items of one kind. */
-  const pageOf = e => levelOf(e) === 3 ? 'subsystem' : kindOf.get(e.id), on = page => ['system', 'subsystem'].includes(page) ? lists.system.filter(e => pageOf(e) === page) : lists[page];
+  const pageOf = e => levelOf(e) === 3 ? 'subsystem' : kindOf.get(e.id), on = page => KEEP[page] ? lists[window.Chain.kindOn(page)].filter(KEEP[page]) : ['system', 'subsystem'].includes(page) ? lists.system.filter(e => pageOf(e) === page) : lists[page];
+  /* Which items a box of the process map holds. A check goes by the requirement it is for, then by its number or its document. */
+  const wears = (e, l) => labels(e).includes(l), inner = e => !isOutside(e) && !isSystem(e) && !wears(e, 'System'), group = e => inner(e) && !wears(e, 'Selected Component') && (wears(e, 'Subsystem') || parents(e).some(p => isSystem(p) || wears(p, 'System')));
+  const planOf = e => { const from = comesFrom(e).map(levelOf).filter(Boolean); return from.length ? Math.max(...from) : Number(/^VR\.([123])/i.exec(e.number)?.[1]) || docLevel(docOf(e) ?? { name: '', number: '' }) || 2; };
+  const inStep = e => parents(e).some(p => kindOf.get(p.id) === 'functions' && !isTop(p));
+  const KEEP = {
+    people: e => /^(SH|SD|STK)(?![a-z])/i.test(e.number) || /stakeholder/i.test(docOf(e)?.name ?? ''), vr1: e => planOf(e) === 1, vr2: e => planOf(e) === 2, vr3: e => planOf(e) === 3,
+    context: e => isOutside(e), high: e => !isTop(e) && !inStep(e), low: e => !isTop(e) && inStep(e), subsystems: group, components: e => inner(e) && wears(e, 'Selected Component'), tech: e => levelOf(e) === 3 && wears(e, 'Performance Requirement'),
+  };
   const pageFor = (kind, list) => kind === 'system' && list.length && list.every(e => pageOf(e) === 'subsystem') ? 'subsystem' : kind;
   /* The parts that meet a requirement, linked to it or to a function of it. split: a subsystem has its share of a system requirement. */
   const partsOf = e => e.rels.map(r => byId.get(r.targetId)).filter(t => t && kindOf.get(t.id) === 'parts'), carriers = e => [...new Set([...partsOf(e), ...follows(e, 'functions').flatMap(partsOf)])].sort(byNumber);

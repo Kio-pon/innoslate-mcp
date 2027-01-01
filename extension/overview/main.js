@@ -21,7 +21,8 @@ const app = {
   create(page, from = [], preset, doc) {
     const { g, S } = app.ctx, links = [], kind = kindOn(page); if (kind === 'files' && !preset) return window.Files.open(app, { on: from[0] });
     if (from.length && from.every(e => window.Chain.isDrawn(g, kind, g.kind(e)))) return window.Diagrams.drawFor(app, kind, from[0]);
-    doc ??= window.Kit.docOn(app, page);
+    const { home, label } = wordsOf(page), worn = label && S.label(label, S.classId(wordsOf(page).cls)); if (worn != null) preset = { ...preset, labelIds: [...new Set([...(preset?.labelIds ?? []), worn])] };
+    doc ??= home ?? window.Kit.docOn(app, page);
     if (kind === 'validation') from = [...new Set(from.flatMap(e => g.kind(e) === 'needs' ? g.checksOf(e) : [e]))];   // a need is validated through the checks of its requirements
     for (const e of from) { const l = window.Linked.tie(S, kind, g.kind(e)); if (l) links.push({ rel: l.rel, to: e.id }); }
     window.Kit.form(app, { kind, links, preset, doc });
@@ -127,23 +128,39 @@ function rebuild() {
 /* Text a student left unsaved on the earlier writing page. Its way in stays until that is saved or removed. */
 function oldDraft() { try { const d = JSON.parse(localStorage.getItem('innoslate-guided:' + home))?.draft; return !!d && [...(d.needs ?? []), ...(d.rows ?? [])].some(x => x.text?.trim()); } catch { return false; } }
 app.pages = () => window.Flow.list();
+/* Which stages are open. At first: the one the team is in, the first that still owes something at its gate. */
+const keepStages = s => { app.state.stages = s; try { localStorage.setItem('project-stages', JSON.stringify([...s])); } catch { /* it lasts as long as the page */ } };
+function openStages(app) {
+  if (app.state.stages) return app.state.stages;
+  let was = null; try { was = JSON.parse(localStorage.getItem('project-stages')); } catch { /* private window, or not ours */ }
+  const now = window.Flow.STAGES.find(s => s[2] && window.ProcessMap.boxes(app).some(b => b.stage === s[0] && (!b.n && !b.choice || b.lack.length)));
+  return app.state.stages = new Set(Array.isArray(was) ? was : [now?.[0] ?? 4]);
+}
 function pages() {
   const { g } = app.ctx, steps = new Map([...g.overall(), g.splits()].map(s => [s.kind, s])), F = window.Flow, list = app.pages(), here = F.homeOf(view);
   const pick = app.pieces.length > 1 ? window.Kit.select([['', 'Whole project'], ...app.pieces.map(d => [d.id, window.Kit.title(d)])], app.focus?.id ?? '', { id: 'look', onchange: ev => app.look(ev.target.value) }) : null;
   const said = window.Comments.open(app), waits = id => id === 'comments' && said.n ? el('span', { className: `n${said.late ? ' bad' : ''}` }, String(said.n), el('span', { className: 'sr-only', textContent: ` open${said.late ? `, ${said.late} late` : ''}` })) : null;
+  const boxes = new Map(); for (const b of window.ProcessMap.boxes(app)) { const was = boxes.get(b.page); boxes.set(b.page, was ? { ...was, n: Math.max(was.n, b.n), lack: [...was.lack, ...b.lack] } : b); }
   const line = ({ id, title }, path) => {
-    const s = steps.get(id), n = path && g.on(id).length, b = el('button', { type: 'button', onclick: () => { menu(false); id === 'write' ? app.openWrite() : app.go(id); }, attrs: { 'data-page': id } }, window.Kit.icon(window.Kit.pageIconOf(id)), el('span', { textContent: title }), path ? el('span', { className: 'n', textContent: fmtNum(n) }) : waits(id));
+    const s = steps.get(id), box = boxes.get(id), n = path && (id === 'people' ? box.n : g.on(id)?.length ?? box.n), b = el('button', { type: 'button', onclick: () => { menu(false); id === 'write' ? app.openWrite() : app.go(id); }, attrs: { 'data-page': id } }, window.Kit.icon(window.Kit.pageIconOf(id)), el('span', { textContent: title }), path ? el('span', { className: 'n', textContent: fmtNum(n) }) : waits(id));
     if (id === here) b.setAttribute('aria-current', 'page');
     const [tone, now] = s ? window.Gaps.stateOf(app, s) : [];
     if (now) { b.title = sayStep(s); b.append(el('span', { className: 'sr-only', textContent: `, ${now.toLowerCase()}` })); }
-    return el('li', { className: s ? s.state === 'done' && tone !== 'good' ? 'part' : s.state : '' }, b);
+    if (!s && path && box?.lack.length) b.append(el('span', { className: 'sr-only', textContent: `, ${fmtNum(box.lack.length)} missing` }));
+    return el('li', { className: !s && box ? !n ? '' : box.lack.length ? 'part' : 'done' : s ? s.state === 'done' && tone !== 'good' ? 'part' : s.state : '' }, b);
+  };
+  /* A stage opens and closes. Going to a page opens the stage it is in. */
+  const opened = openStages(app), stage = x => {
+    const on = opened.has(x.stage), owed = x.gate ? window.Gaps.find(app).filter(f => f.due <= x.gate).length : 0, id = `stage-${x.stage}`, lines = new Map(x.pages.map(p => [p.id, p]));
+    const head = el('button', { type: 'button', className: 'stage', id: id + '-h', onclick: () => { on ? opened.delete(x.stage) : opened.add(x.stage); keepStages(opened); pages(); $(id + '-h').focus(); }, attrs: { 'aria-expanded': String(on), 'aria-controls': id } }, window.Kit.icon('chevron'), el('span', {}, el('b', { textContent: x.stage === 4 ? 'After Gate 4' : `Stage ${x.stage}` }), el('span', { className: 'quiet', textContent: x.name })), owed ? el('span', { className: 'n', textContent: fmtNum(owed), title: `${fmtNum(owed)} missing by gate ${x.gate}` }, el('span', { className: 'sr-only', textContent: ' missing' })) : null);
+    return el('div', { className: 'stages', attrs: { 'data-stage': String(x.stage) } }, el('h2', {}, head), el('div', { id, hidden: !on }, ...x.lanes.map(([lane, ids]) => el('div', { className: 'thread' }, lane ? el('h3', { textContent: lane }) : null, el('ul', {}, ...ids.map(p => line(lines.get(p), true)))))));
   };
   const extra = [...(oldDraft() ? [{ id: 'write', title: 'Unsaved requirements' }] : []), ...window.View.pages().map(([id, title]) => ({ id, title }))];
   /* Whose view this is stands in the bar above. A longer word about it, or a way to sign in, stays in the list. */
   const as = window.View.what(app), long = as.matches('.look'), last = x => x.name === 'foot';
   $('leave').querySelector('.view-as')?.remove(); if (!long) $('back').after(as);
   $('pages').replaceChildren(...[long ? as : null, pick ? el('div', { className: 'look' }, el('label', { htmlFor: 'look', textContent: 'Show' }), pick) : null].filter(Boolean),
-    ...[...(extra.length ? [{ name: '', pages: extra }] : []), ...list].flatMap(x => [el('div', { className: x.path ? 'thread' : last(x) ? 'foot' : '' }, x.name && !last(x) ? el('h2', { textContent: x.name }) : null, el('ul', {}, ...x.pages.map(p => line(p, x.path))))]).filter(Boolean));
+    ...[...(extra.length ? [{ name: '', pages: extra }] : []), ...list].flatMap(x => x.stage ? [stage(x)] : [el('div', { className: x.path ? 'thread' : last(x) ? 'foot' : '' }, x.name && !last(x) ? el('h2', { textContent: x.name }) : null, el('ul', {}, ...x.pages.map(p => line(p, x.path))))]).filter(Boolean));
 }
 /* Every page by its name and by other words people use for it. */
 const findable = () => window.Flow.list().flatMap(x => x.pages).flatMap(p => (window.Flow.TABS[p.id] ?? [[p.id, p.title]]).map(([page, words]) => ({ page, title: page === p.id ? p.title : `${p.title}: ${words.toLowerCase()}`, also: window.Flow.ALSO[page] })));
@@ -181,6 +198,7 @@ function show(entering) {
   if (!VIEWS[view]) { view = window.View.home(); params = {}; }   // an address of a page that is gone
   const page = view, main = $('view'), y = scrollY;
   if (page !== 'welcome') window.Welcome.end(app);
+  const at = window.Flow.stageOf(page); if (entering && at && !openStages(app).has(at)) keepStages(openStages(app).add(at));
   pages(); bar();
   window.Kit.on(page);
   const was = document.activeElement?.closest?.('#view'), title = was && document.activeElement.tagName === 'H1', keep = was ? document.activeElement.id : ''; main.replaceChildren(); main.dataset.view = page;

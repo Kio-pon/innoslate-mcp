@@ -15,8 +15,21 @@ const PATH = [
   ['tests', { by: ['checks'] }],
   ['validation', { by: ['checks'] }],
 ];
-/* The other pages. */
+/* The process map as a list: [stage, name, gate, lanes], and each lane with its pages. After Gate 4 is not on the map. */
+const STAGES = [
+  [1, 'Requirements', 2, [['Requirements', ['people', 'notes', 'needs', 'requirements', 'vr1']], ['Synthesis', ['context']], ['Functional analysis', ['scenarios', 'high']]]],
+  [2, 'System concept', 3, [['Requirements', ['system', 'vr2']], ['Synthesis', ['concept']]]],
+  [3, 'Initial architecture', 4, [['Requirements', ['subsystem', 'vr3']], ['Synthesis', ['subsystems', 'sizing', 'tech', 'choosing', 'components']], ['Functional analysis', ['low']]]],
+  [4, 'Build and test', 0, [['', ['tests', 'validation']]]],
+];
+/* Trade studies by what they were for. Their pages are in studies.js. */
+const STUDIES = { concept: 'System concept', sizing: 'Studies for technical requirements', choosing: 'Studies for components' };
+const ORDER = STAGES.flatMap(s => s[3].flatMap(l => l[1])), stageOf = page => STAGES.find(s => s[3].some(l => l[1].includes(homeOf(page))))?.[0];
+/* The other pages. The first three hold one kind from every stage. */
 const ACROSS = [
+  ['checks', 'Whole verification plan', ['requirements', 'system']],
+  ['functions', 'All functions', ['requirements', 'system', 'scenarios']],
+  ['parts', 'All parts', ['functions', 'system']],
   ['check', 'Check the project', ['any']],
   ['story', 'How it links', ['requirements', 'system', 'measures']],
   ['diagrams', 'Diagrams', ['needs', 'scenarios', 'functions', 'parts', 'connections', 'flows']],
@@ -40,17 +53,18 @@ const ALSO = { map: 'process stages lanes gates systems engineering', amounts: '
 
 /* n: how many items of each kind the whole project has. The template's own ACT.1 and AST.1 are not counted: they are there before anybody has done anything. */
 function counts(g) { return Object.fromEntries(Object.entries(g.lists).map(([k, list]) => [k, list.filter(e => !g.isTop(e) && !g.isSystem(e)).length])); }
+const titleOf = id => STUDIES[id] ?? wordsOf(id).nav ?? wordsOf(id).title;
 /* -> [{ name, pages: [{ id, title }] }]. Every page is open from the first day: the lanes of a stage are worked together, and a team goes back. Home says what to do next. */
 function list() {
   const page = (id, title) => ({ id, title });
   return [
     { name: '', pages: [page('overview', 'Home'), page('map', 'Process map'), page('comments', 'Comments'), page('handin', 'What to hand in')] },
-    { name: 'Your project', path: true, pages: PATH.map(([id]) => page(id, wordsOf(id).title)) }, { name: 'Across the project', pages: ACROSS.map(([id, title]) => page(id, title)) },
+    ...STAGES.map(([stage, name, gate, lanes]) => ({ stage, name, gate, path: true, lanes, pages: lanes.flatMap(l => l[1]).map(id => page(id, titleOf(id))) })), { name: 'Across the project', pages: ACROSS.map(([id, title]) => page(id, title)) },
     { name: 'foot', pages: [page('jira', 'Jira'), page('guide', 'Help')] },
   ];
 }
 /* Whether there is something to start a kind from. */
 const ready = (n, id) => { const w = [...PATH, ...ACROSS.map(b => [b[0], { by: b[2] }])].find(p => p[0] === id)?.[1]; return !w || w.by.some(k => n[k]); };
 
-window.Flow = { PATH, TABS, ALSO, counts, list, ready, homeOf };
+window.Flow = { PATH, STAGES, STUDIES, ORDER, stageOf, titleOf, TABS, ALSO, counts, list, ready, homeOf };
 })();

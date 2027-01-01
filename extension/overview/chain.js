@@ -68,8 +68,21 @@ const KINDS = {
 const PAGES = {
   subsystem: { ...KINDS.system, kind: 'system', level: 3, labels: REQUIREMENT_TYPES.slice(0, 3), title: 'Subsystem requirements', one: 'subsystem requirement', many: 'subsystem requirements',
     what: 'What each subsystem shall do, so that together they meet the system requirements.',
-    ask: 'What shall the subsystem do, with a number you can measure?', example: 'The alert server shall send each alert within 1 second of a machine stop.' },
+    ask: 'What shall the subsystem do, with a number you can measure?', example: 'The alert server shall send each alert within 1 second of a machine stop.', src: { system: 'system' } },
+  /* The boxes of the process map that are one stage's share of a kind. What each one lists is graph.on; the order is flow.js.
+     next: what should follow, when it is not the usual kind. nav: its line in the list. label, home: what a new item here gets. src: the page its sources are on. direct: each source needs one of its own. */
+  people: { ...KINDS.notes, kind: 'notes', home: 'doc:SD', title: 'Stakeholders', one: 'stakeholder', many: 'stakeholders', what: 'Everybody the project affects: people, groups and organisations.', example: 'Night supervisor. Answers for the machines after 6 pm.' },
+  vr1: { ...KINDS.checks, kind: 'checks', level: 1, title: 'Verification plan for stakeholder requirements', nav: 'Verification plan', src: { requirements: 'requirements' } },
+  vr2: { ...KINDS.checks, kind: 'checks', level: 2, title: 'Verification plan for system requirements', nav: 'Verification plan', src: { system: 'system' } },
+  vr3: { ...KINDS.checks, kind: 'checks', level: 3, title: 'Verification plan for subsystem requirements', nav: 'Verification plan', src: { system: 'subsystem' } },
+  context: { ...KINDS.parts, kind: 'parts', label: 'External System', title: 'Context diagram', one: 'person or outside system', many: 'people and outside systems', what: 'The people and systems around yours, and what joins them to it.', nameExample: 'Supervisor', example: 'Gets the alert and decides what to do.' },
+  high: { ...KINDS.functions, kind: 'functions', title: 'High-level action diagrams', one: 'step', many: 'steps', what: 'What happens in each scenario, with your system as one closed box.', next: null },
+  subsystems: { ...KINDS.parts, kind: 'parts', label: 'Subsystem', title: 'Subsystems', one: 'subsystem', many: 'subsystems', what: 'What the system is divided into, and why each group belongs together.', src: { system: 'system' } },
+  tech: { ...KINDS.system, kind: 'system', level: 3, label: 'Performance Requirement', labels: ['Performance Requirement'], title: 'Technical requirements', one: 'technical requirement', many: 'technical requirements', what: 'The numbers each subsystem has to reach, and the study behind each one.', ask: 'What number shall the subsystem reach?', example: 'The alert server shall send each alert within 1 second of a machine stop.' },
+  components: { ...KINDS.parts, kind: 'parts', label: 'Selected Component', title: 'Selected components', one: 'selected component', many: 'selected components', what: 'The parts you picked, and the technical requirement each one meets.', src: { system: 'tech' }, direct: true },
+  low: { ...KINDS.functions, kind: 'functions', title: 'Low-level action diagrams', one: 'action', many: 'actions', what: 'The steps opened up, so each action is done by one subsystem.', src: { functions: 'high' } },
 };
+const srcOn = (page, k) => PAGES[page]?.src?.[k] ?? k;
 const kindOn = id => PAGES[id]?.kind ?? id, wordsOf = id => PAGES[id] ?? KINDS[id];
 
 /* Which link joins two kinds: [from, to, link name as Innoslate has it, what the student reads]. The first match is the one written.
@@ -128,6 +141,7 @@ const OLD = [
 ];
 /* What an item of each kind comes from, the usual one first. The stage pages put these beside each other. */
 const FROM = {
+  vr1: ['requirements'], vr2: ['system'], vr3: ['system'], high: ['scenarios'], low: ['functions'], tech: ['system'], subsystems: ['system'], components: ['system'],
   needs: ['notes', 'files'], requirements: ['needs'], system: ['requirements'], subsystem: ['system'], functions: ['system', 'requirements'], parts: ['functions', 'system'],
   checks: ['system', 'requirements'], tests: ['checks', 'system', 'requirements'], validation: ['checks'],
   scenarios: ['requirements'], flows: ['functions'], connections: ['parts'],
@@ -183,5 +197,5 @@ function sayStep({ kind, have, want }) {
 /* The same, short enough for a column title. */
 const sayShort = ({ kind, have, want }) => `${have} of ${want} ${STEP_WORDS[kind][want === 1 ? 0 : 1].replace(/ (has|have|was|were)$/, '')} covered`;
 
-window.Chain = { SCENARIO_KINDS, PAGES, kindOn, wordsOf, sayStep, sayShort, CHAIN, KINDS, LINKS, ASKED, FROM, METHODS, OUTSIDE, LEVEL_DOC, fit, fromOf, linksOf, linkFor, isDrawn, DRAWN, DROPPED, oldLink, rank: k => CHAIN.indexOf(k) };
+window.Chain = { SCENARIO_KINDS, PAGES, srcOn, kindOn, wordsOf, sayStep, sayShort, CHAIN, KINDS, LINKS, ASKED, FROM, METHODS, OUTSIDE, LEVEL_DOC, fit, fromOf, linksOf, linkFor, isDrawn, DRAWN, DROPPED, oldLink, rank: k => CHAIN.indexOf(k) };
 })();

@@ -188,14 +188,14 @@ function editor(host, app, key, w) {
     const set = { ...(old?.name !== name ? { name } : {}), ...(JSON.stringify(was) !== JSON.stringify(s) ? { html: encode(s) } : {}) }, classId = S.classId(KINDS.studies.cls);
     if (!old) Draft.batch(() => Draft.add({ classId, number: g.nextNumber('studies'), name, html: encode(s), labelIds: [S.label('Trade Study', classId)].filter(Boolean) }));
     else if (Object.keys(set).length) Draft.batch(() => Draft.edit(old, set));
-    app.refresh(); delete works(app)[key]; remember(app); app.go('studies');
+    app.refresh(); delete works(app)[key]; remember(app); app.go(from(app));
     app.announce(old ? 'Saved to draft.' : 'Added trade study to draft.');
   }
 
   const old = w.number || w.name, set = (o, k) => ev => { o()[k] = ev.target.value; touch(); };
   const q = area(w.s.question, { id: 'ts-q', maxLength: 500, placeholder: 'Example: Which sensor should detect a machine stop?' }), name = el('input', { type: 'text', id: 'ts-name', dir: 'auto', value: w.name, maxLength: 200 }), notes = area(w.s.notes, { id: 'ts-notes' });
   q.addEventListener('input', set(() => w.s, 'question')); name.addEventListener('input', set(() => w, 'name')); notes.addEventListener('input', set(() => w.s, 'notes'));
-  host.append(pageHead(old ? [w.number, w.name].filter(Boolean).join(' ') : 'New trade study', KINDS.studies.what, window.Kit.wordBtn('back', 'Trade studies', () => app.go('studies'))),
+  host.append(pageHead(old ? [w.number, w.name].filter(Boolean).join(' ') : 'New trade study', KINDS.studies.what, window.Kit.wordBtn('back', 'Trade studies', () => app.go(from(app)))),
     el('div', { className: 'panel ts-editor' },
       el('div', { className: 'ts-names' }, field('Decision question', q), field('Short name', name, 'Leave it empty to use the first few words of the question.')),
       el('fieldset', { className: 'choices ts-methods' }, el('legend', { textContent: 'Comparison method' }), ...Object.entries(METHODS).map(([m, x]) => el('label', {}, el('input', { type: 'radio', name: 'ts-method', id: 'ts-m-' + m, checked: w.s.method === m, onchange: () => alter(s => { [s.scores, w.other] = [w.other, s.scores]; s.method = m; }, 'ts-m-' + m) }), el('span', {}, el('b', { textContent: x.name }), el('span', { className: 'small quiet', textContent: x.what }))))),
@@ -215,14 +215,14 @@ function decide(app, e, s) {
 /* Work that was started and not added yet, with a way to go on or drop it. */
 function waiting(app, key, words) {
   const box = el('p', { className: 'small warn' }), ask = () => { box.replaceChildren('Drop these changes? ', plainBtn('Drop changes', () => { delete works(app)[key]; remember(app); app.refresh(); app.announce('Changes dropped.'); }), plainBtn('Keep editing', start)); box.querySelector('button').focus(); };
-  const start = () => box.replaceChildren(words + ' ', plainBtn('Continue', () => app.go('studies', { item: key })), plainBtn('Drop changes', ask));
+  const start = () => box.replaceChildren(words + ' ', plainBtn('Continue', () => app.go(from(app), { item: key })), plainBtn('Drop changes', ask));
   start();
   return box;
 }
 /* What an option got, best first, so the result reads at a glance. */
 const ranked = f => el('ul', { className: 'ts-rank' }, ...f.options.map((o, i) => [o, f.given[i]]).sort((a, b) => b[1] - a[1]).map(([o, n], i, l) => el('li', { className: n === l[0][1] ? 'top' : '' }, el('span', { dir: 'auto', textContent: o }), el('span', { className: 'ts-bar', attrs: { 'aria-hidden': 'true' } }, Object.assign(el('span'), { style: `width:${Math.max(2, n / Math.max(5, l[0][1]) * 100)}%` })), el('b', { className: 'tabular', textContent: String(n) }))));
 function studyRow(app, e) {
-  const { g } = app.ctx, s = decode(e.html), f = s ? null : glean(e.html), t = s && totals(s), key = String(e.id), look = () => app.go('studies', { item: key });
+  const { g } = app.ctx, s = decode(e.html), f = s ? null : glean(e.html), t = s && totals(s), key = String(e.id), look = () => app.go(from(app), { item: key });
   return itemRow({ id: key, name: [openBtn(app, e, look), mark(e)],
     acts: [plainBtn(s ? 'Edit comparison' : 'Edit text', s ? look : () => app.edit(e), `${s ? 'Edit comparison in' : 'Edit text of'} ${title(e)}`), s || f?.pictures ? null : plainBtn('Score it here', () => score(app, e, f), `Score the options of ${title(e)} here`), plainBtn('Add decision', () => decide(app, e, s), `Add decision for ${title(e)}`),
       s ? plainBtn('Details', () => app.edit(e), `View details, links, and comments for ${title(e)}`) : null],
@@ -234,13 +234,15 @@ function studyRow(app, e) {
     side: [linkLine(app, 'Decided in', decided(app, e), 'No decision yet')] });
 }
 /* Innoslate joins a study and its decision in more than one way. */
+/* The page with studies somebody came from, and goes back to. */
+const from = app => app.state.studiesOn ?? 'studies';
 const decided = (app, e) => app.ctx.g.lists.decisions.filter(d => d.rels.some(r => r.targetId === e.id));
 const fileOf = (app, e) => { const { S, g } = app.ctx, id = S.property('File', e.classId); return id != null && typeof e.attrs?.[id] === 'string' ? e.attrs[id] : null; };
-function score(app, e, f) { works(app)[String(e.id)] ??= adopt(e, f ?? { options: [], criteria: [], text: textOf(e) }); app.go('studies', { item: String(e.id) }); }
+function score(app, e, f) { works(app)[String(e.id)] ??= adopt(e, f ?? { options: [], criteria: [], text: textOf(e) }); app.go(from(app), { item: String(e.id) }); }
 /* A study that is not in our table shape, read on our page: the result, the criteria, the words as written and the file that came with it. */
 function reader(host, app, e) {
   const { g } = app.ctx, f = glean(e.html) ?? { options: [], criteria: [], text: '' }, file = fileOf(app, e);
-  host.append(pageHead(title(e), 'Written in Innoslate. You can edit it here.', window.Kit.wordBtn('back', 'Trade studies', () => app.go('studies')), window.Kit.iconBtn('edit', `Edit text of ${title(e)}`, () => app.edit(e), { className: 'box', tip: 'Edit text and links' }),
+  host.append(pageHead(title(e), 'Written in Innoslate. You can edit it here.', window.Kit.wordBtn('back', 'Trade studies', () => app.go(from(app))), window.Kit.iconBtn('edit', `Edit text of ${title(e)}`, () => app.edit(e), { className: 'box', tip: 'Edit text and links' }),
     f.pictures ? null : window.Kit.wordBtn('studies', 'Score it here', () => score(app, e, f), { className: 'main', id: 'ts-adopt' })));
   const part = (icon, name, ...kids) => el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon(icon), name), ...kids), sum = f.criteria.reduce((a, c) => a + (c.weight ?? 0), 0), facts = [];
   if (f.given) facts.push(part('done', 'Result', el('p', { className: 'status good', textContent: leading(f) }), ranked(f)));
@@ -263,20 +265,29 @@ function decisionRow(app, e) {
     side: [...lines.map(x => linkLine(app, x.word, x.list)), used ? null : el('p', { className: 'small warn', textContent: 'Not linked to a requirement or part yet' })] });
 }
 
-window.Views.studies = (host, app, params) => {
+/* The page of every study, and one page for each purpose a study has on the process map. */
+const PART = {
+  concept: { what: 'Compare whole designs, then write down the one you picked and why.', none: 'No trade studies for the concept yet', example: 'Example: How should a machine stop be noticed? Compare a sensor on each machine, one camera for the hall, and a button for the operator.' },
+  sizing: { what: 'Studies that set a number for a subsystem. A study is listed here once it is linked to a subsystem requirement.', none: 'No study is linked to a subsystem requirement yet', example: 'Example: How fast does the alert have to arrive? Compare 1, 5 and 30 seconds on lost output and cost.' },
+  choosing: { what: 'Studies that picked a component. A study is listed here once its decision is linked to the selected component.', none: 'No study is linked to a selected component yet', example: 'Example: Which sensor should detect a machine stop? Compare a vibration sensor, camera, and microphone on cost, accuracy, and setup time.' },
+};
+const view = on => (host, app, params) => {
+  app.state.studiesOn = on;
   const { g } = app.ctx, open = works(app), key = String(params.item ?? ''), here = g.lists.studies.find(e => String(e.id) === key), s = here && !open[key]?.dirty ? decode(here.html) : null;
   if (s) open[key] = work(s, here);
   if (open[key]) return editor(host, app, key, open[key]);
   if (here) return reader(host, app, here);
   for (const k in open) if (!open[k].dirty) delete open[k];
 
-  const start = () => { open.new ??= blank(); app.go('studies', { item: 'new' }); }, K = KINDS.studies, D = KINDS.decisions;
-  host.append(pageHead('Trade studies and decisions', 'Weigh your options side by side, then write down what you picked and why.', window.Kit.wordBtn('plus', 'Add trade study', start, { className: 'main', id: 'add' })));
+  const start = () => { open.new ??= blank(); app.go(on, { item: 'new' }); }, K = KINDS.studies, D = KINDS.decisions;
+  const P = PART[on], mine = P ? window.ProcessMap.studiesFor(g, app.ctx.S)[on] : g.lists.studies, chose = P ? [...new Set(mine.flatMap(s => window.Kit.review.decisionsOf(g, s)))] : g.lists.decisions;
+  host.append(pageHead(P ? window.Flow.titleOf(on) : 'Trade studies and decisions', P?.what ?? 'Weigh your options side by side, then write down what you picked and why.', window.Kit.wordBtn('plus', 'Add trade study', start, { className: 'main', id: 'add' })));
   const loose = Object.keys(open).filter(k => !g.lists.studies.some(e => String(e.id) === k)), studies = el('div', { className: 'rows' }), decisions = el('div', { className: 'rows' });
   const part = (id, name, what, action, ...kids) => el('section', { className: 'panel', attrs: { 'aria-labelledby': id } }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { id, textContent: name }), what ? el('p', { className: 'small quiet', textContent: what }) : null), action), ...kids);
-  host.append(part('ts-h', g.lists.studies.length ? `${K.title} (${g.lists.studies.length})` : 'No trade studies yet', '', null, ...loose.map(k => waiting(app, k, `Not in your draft yet: ${open[k].s.question.trim() || 'a comparison without a question'}`)), studies),
-    part('dec-h', g.lists.decisions.length ? `${D.title} (${g.lists.decisions.length})` : 'No decisions yet', D.what, el('div', { className: 'head-acts' }, ...window.Kit.fileIcons(app, 'decisions', () => g.lists.decisions), window.Kit.wordBtn('plus', 'Add decision', () => app.create('decisions'), { id: 'add-decision' })), decisions));
-  renderPaged(studies, g.lists.studies, el('p', { textContent: 'Example: Which sensor should detect a machine stop? Compare a vibration sensor, camera, and microphone on cost, accuracy, and setup time.' }), e => studyRow(app, e), { onAnnounce: app.announce });
-  renderPaged(decisions, g.lists.decisions, el('p', { textContent: `Example: ${D.example}` }), e => decisionRow(app, e), { onAnnounce: app.announce });
+  host.append(part('ts-h', mine.length ? `${K.title} (${mine.length})` : P?.none ?? 'No trade studies yet', '', null, ...loose.map(k => waiting(app, k, `Not in your draft yet: ${open[k].s.question.trim() || 'a comparison without a question'}`)), studies),
+    part('dec-h', chose.length ? `${D.title} (${chose.length})` : 'No decisions yet', D.what, el('div', { className: 'head-acts' }, ...window.Kit.fileIcons(app, 'decisions', () => chose), window.Kit.wordBtn('plus', 'Add decision', () => app.create('decisions'), { id: 'add-decision' })), decisions));
+  renderPaged(studies, mine, el('p', { textContent: P?.example ?? 'Example: Which sensor should detect a machine stop? Compare a vibration sensor, camera, and microphone on cost, accuracy, and setup time.' }), e => studyRow(app, e), { onAnnounce: app.announce });
+  renderPaged(decisions, chose, el('p', { textContent: `Example: ${D.example}` }), e => decisionRow(app, e), { onAnnounce: app.announce });
 };
+for (const on of ['studies', ...Object.keys(PART)]) window.Views[on] = view(on);
 })();

@@ -3,7 +3,7 @@ Demo.guide({
   why: 'Every function needs a part that does it.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=parts]', say: 'Open Parts.' },
+    { do: 'click', at: '[data-page=parts]', say: 'Open All parts.' },
     { do: 'click', at: { role: 'button', name: /^Add part for F\.2/ }, call: '+', say: 'Start at the function the part does.' },
     { do: 'type', at: '#cp-name', text: 'Warning light', say: 'Name the part.' },
     { do: 'type', at: '#cp-text', text: 'Flashes above the machine until somebody confirms the alert.', say: 'Say what it does.' },
@@ -15,7 +15,7 @@ Demo.guide({
   why: 'Use this when the part you need is already there.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=parts]', say: 'Open Parts.' },
+    { do: 'click', at: '[data-page=parts]', say: 'Open All parts.' },
     { do: 'click', at: { role: 'button', name: 'Link parts to ACT.1' }, call: 'the link icon', say: 'No part does ACT.1 yet. Link one.' },
     { do: 'click', at: { role: 'checkbox', name: /^C\.1 / }, call: 'C.1 Vibration sensor', say: 'Tick every part that does it.' },
     { do: 'click', at: { role: 'button', name: 'Done' }, say: 'Keep the link.' },
@@ -26,7 +26,7 @@ Demo.guide({
   why: 'The weight and cost of the whole then count all of them.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=parts]', say: 'Open Parts.' },
+    { do: 'click', at: '[data-page=parts]', say: 'Open All parts.' },
     { do: 'click', at: { role: 'button', name: /^Edit C\.1 / }, call: 'the pencil', say: 'Open the part they go in.' },
     { do: 'click', at: { role: 'button', name: 'Add part inside' }, say: 'Start a new one.' },
     { do: 'type', at: { role: 'textbox', name: 'Name' }, text: 'Mounting screw', say: 'Name the part.' },
@@ -41,7 +41,7 @@ Demo.guide({
   why: 'One table for all parts, with the total of the whole product.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=parts]', say: 'Open Parts.' },
+    { do: 'click', at: '[data-page=parts]', say: 'Open All parts.' },
     { do: 'click', at: { role: 'button', name: 'Weight and cost' }, say: 'Open the third tab.' },
     { do: 'type', at: { role: 'textbox', name: /^How many of C\.1\.1/ }, text: '2', say: 'Write how many batteries are in one sensor.' },
     { do: 'type', at: { role: 'textbox', name: /^Weight of C\.2/ }, text: '1.5 kg', say: 'Write what one weighs, with the unit.' },
@@ -54,7 +54,7 @@ Demo.guide({
   why: 'The page then warns you when the product goes over it.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=parts]', say: 'Open Parts.' },
+    { do: 'click', at: '[data-page=parts]', say: 'Open All parts.' },
     { do: 'click', at: { role: 'button', name: 'Weight and cost' }, say: 'Open the third tab.' },
     { do: 'click', at: { role: 'button', name: 'Set a limit for the total weight' }, call: 'Set limit', say: 'Start with the weight.' },
     { do: 'type', at: { role: 'textbox', name: 'Limit' }, text: '2', say: 'Write the most it may weigh.' },
@@ -67,7 +67,7 @@ Demo.guide({
   why: 'Do this for every cable, network or pipe, also to people and systems outside yours.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=parts]', say: 'Open Parts.' },
+    { do: 'click', at: '[data-page=parts]', say: 'Open All parts.' },
     { do: 'click', at: { role: 'button', name: 'Connections' }, say: 'Open the second tab.' },
     { do: 'click', at: { role: 'button', name: /^Add connection for C\.2/ }, call: '+', say: 'Start at one end.' },
     { do: 'type', at: '#cp-name', text: 'Server to supervisor', say: 'Name the two ends.' },
@@ -83,7 +83,7 @@ Demo.guide({
   why: 'Reviewers ask what exactly you built. The name of the file follows from the part and its version.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=parts]', say: 'Open Parts.' },
+    { do: 'click', at: '[data-page=parts]', say: 'Open All parts.' },
     { do: 'click', at: { role: 'button', name: /^Edit C\.1 / }, call: 'the pencil', say: 'Open the part.' },
     { do: 'click', at: { role: 'button', name: 'Add file' }, say: 'Add a design file.' },
     { do: 'click', at: { role: 'button', name: 'Add a web address instead' }, say: 'The code is on GitHub, so give its address. For a file on your computer, press Choose files.' },

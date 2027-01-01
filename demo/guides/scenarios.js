@@ -3,7 +3,7 @@ Demo.guide({
   why: 'It tells one story of somebody who uses the system. Write the bad days too.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=scenarios]', say: 'Open Scenarios.' },
+    { do: 'click', at: '[data-page=scenarios]', say: 'In Stage 1, open Scenarios.' },
     { do: 'click', at: { role: 'button', name: /^Add scenario for SR\.1\.2/ }, call: '+', say: 'Start at the requirement the story is about.' },
     { do: 'type', at: '#cp-name', text: 'A manager reads the summary on Monday', say: 'Say what happens in one line.' },
     { do: 'type', at: '#cp-text', text: 'Starts when the week is over, ends when the manager knows which machine cost the most time.', say: 'Write where it starts and where it ends.' },

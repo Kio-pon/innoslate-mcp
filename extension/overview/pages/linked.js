@@ -18,7 +18,9 @@ function tie(S, kind, from) {
 /* Everything of those kinds an item is linked to, whatever the link is called. Of its own kind only what is above it. */
 const sourcesOf = (g, e, kinds) => uniq(e.rels.map(r => g.byId.get(r.targetId)).filter(x => x && x.id !== e.id && kinds.includes(g.kind(x)) && (g.kind(x) !== g.kind(e) || g.up(e).includes(x)))).sort(byNumber);
 /* What the items of a page can come from. A function can answer a requirement of either level, and one of a subsystem comes from the level above. */
-const pool = (g, page, k) => page === 'subsystem' ? g.on(k) : g.lists[k];
+const pool = (g, page, k) => window.Chain.PAGES[page] ? g.on(window.Chain.srcOn(page, k)) : g.lists[k];
+/* Requirements one level down hang under the system requirement they come from. */
+const isSub = page => kindOn(page) === 'system' && wordsOf(page).level === 3;
 /* An item with everything above or below it. */
 const line = (g, e, way) => { const out = new Set([e]); for (const x of out) g[way](x).forEach(y => out.add(y)); return out; };
 
@@ -69,7 +71,7 @@ function chooseTargets(app, page, s) {
 /* ---------- the groups ---------- */
 /* Each source with the items that come from it. An item with several sources stands in full beside the first and as a short line beside the others. */
 function group(app, page, src, hits, { gaps, narrowed }) {
-  const { g } = app.ctx, kind = kindOn(page), sub = page === 'subsystem', inHits = new Set(hits), of = new Map(), full = new Set(), own = new Map(hits.map(e => [e.id, sourcesOf(g, e, [src]).filter(s => g.pageOf(s) !== page)]));   // one that comes from another one here stands under it
+  const { g } = app.ctx, kind = kindOn(page), sub = isSub(page), here = window.Chain.PAGES[page] ? new Set(g.on(page)) : null, inHits = new Set(hits), of = new Map(), full = new Set(), own = new Map(hits.map(e => [e.id, sourcesOf(g, e, [src]).filter(s => here ? !here.has(s) : g.pageOf(s) !== page)]));   // one that comes from another one here stands under it
   for (const e of hits) for (const s of own.get(e.id)) of.has(s.id) ? of.get(s.id).push(e) : of.set(s.id, [e]);
   const docs = new Map(), place = e => { const d = g.docOf(e); if (!docs.has(d)) docs.set(d, d ? 0 : 1); return d; };
   const sources = [...pool(g, page, src)], seen = new Set(sources.map(e => e.id));
@@ -84,7 +86,7 @@ function group(app, page, src, hits, { gaps, narrowed }) {
   for (const s of sources) {
     const mine = of.get(s.id) ?? [], out = [];
     for (const e of mine.sort(byNumber)) full.has(e) ? out.push({ e, short: true }) : nest(e, 0, out);
-    const missing = needy && !mine.length && !(tested && kind === 'validation' && !g.comesFrom(s, 'requirements').length) && g.leaves([s]).length > 0 && !(sub ? g.split(s) : g.reaches(s, wants));
+    const missing = needy && !mine.length && !(tested && kind === 'validation' && !g.comesFrom(s, 'requirements').length) && g.leaves([s]).length > 0 && !(wordsOf(page).direct ? false : sub ? g.split(s) : g.reaches(s, wants));
     if (gaps ? missing : mine.length || (missing && !narrowed)) list.push({ s, doc: g.docOf(s), items: out, missing });
     else if (!narrowed && !gaps) idle.push({ s, doc: g.docOf(s), items: [], missing: false });
   }
@@ -156,7 +158,7 @@ function write(app, kind, id, st) {
 
 /* ---------- the page ---------- */
 function linked(app, kind, src, hits, st, { foot, narrowed, empty }) {
-  const { g } = app.ctx, K = wordsOf(kind), F = KINDS[src], sub = kind === 'subsystem', all = group(app, kind, src, hits, { gaps: st.filter === 'gaps', narrowed }), box = el('div', { className: 'lk' });
+  const { g } = app.ctx, K = wordsOf(kind), from = window.Chain.srcOn(kind, src), F = wordsOf(from), sub = isSub(kind), all = group(app, kind, src, hits, { gaps: st.filter === 'gaps', narrowed }), box = el('div', { className: 'lk' });
   const open = (e, words) => el('button', { type: 'button', className: 'open', dir: 'auto', onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }, el('span', { className: 'num', textContent: e.number || (words ? '' : 'No number') }), words ? (e.number ? ' ' : '') + words : '');
   const body = (k, e, cls) => { const [a, b] = say(k, e), head = named(k) || ownName(e) ? a : '', rest = head ? b : a; return { head, rest: rest ? el('p', { className: `it-text ${cls}`, dir: 'auto', textContent: rest }) : null }; };
   const source = s => {
@@ -181,7 +183,7 @@ function linked(app, kind, src, hits, st, { foot, narrowed, empty }) {
 
   // titles over the two sides
   const pick = fromOf(g, kind).length > 1 ? select(fromOf(g, kind).map(k => [k, KINDS[k].title]), src, { id: 'lk-from', onchange: ev => { st.src = ev.target.value; st.srcPicked = true; st.compose = null; app.refresh(); }, attrs: { 'aria-label': 'Come from' } }) : null;
-  box.append(el('div', { className: 'grp heads' }, el('div', { className: 'lk-head' }, icon(src), pick ?? el('button', { type: 'button', className: 'open', textContent: F.title, onclick: () => app.go(src) }), iconBtn('plus', `Add ${F.one}`, () => app.create(src))), el('span', {}), el('div', { className: 'lk-head' }, icon(kind), el('h2', { textContent: K.title }))));
+  box.append(el('div', { className: 'grp heads' }, el('div', { className: 'lk-head' }, icon(src), pick ?? el('button', { type: 'button', className: 'open', textContent: F.title, onclick: () => app.go(from) }), iconBtn('plus', `Add ${F.one}`, () => app.create(from))), el('span', {}), el('div', { className: 'lk-head' }, icon(kind), el('h2', { textContent: K.title }))));
   if (st.compose && st.compose.src == null) box.append(el('div', { className: 'grp' }, el('div', { className: 'src' }), el('span', {}), el('div', { className: 'its' }, composer(app, kind, src, st))));
   const parts = [], many = all.docs > 1; let doc, start = 0, cards = 0;   // start: how many parts make the first screens. One source can have many items, so those are counted
   for (const x of all.list) { if (many && x.doc !== doc) { doc = x.doc; parts.push(() => el('h3', { className: 'doc-name', textContent: doc_(x.doc) })); } parts.push(() => draw(x)); cards += 1 + x.items.length; if (cards <= BATCH) start = parts.length; }
@@ -193,7 +195,7 @@ function linked(app, kind, src, hits, st, { foot, narrowed, empty }) {
   const spare = st.idle || all.idle.length <= 15;   // a few are shown at once, many wait behind a button
   if (all.idle.length) parts.push(() => spare ? el('h3', { className: 'doc-name', textContent: `${F.many[0].toUpperCase()}${F.many.slice(1)} with no ${K.one} of their own` }) : el('div', { className: 'more-row' }, el('button', { type: 'button', textContent: `Show ${count(all.idle.length, F.one, F.many)} with no ${K.one}`, onclick: () => { st.idle = true; app.refresh(); } })), ...(spare ? all.idle.map((x, i) => () => draw(x, none && !i)) : none ? [() => el('div', { className: 'grp loose' }, el('div', { className: 'src' }), el('span', {}), el('div', { className: 'its' }, ...sample(null)))] : []));
   if (!parts.length && (st.filter === 'gaps' || narrowed) && !empty) box.append(el('p', { className: 'quiet', textContent: st.filter === 'gaps' ? `Every ${F.one} has one.` : 'Nothing matches those filters.' }));
-  else if (!parts.length) box.append(el('p', { className: 'quiet', textContent: `No ${F.many} yet. Add them first so each ${K.one} has something to link to.` }), el('button', { type: 'button', textContent: `Go to ${F.title.toLowerCase()}`, onclick: () => app.go(src) }));
+  else if (!parts.length) box.append(el('p', { className: 'quiet', textContent: `No ${F.many} yet. Add them first so each ${K.one} has something to link to.` }), el('button', { type: 'button', textContent: `Go to ${F.title.toLowerCase()}`, onclick: () => app.go(from) }));
 
   // drawn a screenful at a time
   let at = 0; const end = el('div', { className: 'lk-end' });

@@ -3,7 +3,7 @@ Demo.guide({
   why: 'Start here. Every requirement, part and test later links back to a need.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=needs]', say: 'Open User needs.' },
+    { do: 'click', at: '[data-page=needs]', say: 'In Stage 1, open User needs.' },
     { do: 'click', at: '#add', say: 'Start a new one.' },
     { do: 'type', at: { role: 'textbox', name: 'What do they need?' }, text: 'The operator can report a false alert.', say: 'Write what the person can do.' },
     { do: 'click', at: { role: 'button', name: 'Change where it comes from' }, call: 'the pencil', say: 'Say who told you.' },
@@ -18,7 +18,7 @@ Demo.guide({
   why: 'Use this when you have a list, for example in a spreadsheet.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=needs]', say: 'Open User needs.' },
+    { do: 'click', at: '[data-page=needs]', say: 'In Stage 1, open User needs.' },
     { do: 'click', at: { role: 'button', name: 'Add several' }, say: 'Start a list.' },
     { do: 'type', at: { role: 'textbox', name: 'User needs' }, text: 'Supervisors need to see all stopped machines in one place.\nManagers need to know what an hour of downtime costs.', say: 'Write one need on each line, or paste your list.' },
     { do: 'click', at: { role: 'button', name: /^Add 2 user needs/ }, say: 'Add them.' },
@@ -29,7 +29,7 @@ Demo.guide({
   why: 'Use this when the team writes the needs together in one file first.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=needs]', say: 'Open User needs.' },
+    { do: 'click', at: '[data-page=needs]', say: 'In Stage 1, open User needs.' },
     { do: 'click', at: { role: 'button', name: 'Add from a file' }, say: 'Open the menu.' },
     { do: 'look', at: { role: 'button', name: 'Get the Excel template' }, call: 'A file with the right columns', say: 'Download a template and fill it in.' },
     { do: 'click', at: { role: 'button', name: 'Upload a filled-in file' }, say: 'Come back with the file.' },
@@ -40,7 +40,7 @@ Demo.guide({
   why: 'A need without a source looks invented.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=needs]', say: 'Open User needs.' },
+    { do: 'click', at: '[data-page=needs]', say: 'In Stage 1, open User needs.' },
     { do: 'click', at: { role: 'button', name: /^Change what UN\.1\.3/ }, call: 'the link icon', say: 'Nothing shows where UN.1.3 comes from. Link it.' },
     { do: 'click', at: { role: 'checkbox', name: /^SD\.1\.1/ }, call: 'SD.1.1 Supervisor', say: 'Tick every note it comes from.' },
     { do: 'click', at: { role: 'button', name: 'Done' }, say: 'Keep the link.' },
@@ -62,7 +62,7 @@ Demo.guide({
   why: 'Give each group of people a document of its own. Here the supervisors have UN.1, and the operators get UN.2.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=needs]', say: 'Open User needs.' },
+    { do: 'click', at: '[data-page=needs]', say: 'In Stage 1, open User needs.' },
     { do: 'click', at: { role: 'button', name: 'New document' }, say: 'Make a new document.' },
     { do: 'type', at: { role: 'textbox', name: 'Name' }, text: 'Operator needs', say: 'Name it after the people it is about.' },
     { do: 'look', at: { role: 'textbox', name: 'Number' }, call: 'The number is already there', say: 'This one is UN.2. Its needs will be UN.2.1, UN.2.2 and so on.' },
@@ -81,7 +81,7 @@ Demo.guide({
   why: 'UN.1.4 is about operators, but it is in the document of the supervisors.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=needs]', say: 'Open User needs.' },
+    { do: 'click', at: '[data-page=needs]', say: 'In Stage 1, open User needs.' },
     { do: 'click', at: { role: 'button', name: /^Edit UN\.1\.4/ }, call: 'the pencil', say: 'Edit the need.' },
     { do: 'click', at: { role: 'button', name: 'More' }, say: 'Number and document are under More.' },
     { do: 'pick', at: { role: 'select', name: 'Document' }, option: 'New document: UN.2', say: 'Pick the document. The operators have none yet, so make one.' },

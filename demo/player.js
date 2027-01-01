@@ -54,6 +54,7 @@ function locate(at) {
   if (at.nth !== undefined && here[at.nth]) return { n: here[at.nth] };
   if (here.length === 1) return { n: here[0] };
   if (here.length) return { why: `${here.length} places fit ${sayAt(at)}: ${here.slice(0, 3).map(nameOf).join(' | ')}` };
+  const shut = all[0]?.closest('.stages')?.querySelector('.stage[aria-expanded=false]'); if (shut && seen(shut)) return { n: shut, first: true };   // a closed stage keeps its pages
   const menu = doc().getElementById('menu'); if (all[0]?.closest('#pages') && menu && seen(menu)) return { n: menu, first: true };   // a small screen keeps the list of pages behind a button
   return { why: `${sayAt(at)} is not on the page.` };
 }

@@ -8,7 +8,7 @@ Demo.guide({
     { do: 'click', at: { role: 'button', name: 'Write down what ART.1 INT_Night-shift says', nth: 0 }, say: 'This transcript is uploaded, but nobody has written down what it says.' },
     { do: 'type', at: { role: 'textbox', name: 'Notes' }, text: 'I walk the whole floor to find out which machine stopped.\nI cannot hear the alarm with my ear protection on.', say: 'Copy the sentences that matter, one on each line.' },
     { do: 'click', at: { role: 'button', name: 'Add 2 notes' }, say: 'Add them.' },
-    { do: 'click', at: '[data-page=notes]', say: 'Open Evidence and notes to see them.' },
+    { do: 'click', at: '[data-page=notes]', say: 'In Stage 1, open Evidence and notes to see them.' },
   ],
 });
 Demo.guide({
@@ -16,7 +16,7 @@ Demo.guide({
   why: 'Gate 2 asks for everybody the project affects, also people who never use the system.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=notes]', say: 'Open Evidence and notes.' },
+    { do: 'click', at: '[data-page=notes]', say: 'In Stage 1, open Evidence and notes.' },
     { do: 'click', at: { role: 'button', name: /^Add note to SD\.1/ }, call: '+', say: 'Find the list of stakeholders.' },
     { do: 'type', at: { role: 'textbox', name: 'What does the project have to do with them?' }, text: 'Repairs the machines and wants to know why they stop.', say: 'Write what the project has to do with them.' },
     { do: 'type', at: { role: 'textbox', name: 'Short name' }, text: 'Maintenance crew', say: 'Write who it is.' },

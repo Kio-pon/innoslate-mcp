@@ -473,7 +473,7 @@ function numbersOf(app, kind, rows, doc, parent, place) {
 }
 /* Put new items in the draft as one change: filed in their document, linked to what they come from. rows: { name, words, from: [ids], home } */
 /* The type of a subsystem requirement, picked where several are written. Empty: no type yet. */
-const typePick = (K, now, onchange) => K.level === 3 ? select([['', 'Pick a type'], ...K.labels.map(l => [l, l])], now ?? '', { className: 'cp-doc', onchange: ev => onchange(ev.target.value), attrs: { 'aria-label': 'Type' } }) : null;
+const typePick = (K, now, onchange) => K.kind === 'system' && K.level === 3 && !K.label ? select([['', 'Pick a type'], ...K.labels.map(l => [l, l])], now ?? '', { className: 'cp-doc', onchange: ev => onchange(ev.target.value), attrs: { 'aria-label': 'Type' } }) : null;
 function addRows(app, { kind, rows, doc = null, place = null, parent = null, type = '' }) {
   if (Draft.fresh()) app.refresh(); rows = rows.map(r => ({ ...r, from: r.from?.map(Draft.real) }));   // another tab may have saved or added something while the window was open
   const K = KINDS[kind], { g, S } = app.ctx, classId = S.classId(K.cls), labels = [...(K.newLabels ?? []), type].map(l => l && S.label(l, classId)).filter(Boolean);
@@ -500,8 +500,8 @@ function assume(app, label, text = '', at = null) {
 /* Many items at once. Each one shows what it comes from before it is added. */
 function several(app, page, parent = null, { doc = null, name: called, source, head, what } = {}) {
   const K = wordsOf(page), kind = kindOn(page), { g } = app.ctx, d = dialog('several', `Add several ${K.many}`), named = !!K.nameExample, FROM = parent ? [] : (window.Chain.fromOf(g, page) ?? []).filter(k => g.lists[k].length);
-  const place = K.doc && !parent ? window.Homes.plan(app, kind, { doc: doc ?? docOn(app, page), name: called, source, onchange: () => draw() }) : null, homeOf = new Map();   // homeOf: the document somebody picked for a line, by its words. Empty: the one the others go in
-  let type = ''; const types = parent ? null : typePick(K, '', v => { type = v; });
+  const place = K.doc && !parent ? window.Homes.plan(app, kind, { doc: doc ?? K.home ?? docOn(app, page), name: called, source, onchange: () => draw() }) : null, homeOf = new Map();   // homeOf: the document somebody picked for a line, by its words. Empty: the one the others go in
+  let type = K.label ?? ''; const types = parent ? null : typePick(K, '', v => { type = v; });
   const sum = el('p', { className: 'small quiet' }), split = place?.button(() => { const n = numbers(); place.split(rows.map((r, i) => ({ home: r.home, key: keyOf(r), words: `${n[i]} ${named ? r.name : r.words}` })), l => { for (const x of l) homeOf.set(x.key, x.home ?? ''); draw(); }); });
   const text = area('', { rows: 8, placeholder: named ? `${K.nameExample}: ${K.example}` : K.example }), list = el('ol', { className: 'several-list' }), say = el('p', { className: 'small quiet', attrs: { role: 'status' } }), add = el('button', { type: 'button', className: 'main', textContent: 'Add to draft', disabled: true });
   const plain = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), have = new Set((parent ? g.children(parent) : g.lists[kind]).flatMap(e => [plain(named ? nameOf(e) : textOf(e)), plain(e.name)]).filter(Boolean)), keyOf = r => plain(named ? r.name : r.words);
@@ -668,7 +668,7 @@ async function save(app, done) {
 
 const andList = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
 
-const PAGE_ICON = { map: 'diagrams', chain: 'story', changes: 'turn', report: 'file', welcome: 'overview', check: 'check-page', jira: 'link', comments: 'comment', review: 'eye', gaps: 'alert', docs: 'file' };
+const PAGE_ICON = { people: 'notes', vr1: 'checks', vr2: 'checks', vr3: 'checks', context: 'diagrams', high: 'functions', low: 'functions', subsystems: 'parts', components: 'parts', tech: 'measures', concept: 'decisions', sizing: 'studies', choosing: 'studies', map: 'diagrams', chain: 'story', changes: 'turn', report: 'file', welcome: 'overview', check: 'check-page', jira: 'link', comments: 'comment', review: 'eye', gaps: 'alert', docs: 'file' };
 let pageIcon = '';
 function pageHead(name, what, ...actions) {
   return el('header', {}, el('div', {}, el('h1', { tabIndex: -1 }, pageIcon ? icon(pageIcon) : null, name), what ? el('p', { className: 'quiet lead', textContent: what }) : null), actions.some(Boolean) ? el('div', { className: 'head-acts' }, ...actions.filter(Boolean)) : null);

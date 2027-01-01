@@ -67,6 +67,11 @@ button.skip-link:not(:focus-visible) { min-height: 0; }
 .thread li.done + li::before { background: var(--thread); }
 #pages .thread li:is(.done, .part) button > .ic { color: var(--thread); } #pages .thread li.failed button > .ic { color: var(--bad); }
 
+.stages { border-top: 1px solid var(--rule); padding-top: 6px; } .stages + .stages { margin-top: -4px; }
+#pages .stages h2 { margin: 0; } #pages h3 { font-size: .75rem; font-weight: 400; color: var(--quiet); margin: 8px 0 2px 12px; }
+#pages .stage > span:nth-child(2) { display: grid; line-height: 1.3; } #pages .stage b { font-weight: 600; font-size: 1rem; } #pages .stage .quiet { font-size: .8125rem; }
+#pages .stage > .ic { transition: transform .15s ease-out; } #pages .stage[aria-expanded=true] > .ic { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { #pages .stage > .ic { transition: none; } }
 #pages .foot { position: sticky; bottom: 0; z-index: 2; margin-top: auto; padding-block: 6px; border-top: 1px solid var(--rule); background: var(--side); } #pages .foot ul { display: grid; grid-template-columns: 1fr 1fr; }
 /* What was just added or opened is tinted once, so the eye finds it. */
 @media (prefers-reduced-motion: no-preference) { @keyframes opened { from { background: var(--press); } } }

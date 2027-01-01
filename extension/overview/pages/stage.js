@@ -2,7 +2,7 @@
 // Two views of the same items: beside what they come from (linked.js), or as a plain list, one document after the other.
 (() => {
 const { el, plainBtn, count, renderPaged, fmtNum } = window.OverviewUI;
-const { CHAIN, KINDS, PAGES, fromOf, linkFor, rank, kindOn, wordsOf } = window.Chain;
+const { CHAIN, KINDS, PAGES, fromOf, linkFor, rank, kindOn, wordsOf, srcOn } = window.Chain;
 const { title, short, textOf, nameOf, ownName, mark, pageHead, refs, andList, linkGroups, relId, byNumber, icon, iconBtn, wordBtn, headBtn, select } = window.Kit;
 
 /* The stage a new item here answers, and the one that answers it, by the links in the registry. */
@@ -11,6 +11,7 @@ const NEXT = { needs: 'requirements', requirements: 'system', system: 'functions
 const linkedBy = (app, e, { rel, kinds }) => { const { g, S } = app.ctx, id = relId(S, rel); return [...new Set(e.rels.filter(r => r.relationId === id).map(r => g.byId.get(r.targetId)).filter(x => x && kinds.includes(g.kind(x))))].sort(byNumber); };
 /* Kinds that sit beside a stage. Notes and scenarios have a line of their own in the list, the others are a tab of that stage (flow.js). */
 const BESIDE = { needs: 'notes', requirements: 'scenarios', functions: 'flows', parts: 'connections' };
+const isSub = page => kindOn(page) === 'system' && wordsOf(page).level === 3, nextOf = page => 'next' in wordsOf(page) ? wordsOf(page).next : NEXT[kindOn(page)];
 const isTest = kind => kind === 'tests' || kind === 'validation';
 const VIEW = 'stage-view', viewed = () => { try { return localStorage.getItem(VIEW); } catch { return null; } };
 
@@ -36,8 +37,8 @@ function shared(app, e) {
 }
 /* What comes after an item, what is missing, and what can be done with it. Both views use this. */
 function about(app, page, e, wording) {
-  const kind = kindOn(page), sub = page === 'subsystem', more = sub ? shared(app, e) : null;
-  const { g } = app.ctx, next = NEXT[kind], saved = !window.Draft.isNew(e.id), leaf = g.leaves([e]).length > 0, side = rank(kind) < 0;
+  const kind = kindOn(page), sub = isSub(page), more = sub ? shared(app, e) : null;
+  const { g } = app.ctx, next = nextOf(page), saved = !window.Draft.isNew(e.id), leaf = g.leaves([e]).length > 0, side = rank(kind) < 0;
   const missing = !sub && next && leaf && !g.reaches(e, g.NEXT[kind] ?? [next]), unchecked = leaf && ['requirements', 'system'].includes(kind) && !g.reaches(e, g.CHECKED), unproven = leaf && kind === 'needs' && !g.reaches(e, ['validation']);
   const none = kind === 'system' ? 'function or part' : next && KINDS[next].one, after = [...(kind === 'system' ? g.down(e).filter(x => g.pageOf(x) === 'subsystem') : []), ...g.follows(e).filter(x => !sub || !['functions', 'parts'].includes(g.kind(x)))], make = k => { const draw = window.Chain.isDrawn(g, k, kind), say = draw ? window.Diagrams.drawnWord(k, kind) : `Add ${KINDS[k].one}`; return iconBtn(draw ? 'diagrams' : 'plus', `${say} for ${short(e)}`, () => app.create(k, [e]), { tip: say, className: 'go small-btn' }); };
   /* Orange once the project has any of that kind. Before that it is work for later, not a mistake. */
@@ -95,19 +96,30 @@ function listed(app, page, hits, wording, idle = []) {
 function nextHere(app, kind, other) {
   const { g } = app.ctx, blank = g.on(kind).find(g.unfilled), s = [...g.overall(), g.splits()].find(x => x.kind === kind), lacks = s?.missing[0], path = window.Flow.PATH.map(p => p[0]);
   const K = wordsOf(kind), add = (t, ...on) => ({ title: t, button: `Add ${K.one}`, go: () => app.create(kind, on) });
-  const step = (s?.failed.length ? null : other) ?? window.NextSteps(app, kind)[0] ?? (!g.on(kind).length ? add(`Add first ${K.one}`) : blank ? { title: `Fill in ${title(blank)}`, button: 'Fill it in', go: () => app.edit(blank) } : lacks ? add(`Add a ${K.one} for ${title(lacks)}`, lacks) : null);
+  /* A page of one box of the process map asks the map what is missing in it. */
+  const owed = PAGES[kind] && !s ? window.ProcessMap.of(app, kind)?.lack[0] : null, mend = owed && { title: `${short(owed.e)} ${owed.rule.name(1)}`, button: window.Gaps.buttonOf(owed.rule, g, owed.e), go: () => owed.rule.fix(app, owed.e) };
+  const step = (s?.failed.length ? null : other) ?? mend ?? window.NextSteps(app, kind)[0] ?? (!g.on(kind).length ? add(`Add first ${K.one}`) : blank ? { title: `Fill in ${title(blank)}`, button: 'Fill it in', go: () => app.edit(blank) } : lacks ? add(`Add a ${K.one} for ${title(lacks)}`, lacks) : null);
   if (!step && s?.open.length) return el('p', { className: 'next-here quiet', id: 'next-here', textContent: 'Reading results' });   // the rounds are not read yet
-  const after = path[path.indexOf(window.Flow.homeOf(kind)) + 1], way = step ?? (after ? { button: wordsOf(after).title, go: () => app.go(after) } : { button: 'What to hand in', go: () => app.go('handin') });
+  const order = window.Flow.ORDER.includes(kind) ? window.Flow.ORDER : path, after = order[order.indexOf(window.Flow.homeOf(kind)) + 1], way = step ?? (after ? { button: wordsOf(after)?.title ?? window.Flow.titleOf(after), go: () => app.go(after) } : { button: 'What to hand in', go: () => app.go('handin') });
   return el('p', { className: 'next-here', id: 'next-here' }, el('span', { dir: 'auto' }, el('b', { textContent: step ? 'Next here: ' : 'Nothing missing here. ' }), step ? `${step.title.replace(/\.$/, '')}.` : 'Next:'), ' ', el('button', { type: 'button', className: 'plain', textContent: way.button, onclick: way.go }));
+}
+
+/* What belongs on a page but is another kind: the connections of a context diagram, and the stakeholders that are drawn as parts. */
+function besides(app, page) {
+  const { g } = app.ctx, through = page === 'context'; if (!through && page !== 'people') return null;
+  const list = through ? g.lists.connections.filter(g.crosses) : g.lists.parts.filter(e => ['Personnel', 'Organization'].some(l => g.labels(e).includes(l)));
+  if (!list.length && (!through || !g.on(page).length)) return null;
+  return el('section', { className: 'panel', id: 'beside' }, el('div', { className: 'sechead' }, el('h2', { textContent: through ? 'What passes between them and the system' : 'Drawn as parts' }), through ? el('div', { className: 'row-acts' }, wordBtn('plus', 'Add connection', () => app.create('connections'))) : null),
+    list.length ? el('div', { className: 'rows' }, ...[...list].sort(byNumber).map(e => window.Kit.row({ id: e.id, name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.edit(e) }), mark(e)], text: textOf(e) === nameOf(e) ? '' : textOf(e) }))) : el('p', { className: 'small quiet', textContent: 'Nothing yet.' }));
 }
 
 /* page: a kind, or a page that lists part of one. */
 function stage(page) {
-  const kind = kindOn(page), sub = page === 'subsystem';
+  const kind = kindOn(page), sub = isSub(page), own1 = PAGES[page] && page !== 'subsystem';
   return (host, app, params) => {
     const { g } = app.ctx, K = wordsOf(page), all = g.on(page), st = app.state[page] ??= { filter: 'all', query: '', doc: 'all' }, from = fromOf(g, page) ?? [];
     if (params.filter) { st.filter = params.filter; delete params.filter; }
-    const up = sub ? from : before(kind), next = NEXT[kind], src = from.length ? st.src = sourceOf(app, page, st) : null, both = src && from.some(k => g.lists[k].length);
+    const up = own1 ? from.map(k => srcOn(page, k)) : sub ? from : before(kind), next = nextOf(page), src = from.length ? st.src = sourceOf(app, page, st) : null, both = src && from.some(k => g.lists[k].length);
     /* Work that was never linked would only show as a page of empty places, so it opens as a list and says so. */
     const joined = both && all.some(e => window.Linked.sourcesOf(g, e, from).length), apart = both && all.length > 20 && !joined;
     const view = both ? st.view ?? (apart ? 'list' : viewed() ?? 'linked') : 'list', turn = v => { st.view = v; st.shown = 0; try { localStorage.setItem(VIEW, v); } catch { /* it lasts as long as the page */ } app.refresh(); document.getElementById(`view-${v}`)?.focus(); };
@@ -127,7 +139,7 @@ function stage(page) {
         ['proof', 'Passed, no evidence', e => shows(e) === 'Passed' && !sourced(e)], ['unready', 'No setup or expected result', e => leaf(e) && ['Set Up', 'Expected Result'].some(n => !g.attr(e, n))]] : []),
       ...(kind === 'parts' && ['tests', 'validation'].some(k => g.lists[k].some(e => ['Passed', 'Failed'].includes(shows(e)))) ? [['undrawn', 'No design file', e => !g.isOutside(e) && !g.isSystem(e) && !sourced(e)]] : []),   // once something has been built and tried
       ...(all.some(e => e.draft) ? [['draft', 'In draft', e => e.draft]] : [])].filter(f => !(kind === 'needs' && f[0] === 'alone'));
-    const drawn = ['functions', 'scenarios', 'parts', 'connections'].includes(kind);
+    const box = own1 ? window.ProcessMap.of(app, page) : null, drawn = ['functions', 'scenarios', 'parts', 'connections'].includes(kind);
     const bare = !all.length && !(both && view === 'linked');   // then the button in the middle of the page is the one to press
     const later = st.filter === 'wording';   // that filter is known once the wording has been checked
     if (!later && st.filter !== 'gaps' && !filters.some(f => f[0] === st.filter)) st.filter = 'all';
@@ -135,7 +147,7 @@ function stage(page) {
 
     const chosen = () => K.doc && !app.grouped(kind) && st.doc !== 'all' ? st.doc : null;   // the document that is shown is the one to add to
     host.append(pageHead(K.title, K.what,
-      drawn ? headBtn('diagrams', 'Diagrams', () => app.go('diagrams')) : null,
+      drawn ? headBtn('diagrams', box?.draw ? 'Open diagram' : 'Diagrams', () => (box?.draw ?? (() => app.go('diagrams')))()) : null,
       isTest(kind) ? headBtn('open', 'Test Center', () => app.screen('test-center'), 'Open Test Center in Innoslate') : null,
       ...window.Kit.fileIcons(app, page, () => shown(), { top: true }),
       wordBtn('several', 'Add several', () => window.Kit.several(app, page, null, { doc: chosen() })),
@@ -143,9 +155,10 @@ function stage(page) {
 
     if (bare) {
       const prev = up.at(-1) ?? null, ready = kind === 'connections' ? g.lists.parts.length > 1 : !up.length || up.some(k => g.on(k).length);
-      host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, icon(page), el('h2', { textContent: `No ${K.many} yet` }),
-        el('p', { textContent: ready ? `Example: ${K.nameExample ? K.nameExample + '. ' : ''}${K.example}` : kind === 'connections' ? 'Add two parts first so you can connect them.' : `Add ${andList(up.map(k => KINDS[k].many)).replace(' and ', ' or ')} first, so each ${K.one} has something to link back to.` }),
-        ready ? wordBtn('plus', `Add first ${K.one}`, () => app.create(page), { className: 'main' }) : el('button', { type: 'button', className: 'main', textContent: `Go to ${KINDS[prev].title.toLowerCase()}`, onclick: () => app.go(prev) }))));
+      host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, icon(window.Kit.pageIconOf(page)), el('h2', { textContent: `No ${K.many} yet` }),
+        el('p', { textContent: ready ? `Example: ${K.nameExample ? K.nameExample + '. ' : ''}${K.example}` : kind === 'connections' ? 'Add two parts first so you can connect them.' : `Add ${andList(up.map(k => wordsOf(k).many)).replace(' and ', ' or ')} first, so each ${K.one} has something to link back to.` }),
+        ready ? wordBtn('plus', `Add first ${K.one}`, () => app.create(page), { className: 'main' }) : el('button', { type: 'button', className: 'main', textContent: `Go to ${wordsOf(prev).title.toLowerCase()}`, onclick: () => app.go(prev) }))));
+      const also = besides(app, page); if (also) host.append(also);
       return;
     }
 
@@ -160,7 +173,7 @@ function stage(page) {
     const draw = told => {
       const button = (id, label, n) => el('button', { type: 'button', textContent: `${label} (${fmtNum(n)})`, onclick: () => { st.filter = id; st.shown = 0; draw(true); tabs.querySelector('[aria-pressed=true]').focus(); }, attrs: { 'aria-pressed': String(st.filter === id) } });
       tabs.replaceChildren(...filters.map(([id, label, test]) => [id, label, all.filter(e => test(e) && (st.phase === 'all' || within(e, st.phase))).length]).filter(([id, , n]) => n || id === 'all' || id === st.filter).map(f => button(...f)));
-      if (gaps || st.filter === 'gaps') tabs.children[0].after(button('gaps', `${KINDS[src].title} with none`, gaps));
+      if (gaps || st.filter === 'gaps') tabs.children[0].after(button('gaps', `${wordsOf(srcOn(page, src)).title} with none`, gaps));
       const test = (filters.find(f => f[0] === st.filter) ?? filters[0])[2], words = st.query.toLowerCase().split(/\s+/).filter(Boolean);
       hits = all.filter(e => test(e) && (st.phase === 'all' || within(e, st.phase)) && (st.doc === 'all' || String(g.docOf(e)?.id) === st.doc) && words.every(w => (title(e) + ' ' + textOf(e)).toLowerCase().includes(w)));
       const idle = own && st.filter === 'all' && !words.length ? docs.filter(d => (st.doc === 'all' || String(d.id) === st.doc) && !all.some(e => g.docOf(e) === d)) : [];
@@ -182,6 +195,7 @@ function stage(page) {
       const given = g.lists.notes.filter(g.given).sort(window.Graph.byNumber), more = label => wordBtn('plus', `Add ${label.toLowerCase()}`, () => window.Kit.assume(app, label));
       beside = el('section', { className: 'panel', id: 'given' }, el('div', { className: 'sechead' }, el('h2', { textContent: 'Assumptions and constraints' }), el('div', { className: 'row-acts' }, more('Assumption'), more('Constraint'))), ...(given.length ? [el('div', { className: 'rows' }, ...given.map(e => window.Kit.row({ id: e.id, name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: `${e.number} ${textOf(e)}`.trim(), onclick: () => app.edit(e) }), mark(e)], main: [el('p', { className: 'small quiet', textContent: g.labels(e).filter(l => ['Assumption', 'Constraint'].includes(l)).join(', ') })], acts: [] })))] : [el('p', { className: 'quiet', textContent: 'None yet. Write down what you take as given.' })]));
     }
+    beside ??= besides(app, page);
     if (kind === 'scenarios' && g.strict) {
       const kinds = all.map(e => window.Kit.opening(kind, textOf(e)).said.Kind ?? textOf(e).split(/[.\n]/)[0]), n = k => kinds.filter(x => x.toLowerCase().includes(k.split(' ')[0].toLowerCase())).length, none = window.Chain.SCENARIO_KINDS.filter(k => !n(k));
       host.append(el('p', { className: 'small', id: 'sc-kinds' }, window.Chain.SCENARIO_KINDS.filter(n).map(k => `${k}: ${n(k)}`).join(', '), none.length ? el('span', { className: 'warn', textContent: `${none.length < 5 ? '. ' : ''}No scenario yet for: ${none.join(', ').toLowerCase()}.` }) : '.'));
