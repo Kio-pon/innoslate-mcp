@@ -345,7 +345,7 @@ async def test_innoslate_screens_open_the_right_place(pages):  # noqa: F811
 async def test_every_page_fits_and_opens_fast(pages):  # noqa: F811
     page, f, js = await pages(samples.big, "overview")
     names = await js.evaluate(EVERY)
-    assert len(names) == 49 and {'flows', 'connections'} <= set(names)   # both are a tab now
+    assert len(names) == 50 and {'flows', 'connections'} <= set(names)   # both are a tab now
     for width in (1360, 800, 390):
         await page.set_viewport_size({"width": width, "height": 860})
         for name in names:
