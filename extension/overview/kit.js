@@ -161,7 +161,7 @@ function addInside(app, e) {
 }
 /* what: the line under the title, when the usual one does not say what this new item is for. */
 function form(app, { kind, item = null, links = [], preset = {}, focus, doc, what }) {
-  const { g, S } = app.ctx, classId = item?.classId ?? preset.classId ?? S.classId(KINDS[kind].cls), isNew = !item, K = preset.classId ? { ...KINDS[kind], one: S.className(classId).toLowerCase(), nameExample: 'Short title' } : KINDS[kind];
+  const { g, S } = app.ctx, classId = item?.classId ?? preset.classId ?? S.classId(KINDS[kind].cls), isNew = !item, K = preset.classId ? { ...KINDS[kind], one: S.className(classId).toLowerCase(), nameExample: 'Short title' } : preset.one ? { ...KINDS[kind], one: preset.one } : KINDS[kind];
   const d = dialog('sheet', isNew ? `New ${K.one}` : title(item)), body = el('div', { className: 'sheet-body' }), was = item ?? { number: '', name: '', html: '', labelIds: [], attrs: {}, ...preset };
   const err = el('p', { className: 'bad', attrs: { role: 'alert' } }), head = el('h2', { textContent: item ? title(item) : '', dir: 'auto' }), about = el('p', { className: 'small quiet' }), add = el('button', { type: 'button', className: 'main', textContent: 'Save to draft', onclick: () => keep(false) });
   let dirty = false, typed = false; const touched = () => { dirty = true; err.textContent = ''; d.querySelector('[aria-invalid]')?.removeAttribute('aria-invalid'); };
@@ -169,7 +169,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   // where it goes
   let place = null;   // the document a new item goes in
   const under = isNew && links.some(l => l.rel === g.REL.parent);   // it follows the item it is inside, so it gets no document of its own
-  if (isNew && K.doc && !under) place = window.Homes.plan(app, kind, { doc, links, onchange: () => { renumber(); asked(); } });
+  if (isNew && K.doc && !under) place = window.Homes.plan(app, kind, { doc, links, also: [g.byId.get(typeof doc === 'string' && /^\d+$/.test(doc) ? Number(doc) : doc)].filter(Boolean), onchange: () => { renumber(); asked(); } });
   const words = () => kind === 'system' && (item ? g.pageOf(item) === 'subsystem' : place?.level === 3) ? wordsOf('subsystem') : K;   // the document says whether a new one is for a subsystem
   /* An item that is already in the project can change documents, or get its first one. One that sits under another item goes where that item goes. */
   const at = item && K.doc ? relId(S, K.doc.link) : null, homes = at == null ? [] : item.rels.map(r => ({ rel: r.relationId, e: g.byId.get(r.targetId) })).filter(({ rel, e }) => e && (rel === at && g.kind(e) === 'documents' || rel === g.REL.parent && g.isGroup(e)));
@@ -239,7 +239,9 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     const { rows } = await connector.check({ rows: [{ text: text.value, rationale: why?.input.value, need: '1' }] });
     const bare = labelsNow().some(l => l === S.label('Performance Requirement', classId)) && !/\d|\btbd\b/i.test(text.value) ? [{ level: 'warning', text: 'a technical requirement has a number with its unit, or TBD' }] : [];
     if (words() !== K && labelsNow().includes(S.label('Performance Requirement', classId)) && !(/worst/i.test(why?.input.value ?? '') && /margin/i.test(why.input.value))) bare.push({ level: 'warning', text: 'say under "Why?" which worst case the number is for, and the margin' });
-    notes.replaceChildren(...[...bare, ...rows[0]].map(f => el('li', { className: f.level === 'error' ? 'bad' : 'warn', textContent: (f.level === 'error' ? 'Fix: ' : 'Check: ') + f.text })));
+    /* "The factory will provide power" states a fact, and nobody can be held to it. */
+    const fact = isNew && /\bwill\b/i.test(text.value) && !/\b(shall|must|should)\b/i.test(text.value) ? el('li', {}, el('button', { type: 'button', textContent: 'File it as an assumption', onclick: () => { dirty = false; d.close(); assume(app, 'Assumption', text.value.trim(), place?.main); } })) : null;
+    notes.replaceChildren(...[...bare, ...rows[0]].map(f => el('li', { className: f.level === 'error' ? 'bad' : 'warn', textContent: (f.level === 'error' ? 'Fix: ' : 'Check: ') + f.text })), ...(fact ? [fact] : []));
   }
   text.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(checkWording, 300); if (!nameTouched) name.placeholder = connector.shortName(text.value); });
   why?.input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(checkWording, 300); });
@@ -265,7 +267,13 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   if (type && kind === 'parts' && isNew) type.onchange = () => { const at = chosen.findIndex(l => l.usual); if (outside()) { if (at >= 0) chosen.splice(at, 1); } else if (root && at < 0 && !chosen.some(l => l.rel === g.REL.parent)) chosen.push({ rel: g.REL.parent, to: root.id, usual: true }); drawLinks(); };
   const more = S.properties(classId).filter(p => EDITABLE.has(p.type) && !props.some(x => x.p.id === p.id) && !(K.unasked?.includes(p.name) && (was.attrs[p.id] ?? '') === '')).map(p => propInput(p, was.attrs[p.id] ?? null));
 
-  const nameField = field(K.nameExample ? 'Name' : 'Short name', name, K.nameExample ? 'Example: ' + K.nameExample : 'Leave it empty to use the first few words.');
+  const nameField = field(K.nameExample ? 'Name' : 'Short name', name, [K.naming, K.nameExample ? 'Example: ' + K.nameExample : 'Leave it empty to use the first few words.'].filter(Boolean).join(' '));
+  /* A chosen part is named after what was bought, the system after what it achieves. */
+  const ruled = () => {
+    const said = type?.selectedOptions[0]?.textContent, [rule, example] = said === 'Selected Component' ? ['Bought: the maker and part number. Built: what it is.', 'Bosch BMA456'] : said === 'System' || item && g.isSystem(item) ? ['What it achieves, in three words or fewer, without naming a technology.', 'Machine stop alert'] : said === 'Subsystem' ? ['What it does, not what you will buy.', 'Stop detection'] : [K.naming, K.nameExample];
+    nameField.querySelector('p').textContent = `${rule} Example: ${example}`;
+  };
+  if (kind === 'parts') { ruled(); type?.addEventListener('change', ruled); }
   const leads = formatted ? [] : leadFields(K.lead, begun.said);
   /* A need is named by a role and an ability, so those are what the form asks. */
   const part = /^([^:]{2,40}):\s+(.+)$/s.exec(was.name), who = kind === 'needs' ? el('input', { type: 'text', dir: 'auto', value: part?.[1] ?? (isNew ? roleOf(g, links.map(l => l.to)) : ''), placeholder: 'Example: Supervisor' }) : null, can = who && el('input', { type: 'text', dir: 'auto', maxLength: 150, value: part?.[2] ?? was.name, placeholder: 'Example: see which machine stopped' });
@@ -281,7 +289,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   const fields = props.map(x => field(FIELD_WORDS[x.p.name] ?? x.p.name, x.input)), amounts = kind === 'parts' ? window.Amounts.fields(app, item) : null;
   drawLinks(); drawRest();
   body.append(
-    place && (place.docs.length > 1 || KINDS[kind].doc.also && !what || doc != null) ? el('div', { className: 'hm-pick' }, ...place.nodes) : '',
+    place && (place.docs.length > 1 || app.grouped(kind) || KINDS[kind].doc.also && !what || doc != null) ? el('div', { className: 'hm-pick' }, ...place.nodes) : '',
     ...(K.nameExample ? [nameField, ...leads.map(l => l.node), asIs, textField] : who ? [el('div', { className: 'duo' }, field('Who is it? Their role', who), field('What can they do, in a few words?', can)), asIs, textField] : [asIs, textField, ...leads.map(l => l.node), nameField]).filter(Boolean),
     linkBox,
     ...(type ? [field(K.labelTitle ?? 'Type', type)] : []),
@@ -452,6 +460,12 @@ function addRows(app, { kind, rows, doc = null, place = null, parent = null }) {
     });
   });
   return { ids, doc: home?.id ?? null };
+}
+
+/* An assumption or a constraint: a labelled statement in the document of the requirements it goes with. */
+function assume(app, label, text = '', at = null) {
+  const { g, S } = app.ctx, homes = g.docsFor('requirements', false), home = homes.find(d => String(d.id) === String(at)) ?? homes.at(-1), id = S.label(label, S.classId('Statement'));
+  form(app, { kind: 'notes', doc: home?.id ?? 'new', preset: { one: label.toLowerCase(), text, labelIds: [id].filter(Boolean) }, what: label === 'Assumption' ? 'Something you take as true and nobody has to build. If it turns out wrong, requirements may change.' : 'A limit you did not choose, such as a rule, a budget or a place.' });
 }
 
 /* Many items at once. Each one shows what it comes from before it is added. */
@@ -676,5 +690,5 @@ const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.butt
   if (top) b.classList.add('roomy'); else { b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); } b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
+window.Kit = { assume, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
 })();

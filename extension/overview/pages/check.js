@@ -51,6 +51,7 @@ const tested = g => ['tests', 'validation'].flatMap(k => g.leaves(g.lists[k])); 
 const missing = (kind, next, by) => g => next.some(k => g.lists[k].length) ? g.coverage(kind, by).missing : [];   // only once the next stage has been started
 /* What stands behind a test or a part: the file it is sourced by. */
 const sourced = (g, S, e) => { const by = relId(S, 'sourced by'); return e.rels.some(r => r.relationId === by && g.kind(g.byId.get(r.targetId) ?? {}) === 'files'); };
+const TECH = /\b(app|website|web|cloud|ai|ml|iot|wi-?fi|bluetooth|ble|rfid|nfc|gps|lora|gsm|arduino|esp32|raspberry|stm32|fpga|camera|sensor|lidar|radar|robot|drone|blockchain)\b/i;
 const FINDINGS = [
   ['failed', 1, n => `${count(n, 'test')} failed`, 'Reviewers ask about these first. Fix the cause, run the test again and record the new result.', 'Record result', (app, e) => app.record(e),
     g => tested(g).filter(e => g.result(e).status === 'Failed').map(e => [e, `${g.result(e).round ? `In ${g.result(e).round}. ` : ''}${g.result(e).actual}`.trim()])],
@@ -100,8 +101,18 @@ const FINDINGS = [
     g => worded(g).filter(e => textOf(e) && !g.unfilled(e) && window.Kit.unmeasured(g, e))],
   ['whence', 2, n => `${count(n, 'number has', 'numbers have')} no reason beside ${n === 1 ? 'it' : 'them'}`, 'If the evidence did not give the number, write one line on where it came from.', 'Add reason', edit('Why? (or where this number comes from)'),
     g => worded(g).filter(e => g.levelOf(e) === 1 && /\d/.test(textOf(e)) && !said(g, e, 'Rationale')).map(e => [e, textOf(e)])],
+  ['worst', 2, n => `${count(n, 'technical requirement does', 'technical requirements do')} not say the worst case and the margin`, 'One line: the worst case the number was sized for, and how much room is left.', 'Add it', edit('Why? (or where this number comes from)'),
+    g => g.strict ? worded(g).filter(e => g.levelOf(e) === 3 && g.labels(e).includes('Performance Requirement') && !(/worst/i.test(said(g, e, 'Rationale')) && /margin/i.test(said(g, e, 'Rationale')))) : []],
+  ['called', 2, () => 'The name of the system says too much', 'Name what it achieves, in three words or fewer, without a technology.', 'Edit name', edit('Name'),
+    g => g.strict ? g.lists.parts.filter(g.isSystem).map(e => [e, [nameOf(e).split(/\s+/).length > 3 ? 'More than three words.' : '', TECH.exec(nameOf(e))?.[0] ? `Names a technology: "${TECH.exec(nameOf(e))[0]}".` : ''].filter(Boolean).join(' ')]).filter(x => x[1]) : []],
+  ['unlabelled', 2, n => `${count(n, 'action stands', 'actions stand')} directly under ACT.1 and ${n === 1 ? 'is' : 'are'} not marked as a scenario`, 'Everything directly under ACT.1 is a scenario. Steps go inside one.', 'Mark as scenario', (app, e) => { const { S } = app.ctx; window.Draft.edit(e, { labelIds: [...e.labelIds, S.label('Scenario', e.classId)] }); app.refresh(); app.announce(`${short(e)} is a scenario now.`); },
+    (g, S) => g.strict && S.label('Scenario', S.classId('Action')) != null ? g.lists.functions.filter(e => g.parents(e).some(g.isTop) && !g.labels(e).includes('Scenario')) : []],
   ['opening', 2, n => have(n, 'item', 'items', 'an opening line missing'), 'The reviewer reads these lines first.', 'Fill in', (app, e) => app.edit(e),
     (g, S) => g.strict ? [...g.lists.scenarios.filter(e => !g.isTop(e)), ...g.lists.checks, ...g.lists.parts, ...g.lists.documents].map(e => { const { said, rest } = window.Kit.opening(g.kind(e), textOf(e)), gone = window.Kit.leadOf(g, S, e).filter(l => !said[l[0]] && !(l[4].test(rest) && !Object.keys(said).length)).map(l => l[0].toLowerCase()); return gone.length ? [e, `Missing: ${gone.join(', ')}.`] : null; }).filter(Boolean) : []],
+  ['assumed', 2, n => have(n, 'decision', 'decisions', 'no assumptions'), 'Name the one that would change the decision if it turned out wrong.', 'Add assumptions', edit('Assumptions'),
+    g => g.strict ? g.lists.decisions.filter(e => !said(g, e, 'Assumptions')) : []],
+  ['harm', 2, n => `${count(n, 'risk does', 'risks do')} not say what happens then`, 'Write what goes wrong if the event happens.', 'Write it', edit('What happens if it goes wrong'),
+    g => g.strict ? g.lists.risks.filter(e => !said(g, e, 'Consequence Description')) : []],
   ['loose', 3, n => `${count(n, 'item is', 'items are')} not linked to anything`, 'Link each one to the item it belongs with. If you no longer need it, delete it in Innoslate.', 'Link it', edit('links'),
     g => ['functions', 'parts', 'connections', 'flows', 'scenarios', 'risks', 'issues', 'studies', 'decisions', 'measures', 'files'].flatMap(k => g.lists[k].filter(e => !g.isTop(e) && e.rels.every(r => { const t = g.byId.get(r.targetId); return !t || k !== 'files' && g.kind(t) === 'documents'; })))],   // a source document is cited by the notes taken from it
   ['untold', 3, n => `${count(n, 'scenario does', 'scenarios do')} not say what happens`, 'Write what happens step by step, and who is there.', 'Write it', (app, e) => editAt(app, e, KINDS.scenarios.ask),
@@ -124,6 +135,7 @@ const FINDINGS = [
     ['cut', 'cut', n => `${count(n, 'name is', 'names are')} cut off`, 'The end went missing when it was copied or saved.'],
     ['filename', 'filename', n => `${count(n, 'name is', 'names are')} still the name of a file`, 'Say what it shows, who it was with and the date.'],
     ['verb', 'verb', n => `${count(n, 'function is', 'functions are')} not named after what ${n === 1 ? 'it does' : 'they do'}`, 'Start with the verb, for example "Detect a machine stop".'],
+    ['noun', 'noun', n => `${count(n, 'part or connection is', 'parts and connections are')} named like a function`, 'Name the thing, not what it does.'],
     ['case', 'case', n => `${count(n, 'name starts', 'names start')} with a small letter`, 'Most of the names beside them start with a capital.'],
     ['long', 'long', n => `${count(n, 'name is', 'names are')} too long for a diagram`, 'Keep a few words and move the rest to the text.'],
   ].map(([id, code, name, why, near]) => [id, 1.5, name, why, 'Edit', null, g => Naming.study(g).findings.filter(f => f.code === code && !f.keeps && (near == null || !!f.near === near)).map(f => [f.item, f.say + '.', null, f])]),

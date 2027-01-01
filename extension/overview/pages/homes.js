@@ -66,7 +66,7 @@ function plan(app, kind, { doc = null, name = '', none = '', also = [], links = 
   }
   /* A new document that nothing goes into any more is forgotten, so its number is free again. */
   const sweep = () => { const keep = new Set([main, held, ...kept()]); made = made.filter(m => keep.has(m.key)); };
-  const top = chooser(grouped ? 'Test plan group' : 'Document', () => main, v => { main = v; picked = true; sweep(); onchange(); });
+  const top = chooser(grouped ? 'Phase it is first due in (test plan group)' : 'Document', () => main, v => { main = v; picked = true; sweep(); onchange(); });
 
   const homes = {
     docs, nodes: top.nodes, pick: top.pick, ask: top.ask, say,

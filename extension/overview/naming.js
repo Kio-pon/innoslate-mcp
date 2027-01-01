@@ -53,6 +53,7 @@ function nameFaults(kind, name, text, most) {
   if (!named) { if (text.startsWith(own) && /^\p{L}/u.test(text.slice(own.length)) && /\p{L}$/u.test(own)) say('cut', 'warn', 'The name stops in the middle of a word', 'It was cut off when it was copied or saved.', fromText(text)); return out; }
   if (/(\.\.\.|…)$/.test(own) || words.length > 3 && HANGING.has(words.at(-1).toLowerCase())) say('cut', 'warn', 'The name is cut off', 'It stops before the sentence ends.');
   else if (own.length > LONG) say('long', 'warn', `The name is ${own.length} characters long`, 'Diagrams and tables cut long names off. Keep a few words and move the rest into the text.');
+  if (['parts', 'connections'].includes(kind) && words.length > 1 && VERBS.includes(words[0].toLowerCase())) { say('noun', 'warn', `Starts with "${words[0]}"`, kind === 'parts' ? 'A part is a thing, so name it as one, such as "Stop detector".' : 'Name what joins the two ends, such as "Machine reading".'); return out; }
   if (kind === 'functions') {
     /* "The system detects a stop": what the system does. A step that says who does it ("The operator opens the gate") is fine as it is. */
     const does = /^the (?:system|product|solution)\s+(shall\s+)?(?!not\b)(.+?)\.?$/i.exec(own), rest = does?.[2].split(/\s+/), base = verbAt(words, 0);

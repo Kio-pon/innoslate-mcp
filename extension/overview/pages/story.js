@@ -38,8 +38,12 @@ function all(host, app) {
   };
   const list = el('div', { className: 'tracks' }), tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Filter' } });
   const sets = [['all', 'All', stories], ['broken', 'Incomplete', broken], ['done', 'Complete', stories.filter(s => !s.stop)]];
+  /* The reviewer's question at a gate: take three chains nobody picked and walk each from the evidence to the proof. */
+  const random = ['three', '3 at random', stories.filter(s => st.picked?.includes(s.need.id))]; if (stories.length > 3) sets.push(random);
+  if (st.filter === 'three' && !(stories.length > 3 && random[2].length)) st.filter = 'all';
+  const three = () => { const left = [...stories], out = []; while (out.length < 3) out.push(...left.splice(Math.floor(Math.random() * left.length), 1)); random[2] = stories.filter(s => out.includes(s)); st.picked = out.map(s => s.need.id); st.filter = 'three'; draw(); };
   const draw = () => {
-    tabs.replaceChildren(...sets.map(([id, label, l]) => el('button', { type: 'button', textContent: `${label} (${l.length})`, onclick: () => { st.filter = id; draw(); }, attrs: { 'aria-pressed': String(st.filter === id) } })));
+    tabs.replaceChildren(...sets.map(([id, label, l]) => el('button', { type: 'button', textContent: id === 'three' ? st.filter === id ? '3 others at random' : label : `${label} (${l.length})`, onclick: () => { if (id === 'three') return three(); st.filter = id; draw(); }, attrs: { 'aria-pressed': String(st.filter === id) } })));
     renderPaged(list, sets.find(x => x[0] === st.filter)[2], el('p', { className: 'quiet', textContent: st.filter === 'done' ? 'No user need has reached validation yet.' : 'No matching user needs.' }), row, { onAnnounce: app.announce });
   };
   draw();

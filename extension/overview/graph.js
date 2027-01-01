@@ -282,10 +282,12 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   const starting = K => [K.prefix, ...(K.doc.old ?? []), ...(K.doc.also ?? []).map(a => a[0])];
   /* The documents a new item of a kind can go in. For a test with a test plan those are the groups of the plan, or the plan itself when whole. */
   const plan = () => lists.documents.find(d => isSuite(d) && (isPlan(d) || groups(d).length));
+  /* What a team takes as given stands beside the requirements. It is a statement, and nobody has to meet it. */
+  const given = e => is(e, 'Statement') && labels(e).some(l => l === 'Assumption' || l === 'Constraint');
   const docsFor = (kind, whole = true) => {
     const K = KINDS[kind], p = K.doc?.prefix && plan(), user = kind === 'validation';
     if (p) return whole ? [p] : groups(p).filter(x => /validation/i.test(x.name) === user);
-    return lists.documents.filter(d => K.doc && (K.doc.prefix ? isSuite(d) && /validation/i.test(d.name) === user : !isSuite(d) && (starts(d, ...starting(K)) || lists[kind].some(e => docOf(e) === d))));
+    return lists.documents.filter(d => K.doc && (K.doc.prefix ? isSuite(d) && /validation/i.test(d.name) === user : !isSuite(d) && (starts(d, ...starting(K)) || lists[kind].some(e => docOf(e) === d && !given(e)))));
   };
 
   /* The whole path as a table: one row for each system requirement, or for the last item reached when the path stops earlier. */
@@ -302,7 +304,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
     return rows;
   }
 
-  return { strict, byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, pageOf, pageFor, on, carriers, split, splits, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
+  return { strict, given, byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, pageOf, pageFor, on, carriers, split, splits, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
 }
 
 window.Graph = { build, byNumber, numCmp, PASSED, FAILED };

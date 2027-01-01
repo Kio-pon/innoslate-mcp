@@ -42,6 +42,7 @@ function open(app, { files = [], on = null } = {}) {
       const s = what.value, [, ask, example] = SORTS[s]; if (ask) about.placeholder = `Example: ${example}`;
       asks.replaceChildren(...[s === 'run' ? field('Which test?', test) : null, s === 'design' ? field('Which part?', part) : null, ask ? field(ask, about) : null, s === 'design' ? field('Version', version) : null, isEvidence(s) || s === 'run' ? field(s === 'run' ? 'Date of the run' : 'Date', date) : null, address ? field('Web address', address) : null].filter(Boolean)); names();
     };
+    about.addEventListener('focus', () => what.value === 'report' ? about.setAttribute('list', 'fl-reports') : about.removeAttribute('list'));   // the reports the course asks for by name
     what.onchange = show; asks.addEventListener('input', () => { err.textContent = ''; names(); }); asks.addEventListener('change', names);
     r.box = el('fieldset', { className: 'fl-row' }, el('legend', { dir: 'auto', textContent: f?.name ?? 'Web address' }), field('What kind of file is it?', what), asks, el('div', { className: 'sechead' }, result, plainBtn('Leave it out', () => { rows.splice(rows.indexOf(r), 1); draw(); }, `Leave out ${f?.name ?? 'the web address'}`)));
     rows.push(r); show();
@@ -90,6 +91,7 @@ function open(app, { files = [], on = null } = {}) {
   }
   for (const f of files) put(f);
   d.append(el('h2', { dir: 'auto', textContent: on ? `Add file for ${short(on)}` : 'Add files' }), el('p', { className: 'quiet', textContent: 'The name and the number follow from what each file is.' }), body, el('div', {}, err, say, el('div', { className: 'acts' }, go, el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() }))), pick);
+  d.append(el('datalist', { id: 'fl-reports' }, ...['Red-team critique', 'Design analysis report', 'Bill of materials'].map(t => new Option('', t))));
   draw(); d.showModal(); (rows[0]?.box.querySelector('select') ?? body.querySelector('button')).focus();
 }
 

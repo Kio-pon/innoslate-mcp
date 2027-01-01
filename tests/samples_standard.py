@@ -55,15 +55,15 @@ def clean(store) -> dict:
     doc("plan2", "VR.2", "System Verification Requirements")
     doc("plan3", "VR.3", "Subsystem Verification Requirements")
 
-    def req(key, number, name, text, kind, home, up, *more):
-        i[key] = a("Requirement", number, name, text, [f"{kind} Requirement"], links=[("sourced by", i[home]), ("traced from", i[up]), *more])
+    def req(key, number, name, text, kind, home, up, *more, why=None):
+        i[key] = a("Requirement", number, name, text, [f"{kind} Requirement"], links=[("sourced by", i[home]), ("traced from", i[up]), *more], attrs={"Rationale": why} if why else None)
     req("r1", "SR.1.1", "Hands-free passage", "The system shall note each item without the loader stopping.", "Functional", "sr", "n1", ("satisfied by", i["sc1"]))
     req("r2", "SR.1.2", "Night list", "The system shall list what left the building at night.", "Functional", "sr", "n2", ("satisfied by", i["sc2"]))
     req("s1", "SYS.1.1", "Detection rate", "The system shall note 99 % of the items that cross the door.", "Performance", "sys", "r1", ("satisfied by", i["read"]), ("sourced by", i["study"]))
     req("s2", "SYS.1.2", "List of crossings", "The system shall show the crossings of the last 24 h.", "Functional", "sys", "r2", ("satisfied by", i["keep"]))
     req("s3", "SYS.1.3", "Door width", "The system shall work across an opening 3 m wide.", "Interface", "sys", "r1", ("satisfied by", i["gate"]), ("satisfied by", i["read"]), ("sourced by", i["std"]))
     req("b1", "SUBSYS.1.1", "Item detection", "The crossing detection shall detect each item that crosses.", "Functional", "sub", "s1", ("satisfied by", i["read"]), ("satisfied by", i["la1"]))
-    req("b2", "SUBSYS.1.2", "Read range", "The crossing detection shall read a tag at 4 m.", "Performance", "sub", "b1", ("satisfied by", i["read"]), ("satisfied by", i["part"]), ("sourced by", i["report"]))
+    req("b2", "SUBSYS.1.2", "Read range", "The crossing detection shall read a tag at 4 m.", "Performance", "sub", "b1", ("satisfied by", i["read"]), ("satisfied by", i["part"]), ("sourced by", i["report"]), why="Worst case 3.2 m at the far door post, margin 25 %.")
     req("b3", "SUBSYS.1.3", "Crossing storage", "The record keeping shall store each crossing.", "Functional", "sub", "s2", ("satisfied by", i["keep"]), ("satisfied by", i["la2"]))
     req("b4", "SUBSYS.1.4", "Crossing message", "The crossing detection shall report each crossing within 1 s.", "Interface", "sub", "s3", ("satisfied by", i["read"]), ("satisfied by", i["wire"]), ("sourced by", i["std"]))
 
