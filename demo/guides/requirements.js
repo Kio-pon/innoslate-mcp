@@ -20,3 +20,14 @@ Demo.guide({
     { do: 'click', at: { role: 'button', name: 'Save to draft' }, say: 'Keep the change.' },
   ],
 });
+Demo.guide({
+  id: 'requirements-assumption', page: 'Stakeholder requirements', title: 'Write down an assumption',
+  why: 'Some things you take as true and nobody has to build. If one turns out wrong, requirements may change.',
+  start: {},
+  steps: [
+    { do: 'click', at: '[data-page=requirements]', say: 'Open Stakeholder requirements.' },
+    { do: 'click', at: { role: 'button', name: 'Add assumption' }, say: 'Find the assumptions below the requirements.' },
+    { do: 'type', at: { role: 'textbox', name: 'What do you take as given?' }, text: 'The factory Wi-Fi covers every machine.', say: 'Write one sentence.' },
+    { do: 'click', at: { role: 'button', name: 'Add assumption', in: 'dialog.sheet' }, say: 'Add it.' },
+  ],
+});

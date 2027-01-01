@@ -78,3 +78,18 @@ Demo.guide({
     { do: 'click', at: { role: 'button', name: 'Add', in: '.it.write' }, say: 'Add it.' },
   ],
 });
+Demo.guide({
+  id: 'parts-file', page: 'Parts', title: 'Link a part to its code or drawing',
+  why: 'Reviewers ask what exactly you built. The name of the file follows from the part and its version.',
+  start: {},
+  steps: [
+    { do: 'click', at: '[data-page=parts]', say: 'Open Parts.' },
+    { do: 'click', at: { role: 'button', name: /^Edit C\.1 / }, call: 'the pencil', say: 'Open the part.' },
+    { do: 'click', at: { role: 'button', name: 'Add file' }, say: 'Add a design file.' },
+    { do: 'click', at: { role: 'button', name: 'Add a web address instead' }, say: 'The code is on GitHub, so give its address. For a file on your computer, press Choose files.' },
+    { do: 'type', at: { role: 'textbox', name: 'What is it?' }, text: 'firmware', say: 'Write what it is.' },
+    { do: 'type', at: { role: 'textbox', name: 'Version' }, text: '2', say: 'Write the version.' },
+    { do: 'type', at: { role: 'textbox', name: 'Web address' }, text: 'https://github.com/team/firmware', say: 'Write the address.' },
+    { do: 'click', at: { role: 'button', name: 'Add', in: 'dialog.fl' }, say: 'Add it.' },
+  ],
+});
