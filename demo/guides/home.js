@@ -4,7 +4,7 @@ Demo.guide({
   start: {},
   steps: [
     { do: 'click', at: { role: 'button', name: 'Link a source' }, say: 'Take the first step.' },
-    { do: 'click', at: { role: 'option', name: /^SD\.1\.1/ }, say: 'Pick the note this need comes from.' },
+    { do: 'click', at: { role: 'option', name: /^EX\.1\.1/ }, say: 'Pick the note this need comes from.' },
     { do: 'click', at: { role: 'button', name: 'Save to draft' }, say: 'Keep the change. Home then shows the next step.' },
   ],
 });
