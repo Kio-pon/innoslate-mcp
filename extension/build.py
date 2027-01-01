@@ -41,6 +41,8 @@ def build(out: Path = HERE / "dist", for_tests: bool = False, jira: dict | None 
     (out / "shared.css").write_text(css.group(1), encoding="utf-8")
     rules_js = f"const RULES = {json.dumps(RULES)}, UNIT = {json.dumps(UNIT.pattern)};\n"
     connector_js = (HERE / "connector.js").read_text(encoding="utf-8")
+    if for_tests:   # the scrambled form of listed@uni.example, which nobody has
+        connector_js = connector_js.replace("LISTED = [", "LISTED = ['2c3446e6dab99cb3b2f1db3c2ad631e10e9f2ab61f052852989a358dc5f69433', ")
     nav_js = (HERE / "nav.js").read_text(encoding="utf-8")
 
     # 1. Write requirements page

@@ -72,10 +72,10 @@ class World(SimpleNamespace):
         await self.frame.locator("#work").wait_for()
 
     async def become(self, email: str, to: str):
-        """The dashboard opened again, by whoever has this address."""
-        self.jira.email = email
+        """The dashboard opened again, by whoever has this address in Innoslate."""
+        self.store.email = email
         await self.open("overview")
-        await expect(self.frame.locator(".view-as")).to_contain_text("Student view" if "@st." in email else "Review view, because your Jira account has a staff address.")
+        await expect(self.frame.locator(".view-as")).to_contain_text("Student view" if "@st." in email else "Coach view, because your Innoslate account has a staff address.")
         await go(self.frame, to)
 
     async def connect(self, project: str = "CAP"):

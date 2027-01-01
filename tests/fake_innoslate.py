@@ -173,11 +173,17 @@ class Store:
         self.refuse = ""   # a part of a path that this account may not read
         self.gets: list[str] = []
         self.roles = {1: "Owner", 2: "Collaborator", 3: "Reviewer", 4: "Viewer"}
+        self.email = "ab12345@st.habib.edu.pk"   # of the signed-in account. Invented, like everything here
         self.members = {PID: {"senior.dev": 1, "student": 2, "teammate": 2, "instructor": 3}, OTHER: {"senior.dev": 1, "student": 2}}   # None: this account may not read the list
         self.allocate_method = "POST"  # Innoslate 4.15 and later; "GET" for older servers
         self.may_change_schema = True   # False: the project lets this account edit items, not labels
         self.schema_posts: list[dict] = []
         self.label_ids: set[int] = set()
+
+    def permissions(self) -> list:
+        """What the signed-in account may do, in one list for all projects, as Innoslate sends it."""
+        may = {"Owner": ["force_unlock", "read", "review", "share", "write", "write_baselines", "write_schema", "write_test_cycles"], "Collaborator": ["read", "review", "write"], "Reviewer": ["read", "review"], "Viewer": ["read"]}
+        return [f"organization:{ORG}:project:{pid}:{p}" for pid, m in self.members.items() for p in may.get(self.roles.get((m or {}).get(USER)), [])]
 
     def allocate(self, n: int) -> list[dict]:
         with self.lock:
@@ -633,7 +639,7 @@ def make_handler(store: Store):
                 if path == f"{o}/roles":
                     return self._send(200, [{"id": i, "name": n} for i, n in store.roles.items()])
                 if path == "/api/v4/user":
-                    return self._send(200, {"username": USER, "email": "student@uni.example", "firstName": "Test", "lastName": "Student"})
+                    return self._send(200, {"username": USER, "email": store.email, "firstName": "Test", "lastName": "Student", "permissions": store.permissions()})
                 if path == f"{p}/entities/changes":
                     return self._send(200, [])
                 if path == f"{o}/entities":

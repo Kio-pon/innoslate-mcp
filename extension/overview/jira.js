@@ -39,13 +39,13 @@ async function status(app) { const st = stateOf(app); st.status = await ask('sta
 const forget = app => { for (const k of ['jira', 'comment', 'comments', 'review', 'said']) delete app.state[k]; };
 /* Whose sign-in this is. When somebody else was signed in before, nothing of theirs stays but the draft, which belongs to the Innoslate project. Who that was is only known while the page is open. */
 async function meet(app) { const was = stateOf(app).who?.id, me = await ask('me', { home: app.ctx?.home }); window.View.unlook({ same: !!was && was === me.id }); return { ...me, other: !!was && was !== me.id }; }
-/* Asked once while the page is open. It also has a say in which view opens. */
+/* Asked once while the page is open. */
 function who(app) {
   const st = stateOf(app);
   return st.asking ??= meet(app).then(me => {
     if (stateOf(app) !== st) return me;   // signed out while this was on its way
     if (me.other) { const { status, asking } = st; forget(app); Object.assign(stateOf(app), { status, asking }); }
-    stateOf(app).who = me; window.View.learn(me.role, app); if (me.other) app.refresh();
+    stateOf(app).who = me; if (me.other) app.refresh();
     return me;
   }, e => { st.asking = null; throw e; });
 }

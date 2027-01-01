@@ -110,14 +110,6 @@ const id = v => { if (!/^[\w-]+$/.test(String(v))) throw told("Couldn't read tha
 const jira = (cloud, path, options) => call(`/ex/jira/${id(cloud)}/rest/api/3/${path}`, options);
 const get = (cloud, path, q) => jira(cloud, `${path}?${new URLSearchParams(q)}`);
 
-/* Student or instructor, from a Habib address. 'other' is any other address, 'hidden' an account that does not show its address. */
-function roleOf(address) {
-  const [name, at] = String(address ?? '').trim().toLowerCase().split('@');
-  if (!at) return 'hidden';
-  if (at === 'st.habib.edu.pk') return /^[a-z]{2}\d{5}$/.test(name) ? 'student' : 'other';
-  return ['habib.edu.pk', 'sse.habib.edu.pk'].includes(at) ? 'instructor' : 'other';
-}
-
 /* ---------- what a page can ask for ---------- */
 const sites = async () => (await call('/oauth/token/accessible-resources') ?? []).filter(s => s.scopes?.some(x => /jira-work/.test(x))).map(s => ({ id: s.id, name: s.name, url: s.url }));
 async function status({ home } = {}) {
@@ -232,9 +224,9 @@ const JOBS = {
   /* Whose sign-in this is. Asked each time the dashboard opens and never saved. The address stays in here: a page only gets what it says about the person. */
   async me({ home }) {
     const use = home ? await load(USE + home) : null, at = use?.site.id ?? (await sites())[0]?.id;
-    if (!at) return { id: '', name: '', role: 'hidden' };
+    if (!at) return { id: '', name: '' };
     const m = await jira(at, 'myself');
-    return { id: m.accountId, name: m.displayName, role: roleOf(m.emailAddress) };
+    return { id: m.accountId, name: m.displayName };
   },
   /* Jira says "not found" when there is none. */
   projects: async ({ cloud, words = '' }) => ((await get(cloud, 'project/search', { maxResults: 50, orderBy: 'name', action: 'create', ...(words && { query: words }) }).catch(e => { if (e.missing) return {}; throw e; })).values ?? []).map(p => ({ key: p.key, name: p.name })),

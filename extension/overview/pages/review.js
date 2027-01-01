@@ -6,50 +6,45 @@ const { KINDS } = window.Chain;
 const { pageHead, select, wordBtn, iconBtn, icon, title, short, day } = window.Kit;
 
 /* ---------- which view somebody gets ---------- */
-/* by: what the address of the Jira account says (jira.js, roleOf). here: the person in the open Innoslate project, { role: its name, team: whether somebody else there is a Collaborator }, or null when Innoslate did not say.
+/* Innoslate alone says it. here: { by: what the address of the account says, role: its name in the open project, team: whether somebody else there is a Collaborator, listed } (connector.member), or null while that is not known.
    A team's coach or assistant manager is the Owner or a Reviewer of its project. A student who made a project alone is its Owner too, and coaches nobody. */
-function decide(by, here) {
-  if (by !== 'student') return by;
-  return here?.role === 'Reviewer' || here?.role === 'Owner' && here.team ? 'coach' : 'student';
+function decide(here) {
+  if (here?.by !== 'student') return here?.by ?? 'student';
+  return here.role === 'Reviewer' || here.role === 'Owner' && here.team ? 'coach' : 'student';
 }
-/* Only what the address says is kept here, so that the right view opens at once. The role is read at each opening, because the same person can coach one team and be a student in another. A copy of the extension without Jira has a switch in its place. It is only a view: what somebody may change is up to Innoslate and Jira. */
-const ROLE = 'dashboard-role', VIEW = 'dashboard-view';
-const read = k => { try { return localStorage.getItem(k); } catch { return null; } }, keep = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* it lasts as long as the page */ } };
-let jira = null, role = read(ROLE), here = null, placing = null, without = false;
+/* Read at each opening and never kept, because the same person can coach one team and be a student in another. It is only a view: what somebody may change is up to Innoslate and Jira. Whoever is listed picks the view, and that choice is kept. */
+const VIEW = 'dashboard-view';
+const read = k => { try { return localStorage.getItem(k); } catch { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* it lasts as long as the page */ } };
+let jira = null, here = null, placing = null, without = false;
 /* What was learned while a page was open can change the first page of the list. Only somebody who is on that page is taken to the other one. */
 function follow(was, app) { if (!app?.ctx || View.get() === was) return; if (!app.state.welcome && ['overview', 'review'].includes(document.getElementById('view').dataset.view)) app.go(View.home()); else app.refresh(); }
 const View = {
   decide,
-  /* The dashboard opens after signing in. "without" is for a day on which that does not work. */
+  /* The dashboard opens after signing in to Jira, for the tickets. "without" is for somebody who skips that. */
   get locked() { return !!jira?.ready && !jira.connected && !without; },
-  get byJira() { return !!jira?.ready; },
   get ended() { return jira?.ended ?? null; },
   async check() { jira = await window.Jira.ask('status').catch(() => jira); },
   goWithout() { without = true; },
-  learn(now, app) { const was = View.get(), same = role === now; role = now; keep(ROLE, now); if (View.get() !== was) follow(was, app); else if (app?.ctx && !same) app.refresh(); },
   get placed() { return placing; },
   place() { placing = connector.member().then(m => { here = m ?? here; }); },
-  forget() { role = null; without = false; keep(ROLE, null); View.unlook({ all: true }); },
+  forget() { without = false; View.unlook({ all: true }); },
   /* The days on which somebody last looked at each project belong to that person. They carry the mark of the sign-in they were made in, and go when it is over. same: this person was already here, and only signed in anew. */
   unlook({ same, all: every } = {}) { try { for (const k of Object.keys(localStorage)) if (k.startsWith('looked-at:')) { const all = JSON.parse(localStorage.getItem(k)); if (!every && (all?.by ?? '') === jira?.mark) continue; if (same) localStorage.setItem(k, JSON.stringify({ ...all, by: jira.mark })); else localStorage.removeItem(k); } } catch { /* a private window */ } },
   start(app) { const was = View.get(); placing?.then(() => follow(was, app)); if (jira?.connected) window.Jira.who(app).catch(() => {}); },
-  get: () => ['instructor', 'coach'].includes(View.byJira ? decide(role, here) : read(VIEW)) ? 'instructor' : 'student',
-  set: now => keep(VIEW, now),
+  get: () => (here?.listed ? read(VIEW) !== 'student' : ['instructor', 'coach'].includes(decide(here))) ? 'instructor' : 'student',
   home: () => View.get() === 'instructor' ? 'review' : 'overview',
   pages: () => View.get() === 'instructor' ? [['review', 'Review']] : [],
   what(app) {
-    if (!View.byJira) {
-      const pick = select([['student', 'Student'], ['instructor', 'Instructor']], View.get(), { id: 'view-as', onchange: () => { View.set(pick.value); app.go(View.home()); }, attrs: { 'aria-label': 'View' } });
+    if (here?.listed) {
+      const pick = select([['instructor', 'Coach view'], ['student', 'Student view']], View.get(), { id: 'view-as', onchange: () => { keep(VIEW, pick.value); app.go(View.home()); }, attrs: { 'aria-label': 'View' } });
       return el('div', { className: 'view-as' }, pick);
     }
-    const say = textContent => el('p', { className: 'small quiet', textContent });
-    if (!jira.connected) return el('div', { className: 'look view-as' }, say("You're not signed in to Jira."), plainBtn('Sign in with Jira', () => { without = false; app.lock(); }));
-    if (['other', 'hidden'].includes(role)) return el('div', { className: 'look view-as' }, say("Student view, because your Jira account doesn't show a Habib address."), plainBtn('Use another account', () => window.Jira.signOut(app).catch(e => app.announce(connector.saying(e)))));
-    const why = { instructor: 'Review view, because your Jira account has a staff address.', coach: `Review view, because you're ${here?.role === 'Owner' ? 'the Owner' : 'a Reviewer'} of this project in Innoslate.` }[decide(role, here)]
+    const why = { other: "Student view, because your Innoslate account doesn't have a Habib address.", hidden: "Student view, because Innoslate doesn't say what your address is.", instructor: 'Coach view, because your Innoslate account has a staff address.', coach: `Coach view, because you're ${here?.role === 'Owner' ? 'the Owner' : 'a Reviewer'} of this project in Innoslate.` }[decide(here)]
       ?? (here?.role === 'Owner' ? 'Student view, because nobody else works in this project yet. If you coach a team, add them in Innoslate as Collaborators.' : null);
-    return el('div', { className: why ? 'look view-as' : 'view-as' }, say(why ?? 'Student view'));   // the short one fits in the bar at the top
+    return el('div', { className: why ? 'look view-as' : 'view-as' }, el('p', { className: 'small quiet', textContent: why ?? 'Student view' }));   // the short one fits in the bar at the top
   },
 };
+try { localStorage.removeItem('dashboard-role'); } catch { /* an earlier version kept what the Jira address said */ }
 View.ready = View.check();
 
 /* ---------- when each document was last looked at. Kept in this browser: it is a reminder, not a record that the work is right ---------- */

@@ -640,6 +640,26 @@ async function commentOf(id) {
 }
 const paragraphs = t => String(t ?? '').split(/\n+/).map(text).filter(Boolean).map(html).join('');
 
+/* Who somebody is, from the address of their Innoslate account. 'other' is any address that is not from Habib, 'hidden' an account without one. */
+function addressOf(email) {
+  const [name, host] = String(email ?? '').trim().toLowerCase().split('@');
+  if (!host) return 'hidden';
+  if (host === 'st.habib.edu.pk') return /^[a-z]{2}\d{5}$/.test(name) ? 'student' : 'other';
+  return ['habib.edu.pk', 'sse.habib.edu.pk'].includes(host) ? 'instructor' : 'other';
+}
+/* People who get the coach's view in every project and may switch. Each line is the SHA-256 of "silsila:" and the address in small letters, because this code is public. It only changes what is shown: what they may do in a project is up to Innoslate. */
+const LISTED = ['b75a84d7e955da4e9caf48ed1e4549d5b3a186ee0713ff4e3c7cd2b374d02162'];
+async function isListed(email) {
+  if (!email) return false;
+  const sum = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('silsila:' + String(email).trim().toLowerCase()));
+  return LISTED.includes([...new Uint8Array(sum)].map(b => b.toString(16).padStart(2, '0')).join(''));
+}
+/* The role in a project, from the list of what this account may do in all of them ("organization:demo:project:6410:write"). '' when the list says nothing about it. */
+function roleIn(permissions, pid) {
+  const may = new Set((Array.isArray(permissions) ? permissions : []).map(p => String(p).split(':')).filter(p => p[2] === 'project' && p[3] === String(pid)).map(p => p[4]));
+  return may.has('write_schema') ? 'Owner' : may.has('write') ? 'Collaborator' : may.has('review') ? 'Reviewer' : may.has('read') ? 'Viewer' : '';
+}
+
 window.connector = {
   async address() {
     const href = new URLSearchParams(location.search).get('home') || await tell('where');
@@ -648,12 +668,13 @@ window.connector = {
     at = { org: m[2], pid: Number(m[3]), api: `${m[1]}/api/v4/o/${m[2]}`, papi: `${m[1]}/api/v4/o/${m[2]}/p/${m[3]}`, home: m[0] };
     return at.home;
   },
-  /* The signed-in person in this project: { role: its name, team: whether somebody else is a Collaborator }. null when Innoslate does not say. Of the person only the username is read, and nothing is kept. */
+  /* The signed-in person in this project: { by: what their address says, listed, role: its name, team: whether somebody else is a Collaborator }. null when Innoslate does not say. The address and the permissions stay in this function, and nothing is kept. */
   async member() {
     try {
       const [me, users, roles] = (await tell({ requests: [`${at.api.split('/o/')[0]}/user`, `${at.papi}/users`, `${at.api}/roles`].map(url => ({ url })) })).map(r => r.status === 200 ? JSON.parse(r.text) : null);
-      const named = u => roles.find(r => r.id === u?.roleId)?.name ?? '';
-      return { role: named(users.find(u => u.username === me.username)), team: users.some(u => u.username !== me.username && named(u) === 'Collaborator') };
+      if (!me) return null;
+      const named = u => roles?.find(r => r.id === u?.roleId)?.name ?? '';
+      return { by: addressOf(me.email), listed: await isListed(me.email).catch(() => false), role: roleIn(me.permissions, at.pid) || named(users?.find(u => u.username === me.username)), team: !!users?.some(u => u.username !== me.username && named(u) === 'Collaborator') };
     } catch { return null; }
   },
   project: async ({ fresh } = {}) => view(await current(fresh)),

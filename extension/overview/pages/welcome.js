@@ -5,7 +5,7 @@ const { icon, pageHead } = window.Kit;
 const KEPT = 'dashboard-welcome', REMIND = 'dashboard-jira-reminder', WEEK = 7 * 86400000;
 const read = k => { try { return localStorage.getItem(k); } catch { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* a private window asks again */ } };
 /* Whoever used the dashboard before this page existed has something kept here already. They are only asked about Jira. */
-const known = (() => { try { return Object.keys(localStorage).some(k => k !== 'dashboard-role'); } catch { return false; } })();
+const known = (() => { try { return localStorage.length > 0; } catch { return false; } })();
 const jira = app => window.Jira.stateOf(app).status, lacksJira = app => { const now = jira(app); return !!now?.ready && !(now.connected && now.use); };
 
 const Welcome = {
@@ -19,13 +19,13 @@ const Welcome = {
     const past = plainBtn('Skip Jira this time', () => { View.goWithout(); done(); });
     go.onclick = async () => {
       go.disabled = true; say.className = 'quiet'; say.textContent = 'Finish signing in to Jira in the window that opened.';
-      try { await Jira.ask('connect'); await View.check(); await Jira.meet(app).then(me => View.learn(me.role), () => {}); done(); }
+      try { await Jira.ask('connect'); await View.check(); await Jira.meet(app).catch(() => {}); done(); }
       catch (e) { say.className = 'bad'; say.textContent = connector.saying(e, "Couldn't sign you in. Try again."); acts.append(past); go.disabled = false; go.focus(); }
     };
     acts.replaceChildren(go);
     host.replaceChildren(el('h1', { textContent: over ? 'Sign in with Jira again' : 'Sign in with Jira to open your project', tabIndex: -1 }),
       el('p', { textContent: over ? `Your sign-in ended on ${window.Kit.day(over)}. Atlassian ends it after 90 days without use, after a password change, or when access was removed. Nothing is lost.` : 'Your project is in Innoslate, and who does what by when is in Jira. This dashboard shows both.' }),
-      el('p', { textContent: 'Use the Jira account with your Habib address. It decides whether you get the student view or the review view.' }), acts, say,
+      el('p', { textContent: 'Use the Jira account with your Habib address.' }), acts, say,
       el('p', { className: 'small quiet', textContent: 'You sign in on Atlassian\'s own page, so this extension never sees your password. You stay signed in on this computer.' }));
     host.querySelector('h1').focus();
   },
@@ -47,12 +47,10 @@ const facts = app => [
   ['save', 'Nothing is saved until you say so', 'Your changes wait on this computer until you press "Preview and save". Then your team sees them in Innoslate.'],
 ];
 function how(app) {
-  const pick = (role, words, main) => el('button', { type: 'button', className: main ? 'main' : '', textContent: words, onclick: () => { window.View.set(role); next(app, 'jira'); } }), start = () => el('button', { type: 'button', className: 'main', id: 'welcome-start', textContent: jira(app)?.use ? 'Start' : 'Pick Jira project', onclick: () => next(app, 'jira') });
+  const start = () => el('button', { type: 'button', className: 'main', id: 'welcome-start', textContent: lacksJira(app) ? 'Pick Jira project' : 'Start', onclick: () => next(app, 'jira') });
   return [pageHead('Welcome to your project dashboard', 'It takes your project from what people need to proof that it works, one step at a time. Everything is kept in Innoslate.'),
     el('section', { className: 'panel' }, el('ul', { className: 'welcome-facts' }, ...facts(app).map(([pic, name, words]) => el('li', {}, icon(pic), el('div', {}, el('h2', { textContent: name }), el('p', { textContent: words })))))),
-    window.View.byJira ? el('div', {}, start()) : el('section', { className: 'panel', attrs: { 'aria-labelledby': 'wl-h' } }, el('h2', { id: 'wl-h', textContent: 'How will you use it?' }),
-      el('p', { className: 'quiet', textContent: 'Students start with what to do next. Instructors start with what changed. You can switch at the top left.' }),
-      el('div', { className: 'welcome-acts' }, pick('student', 'I am a student', true), pick('instructor', 'I am an instructor')))];
+    el('div', {}, start())];
 }
 function withJira(app) {
   window.Kit.on('jira');

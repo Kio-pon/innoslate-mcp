@@ -88,7 +88,7 @@ const ANSWERS = [
   ['GET', `${P}/comments`, () => S.comments],
   ['GET', `${P}/users`, () => PRACTICE.users],
   ['GET', `${O}/roles`, () => PRACTICE.roles],
-  ['GET', '/api/v4/user', () => ({ username: user })],
+  ['GET', '/api/v4/user', () => ({ username: user, email: S.jira.role === 'instructor' ? 'coach@habib.edu.pk' : 'ab12345@st.habib.edu.pk' })],
   ['GET', `${O}/entities`, q => search(q.get('query')).slice(+q.get('offset'), +q.get('offset') + +q.get('limit'))],
   ['POST', `${O}/entities`, (q, body) => save(body)],
   ['GET', `${O}/entities/([^/]+)`, (q, body, id) => S.items[id] ? [S.items[id]] : []],
@@ -128,7 +128,7 @@ const status = () => { const { connected, use } = S.jira; return { ready: true, 
 const JOBS = {
   status, awake: () => null, written: () => null, sites: () => [PRACTICE.jira.site], projects: () => [PRACTICE.jira.project], types: () => [{ ...TASK, needs: [] }],
   connect() { S.jira.connected = true; return status(); }, disconnect() { S.jira.connected = false; return status(); }, choose({ use }) { S.jira.use = use; return status(); },
-  me: () => ({ id: 'a', name: 'Student A', role: S.jira.role, ...(S.jira.role === 'instructor' && { id: 'coach', name: 'Coach' }) }),
+  me: () => ({ id: 'a', name: 'Student A', ...(S.jira.role === 'instructor' && { id: 'coach', name: 'Coach' }) }),
   form: () => ({ people: S.jira.people, owner: true, due: true, text: true, unread: false, must: { owner: false, due: false }, open: {}, missing: [] }),
   create({ item, owner, due }) {
     const now = Date.now(), key = `ALERT-${1 + Math.max(0, ...Object.keys(S.jira.tickets).map(k => +k.split('-')[1]))}`;

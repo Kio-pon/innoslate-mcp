@@ -1,4 +1,4 @@
-"""Signing in with Jira opens the dashboard. The account, and for a student's address the role in the open Innoslate project, decide which view it is."""
+"""Signing in with Jira opens the dashboard. Which view it is comes from Innoslate alone: the address of the account there, and for a student's address the role in the open project."""
 import json
 import re
 
@@ -22,33 +22,61 @@ async def outside(w):
     return w.frame
 
 
-async def kept(w):
-    return await w.inner.evaluate("() => localStorage.getItem('dashboard-role')")
+async def keeps(w) -> str:
+    """Everything the extension keeps, on the page and in the background."""
+    return (await w.inner.evaluate("() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }])") + await w.worker.evaluate("async () => JSON.stringify(await chrome.storage.local.get(null))")).lower()
 
 
-@pytest.mark.parametrize("email, role, page", [
-    ("ab12345@st.habib.edu.pk", "student", PROJECT), ("AB12345@ST.habib.edu.pk", "student", PROJECT),
-    ("first.last@sse.habib.edu.pk", "instructor", "Review"), ("name@habib.edu.pk", "instructor", "Review"),
-    ("someone@gmail.com", "other", PROJECT), ("name@habib.edu.pk.example.com", "other", PROJECT), ("name@st.habib.edu.pk", "other", PROJECT), (None, "hidden", PROJECT)])
-async def test_the_account_decides(door, email, role, page):  # noqa: F811
-    w = door
-    f = await outside(w)
-    w.jira.email = email
-    await f.locator("#gate-in").click()
-    await f.locator("#work").wait_for()
-    assert await kept(w) == role
-    await expect(f.get_by_label("View")).to_have_count(0)   # no switch
-    await expect(f.locator("[data-page=review]")).to_have_count(1 if role == "instructor" else 0)
-    if await f.locator("#welcome-start").count():
-        await f.locator("#welcome-start").click()
-        await f.get_by_role("button", name="Not now").click()
-    await expect(f.get_by_role("heading", name=page, exact=True).first).to_be_visible()
-    side = f.locator(".view-as")
-    await expect(side).to_contain_text("Review view, because your Jira account has a staff address." if role == "instructor" else "Student view" if role == "student" else "your Jira account doesn't show a Habib address")
+STAFF, OTHER_ADDRESS = "Coach view, because your Innoslate account has a staff address.", "Student view, because your Innoslate account doesn't have a Habib address."
+
+
+@pytest.mark.parametrize("email, says, page", [
+    ("ab12345@st.habib.edu.pk", "Student view", PROJECT), ("AB12345@ST.habib.edu.pk", "Student view", PROJECT),
+    ("first.last@sse.habib.edu.pk", STAFF, "Review"), ("name@habib.edu.pk", STAFF, "Review"),
+    ("someone@gmail.com", OTHER_ADDRESS, PROJECT), ("name@habib.edu.pk.example.com", OTHER_ADDRESS, PROJECT), ("name@st.habib.edu.pk", OTHER_ADDRESS, PROJECT), (None, "Student view, because Innoslate doesn't say what your address is.", PROJECT)])
+async def test_the_address_in_innoslate_decides(world, email, says, page):  # noqa: F811
+    w = world
+    w.store.email = email
+    w.jira.email = "name@habib.edu.pk" if page == PROJECT else "ab12345@st.habib.edu.pk"   # Jira says the opposite, and is not asked
+    f = await w.open("overview")
+    await expect(f.locator(".view-as")).to_have_text(says)
+    await expect(f.get_by_label("View", exact=True)).to_have_count(0)   # no switch
+    await expect(f.locator("[data-page=review]")).to_have_count(1 if page == "Review" else 0)
     if email:   # the address is saved nowhere
-        inside = await w.worker.evaluate("async () => JSON.stringify(await chrome.storage.local.get(null))")
-        page_keeps = await w.inner.evaluate("() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }])")
-        assert email.lower() not in (inside + page_keeps).lower()
+        assert email.lower() not in await keeps(w)
+    await w.page.goto(w.innoslate.project_url)
+    await w.page.get_by_role("button", name="Project overview").click()
+    await expect(f.get_by_role("heading", name=page, exact=True).first).to_be_visible()
+
+
+async def test_one_listed_person_has_both_views(world, tmp_path):  # noqa: F811
+    """The list holds scrambled addresses. Theirs is not in the built files, and only the choice of view is kept."""
+    w = world
+    w.store.email, w.store.members[PID] = " Listed@uni.example ", {USER: 4, "teammate": 2}
+    f = await w.open("overview")
+    pick = f.get_by_label("View", exact=True)
+    await expect(pick).to_have_value("instructor")
+    await expect(f.locator("[data-page=review]")).to_have_count(1)
+    await pick.select_option("student")
+    await expect(f.get_by_role("heading", name=PROJECT, exact=True).first).to_be_visible()
+    await expect(f.locator("[data-page=review]")).to_have_count(0)
+    f = await w.open("overview")   # it stays
+    await expect(pick).to_have_value("student")
+    await pick.select_option("instructor")
+    await expect(f.get_by_role("heading", name="Review", exact=True)).to_be_visible()
+    assert "listed@uni.example" not in await keeps(w)
+    assert not any(b"listed@uni" in p.read_bytes() for p in (tmp_path / "ext").rglob("*.js"))
+
+
+async def test_jira_has_no_say_in_the_view(world):  # noqa: F811
+    """Signed out of Jira and in again as somebody from the staff: the view stays what Innoslate says."""
+    w = world
+    await w.without()
+    await expect(w.frame.locator(".view-as")).to_have_text("Student view")
+    w.jira.email = "name@habib.edu.pk"
+    f = await w.open("jira")
+    await expect(f.locator(".view-as")).to_have_text("Student view")
+    await expect(f.locator("[data-page=review]")).to_have_count(0)
 
 
 async def test_nothing_is_read_before_the_sign_in(door):  # noqa: F811
@@ -73,16 +101,12 @@ async def test_a_day_on_which_jira_does_not_work(door):  # noqa: F811
     await expect(f.locator("#gate")).to_contain_text("The Jira sign-in didn't finish. Try again.")
     await past.click()
     await f.locator("#work").wait_for()
-    await expect(f.locator(".view-as")).to_contain_text("You're not signed in to Jira.")
-    await f.get_by_role("button", name="Sign in with Jira").first.click()
-    await expect(f.locator("#gate-in")).to_be_visible()
+    await expect(f.locator(".view-as")).to_have_text("Student view")
 
 
 async def test_the_right_view_opens_while_jira_is_down(world):  # noqa: F811
     w = world
-    w.jira.email = "name@habib.edu.pk"
-    await w.open("jira")
-    await expect(w.frame.locator(".view-as")).to_contain_text("Review view")
+    w.store.email = "name@habib.edu.pk"
     w.jira.down = re.compile("/rest/api/3/|accessible-resources")
     f = await w.open("review")
     await expect(f.get_by_role("heading", name="Review", exact=True)).to_be_visible()
@@ -92,7 +116,7 @@ async def test_signing_out_keeps_the_draft(world):  # noqa: F811
     w = world
     await w.inner.evaluate("() => localStorage.setItem('project-draft:probe', 'x')")
     f = await outside(w)
-    assert await kept(w) is None and await w.inner.evaluate("() => localStorage.getItem('project-draft:probe')") == "x"
+    assert await w.inner.evaluate("() => localStorage.getItem('project-draft:probe')") == "x"
     assert not json.loads(await w.worker.evaluate("async () => JSON.stringify(await chrome.storage.local.get('jira-tokens'))"))
     await f.locator("#gate-in").click()
     await f.locator("#work").wait_for()
@@ -104,9 +128,9 @@ ROLES = {"Owner": 1, "Collaborator": 2, "Reviewer": 3, "Viewer": 4}
 
 
 @pytest.mark.parametrize("mine, others, says", [
-    ("Reviewer", ["Owner", "Collaborator"], "Review view, because you're a Reviewer of this project in Innoslate."),
-    ("Reviewer", [], "Review view, because you're a Reviewer"),
-    ("Owner", ["Collaborator"], "Review view, because you're the Owner of this project in Innoslate."),
+    ("Reviewer", ["Owner", "Collaborator"], "Coach view, because you're a Reviewer of this project in Innoslate."),
+    ("Reviewer", [], "Coach view, because you're a Reviewer"),
+    ("Owner", ["Collaborator"], "Coach view, because you're the Owner of this project in Innoslate."),
     ("Owner", [], "Student view, because nobody else works in this project yet."),   # a practice project
     ("Owner", ["Viewer", "Reviewer"], "Student view, because nobody else works in this project yet."),
     ("Collaborator", ["Owner", "Collaborator"], "Student view"), ("Viewer", ["Owner", "Collaborator"], "Student view"),
@@ -117,16 +141,17 @@ async def test_the_role_in_the_project_makes_a_coach(world, mine, others, says):
     w.store.members[PID] = None if mine == "no list" else {**({USER: ROLES[mine]} if mine else {}), **{f"other{i}": ROLES[r] for i, r in enumerate(others)}}
     f = await w.open("overview")
     await expect(f.locator(".view-as")).to_contain_text(says)
-    coach = says.startswith("Review")
+    coach = says.startswith("Coach")
     await expect(f.locator("[data-page=review]")).to_have_count(1 if coach else 0)
     if mine == "no list":
         await expect(f.locator("#view")).not_to_contain_text("isn't allowed")
-    keeps = await w.inner.evaluate("() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }])") + await w.worker.evaluate("async () => JSON.stringify(await chrome.storage.local.get(null))")
-    assert await kept(w) == "student" and "student@uni.example" not in keeps and "roleId" not in keeps
+    kept = await keeps(w)
+    assert "ab12345@" not in kept and "roleid" not in kept and "permissions" not in kept
 
 
 async def test_a_role_is_known_by_its_name(world):  # noqa: F811
     w = world
+    w.store.permissions = lambda: []   # an account whose list of rights is empty
     w.store.roles = {7: "Reviewer", 3: "Collaborator"}
     w.store.members[PID] = {USER: 3, "other": 7}
     await expect((await w.open("overview")).locator(".view-as")).to_have_text("Student view")

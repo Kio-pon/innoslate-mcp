@@ -68,7 +68,6 @@ def main():
             until("the dashboard after signing in", lambda: see("#work"))
             step("signed in to Jira through Firefox's own window")
             until("the student view", lambda: "Student view" in see(".view-as").text)
-            assert d.execute_script("return localStorage.getItem('dashboard-role')") == "student"
             step("the Jira account decides the view")
 
             d.execute_script(f"({GO})('jira')")
