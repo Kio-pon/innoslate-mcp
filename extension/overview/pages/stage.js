@@ -164,7 +164,9 @@ function stage(page) {
 
     const tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Filter' } }), list = el('div', { className: view === 'list' ? 'panel' : 'lk-box' });
     const search = el('input', { type: 'search', id: 'q', value: st.query, placeholder: 'Number or word', attrs: { 'aria-label': `Search ${K.many}` } });
-    const own = K.doc && !app.grouped(kind), docs = [...new Set([...all.map(g.docOf).filter(Boolean), ...(own ? g.docsFor(kind, false).filter(d => kind !== 'system' || (g.docLevel(d) === 3) === sub) : [])])].sort(g.byLevel);
+    /* Pages that share a kind share its documents too. Each names only its own. */
+    const mine = d => kind === 'notes' ? g.namesPeople(d) === (page === 'people') : kind === 'checks' && K.level ? (g.docLevel(d) || 2) === K.level : kind !== 'system' || (g.docLevel(d) === 3) === sub;
+    const own = K.doc && !app.grouped(kind), docs = [...new Set([...all.map(g.docOf).filter(Boolean), ...(own ? g.docsFor(kind, false).filter(mine) : [])])].sort(g.byLevel);
     if (st.doc !== 'all' && !docs.some(d => String(d.id) === st.doc)) st.doc = 'all';
     const doc = docs.length > 1 ? select([['all', 'All documents'], ...docs.map(d => [d.id, title(d)])], st.doc, { attrs: { 'aria-label': 'Document' } }) : null;
     if (!phases.some(p => String(p.id) === st.phase)) st.phase = 'all';
@@ -176,7 +178,7 @@ function stage(page) {
       if (gaps || st.filter === 'gaps') tabs.children[0].after(button('gaps', `${wordsOf(srcOn(page, src)).title} with none`, gaps));
       const test = (filters.find(f => f[0] === st.filter) ?? filters[0])[2], words = st.query.toLowerCase().split(/\s+/).filter(Boolean);
       hits = all.filter(e => test(e) && (st.phase === 'all' || within(e, st.phase)) && (st.doc === 'all' || String(g.docOf(e)?.id) === st.doc) && words.every(w => (title(e) + ' ' + textOf(e)).toLowerCase().includes(w)));
-      const idle = own && st.filter === 'all' && !words.length ? docs.filter(d => (st.doc === 'all' || String(d.id) === st.doc) && !all.some(e => g.docOf(e) === d)) : [];
+      const idle = own && st.filter === 'all' && !words.length ? docs.filter(d => (st.doc === 'all' || String(d.id) === st.doc) && !g.lists[kind].some(e => g.docOf(e) === d)) : [];
       /* Beside what they come from, the items of one document stand in several places. So the documents are named above them, and picking one shows it alone. */
       const inside = d => all.filter(e => g.docOf(e) === d).length, lone = docs.find(d => String(d.id) === st.doc);
       const named = view === 'linked' && own ? lone ? docHead(app, page, lone, inside(lone), own) : docs.length > 1 ? el('p', { className: 'docs-line' }, el('span', { className: 'quiet', textContent: 'Documents: ' }), ...docs.map(d => el('span', {}, el('button', { type: 'button', className: 'plain', dir: 'auto', textContent: title(d), onclick: () => { doc.value = String(d.id); doc.onchange(); doc.focus(); } }), el('span', { className: 'quiet', textContent: ` ${fmtNum(inside(d))}` })))) : null : null;

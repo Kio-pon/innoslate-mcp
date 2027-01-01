@@ -34,7 +34,7 @@ function choose(app, { name, kinds: asked, picked, not = new Set(), onDone }) {
   const total = () => { sum.textContent = now.size ? `Picked: ${[...now].map(id => g.byId.get(id)).filter(Boolean).sort(byNumber).slice(0, 8).map(short).join(', ')}${now.size > 8 ? ` and ${now.size - 8} more` : ''}` : 'Nothing picked'; };
   function draw() {
     tabs?.replaceChildren(...kinds.map(k => el('button', { type: 'button', textContent: wordsOf(k).title, onclick: () => { kind = k; draw(); }, attrs: { 'aria-pressed': String(k === kind) } })));
-    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean), hits = g.on(kind).filter(e => !not.has(e) && words.every(w => (title(e) + ' ' + textOf(e)).toLowerCase().includes(w)));
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean), hits = (kind === 'notes' ? g.lists.notes : g.on(kind)).filter(e => !not.has(e) && words.every(w => (title(e) + ' ' + textOf(e)).toLowerCase().includes(w)));
     hits.sort((a, b) => was.has(b.id) - was.has(a.id));   // the ones it already has stand first
     list.replaceChildren(...hits.slice(0, 200).map(e => {
       const box = el('input', { type: 'checkbox', checked: now.has(e.id), onchange: () => { box.checked ? now.add(e.id) : now.delete(e.id); total(); } }), [head, more] = say(kind, e);

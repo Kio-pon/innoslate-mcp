@@ -168,11 +168,14 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   const wears = (e, l) => labels(e).includes(l), inner = e => !isOutside(e) && !isSystem(e) && !wears(e, 'System'), group = e => inner(e) && !wears(e, 'Selected Component') && (wears(e, 'Subsystem') || parents(e).some(p => isSystem(p) || wears(p, 'System')));
   const planOf = e => { const from = comesFrom(e).map(levelOf).filter(Boolean); return from.length ? Math.max(...from) : Number(/^VR\.([123])/i.exec(e.number)?.[1]) || docLevel(docOf(e) ?? { name: '', number: '' }) || 2; };
   const inStep = e => parents(e).some(p => kindOf.get(p.id) === 'functions' && !isTop(p));
+  /* The list of stakeholders is kept like notes, and has a page of its own. "Notes from stakeholders" are still notes. */
+  const namesPeople = d => /^(list of |our |the )?stakeholders?( list)?$/i.test(d.name.trim()) || /^SD(?![a-z])/i.test(d.number) && /stakeholder/i.test(d.name) && !/interview|note|extract|minute|need|require/i.test(d.name);
+  const person = e => { const d = docOf(e); return d ? namesPeople(d) : /^(SH|SD|STK)(?![a-z])/i.test(e.number); };
   const KEEP = {
-    people: e => /^(SH|SD|STK)(?![a-z])/i.test(e.number) || /stakeholder/i.test(docOf(e)?.name ?? ''), vr1: e => planOf(e) === 1, vr2: e => planOf(e) === 2, vr3: e => planOf(e) === 3,
+    people: person, notes: e => !person(e), vr1: e => planOf(e) === 1, vr2: e => planOf(e) === 2, vr3: e => planOf(e) === 3,
     context: e => isOutside(e), high: e => !isTop(e) && !inStep(e), low: e => !isTop(e) && inStep(e), subsystems: group, components: e => inner(e) && wears(e, 'Selected Component'), tech: e => levelOf(e) === 3 && wears(e, 'Performance Requirement'),
   };
-  const pageFor = (kind, list) => kind === 'system' && list.length && list.every(e => pageOf(e) === 'subsystem') ? 'subsystem' : kind;
+  const pageFor = (kind, list) => kind === 'system' && list.length && list.every(e => pageOf(e) === 'subsystem') ? 'subsystem' : kind === 'notes' && list.length && list.every(person) ? 'people' : kind;
   /* The parts that meet a requirement, linked to it or to a function of it. split: a subsystem has its share of a system requirement. */
   const partsOf = e => e.rels.map(r => byId.get(r.targetId)).filter(t => t && kindOf.get(t.id) === 'parts'), carriers = e => [...new Set([...partsOf(e), ...follows(e, 'functions').flatMap(partsOf)])].sort(byNumber);
   const split = e => e.rels.some(r => { const t = byId.get(r.targetId); return t && levelOf(t) === 3; });
@@ -312,7 +315,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
     return rows;
   }
 
-  return { strict, given, byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, pageOf, pageFor, on, carriers, split, splits, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
+  return { strict, namesPeople, given, byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, pageOf, pageFor, on, carriers, split, splits, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
 }
 
 window.Graph = { build, byNumber, numCmp, PASSED, FAILED };

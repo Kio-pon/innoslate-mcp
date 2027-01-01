@@ -5,6 +5,7 @@ import pytest
 from playwright.async_api import expect
 
 import samples
+import samples_standard as standard
 from page_list import go
 from project_pages import pages  # noqa: F401
 
@@ -74,3 +75,29 @@ async def test_every_box_of_the_map_has_a_page_in_the_list(pages):  # noqa: F811
         await go(f, page)
         await expect(f.locator("#pages [aria-current]")).to_have_attribute("data-page", page)
         await expect(f.locator("#view h1")).not_to_have_text("Couldn't open this page")
+
+
+async def test_a_page_names_only_its_own_documents(pages):  # noqa: F811
+    """Stakeholders are kept like notes, and the three verification plans are one kind. An empty document stands on the page it is for."""
+    def fill(store):
+        i = standard.clean(store)
+        for cls, number, name, label in (("Artifact", "EX.8", "Extracts from the night shift", "Notes Document"), ("Artifact", "SD.1", "List of Stakeholders", "Notes Document"),
+                                         ("Artifact", "VR.1", "Stakeholder Verification Requirements", ""), ("Artifact", "VR.2", "System Verification Requirements", ""), ("Artifact", "VR.3", "Subsystem Verification Requirements", "")):
+            if not any(e["number"] == number for e in store.E.values()):
+                store.add(cls, number, name, "", [label] if label else [])
+        i["who"] = store.add("Statement", "SD.1.1", "Night supervisor", "Decides what happens.", links=[("sourced by", next(k for k, e in store.E.items() if e["number"] == "SD.1"))])
+        return i
+    _, f, _ = await pages(fill, "people")
+    view = f.locator("#view")
+    await expect(view).to_contain_text("Night supervisor")
+    await f.locator("#add").click()
+    await expect(f.locator("dialog.sheet[open]").get_by_role("heading", name="New stakeholder")).to_be_visible()
+    await f.locator("dialog.sheet[open]").get_by_role("button", name="Close").click()
+    await expect(view).not_to_contain_text("EX.")
+    await go(f, "notes")
+    await expect(view).to_contain_text("EX.8")
+    await expect(view).not_to_contain_text("SD.1")
+    for page, others in (("vr1", ("VR.2", "VR.3")), ("vr2", ("VR.1 ", "VR.3")), ("vr3", ("VR.1 ", "VR.2"))):
+        await go(f, page)
+        for o in others:
+            await expect(view.locator("h2, h3, option", has_text=o)).to_have_count(0)

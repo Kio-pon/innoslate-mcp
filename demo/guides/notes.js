@@ -12,15 +12,15 @@ Demo.guide({
   ],
 });
 Demo.guide({
-  id: 'notes-stakeholder', page: 'Evidence and notes', title: 'Add somebody to the list of stakeholders',
+  id: 'notes-stakeholder', page: 'Stakeholders', title: 'Add somebody to the list of stakeholders',
   why: 'Gate 2 asks for everybody the project affects, also people who never use the system.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=notes]', say: 'In Stage 1, open Evidence and notes.' },
-    { do: 'click', at: { role: 'button', name: /^Add note to SD\.1/ }, call: '+', say: 'Find the list of stakeholders.' },
+    { do: 'click', at: '[data-page=people]', say: 'In Stage 1, open Stakeholders.' },
+    { do: 'click', at: { role: 'button', name: /^Add stakeholder to SD\.1/ }, call: '+', say: 'Find the list of stakeholders.' },
     { do: 'type', at: { role: 'textbox', name: 'What does the project have to do with them?' }, text: 'Repairs the machines and wants to know why they stop.', say: 'Write what the project has to do with them.' },
     { do: 'type', at: { role: 'textbox', name: 'Short name' }, text: 'Maintenance crew', say: 'Write who it is.' },
-    { do: 'click', at: { role: 'button', name: 'Add note' }, say: 'Add it.' },
+    { do: 'click', at: { role: 'button', name: 'Add stakeholder' }, say: 'Add it.' },
   ],
 });
 Demo.guide({
