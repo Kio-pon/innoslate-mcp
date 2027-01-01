@@ -7,7 +7,7 @@ Demo.guide({
     { do: 'click', at: '#add', say: 'Start a new one.' },
     { do: 'type', at: { role: 'textbox', name: 'What do they need?' }, text: 'The operator can report a false alert.', say: 'Write what the person can do.' },
     { do: 'click', at: { role: 'button', name: 'Change where it comes from' }, call: 'the pencil', say: 'Say who told you.' },
-    { do: 'click', at: { role: 'checkbox', name: /^SD\.1\.2/ }, call: 'SD.1.2 Operator', say: 'Tick the note or the person.' },
+    { do: 'click', at: { role: 'checkbox', name: /^EX\.1\.1/ }, call: 'EX.1.1', say: 'Tick the note with what they said.' },
     { do: 'click', at: { role: 'button', name: 'Done' }, say: 'Go back to the need.' },
     { do: 'click', at: { role: 'button', name: 'Add', in: '.it.write' }, say: 'Add it.' },
   ],
@@ -42,7 +42,7 @@ Demo.guide({
   steps: [
     { do: 'click', at: '[data-page=needs]', say: 'In Stage 1, open User needs.' },
     { do: 'click', at: { role: 'button', name: /^Change what UN\.1\.3/ }, call: 'the link icon', say: 'Nothing shows where UN.1.3 comes from. Link it.' },
-    { do: 'click', at: { role: 'checkbox', name: /^SD\.1\.1/ }, call: 'SD.1.1 Supervisor', say: 'Tick every note it comes from.' },
+    { do: 'click', at: { role: 'checkbox', name: /^EX\.1\.2/ }, call: 'EX.1.2', say: 'Tick every note it comes from.' },
     { do: 'click', at: { role: 'button', name: 'Done' }, say: 'Keep the link.' },
   ],
 });

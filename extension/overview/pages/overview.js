@@ -41,7 +41,7 @@ function nextSteps(app, kind) {
   const v = steps.find(s => s.kind === 'validation'), e = v?.missing[0];
   if (e && here('validation')) out.push({ title: `Add a validation for ${title(e)}`, note: v.missing.length > 1 ? `${count(v.missing.length, 'user need')} still ${v.missing.length === 1 ? 'has' : 'have'} none.` : 'Show it to the people who asked for it.', button: 'Add validation', go: () => app.create('validation', [e]) });
   const open = steps.filter(s => here(s.kind)).flatMap(s => s.open);
-  if (open.length && !window.Rounds.unsure(g, open)) out.push({ title: `Record the result of ${title(open[0])}`, note: open.length > 1 ? `${count(open.length, 'test')} ${window.Rounds.waits(g, open)}.` : `It has ${window.Rounds.waits(g, open).replace('not run', 'not been run')}.`, button: 'Record result', go: () => app.record(open[0]) });
+  if (open.length && !window.Rounds.unsure(g, open)) out.push({ title: `Record the result of ${title(open[0])}`, note: open.length > 1 ? `${count(open.length, 'test')} ${window.Rounds.waits(g, open)}.` : `It has ${window.Rounds.waits(g, open).replace('not run', 'not been run')}.`, button: window.Kit.recordWord(g), go: () => app.record(open[0]) });
   return out;
 }
 window.NextSteps = nextSteps;   // also said after a save, and on the page of each stage

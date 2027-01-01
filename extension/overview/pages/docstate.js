@@ -44,13 +44,13 @@ function lines(app) {
       return !items.length && (level ? /^VR\b/i.test(d.number) && (g.docLevel(d) || 1) === level : STARTS[id].test(d.number));
     });
     for (const doc of fits.length ? fits.sort(byNumber) : [null]) {
-      const items = doc ? (held.get(doc) ?? []).filter(e => mine(g, e)) : [], checked = id.startsWith('req') ? g.leaves(items).map(e => [qualityOf(S, e), e]) : null, of = k => checked.filter(c => c[0] === k).map(c => c[1]);
-      out.push({ id, name, doc, gate, items, words: count(items.length, one, many), quality: checked && checked.length ? { all: checked.length, pass: of('pass').length, fail: of('fail').sort(byNumber), none: of('none').length } : null });
+      const rows = id === 'people' && doc && g.strict ? window.Stakeholders.read(doc.html)?.rows.length : 0, items = doc ? (held.get(doc) ?? []).filter(e => mine(g, e)) : [], checked = id.startsWith('req') ? g.leaves(items).map(e => [qualityOf(S, e), e]) : null, of = k => checked.filter(c => c[0] === k).map(c => c[1]);
+      out.push({ id, name, doc, gate, items, rows, words: count(rows || items.length, one, many), quality: checked && checked.length ? { all: checked.length, pass: of('pass').length, fail: of('fail').sort(byNumber), none: of('none').length } : null });
     }
   }
   return out;
 }
-const there = x => !x.doc ? ['quiet', `Not there yet, ${WHEN[x.gate]}`] : x.items.length || x.id === 'people' && textOf(x.doc) ? ['good', x.items.length ? `Yes, with ${x.words}` : 'Yes'] : ['warn', 'There, but still empty'];
+const there = x => !x.doc ? ['quiet', `Not there yet, ${WHEN[x.gate]}`] : x.items.length || x.rows || x.id === 'people' && textOf(x.doc) ? ['good', x.items.length || x.rows ? `Yes, with ${x.words}` : 'Yes'] : ['warn', 'There, but still empty'];
 function passes(x) {
   if (!x.doc) return ['quiet', 'Nothing to check yet'];
   if (!x.id.startsWith('req')) return ['quiet', x.id.startsWith('check') ? 'Not used for checks' : 'Innoslate only checks requirements'];

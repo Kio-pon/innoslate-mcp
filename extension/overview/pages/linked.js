@@ -18,7 +18,7 @@ function tie(S, kind, from) {
 /* Everything of those kinds an item is linked to, whatever the link is called. Of its own kind only what is above it. */
 const sourcesOf = (g, e, kinds) => uniq(e.rels.map(r => g.byId.get(r.targetId)).filter(x => x && x.id !== e.id && kinds.includes(g.kind(x)) && (g.kind(x) !== g.kind(e) || g.up(e).includes(x)))).sort(byNumber);
 /* What the items of a page can come from. A function can answer a requirement of either level, and one of a subsystem comes from the level above. */
-const pool = (g, page, k) => window.Chain.PAGES[page] ? g.on(window.Chain.srcOn(page, k)) : g.lists[k];
+const pool = (g, page, k) => window.Chain.PAGES[page] ? g.on(window.Chain.srcOn(page, k)) : g.sources(k);
 /* Requirements one level down hang under the system requirement they come from. */
 const isSub = page => kindOn(page) === 'system' && wordsOf(page).level === 3;
 /* An item with everything above or below it. */
@@ -34,7 +34,7 @@ function choose(app, { name, kinds: asked, picked, not = new Set(), onDone }) {
   const total = () => { sum.textContent = now.size ? `Picked: ${[...now].map(id => g.byId.get(id)).filter(Boolean).sort(byNumber).slice(0, 8).map(short).join(', ')}${now.size > 8 ? ` and ${now.size - 8} more` : ''}` : 'Nothing picked'; };
   function draw() {
     tabs?.replaceChildren(...kinds.map(k => el('button', { type: 'button', textContent: wordsOf(k).title, onclick: () => { kind = k; draw(); }, attrs: { 'aria-pressed': String(k === kind) } })));
-    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean), hits = (kind === 'notes' ? g.lists.notes : g.on(kind)).filter(e => !not.has(e) && words.every(w => (title(e) + ' ' + textOf(e)).toLowerCase().includes(w)));
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean), hits = (kind === 'notes' ? g.sources(kind) : g.on(kind)).filter(e => !not.has(e) && words.every(w => (title(e) + ' ' + textOf(e)).toLowerCase().includes(w)));
     hits.sort((a, b) => was.has(b.id) - was.has(a.id));   // the ones it already has stand first
     list.replaceChildren(...hits.slice(0, 200).map(e => {
       const box = el('input', { type: 'checkbox', checked: now.has(e.id), onchange: () => { box.checked ? now.add(e.id) : now.delete(e.id); total(); } }), [head, more] = say(kind, e);

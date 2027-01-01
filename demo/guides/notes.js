@@ -17,9 +17,9 @@ Demo.guide({
   start: {},
   steps: [
     { do: 'click', at: '[data-page=people]', say: 'In Stage 1, open Stakeholders.' },
-    { do: 'click', at: { role: 'button', name: /^Add stakeholder to SD\.1/ }, call: '+', say: 'Find the list of stakeholders.' },
-    { do: 'type', at: { role: 'textbox', name: 'What does the project have to do with them?' }, text: 'Repairs the machines and wants to know why they stop.', say: 'Write what the project has to do with them.' },
-    { do: 'type', at: { role: 'textbox', name: 'Short name' }, text: 'Maintenance crew', say: 'Write who it is.' },
+    { do: 'click', at: '#add', say: 'Start a new one.' },
+    { do: 'type', at: { role: 'textbox', name: 'Who is it?' }, text: 'Maintenance crew', say: 'Write the role, not a name.' },
+    { do: 'type', at: { role: 'textbox', name: 'What do they have to do with the project?' }, text: 'Repairs the machines and wants to know why they stop.', say: 'Write what they have to do with it.' },
     { do: 'click', at: { role: 'button', name: 'Add stakeholder' }, say: 'Add it.' },
   ],
 });

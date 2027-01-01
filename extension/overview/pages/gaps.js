@@ -45,6 +45,8 @@ function look(g, S) {
 }
 
 const edit = where => (app, e) => window.Kit.review.editAt(app, e, where), add = (kind, adds = kind) => Object.assign((app, e) => app.create(kind, [e]), { adds }), tell = (n, one, many) => n === 1 ? one : many;
+/* Which subsystem carries a system requirement is filled in in Innoslate's matrix M7 on a project that follows the standard. */
+const allocate = where => (app, e) => app.ctx.g.strict ? app.go('matrix', { filter: 'M7' }) : window.Kit.review.editAt(app, e, where);
 /* What closes a check: a validation when it is for stakeholder requirements only, and a test otherwise. */
 const runOf = (g, e) => { const from = g.comesFrom(e); return from.length && from.every(r => g.kind(r) === 'requirements') ? 'validation' : 'tests'; };
 /* id, when it is due (a number, or one for each item), what is wrong with n of them, why it matters, the button (words, or what gives them for one item), what it does, and find: the items. */
@@ -75,13 +77,13 @@ const RULES = [
   ['B5', 3, n => tell(n, 'has', 'have') + ' no system requirement', "The concept doesn't cover it yet.", 'Add system requirement', add('system'), x => x.leaf(x.level(1)).filter(e => !x.has(e, 'system'))],
   ['B6', (g, e) => g.crosses(e) ? 3 : 4, n => tell(n, 'has', 'have') + ' no requirement', 'Say what has to pass through it, how fast and how much.', 'Add requirement', add('system', (g, e) => g.crosses(e) ? 'system' : 'subsystem'), x => x.kinds('connections').filter(e => !x.direct(e, ...LEVELS))],
   ['B7', 3, n => tell(n, 'has', 'have') + ' no decision', 'Write down what you picked and why.', 'Add decision', add('decisions'), x => x.kinds('studies').filter(e => !x.direct(e, 'decisions'))],
-  ['B8', 4, n => tell(n, 'is', 'are') + ' not given to a subsystem', 'Say which parts carry it.', 'Link it', edit('Met by'), x => x.leaf(x.level(2)).filter(e => !x.carried(e))],
+  ['B8', 4, n => tell(n, 'is', 'are') + ' not given to a subsystem', 'Say which parts carry it.', g => g.strict ? 'Open matrix M7' : 'Link it', allocate('Met by'), x => x.leaf(x.level(2)).filter(e => !x.carried(e))],
   ['B9', 4, n => tell(n, 'has', 'have') + ' no subsystem requirement', 'Split it into what each subsystem has to do.', 'Add requirement', add('subsystem'), x => x.level(2).filter(e => !x.linkedTo(e, 3))],
   ['B10', 4, n => tell(n, 'has a number', 'have numbers') + ' with no source', 'Link the study, report or standard the number came from.', 'Link it', edit('Number from'),
     x => [...x.level(2), ...x.level(3)].filter(e => (x.g.strict || !x.tbd(e)) && (x.labelled(e, 'Interface Requirement') || x.labelled(e, 'Performance Requirement') && (x.g.strict || /\d/.test(textOf(e)))) && !x.direct(e, 'studies', 'files'))],
   ['C9', 4, n => tell(n, 'is', 'are') + ' done by nobody', 'Say which part, person or outside system does it.', g => g.strict ? 'Open action diagram' : 'Add part', add('parts'), x => (x.g.strict ? x.kinds('functions').filter(e => !x.g.isTop(e)) : x.leaf(x.kinds('functions'))).filter(e => !x.block(e) && !x.has(e, 'parts'))],
   ['M15', 4, n => tell(n, 'has', 'have') + ' no requirement for the subsystem that does it', 'Write what that subsystem shall do.', 'Add requirement', add('subsystem'), x => x.lanes().filter(e => !x.has(e, ...LEVELS))],
-  ['M7', 4, n => tell(n, 'carries', 'carry') + ' no system requirement', "Link it to the system requirements it carries, or ask why it's there.", 'Link it', edit('links'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 2))],
+  ['M7', 4, n => tell(n, 'carries', 'carry') + ' no system requirement', "Link it to the system requirements it carries, or ask why it's there.", g => g.strict ? 'Open matrix M7' : 'Link it', allocate('links'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 2))],
   ['M9', 4, n => tell(n, 'has no requirements of its own', 'have no requirements of their own'), 'Write what it has to do.', 'Add requirement', add('subsystem'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 3))],
   ['lead', 4, n => tell(n, 'has', 'have') + ' no owner in Jira', 'Its owner is the lead of the Jira component named after it, such as "AST.1.2 Power".', 'Open components in Jira', app => window.Jira.openComponents(app), (x, app) => window.Jira.subsystems(app).filter(e => { const c = window.Jira.componentOf(app, e); return c !== undefined && !c?.lead; })],
   ['M12', 4, n => tell(n, 'is', 'are') + ' not met by any chosen part', 'Link the part you picked for it.', 'Link it', edit('Met by'),

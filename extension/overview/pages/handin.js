@@ -10,7 +10,7 @@ const OUTSIDE = ['External System', 'Personnel', 'Organization', 'Environment'],
 const uniq = l => [...new Set(l)].sort(byNumber), nums = l => uniq(l).map(short).join(', '), within = l => { const s = new Set(l); return e => s.has(e); };
 
 /* Stakeholders have a document of their own, so the paste form opens with that one picked. */
-const listPeople = app => window.Kit.several(app, 'notes', null, { doc: 'doc:SD', head: 'List stakeholders', what: 'One per line: a person, a group or an organisation the project affects.' });
+const listPeople = app => app.ctx.g.strict ? window.Stakeholders.several(app) : window.Kit.several(app, 'notes', null, { doc: 'doc:SD', head: 'List stakeholders', what: 'One per line: a person, a group or an organisation the project affects.' });
 
 /* Every deliverable as [gate, list]: { id, name, what, have, gaps, self, open, copy, pics, state }.
    have: the numbers that say it is there, each with the page it opens. gaps: what is missing. self: what only the student can check. copy: tables to print or download. state: done, part, none, or own when Innoslate cannot show it. */
@@ -35,7 +35,8 @@ function work(app) {
   const has = (kind, text) => L[kind].length ? [text ?? count(L[kind].length, KINDS[kind].one, KINDS[kind].many), kind] : null, jobs = g.coverage('functions', ['parts']), SEE = ['Open diagrams', 'diagrams'];
 
   /* ---------- which items belong to which deliverable, by their links and types ---------- */
-  const people = [...L.parts.filter(labelled('Personnel', 'Organization')), ...L.notes.filter(e => /^(SH|SD|STK)(?![a-z])/i.test(e.number) || /stakeholder/i.test(g.docOf(e)?.name ?? ''))];
+  const drawnPeople = L.parts.filter(labelled('Personnel', 'Organization')), notedPeople = L.notes.filter(e => /^(SH|SD|STK)(?![a-z])/i.test(e.number) || /stakeholder/i.test(g.docOf(e)?.name ?? ''));
+  const people = [...drawnPeople.map(e => ({ number: e.number, who: nameOf(e), what: about(e) })), ...(g.strict ? window.Stakeholders.all(g) : notedPeople.map(e => ({ number: e.number, who: nameOf(e), what: about(e) })))], peopleOn = g.strict ? 'people' : notedPeople.length ? 'notes' : 'parts';
   const outside = L.parts.filter(labelled(...OUTSIDE)), ours = g.leaves(L.parts).filter(e => !outside.includes(e));
   const steps = new Map(L.functions.map(e => [e, g.children(e).filter(is('functions'))])), split = L.functions.filter(e => steps.get(e).length), main = L.functions.filter(e => !g.parents(e).some(is('functions'))), drawn = e => 'LML_ACTION' in (e.diagrams ?? {});
   /* A subsystem requirement comes from another system requirement. A heading that only holds a list does not count as one. */
@@ -69,9 +70,9 @@ function work(app) {
   const NEVER = "Innoslate has no place for this, so this page can't tell if you've done it.";
   return [
     [2, [
-      { id: '1.1', name: 'Stakeholders and user needs', what: 'Everybody the project affects, what they need, and where you learned it.', any: L.needs.length || people.length, have: [has('needs'), people.length && [count(people.length, 'stakeholder'), g.kind(people.at(-1))]],
+      { id: '1.1', name: 'Stakeholders and user needs', what: 'Everybody the project affects, what they need, and where you learned it.', any: L.needs.length || people.length, have: [has('needs'), people.length && [count(people.length, 'stakeholder'), peopleOn]],
         gaps: [L.needs.length ? null : add('needs', 'No user needs yet'), gap('source', null, 'needs', 'loose'), people.length ? null : { text: 'No stakeholders listed yet', button: 'List stakeholders', go: () => listPeople(app) }, sdgTo ? { text: `${title(sdgTo)} does not say which Sustainable Development Goals the project serves`, button: 'Add SDG mapping', go: () => window.Sdg.open(app, sdgTo) } : null], self: g.strict ? '' : 'Check yourself: which Sustainable Development Goals does the project serve?',
-        copy: () => [['Stakeholders', ['Number', 'Stakeholder', 'About them'], people.map(e => [e.number, nameOf(e), about(e)])], ['User needs', ['Number', 'User need', 'Comes from', 'Goes to'], g.leaves(L.needs).map(e => [e.number, say(e), nums(g.family(e).flatMap(x => linked(x, 'notes', 'files'))), nums(g.family(e).flatMap(onward).filter(x => g.kind(x) !== 'needs'))])], ...(sdgs.length ? [['SDG mapping', window.Sdg.HEAD, sdgs]] : [])] },
+        copy: () => [['Stakeholders', ['Number', 'Stakeholder', 'About them'], people.map(p => [p.number, p.who, p.what])], ['User needs', ['Number', 'User need', 'Comes from', 'Goes to'], g.leaves(L.needs).map(e => [e.number, say(e), nums(g.family(e).flatMap(x => linked(x, 'notes', 'files'))), nums(g.family(e).flatMap(onward).filter(x => g.kind(x) !== 'needs'))])], ...(sdgs.length ? [['SDG mapping', window.Sdg.HEAD, sdgs]] : [])] },
       { id: '1.2', name: 'Context diagram and scenarios', what: 'The system, the people and other systems around it, and what happens when somebody uses it.', any: L.scenarios.length || outside.length, have: [outside.length && [count(outside.length, 'person or system around yours', 'people and systems around yours'), 'parts'], has('scenarios')],
         gaps: [outside.length ? null : add('parts', 'Nobody and nothing around the system yet', 'Add outside system', 'External System'), some(outside.filter(e => !linked(e, 'connections').length), "person or outside system isn't connected to anything", "people and outside systems aren't connected to anything", 'Open parts', 'parts'), L.scenarios.length ? null : add('scenarios', 'No scenarios yet'), gap('untold')], open: SEE,
         copy: () => [['Around the system', ['Number', 'Person or outside system', 'Type', 'Connected to'], outside.map(e => [e.number, nameOf(e), g.labels(e).filter(l => OUTSIDE.includes(l)).join(', '), linked(e, 'connections').map(c => [nums(linked(c, 'parts').filter(p => p !== e)), nameOf(c)].filter(Boolean).join(', by ')).join('; ')])],

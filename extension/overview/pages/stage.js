@@ -35,6 +35,11 @@ function shared(app, e) {
   const gap = (id, words, label) => { const x = lacks(app, id, e); return x ? el('p', { className: 'line small warn' }, el('span', { textContent: words }), iconBtn('link', `Link ${short(e)} to ${label}`, () => x.rule.fix(app, e), { tip: 'Link it', className: 'go small-btn' })) : null; };
   return { type: g.labels(e).filter(l => KINDS.system.labels.includes(l)).join(', '), lines: [typed(g, e) ? null : el('p', { className: 'line small warn' }, el('span', { textContent: 'No type' }), iconBtn('edit', `Set the type of ${short(e)}`, () => window.Kit.review.editAt(app, e, 'Type'), { tip: 'Set the type', className: 'go small-btn' })), line('Met by', met), gap('A5', 'No subsystem', 'the subsystem that meets it'), line('Number from', from), gap('B10', 'No source for the number', 'where its number comes from')].filter(Boolean) };
 }
+/* What a run leaves to do: its evidence, and a question about a failure. */
+function afterRun(app, e) {
+  const { g } = app.ctx, run = ['Passed', 'Failed'].includes(g.result(e).status), by = relId(app.ctx.S, 'sourced by'), gap = (words, tip, go) => el('p', { className: 'line small warn' }, el('span', { textContent: words }), iconBtn('plus', `${tip} for ${short(e)}`, go, { tip, className: 'go small-btn' }));
+  return [run && !e.rels.some(r => r.relationId === by && g.kind(g.byId.get(r.targetId) ?? {}) === 'files') ? gap('No evidence', 'Add evidence', () => app.create('files', [e])) : null, window.Kit.unasked(g, e) ? gap('No question about the failure', 'Add question', () => app.create('issues', [e])) : null].filter(Boolean);
+}
 /* What comes after an item, what is missing, and what can be done with it. Both views use this. */
 function about(app, page, e, wording) {
   const kind = kindOn(page), sub = isSub(page), more = sub ? shared(app, e) : null;
@@ -45,10 +50,10 @@ function about(app, page, e, wording) {
   const gap = (words, k) => el('span', { className: `line small ${g.lists[k].length ? 'warn' : 'quiet'}` }, el('span', { textContent: words }), make(k));
   const to = [refs(app, '', after), missing ? gap(`No ${none}`, next) : null, unchecked ? gap('No check', 'checks') : null, !missing && !unchecked && unproven ? gap('No validation', 'validation') : null].filter(Boolean);
   return {
-    status: isTest(kind) && leaf ? window.Rounds.text(g, e) : more?.type ? el('span', { className: 'small quiet', textContent: more.type }) : null, facts: more?.lines ?? [], notes: problems(app, e, wording), to,
+    status: isTest(kind) && leaf ? window.Rounds.text(g, e) : more?.type ? el('span', { className: 'small quiet', textContent: more.type }) : null, facts: more?.lines ?? (isTest(kind) && leaf && g.strict ? afterRun(app, e) : []), notes: problems(app, e, wording), to,
     next: to.length ? el('div', { className: 'it-foot' }, el('span', { className: 'line lead-to' }, icon('next'), el('span', { className: 'sr-only', textContent: 'Leads to ' })), ...to) : null,
     acts: [
-      isTest(kind) ? wordBtn('record', 'Record result', () => app.record(e), { attrs: { 'aria-label': `Record result for ${title(e)}` } }) : null,
+      isTest(kind) ? wordBtn('record', window.Kit.recordWord(g), () => app.record(e), { attrs: { 'aria-label': `${window.Kit.recordWord(g)}: ${title(e)}`.replace('Record result:', 'Record result for') } }) : null,
       ['functions', 'scenarios', 'parts'].includes(kind) && saved && (g.children(e).length || Object.keys(e.diagrams ?? {}).length) ? iconBtn('diagrams', `Open diagram for ${title(e)}`, () => app.go('diagrams', { item: e.id }), { tip: 'Diagram' }) : null,
       side ? null : iconBtn('story', `View story of ${title(e)}`, () => app.go('story', { item: e.id }), { tip: 'Story' }),
       fromOf(g, page) ? iconBtn('link', `Change what ${title(e)} comes from`, () => window.Linked.chooseSources(app, e), { tip: 'Change what it comes from' }) : null,
@@ -98,7 +103,7 @@ function nextHere(app, kind, other) {
   const K = wordsOf(kind), add = (t, ...on) => ({ title: t, button: `Add ${K.one}`, go: () => app.create(kind, on) });
   /* A page of one box of the process map asks the map what is missing in it. */
   const owed = PAGES[kind] && !s ? window.ProcessMap.of(app, kind)?.lack[0] : null, mend = owed && { title: `${short(owed.e)} ${owed.rule.name(1)}`, button: window.Gaps.buttonOf(owed.rule, g, owed.e), go: () => owed.rule.fix(app, owed.e) };
-  const step = (s?.failed.length ? null : other) ?? mend ?? window.NextSteps(app, kind)[0] ?? (!g.on(kind).length ? add(`Add first ${K.one}`) : blank ? { title: `Fill in ${title(blank)}`, button: 'Fill it in', go: () => app.edit(blank) } : lacks ? add(`Add a ${K.one} for ${title(lacks)}`, lacks) : null);
+  const step = (s?.failed.length ? null : other) ?? mend ?? window.NextSteps(app, kind)[0] ?? (!(kind === 'people' ? window.Stakeholders.all(g) : g.on(kind)).length ? add(`Add first ${K.one}`) : blank ? { title: `Fill in ${title(blank)}`, button: 'Fill it in', go: () => app.edit(blank) } : lacks ? add(`Add a ${K.one} for ${title(lacks)}`, lacks) : null);
   if (!step && s?.open.length) return el('p', { className: 'next-here quiet', id: 'next-here', textContent: 'Reading results' });   // the rounds are not read yet
   const order = window.Flow.ORDER.includes(kind) ? window.Flow.ORDER : path, after = order[order.indexOf(window.Flow.homeOf(kind)) + 1], way = step ?? (after ? { button: wordsOf(after)?.title ?? window.Flow.titleOf(after), go: () => app.go(after) } : { button: 'What to hand in', go: () => app.go('handin') });
   return el('p', { className: 'next-here', id: 'next-here' }, el('span', { dir: 'auto' }, el('b', { textContent: step ? 'Next here: ' : 'Nothing missing here. ' }), step ? `${step.title.replace(/\.$/, '')}.` : 'Next:'), ' ', el('button', { type: 'button', className: 'plain', textContent: way.button, onclick: way.go }));
@@ -118,6 +123,7 @@ function stage(page) {
   const kind = kindOn(page), sub = isSub(page), own1 = PAGES[page] && page !== 'subsystem';
   return (host, app, params) => {
     const { g } = app.ctx, K = wordsOf(page), all = g.on(page), st = app.state[page] ??= { filter: 'all', query: '', doc: 'all' }, from = fromOf(g, page) ?? [];
+    if (page === 'people' && g.strict) return window.Stakeholders.view(host, app, { next: nextHere(app, page), beside: besides(app, page) });
     if (params.filter) { st.filter = params.filter; delete params.filter; }
     const up = own1 ? from.map(k => srcOn(page, k)) : sub ? from : before(kind), next = nextOf(page), src = from.length ? st.src = sourceOf(app, page, st) : null, both = src && from.some(k => g.lists[k].length);
     /* Work that was never linked would only show as a page of empty places, so it opens as a list and says so. */

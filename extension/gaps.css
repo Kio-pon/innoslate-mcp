@@ -19,3 +19,5 @@
   .gp-docs .gp-act { position: absolute; top: 8px; inset-inline-end: 0; width: auto; }
 }
 .gp-asks { list-style: none; margin: 8px 0 0; padding: 0; } .gp-asks li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 20px; padding: 8px 0; border-top: 1px solid var(--rule); } .gp-asks li:first-child { border-top: 0; } .gp-asks p { margin: 0; flex: 1 1 260px; text-wrap: pretty; }
+
+.sh-acts { display: flex; align-items: center; gap: 4px; white-space: nowrap; }

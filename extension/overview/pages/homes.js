@@ -32,7 +32,7 @@ function kindOf(g, d) {
 
 /* doc: where to start. name: what a new document is called at first. none: words for "no document at all". also: documents to offer besides the usual ones. source: the file a new document is taken from. */
 function plan(app, kind, { doc = null, name = '', none = '', also = [], links = [], source = null, onchange = () => {} } = {}) {
-  const { g } = app.ctx, K = KINDS[kind], grouped = app.grouped(kind), word = grouped ? 'group' : 'document', New = `New ${word}`, docs = [...new Set([...also, ...g.docsFor(kind, false)])], apart = !K.doc.prefix || grouped;   // grouped: the student picks a group of the test plan. apart: every document has numbers of its own
+  const { g } = app.ctx, K = KINDS[kind], grouped = app.grouped(kind), word = grouped ? 'group' : 'document', New = `New ${word}`, docs = [...new Set([...also, ...g.docsFor(kind, false)])].filter(d => !(g.strict && kind === 'notes' && g.namesPeople(d))), apart = !K.doc.prefix || grouped;   // grouped: the student picks a group of the test plan. apart: every document has numbers of its own
   if (doc != null && grouped && !isNew(String(doc)) && !docs.some(d => String(d.id) === String(doc)) && !g.isGroup(g.byId.get(/^new:/.test(doc) ? doc : Number(doc)) ?? {})) doc = null;   // the test plan itself: the test goes in one of its groups
   let made = [], picked = doc != null, main = picked ? String(doc) : String(into(app, kind, docs, links)), testPlan = null, seq = 0, held = null, used = () => [], kept = () => used();   // held: the one picked in the split window
   const plain = of => grouped ? app.newGroup(kind).name : usual(app, kind, of), twinOf = name => grouped ? docs.find(d => key(d.name) === key(name)) : called(app, name);
@@ -47,7 +47,7 @@ function plan(app, kind, { doc = null, name = '', none = '', also = [], links = 
   /* While this window is open another tab can save a document, or make the one that is planned here. */
   const now = k => app.ctx.g.byId.get(Draft.real(idOf(k))) ?? g.byId.get(idOf(k)), come = m => m && !m.home && app.ctx.g.docsFor(kind, false).find(d => key(d.name) === key(m.name) && !docs.some(x => Draft.real(x.id) === d.id));
   const say = k => { const m = planned(k); return m ? `${number(k)} ${m.name.trim()}`.trim() : k === '' ? none : title(g.byId.get(idOf(k))); };
-  const kinds = () => ['new', ...(K.doc.also ?? []).map(([pre]) => 'doc:' + pre)];
+  const kinds = () => ['new', ...(K.doc.also ?? []).map(([pre]) => 'doc:' + pre)].filter(of => !g.strict || of !== 'doc:SD');   // there the list of stakeholders is a table
   const offer = of => [of, `${New}: ${numberOf(of, made)}${first(of) ? ' ' + plain(of) : ''}`];
   const choices = (skip = []) => [...(none ? [['', none]] : []), ...docs.map(d => [String(d.id), title(d)]), ...made.map(m => [m.key, `${New}: ${say(m.key)}`]), ...kinds().filter(of => !skip.includes(of)).map(offer)];
   if (isNew(main)) main = fresh(main, name || undefined).key;

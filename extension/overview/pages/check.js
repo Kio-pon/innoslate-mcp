@@ -42,7 +42,7 @@ function editAt(app, e, where, value) {
 }
 const edit = where => (app, e) => editAt(app, e, where), add = kind => (app, e) => app.create(kind, [e]);
 /* A need stands on a note. With no notes yet, the first one is written here and linked straight away. */
-const source = (app, e) => app.ctx.g.lists.notes.length ? editAt(app, e, 'links') : form(app, { kind: 'notes', links: [{ rel: app.ctx.S.back(relId(app.ctx.S, 'traced from')), to: e.id }], what: `Where ${title(e)} comes from: what somebody said, or what you saw. The link is made for you.` });
+const source = (app, e) => app.ctx.g.sources('notes').length ? editAt(app, e, 'links') : form(app, { kind: 'notes', links: [{ rel: app.ctx.S.back(relId(app.ctx.S, 'traced from')), to: e.id }], what: `Where ${title(e)} comes from: what somebody said, or what you saw. The link is made for you.` });
 
 /* ---------- what is looked for ----------
    id, how serious (1 to 3), title for n of them, why it matters, the button, what it does, and find: g => items, or [item, note, own button] */
@@ -201,7 +201,7 @@ const land = id => { $('ck-' + id)?.scrollIntoView({ block: 'start' }); $(`ck-${
 const TIERS = [[1, 'Fix these first'], [1.5, 'Numbers and names'], [2, 'Then fix these'], [3, 'Worth a look']], FEW = 3;
 
 function item(app, f, [e, note, own], redraw) {
-  const [button, fix] = own ?? [f.button, f.fix], id = `${f.id}-${e.id}`;
+  const [words, fix] = own ?? [f.button, f.fix], button = words === 'Record result' ? window.Kit.recordWord(app.ctx.g) : words, id = `${f.id}-${e.id}`;
   const skip = Draft.isNew(e.id) ? null : plainBtn('Leave it', () => { const l = leftAlone(app); l.add(keyOf(f, e)); leave(app, l); redraw(f.id); app.announce('Left as it is.'); }, `Leave ${title(e)} as it is`);
   if (skip) skip.title = 'Stop showing this here';
   return el('li', { className: 'ck-item' }, el('div', {}, el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), note ? el('p', { className: 'small quiet clamp', dir: 'auto', textContent: note, title: note }) : null, mark(e)),

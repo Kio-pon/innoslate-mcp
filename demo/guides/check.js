@@ -5,7 +5,7 @@ Demo.guide({
   steps: [
     { do: 'click', at: '[data-page=check]', say: 'Open Check the project.' },
     { do: 'click', at: { role: 'button', name: /^Link a source: UN\.1\.3/ }, call: 'Link a source', say: 'The button beside an item takes you to the fix.' },
-    { do: 'click', at: { role: 'option', name: /^SD\.1\.1/ }, call: 'SD.1.1', say: 'Pick the note that this need comes from.' },
+    { do: 'click', at: { role: 'option', name: /^EX\.1\.1/ }, call: 'EX.1.1', say: 'Pick the note that this need comes from.' },
     { do: 'click', at: { role: 'button', name: 'Save to draft' }, say: 'Keep the change. The item leaves the list.' },
   ],
 });

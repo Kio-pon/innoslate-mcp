@@ -171,6 +171,8 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   /* The list of stakeholders is kept like notes, and has a page of its own. "Notes from stakeholders" are still notes. */
   const namesPeople = d => /^(list of |our |the )?stakeholders?( list)?$/i.test(d.name.trim()) || /^SD(?![a-z])/i.test(d.number) && /stakeholder/i.test(d.name) && !/interview|note|extract|minute|need|require/i.test(d.name);
   const person = e => { const d = docOf(e); return d ? namesPeople(d) : /^(SH|SD|STK)(?![a-z])/i.test(e.number); };
+  /* What a need can come from: what somebody said, and on a standard project not the person. One that is linked already still shows. */
+  const quoted = strict ? lists.notes.filter(e => !person(e) || e.rels.some(r => kindOf.get(r.targetId) === 'needs')) : lists.notes, sources = kind => kind === 'notes' ? quoted : lists[kind];
   const KEEP = {
     people: person, notes: e => !person(e), vr1: e => planOf(e) === 1, vr2: e => planOf(e) === 2, vr3: e => planOf(e) === 3,
     context: e => isOutside(e), high: e => !isTop(e) && !inStep(e), low: e => !isTop(e) && inStep(e), subsystems: group, components: e => inner(e) && wears(e, 'Selected Component'), tech: e => levelOf(e) === 3 && wears(e, 'Performance Requirement'),
@@ -315,7 +317,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
     return rows;
   }
 
-  return { strict, namesPeople, given, byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, pageOf, pageFor, on, carriers, split, splits, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
+  return { strict, namesPeople, sources, given, byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, pageOf, pageFor, on, carriers, split, splits, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
 }
 
 window.Graph = { build, byNumber, numCmp, PASSED, FAILED };

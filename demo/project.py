@@ -41,8 +41,8 @@ def project() -> dict:
     for n, words, need in [(1, "A machine can stand still for an hour before anybody notices.", "n1"), (2, "On Monday I add up the lost hours by hand.", "n2")]:
         a("Statement", f"EX.1.{n}", " ".join(words.split()[:5]), words, links=[("sourced by", i["ex"]), ("traced to", i[need])])
     i["sd"] = a("Artifact", "SD.1", "List of Stakeholders", labels=["Notes Document"])
-    for n, who, what in [(1, "Supervisor", "Decides what happens when a machine stops."), (2, "Operator", "Works at the machine."), (3, "Manager", "Pays for lost hours.")]:
-        a("Statement", f"SD.1.{n}", who, what, links=[("sourced by", i["sd"])])
+    rows = [("Supervisor", "Decides what happens when a machine stops."), ("Operator", "Works at the machine."), ("Manager", "Pays for lost hours.")]
+    s.E[i["sd"]]["description"] = "<table><thead><tr><th>Stakeholder</th><th>What they have to do with the project</th></tr></thead><tbody>" + "".join(f"<tr><td>{who}</td><td>{what}</td></tr>" for who, what in rows) + "</tbody></table>"
 
     # a scenario with two steps, a part inside a part, what they weigh and cost
     i["top"] = a("Action", "ACT.1", "Watch the factory floor")

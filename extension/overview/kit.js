@@ -195,14 +195,21 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   const filed = new Set((kind === 'documents' ? [] : ['sourced by', 'references']).map(n => relId(S, n)));   // a document is sourced by a file, and that is worth seeing
   function drawLinks() {
     const row = (e, words, off) => el('li', {}, el('span', { dir: 'auto' }, el('b', { textContent: short(e) }), inShort(e) === short(e) ? '' : ' ' + inShort(e)), words ? el('span', { className: 'small quiet', textContent: words }) : null, off ? plainBtn('Remove', () => { off(); touched(); drawLinks(); }, `Remove link to ${short(e)}`) : null);
-    const mine = groups.map(x => {
+    /* Which subsystem carries a system requirement is filled in in Innoslate's matrix, so the form only shows it. */
+    const shared = g.strict && kind === 'system' && words().level !== 3, byPart = relId(S, 'satisfied by');
+    const mine = groups.flatMap(x => {
+      if (!shared || x.id !== byPart || !x.kinds.includes('parts')) return [draw(x, x)];
+      const have = existing.filter(l => l.rel === x.id && g.kind(l.e) === 'parts'), rest = { ...x, kinds: x.kinds.filter(k => k !== 'parts') };
+      return [have.length ? el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Carried by (from matrix M7)' }), el('ul', { className: 'linked' }, ...have.map(l => row(l.e)))) : null, rest.kinds.length ? draw(rest, x) : null];
+    });
+    function draw(x, whole) {
       if (!byHand(x.rel)) { const have = existing.filter(l => l.rel === x.id && x.kinds.includes(g.kind(l.e))); return have.length ? el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: `${x.word} (drawn in Innoslate)` }), el('ul', { className: 'linked' }, ...have.map(l => row(l.e)))) : null; }
       const have = [...existing.filter(l => l.rel === x.id && x.kinds.includes(g.kind(l.e)) && !dropped.has(l)).map(l => row(l.e, '', () => dropped.add(l))), ...chosen.filter(l => l.rel === x.id && x.kinds.includes(g.kind(g.byId.get(l.to)))).map(l => row(g.byId.get(l.to), '', () => chosen.splice(chosen.indexOf(l), 1)))];
-      const optional = x !== groups[0] || kind === 'needs';
-      if (optional && !have.length && !x.kinds.some(k => g.lists[k].length)) return null;   // nothing to pick yet
+      const optional = whole !== groups[0] || kind === 'needs';
+      if (optional && !have.length && !x.kinds.some(k => g.sources(k).length)) return null;   // nothing to pick yet
       return el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: x.word + (optional ? ' (optional)' : '') }), have.length ? el('ul', { className: 'linked' }, ...have) : null,
-        picker({ label: `${x.word}: find ${x.kinds.map(k => KINDS[k].one).join(' or ')}`, items: () => x.kinds.flatMap(k => g.lists[k]).filter(e => e !== item && !chosen.some(l => l.rel === x.id && l.to === e.id) && !existing.some(l => l.rel === x.id && l.to === e.id && !dropped.has(l))), onPick: e => { if (x.id === g.REL.parent) chosen.splice(0, chosen.length, ...chosen.filter(l => !l.usual)); chosen.push({ rel: x.id, to: e.id }); touched(); drawLinks(); const next = linkBox.querySelector(`[aria-label^="${x.word}:"]`); next?.focus(); next?.onblur(); } }));   // ready for another one, without its list over the fields below
-    });
+        picker({ label: `${x.word}: find ${x.kinds.map(k => KINDS[k].one).join(' or ')}`, items: () => x.kinds.flatMap(g.sources).filter(e => e !== item && !chosen.some(l => l.rel === x.id && l.to === e.id) && !existing.some(l => l.rel === x.id && l.to === e.id && !dropped.has(l))), onPick: e => { if (x.id === g.REL.parent) chosen.splice(0, chosen.length, ...chosen.filter(l => !l.usual)); chosen.push({ rel: x.id, to: e.id }); touched(); drawLinks(); const next = linkBox.querySelector(`[aria-label^="${x.word}:"]`); next?.focus(); next?.onblur(); } }));   // ready for another one, without its list over the fields below
+    }
     linkBox.replaceChildren(...mine.filter(Boolean)); linkBox.hidden = !linkBox.childElementCount; renumber();
   }
   /* The number says where an item sits, so it follows what the student picks until they type one: the item it is inside, its document, or the other side of the boundary for a part that is not ours. */
@@ -237,7 +244,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   // the text, with wording help for requirements
   const formatted = !isNew && RICH.test(was.html), begun = opening(kind, isNew ? was.text ?? '' : textOf(was)), text = area(begun.rest, { placeholder: K.example ? 'Example: ' + K.example : '', className: 'main-text' }), notes = el('ul', { className: 'issues', attrs: { 'aria-live': 'polite' } });
   let rewrite = !formatted, timer;
-  const props = (K.fields ?? []).map(n => S.property(n, classId)).filter(id => id != null).map(id => propInput(S.propertyById(id), was.attrs[id] ?? null));
+  const there = n => g.strict && RESULT.includes(n) && ['tests', 'validation'].includes(kind), props = (K.fields ?? []).filter(n => !there(n)).map(n => S.property(n, classId)).filter(id => id != null).map(id => propInput(S.propertyById(id), was.attrs[id] ?? null));
   const why = props.find(x => x.p.name === 'Rationale');
   async function checkWording() {
     if (!K.wording || !text.value.trim()) return notes.replaceChildren();
@@ -280,7 +287,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   for (const box of [type, ...ticks.map(t => t.box)]) box?.addEventListener('change', checkWording);
   const labelBox = ticks.length ? el('fieldset', { className: 'ticks' }, el('legend', { textContent: 'Labels in Innoslate' }), ...ticks.map(t => t.row)) : null;
   if (type && kind === 'parts' && isNew) type.onchange = () => { const at = chosen.findIndex(l => l.usual); if (outside()) { if (at >= 0) chosen.splice(at, 1); } else if (root && at < 0 && !chosen.some(l => l.rel === g.REL.parent)) chosen.push({ rel: g.REL.parent, to: root.id, usual: true }); drawLinks(); };
-  const more = S.properties(classId).filter(p => EDITABLE.has(p.type) && !props.some(x => x.p.id === p.id) && !(K.unasked?.includes(p.name) && (was.attrs[p.id] ?? '') === '')).map(p => propInput(p, was.attrs[p.id] ?? null));
+  const more = S.properties(classId).filter(p => EDITABLE.has(p.type) && !there(p.name) && !props.some(x => x.p.id === p.id) && !(K.unasked?.includes(p.name) && (was.attrs[p.id] ?? '') === '')).map(p => propInput(p, was.attrs[p.id] ?? null));
 
   const nameField = field(K.nameExample ? 'Name' : 'Short name', name, [K.naming, K.nameExample ? 'Example: ' + K.nameExample : 'Leave it empty to use the first few words.'].filter(Boolean).join(' '));
   /* A chosen part is named after what was bought, the system after what it achieves. */
@@ -449,7 +456,7 @@ const numberInside = (g, e) => g.inside(e);
 
 /* Pasted text as items: one line each, or columns from a spreadsheet. A column that holds the number of an item says where the new one comes from. */
 function linesOf(kind, raw) {
-  const named = !!wordsOf(kind).nameExample, from = window.Chain.fromOf(graph, kind) ?? [], byNo = new Map(from.toReversed().flatMap(k => graph.lists[k]).filter(e => e.number).map(e => [e.number.toLowerCase(), e.id])), out = [];
+  const named = !!wordsOf(kind).nameExample, from = window.Chain.fromOf(graph, kind) ?? [], byNo = new Map(from.toReversed().flatMap(k => graph.sources(k)).filter(e => e.number).map(e => [e.number.toLowerCase(), e.id])), out = [];
   for (const one of raw.split('\n')) {
     const line = one.replace(/^\s*(?:[-*\u2022\u2013]|\d+[.)])\s+/, '').trim(); if (!line) continue;
     const all = line.split('\t').map(c => c.trim()).filter(Boolean), ids = c => { const l = c.split(/[,;\s]+/).filter(Boolean).map(x => byNo.get(x.toLowerCase())); return l.length && l.every(x => x != null) ? l : null; };
@@ -499,7 +506,7 @@ function assume(app, label, text = '', at = null) {
 
 /* Many items at once. Each one shows what it comes from before it is added. */
 function several(app, page, parent = null, { doc = null, name: called, source, head, what } = {}) {
-  const K = wordsOf(page), kind = kindOn(page), { g } = app.ctx, d = dialog('several', `Add several ${K.many}`), named = !!K.nameExample, FROM = parent ? [] : (window.Chain.fromOf(g, page) ?? []).filter(k => g.lists[k].length);
+  const K = wordsOf(page), kind = kindOn(page), { g } = app.ctx, d = dialog('several', `Add several ${K.many}`), named = !!K.nameExample, FROM = parent ? [] : (window.Chain.fromOf(g, page) ?? []).filter(k => g.sources(k).length);
   const place = K.doc && !parent ? window.Homes.plan(app, kind, { doc: doc ?? K.home ?? docOn(app, page), name: called, source, onchange: () => draw() }) : null, homeOf = new Map();   // homeOf: the document somebody picked for a line, by its words. Empty: the one the others go in
   let type = K.label ?? ''; const types = parent ? null : typePick(K, '', v => { type = v; });
   const sum = el('p', { className: 'small quiet' }), split = place?.button(() => { const n = numbers(); place.split(rows.map((r, i) => ({ home: r.home, key: keyOf(r), words: `${n[i]} ${named ? r.name : r.words}` })), l => { for (const x of l) homeOf.set(x.key, x.home ?? ''); draw(); }); });
@@ -566,7 +573,25 @@ function commentsBox(app, item) {
 }
 
 /* What happened when a test was run. */
+/* On a project that follows the standard a test is run and recorded in Innoslate. Here it only opens, and a failure is asked about on the way back. */
+const RESULT = ['Status', 'Actual Result'], recordWord = g => g.strict ? 'Record in Innoslate' : 'Record result';
+const unasked = (g, e) => ['Failed', 'Blocked'].includes(g.result(e).status) && !e.rels.some(r => g.kind(g.byId.get(r.targetId) ?? {}) === 'issues');
+function recordThere(app, test) {
+  const { g } = app.ctx;
+  if (Draft.isNew(test.id) || Draft.data().update.some(u => u.id === test.id)) {
+    const d = dialog('', 'Record in Innoslate'); d.append(el('h2', { textContent: title(test), dir: 'auto' }), el('p', { textContent: 'Save your draft first. Then record the result in Innoslate.' }), el('div', { className: 'acts' }, el('button', { type: 'button', className: 'main', textContent: 'Preview and save', onclick: () => { d.close(); app.save(); } }), el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() })));
+    return d.showModal();
+  }
+  const was = g.result(test).status, back = () => {
+    const { g } = app.ctx, e = g.byId.get(test.id); if (!e) return; const now = g.result(e).status;
+    if (!unasked(g, e)) return now !== was && app.announce(`${short(e)}: ${now}.`);
+    const d = dialog('', `${short(e)} ${now.toLowerCase()}`); d.append(el('h2', { dir: 'auto', textContent: `${title(e)}: ${now.toLowerCase()}` }), el('p', { textContent: 'Add an open question, so somebody finds the cause.' }), el('div', { className: 'acts' }, el('button', { type: 'button', className: 'main', textContent: 'Add question', onclick: () => { d.close(); app.create('issues', [e]); } }), el('button', { type: 'button', textContent: 'Not now', onclick: () => d.close() })));
+    d.showModal();
+  };
+  app.under(`database/entity/${test.id}`, `Set the status of ${short(test)} and write the actual result. Save, then come back.`, back).catch(e => app.announce(connector.saying(e, "Innoslate didn't open the test. Try again.")));
+}
 function record(app, test) {
+  if (app.ctx.g.strict) return recordThere(app, test);
   const { g, S } = app.ctx, d = dialog('', 'Record test result'), p = n => S.property(n, test.classId);
   const status = p('Status'), choices = S.propertyById(status)?.typeParameters?.choices ?? [], actual = area(String(g.attr(test, 'Actual Result') ?? '')), err = el('p', { className: 'bad', attrs: { role: 'alert' } });
   let now = g.status(test);
@@ -722,5 +747,5 @@ const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.butt
   if (top) b.classList.add('roomy'); else { b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); } b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { assume, typePick, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
+window.Kit = { assume, typePick, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, recordWord, unasked, RESULT, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
 })();
