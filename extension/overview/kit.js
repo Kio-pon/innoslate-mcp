@@ -169,7 +169,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   // where it goes
   let place = null;   // the document a new item goes in
   const under = isNew && links.some(l => l.rel === g.REL.parent);   // it follows the item it is inside, so it gets no document of its own
-  if (isNew && K.doc && !under) place = window.Homes.plan(app, kind, { doc, links, also: [g.byId.get(typeof doc === 'string' && /^\d+$/.test(doc) ? Number(doc) : doc)].filter(Boolean), onchange: () => { renumber(); asked(); } });
+  if (isNew && K.doc && !under) place = window.Homes.plan(app, kind, { doc, links, also: preset.beside ? [preset.beside] : [], onchange: () => { renumber(); asked(); } });
   const words = () => kind === 'system' && (item ? g.pageOf(item) === 'subsystem' : place?.level === 3) ? wordsOf('subsystem') : K;   // the document says whether a new one is for a subsystem
   /* An item that is already in the project can change documents, or get its first one. One that sits under another item goes where that item goes. */
   const at = item && K.doc ? relId(S, K.doc.link) : null, homes = at == null ? [] : item.rels.map(r => ({ rel: r.relationId, e: g.byId.get(r.targetId) })).filter(({ rel, e }) => e && (rel === at && g.kind(e) === 'documents' || rel === g.REL.parent && g.isGroup(e)));
@@ -465,7 +465,7 @@ function addRows(app, { kind, rows, doc = null, place = null, parent = null }) {
 /* An assumption or a constraint: a labelled statement in the document of the requirements it goes with. */
 function assume(app, label, text = '', at = null) {
   const { g, S } = app.ctx, homes = g.docsFor('requirements', false), home = homes.find(d => String(d.id) === String(at)) ?? homes.at(-1), id = S.label(label, S.classId('Statement'));
-  form(app, { kind: 'notes', doc: home?.id ?? 'new', preset: { one: label.toLowerCase(), text, labelIds: [id].filter(Boolean) }, what: label === 'Assumption' ? 'Something you take as true and nobody has to build. If it turns out wrong, requirements may change.' : 'A limit you did not choose, such as a rule, a budget or a place.' });
+  form(app, { kind: 'notes', doc: home?.id ?? 'new', preset: { one: label.toLowerCase(), beside: home, text, labelIds: [id].filter(Boolean) }, what: label === 'Assumption' ? 'Something you take as true and nobody has to build. If it turns out wrong, requirements may change.' : 'A limit you did not choose, such as a rule, a budget or a place.' });
 }
 
 /* Many items at once. Each one shows what it comes from before it is added. */
