@@ -46,6 +46,7 @@ function documents(host, app) {
   const missing = all.map(e => e.attrs[fileProp]).filter(k => k && !known.has(k));
   if (missing.length) connector.fileInfo([...new Set(missing)]).then(m => { for (const [k, f] of m) known.set(k, f); if (list.isConnected) draw(); }).catch(() => {});   // the list still works without names and sizes
 
+  /* A file for an item that is here already. New ones go through their own window. */
   async function send(chosen, onto) {
     const queue = [...chosen], bad = [], keys = []; add.disabled = true;
     for (const [i, f] of queue.entries()) {
@@ -53,17 +54,15 @@ function documents(host, app) {
       try { const key = await connector.upload(f); known.set(key, { name: f.name, size: f.size }); keys.push([key, f]); } catch (e) { bad.push(connector.saying(e, `Couldn't upload ${f.name}.`)); }
     }
     add.disabled = false; pick.value = '';
-    if (keys.length) window.Draft.batch(() => { for (const [key, f] of keys) onto ? window.Draft.edit(app.ctx.g.byId.get(onto.id) ?? onto, { attrs: { [fileProp]: key } }) : window.Draft.add({ classId: S.classId('Artifact'), number: next(), name: f.name.replace(/\.[^.]+$/, ''), attrs: { [fileProp]: key } }); });
+    if (keys.length) window.Draft.batch(() => { for (const [key] of keys) window.Draft.edit(app.ctx.g.byId.get(onto.id) ?? onto, { attrs: { [fileProp]: key } }); });
     app.refresh();
     const now = document.querySelector('.drop [role=status]');
     now?.replaceChildren(...(keys.length ? [el('p', { textContent: `${count(keys.length, 'file')} uploaded. Press "Preview and save" to add ${keys.length === 1 ? 'it' : 'them'} to the project.` })] : []), ...bad.map(m => el('p', { className: 'bad', textContent: m })));
   }
-  /* Numbers for several new files in one go: the graph only knows the ones from before. It also knows the numbers of files that are deleted by now. */
-  const next = () => { const n = window.Draft.data().create.map(e => /^ART\.(\d+)$/.exec(e.number ?? '')?.[1]).filter(Boolean).map(Number); return `ART.${Math.max(app.ctx.g.count('ART'), 1 + Math.max(0, ...n))}`; };
-  pick.onchange = () => pick.files.length && send(pick.files);
+  pick.onchange = () => { const chosen = [...pick.files]; pick.value = ''; if (chosen.length) window.Files.open(app, { files: chosen }); };
   files.ondragover = ev => { if ([...ev.dataTransfer.types].includes('Files')) { ev.preventDefault(); files.classList.add('over'); } };
   files.ondragleave = ev => { if (!files.contains(ev.relatedTarget)) files.classList.remove('over'); };
-  files.ondrop = ev => { ev.preventDefault(); files.classList.remove('over'); if (ev.dataTransfer.files.length) send(ev.dataTransfer.files); };
+  files.ondrop = ev => { ev.preventDefault(); files.classList.remove('over'); if (ev.dataTransfer.files.length) window.Files.open(app, { files: [...ev.dataTransfer.files] }); };
 
   const held = g.lists.documents.filter(d => inside.get(d)?.size).sort((a, b) => place(a) - place(b)), one = window.Kit.select(held.map(d => [d.id, title(d)]), app.state.copy ?? held[0]?.id, { onchange: ev => { app.state.copy = ev.target.value; }, attrs: { 'aria-label': 'Document to download' } });
   const line = (name, what, ...buttons) => el('div', { className: 'next-row' }, el('div', { className: 'next-copy' }, el('h3', { textContent: name }), el('p', { className: 'small quiet next-note', textContent: what })), el('div', { className: 'row-acts' }, ...buttons));

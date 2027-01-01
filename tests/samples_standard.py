@@ -21,7 +21,7 @@ def clean(store) -> dict:
     a, i = store.add, {}
     doc = lambda key, number, name, label="Requirements Document", **k: i.__setitem__(key, a("Artifact", number, name, labels=[label], **k))  # noqa: E731
     i["src"] = a("Artifact", "ART.1", "INT_Loader_2026-01-14")
-    doc("ex", "EX.1", "Extracts from INT_Loader_2026-01-14", "Notes Document", links=[("sourced by", i["src"])])
+    doc("ex", "EX.1", "Extracts from INT_Loader_2026-01-14", "Notes Document", text="Loader and clerk, on a site visit.", links=[("sourced by", i["src"])])
     doc("sd", "SD.1", "List of Stakeholders", "Notes Document")
     for n, words in enumerate(["If I have to stop, the truck waits.", "Nobody writes down what left at night."], 1):
         i[f"x{n}"] = a("Statement", f"EX.1.{n}", " ".join(words.split()[:4]), words, links=[("sourced by", i["ex"])])

@@ -3,7 +3,7 @@
 (() => {
 const { el, plainBtn, renderPaged, count } = window.OverviewUI;
 const { CHAIN, KINDS, sayStep, sayShort, rank, wordsOf } = window.Chain;
-const { title, short, nameOf, textOf, mark, pageHead, select } = window.Kit;
+const { title, short, nameOf, textOf, mark, pageHead, select, day } = window.Kit;
 const STOPS = { needs: 'Need', requirements: 'Stakeholder requirement', system: 'System requirement', functions: 'Function', parts: 'Part', checks: 'Check', tests: 'Test', validation: 'Validation' };
 const SVG = 'http://www.w3.org/2000/svg';
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -28,7 +28,7 @@ function rootsOf(g, e) {
 /* ---------- every need, one row each ---------- */
 function all(host, app) {
   const { g } = app.ctx, st = app.state.story ??= { filter: 'all' }, stories = g.leaves(g.lists.needs).map(g.story), broken = stories.filter(s => s.stop);
-  host.append(pageHead('Story', 'Follow each user need all the way to validation. Pick one to see its full map.'));
+  host.append(pageHead('Story', 'Follow each user need from the evidence behind it to validation. Pick one to see its full map.'));
   if (!stories.length) return void host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, window.Kit.icon('needs'), el('h2', { textContent: 'Start with a user need' }), el('p', { textContent: 'Then you can follow it here, from requirements to validation.' }), window.Kit.wordBtn('plus', 'Add first user need', () => app.create('needs'), { className: 'main' }))));
   const row = s => {
     const [words, tone] = stopText(g, s), at = s.stop ? rank(s.stop.kind) : CHAIN.length;
@@ -46,6 +46,12 @@ function all(host, app) {
   host.append(el('div', { className: 'panel story-all' }, tabs, el('div', { className: 'track heads', attrs: { 'aria-hidden': 'true' } }, el('span'), ...CHAIN.map(k => el('span', { textContent: STOPS[k] }))), list));
 }
 
+/* What a need rests on: the sentences somebody said, and the files those were taken from. */
+function evidenceOf(g, need) {
+  const own = window.Linked.sourcesOf(g, need, ['notes', 'files']), links = own.map(e => [e, need]);
+  for (const e of own) { const d = g.kind(e) === 'notes' && g.docOf(e); if (d) for (const f of window.Linked.sourcesOf(g, d, ['files'])) links.push([f, e]); }
+  return { list: [...new Set(links.map(l => l[0]))], links };
+}
 /* ---------- one need as a map ---------- */
 const LIMIT = 24;
 function map(host, app, item) {
@@ -64,6 +70,11 @@ function map(host, app, item) {
   // columns of cards, in an order that keeps linked cards near each other
   const cards = new Map(), place = new Map(), svg = document.createElementNS(SVG, 'svg'), canvas = el('div', { className: 'canvas' }), pan = el('div', { className: 'map fill', tabIndex: 0, attrs: { role: 'group', 'aria-label': 'Story map from left to right. Drag, scroll, or use arrow keys to move.' } }, canvas);
   svg.setAttribute('aria-hidden', 'true'); canvas.append(svg);
+  const changed = e => e.modified && !window.Draft.isNew(e.id) ? el('span', { className: 'small quiet', textContent: `${day(e.modified)}${e.modifiedBy ? `, ${e.modifiedBy}` : ''}`, title: 'Last changed' }) : null;
+  const proof = evidenceOf(g, need), first = el('section', { className: 'col ' + (proof.list.length ? 'done' : 'none'), attrs: { 'data-kind': 'evidence', 'aria-label': 'Evidence' } },
+    el('div', { className: 'col-head' }, el('button', { type: 'button', className: 'plain', textContent: 'Evidence', onclick: () => app.go('notes') }), el('p', { className: 'small quiet', textContent: proof.list.length ? 'Start' : 'None yet' })),
+    ...proof.list.map(e => { const c = el('button', { type: 'button', className: 'card', onclick: () => app.edit(e), attrs: { 'data-id': String(e.id) } }, e.number ? el('span', { className: 'num', textContent: e.number }) : null, el('span', { className: 'card-name', dir: 'auto', textContent: g.kind(e) === 'notes' ? textOf(e) || nameOf(e) : nameOf(e) }), changed(e), mark(e)); cards.set(e.id, c); return c; }),
+    proof.list.length ? null : el('div', { className: 'card gap' }, el('span', { textContent: `${short(need)} has no evidence yet` }), window.Kit.iconBtn('link', `Link evidence to ${short(need)}`, () => app.edit(need), { tip: 'Link evidence', className: 'go small-btn' })));
   const colEls = s.steps.map((x, i) => {
     const kids = s.columns[x.kind], mid = e => { const p = g.comesFrom(e).map(y => place.get(y.id)).filter(n => n != null); return p.length ? p.reduce((a, b) => a + b, 0) / p.length : 1e9; };
     const order = (i ? kids.map(e => [mid(e), e]).sort((a, b) => a[0] - b[0]).map(p => p[1]) : kids).sort((a, b) => (g.pageOf(a) === 'subsystem') - (g.pageOf(b) === 'subsystem'));
@@ -71,22 +82,22 @@ function map(host, app, item) {
     const shown = st.open === `${need.id}${x.kind}` ? order : order.slice(0, LIMIT);
     const card = e => {
       const isTest = x.kind === 'tests' || x.kind === 'validation', c = el('button', { type: 'button', className: 'card' + (e.id === item.id && item !== need ? ' here' : ''), onclick: () => app.edit(e), attrs: { 'data-id': String(e.id) } },
-        e.number ? el('span', { className: 'num', textContent: e.number }) : null, el('span', { className: 'card-name', dir: 'auto', textContent: nameOf(e) || textOf(e) }), isTest ? window.Rounds.text(g, e) : null, mark(e));
+        e.number ? el('span', { className: 'num', textContent: e.number }) : null, el('span', { className: 'card-name', dir: 'auto', textContent: nameOf(e) || textOf(e) }), isTest ? window.Rounds.text(g, e) : null, changed(e), mark(e));
       cards.set(e.id, c); return c;
     };
     const what = x.kind === 'functions' ? 'function' : KINDS[x.kind].one;
     const gap = e => { const c = el('div', { className: 'card gap', attrs: { 'data-gap': String(e.id) } }, el('span', { textContent: `${short(e)} has no ${what} yet` }), window.Kit.iconBtn('plus', `Add ${what} for ${short(e)}`, () => app.create(x.kind, [e]), { tip: `Add ${what}`, className: 'go small-btn' })); cards.set(`gap:${x.kind}:${e.id}`, c); return c; };
     return el('section', { className: 'col ' + x.state, attrs: { 'data-kind': x.kind, 'aria-label': KINDS[x.kind].title } },
-      el('div', { className: 'col-head' }, el('button', { type: 'button', className: 'plain', textContent: KINDS[x.kind].title, onclick: () => app.go(x.kind) }), el('p', { className: 'small quiet', textContent: x.kind === 'needs' ? 'Start' : x.state === 'waiting' ? 'Later stage' : sayShort(x), title: sayStep(x) })),
+      el('div', { className: 'col-head' }, el('button', { type: 'button', className: 'plain', textContent: KINDS[x.kind].title, onclick: () => app.go(x.kind) }), el('p', { className: 'small quiet', textContent: x.kind === 'needs' ? '' : x.state === 'waiting' ? 'Later stage' : sayShort(x), title: sayStep(x) })),
       ...x.missing.slice(0, 3).map(gap), x.missing.length > 3 ? el('p', { className: 'small warn', textContent: `${x.missing.length - 3} more missing.` }) : null,
       ...shown.flatMap((e, n) => g.pageOf(e) === 'subsystem' && (!n || g.pageOf(shown[n - 1]) !== 'subsystem') ? [el('div', {}, el('button', { type: 'button', className: 'open', textContent: wordsOf('subsystem').title, onclick: () => app.go('subsystem') })), card(e)] : [card(e)]), shown.length < order.length ? el('button', { type: 'button', textContent: `Show ${order.length - shown.length} more`, onclick: () => { st.open = `${need.id}${x.kind}`; app.refresh(); } }) : null);
   });
-  canvas.append(...colEls); host.append(pan);
+  canvas.append(first, ...colEls); host.append(pan); const across = [first, ...colEls];
   const smooth = () => calm() ? 'auto' : 'smooth';
   const toCol = i => { const c = colEls[i]; pan.scrollTo({ left: c.offsetLeft - (pan.clientWidth - c.offsetWidth) / 2, behavior: smooth() }); (c.querySelector('.gap button') ?? c.querySelector('.card'))?.focus({ preventScroll: true }); };
 
   // the thread
-  const inStory = new Set(cards.keys()), edges = [];
+  const inStory = new Set(cards.keys()), edges = proof.links.map(([a, b]) => [a.id, b.id, b === need ? 1 : 0]);
   for (const x of s.steps) {
     for (const e of s.columns[x.kind]) if (cards.has(e.id)) {
       for (const y of g.comesFrom(e)) if (inStory.has(y.id)) edges.push([y.id, e.id, rank(x.kind) - rank(g.kind(y))]);
@@ -97,7 +108,7 @@ function map(host, app, item) {
   // A link that skips stages is left out when the same two items are already joined step by step.
   const next = new Map(); for (const [a, b, , broken] of edges) if (!broken) next.set(a, [...(next.get(a) ?? []), b]);
   const joined = (a, b) => { const seen = new Set(), go = (x, d) => (next.get(x) ?? []).some(y => (y === b && d > 0) || (!seen.has(y) && (seen.add(y), go(y, d + 1)))); return go(a, 0); };
-  const paths = edges.filter(([a, b, skip]) => skip < 2 || !joined(a, b)).map(([a, b, skip, broken]) => { const p = document.createElementNS(SVG, 'path'); p.setAttribute('pathLength', '1'); if (broken) p.classList.add('broken'); if (skip > 1) p.classList.add('far'); p.style.setProperty('--i', String(rank(g.kind(g.byId.get(a) ?? need)))); svg.append(p); return { a, b, p, skip, broken: !!broken }; });
+  const paths = edges.filter(([a, b, skip]) => skip < 2 || !joined(a, b)).map(([a, b, skip, broken]) => { const p = document.createElementNS(SVG, 'path'); p.setAttribute('pathLength', '1'); if (broken) p.classList.add('broken'); if (skip > 1) p.classList.add('far'); p.style.setProperty('--i', String(Math.max(0, rank(g.kind(g.byId.get(a) ?? need))))); svg.append(p); return { a, b, p, skip, broken: !!broken }; });
   function draw() {
     const o = canvas.getBoundingClientRect();
     svg.setAttribute('width', canvas.scrollWidth); svg.setAttribute('height', canvas.scrollHeight);
@@ -145,7 +156,7 @@ function map(host, app, item) {
     const col = c.closest('.col'), inCol = x => [...x.querySelectorAll('.card')], y = c.getBoundingClientRect().top;
     let to = null;
     if (step[1]) to = inCol(col)[inCol(col).indexOf(c) + step[1]];
-    else for (let i = colEls.indexOf(col) + step[0]; colEls[i] && !to; i += step[0]) to = inCol(colEls[i]).sort((a, b) => Math.abs(a.getBoundingClientRect().top - y) - Math.abs(b.getBoundingClientRect().top - y))[0];
+    else for (let i = across.indexOf(col) + step[0]; across[i] && !to; i += step[0]) to = inCol(across[i]).sort((a, b) => Math.abs(a.getBoundingClientRect().top - y) - Math.abs(b.getBoundingClientRect().top - y))[0];
     if (to) { (to.matches('button') ? to : to.querySelector('button')).focus({ preventScroll: true }); to.scrollIntoView({ block: 'nearest', inline: 'center', behavior: smooth() }); }
   });
   if (st.for === `${need.id}` && st.left) { pan.scrollLeft = st.left; } else if (item !== need) requestAnimationFrame(() => cards.get(item.id)?.scrollIntoView({ block: 'nearest', inline: 'center' }));

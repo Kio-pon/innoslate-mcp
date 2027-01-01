@@ -36,7 +36,8 @@ async def test_what_the_tests_still_owe(pages):  # noqa: F811
     await expect(f.locator("#ck-unasked")).to_contain_text("TS.1.1.4")
     await expect(f.locator("#ck-setup")).to_contain_text("TS.1.2.2")
     await f.locator("#ck-proof").get_by_role("button", name="Add evidence").first.click()
-    await expect(f.locator("dialog.sheet[open]")).to_contain_text("TS.1.1.3")
+    box = f.locator("dialog.fl[open]")   # straight to the window that names the file after the test
+    await expect(box).to_contain_text("Add file for TS.1.1.3")
 
 
 async def test_tests_are_read_by_phase(pages):  # noqa: F811

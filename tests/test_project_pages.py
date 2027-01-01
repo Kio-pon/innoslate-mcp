@@ -148,6 +148,11 @@ async def test_files_and_copies(pages, tmp_path):  # noqa: F811
         return ids
     page, f, _ = await pages(fill, "documents")
     await f.locator("#pick-file").set_input_files([{"name": "Factory visit.txt", "mimeType": "text/plain", "buffer": b"hello"}, {"name": "sensor.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1"}])
+    box = f.locator("dialog.fl[open]")   # the window says what each file is, and the name follows
+    for name, title in (("Factory visit.txt", "Factory visit"), ("sensor.pdf", "sensor")):
+        await box.get_by_role("group", name=name).get_by_label("What kind of file is it?").select_option("report")
+        await box.get_by_role("group", name=name).get_by_label("What does it work out?").fill(title)
+    await box.get_by_role("button", name="Upload 2 files").click()
     await expect(f.locator(".drop")).to_contain_text("2 files uploaded. Press \"Preview and save\" to add them to the project.")
     await f.get_by_role("button", name="Open ART.1 Factory visit").click()
     sheet = f.locator("dialog.sheet[open]")

@@ -227,6 +227,8 @@ function numberFaults(st, x) {
   const loose = KINDS[kind].inside && !parent && !st.g.ownStyle(kind);   // the number of a step comes from its scenario, so there is none to suggest yet
   const say = (code, say, why) => [{ code, level: 'warn', say, why, ...(loose ? {} : { fix: { number: free(st, kind, doc, parent, e, code) } }) }];
   if (kind === 'documents' || kind === 'headings') return [];
+  /* A file has a number once the model cites it. A design file and the evidence of a run go by the number of the part or test, the proposal by its name. */
+  if (!own && kind === 'files' && !(e?.rels ?? []).some(r => { const t = st.g.byId.get(r.targetId); return t && !['tests', 'validation', 'parts', 'files'].includes(st.g.kind(t)); })) return [];
   if (!own) return NEEDED.includes(kind) || st.g.strict && OWED.includes(kind) && (parent || !['functions', 'scenarios'].includes(kind)) || group?.numbered && !/\b(diagram|lanes?)\b/i.test(x.name) ? say('missing', 'No number', 'Reviewers point at items by number, and so do your tables.') : [];
   if (doc && keyOf(own) === keyOf(doc.number)) return [];
   const up = parent && parse(parent.number);

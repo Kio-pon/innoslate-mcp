@@ -137,7 +137,7 @@ dialog.sheet[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto
 .linked li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 7px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
 .linked li > :nth-last-child(2) { flex: 1 1 240px; min-width: 0; }
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.duo.wide { grid-template-columns: 200px 1fr; }
+.duo[hidden] { display: none; } .duo.wide { grid-template-columns: 200px 1fr; }
 details > summary { cursor: pointer; font-weight: 600; color: var(--thread); padding: 6px 0; }
 details[open] > .field { margin-top: 16px; }
 .comment { padding: 8px 0; border-bottom: 1px solid var(--rule); }
@@ -157,6 +157,7 @@ dialog.several { width: min(960px, calc(100vw - 32px)); max-height: calc(100dvh 
 dialog.several[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
 .several-body { display: grid; gap: 14px; align-content: start; overflow-y: auto; margin: 12px -6px 0; padding: 2px 6px; scrollbar-width: thin; } .several-body textarea { max-height: 38dvh; overflow-y: auto; }
 .several-body > p:empty { display: none; }
+.fl-row { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0 0 14px; border: 0; border-bottom: 1px solid var(--rule); } .fl-row legend { padding: 0 0 8px; font-weight: 600; overflow-wrap: anywhere; } .fl-row .jira-asks { margin: 0; } .fl-name { overflow-wrap: anywhere; }
 .several-list { list-style: none; margin: 0; padding: 0; }
 .several-list li { display: grid; grid-template-columns: minmax(4.5em, auto) minmax(0, 1fr); gap: 0 12px; padding: 7px 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
 .several-list li > .small { grid-column: 2; }

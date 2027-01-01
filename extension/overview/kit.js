@@ -126,7 +126,25 @@ function opening(kind, t) {
   return { said, rest: words.length ? lines.join('\n').trim() : t };
 }
 /* Which of them an item owes: some are only for a subsystem, or for the check of a stakeholder requirement. */
-const leadOf = (g, S, e) => (KINDS[g.kind(e)].lead ?? []).filter(l => !l[3] || (l[3] === 'level1' ? g.levelOf(e) === 1 || g.comesFrom(e).some(r => g.levelOf(r) === 1) : window.Gaps.look(g, S).subsystem(e)));
+const isExtract = (g, e) => g.kind(e) === 'documents' && !/^SD\b/i.test(e.number) && (g.labels(e).includes('Notes Document') || window.Homes.kindOf(g, e) === 'notes');   // sentences taken from a source. The list of stakeholders is no extract
+const leadOf = (g, S, e) => (KINDS[g.kind(e)].lead ?? []).filter(l => !l[3] || (l[3] === 'notes' ? isExtract(g, e) : l[3] === 'level1' ? g.levelOf(e) === 1 || g.comesFrom(e).some(r => g.levelOf(r) === 1) : window.Gaps.look(g, S).subsystem(e)));
+/* The fields for the opening lines. begun: what they say now. */
+const leadFields = (lead, begun = {}) => (lead ?? []).map(([word, ask, how, only]) => {
+  const old = begun[word] ?? '', input = Array.isArray(how) ? select([['', 'Not set'], ...[...new Set([...how, ...(old ? [old] : [])])].map(x => [x, x])], old) : el('input', { type: 'text', dir: 'auto', value: old, placeholder: `Example: ${how}` });
+  return { word, input, only, node: field(ask, input) };
+});
+const leadLines = leads => leads.filter(l => l.input.value.trim()).map(l => `${l.word}: ${l.input.value.trim()}`);
+/* Who said the sentences a need rests on, when its notes document says so. */
+function roleOf(g, ids) { for (const id of ids) { const e = g.byId.get(id), d = e && g.kind(e) === 'notes' && g.docOf(e), who = d && opening('documents', textOf(d)).said['Said by']; if (who) return who; } return ''; }
+/* "Loader: load without stopping", from the role and the sentence. */
+function needName(who, words, can = '') {
+  if (!can) {   // up to eight words of the sentence, and no "the" or "of" left hanging at the end
+    const all = (/\b(?:can|able to|needs? to|wants? to)\s+(.+)/is.exec(words)?.[1] ?? words).split(/[.;\n](?:\s|$)/)[0].trim().split(/\s+/), cut = all.slice(0, 8);
+    while (all.length > 8 && cut.length > 2 && /^(?:an?|the|of|to|in|on|at|by|for|from|with|and|or|that|which|is|are|when|if|without)$/i.test(cut.at(-1))) cut.pop();
+    can = cut.join(' ').replace(/[,:]+$/, '');
+  }
+  return who && can ? `${who}: ${can}` : can;
+}
 const RICH = /<(table|img|ul|ol|a|b|strong|i|em|u|h\d|code|sup|sub|figure)\b/i;
 /* Groups of links a kind of item starts from, one group per question: [{ word, rel, kinds }] */
 function linkGroups(kind) {
@@ -191,7 +209,15 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     asked();
   }
   /* A list of people asks something else than a list of what they said. */
-  function asked() { const [ask, example] = Object.entries(K.doc?.asks ?? {}).find(([p]) => number.value.startsWith(p + '.'))?.[1] ?? [words().ask ?? 'Text', words().example]; textField.querySelector('label').textContent = ask; text.placeholder = example ? 'Example: ' + example : ''; if (isNew) { d.setAttribute('aria-label', `New ${words().one}`); head.textContent = `New ${words().one}`; about.textContent = what ?? words().what; add.textContent = `Add ${words().one}`; } types(); }
+  function asked() { const [ask, example] = Object.entries(K.doc?.asks ?? {}).find(([p]) => number.value.startsWith(p + '.'))?.[1] ?? [words().ask ?? 'Text', words().example]; textField.querySelector('label').textContent = ask; text.placeholder = example ? 'Example: ' + example : ''; if (isNew) { d.setAttribute('aria-label', `New ${words().one}`); head.textContent = `New ${words().one}`; about.textContent = what ?? words().what; add.textContent = `Add ${words().one}`; } types(); offer(); }
+  /* What a subsystem shall do, offered from the action in its lane. It goes along with the action until the student writes in it. */
+  let offered = '';
+  function offer() {
+    if (!isNew || kind !== 'system' || text.value !== offered) return;
+    const act = words().level === 3 && chosen.map(l => g.byId.get(l.to)).find(e => e && g.kind(e) === 'functions'), { subsystem: is } = window.Gaps.look(g, S), by = act && window.Linked.sourcesOf(g, act, ['parts']).find(is), does = act && nameOf(act);
+    offered = by && does ? `The ${/^\p{Lu}\p{Ll}/u.test(by.name) ? by.name[0].toLowerCase() + by.name.slice(1) : by.name} shall ${does[0].toLowerCase()}${does.slice(1).replace(/\.$/, '')}.` : '';
+    text.value = offered;
+  }
   const partIs = types => kind === 'parts' && !g.ownStyle(kind) && types.includes(type?.selectedOptions[0].textContent), outside = () => partIs(OUTSIDE);
   // every other link, both ways, with Innoslate's own names
   const restBox = el('div', { className: 'links' });
@@ -240,27 +266,34 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   const more = S.properties(classId).filter(p => EDITABLE.has(p.type) && !props.some(x => x.p.id === p.id) && !(K.unasked?.includes(p.name) && (was.attrs[p.id] ?? '') === '')).map(p => propInput(p, was.attrs[p.id] ?? null));
 
   const nameField = field(K.nameExample ? 'Name' : 'Short name', name, K.nameExample ? 'Example: ' + K.nameExample : 'Leave it empty to use the first few words.');
-  const leads = formatted ? [] : (K.lead ?? []).map(([word, ask, how, only]) => {
-    const old = begun.said[word] ?? '', input = Array.isArray(how) ? select([['', 'Not set'], ...[...new Set([...how, ...(old ? [old] : [])])].map(x => [x, x])], old) : el('input', { type: 'text', dir: 'auto', value: old, placeholder: `Example: ${how}` });
-    return { word, input, only, node: field(ask, input) };
-  });
+  const leads = formatted ? [] : leadFields(K.lead, begun.said);
+  /* A need is named by a role and an ability, so those are what the form asks. */
+  const part = /^([^:]{2,40}):\s+(.+)$/s.exec(was.name), who = kind === 'needs' ? el('input', { type: 'text', dir: 'auto', value: part?.[1] ?? (isNew ? roleOf(g, links.map(l => l.to)) : ''), placeholder: 'Example: Supervisor' }) : null, can = who && el('input', { type: 'text', dir: 'auto', maxLength: 150, value: part?.[2] ?? was.name, placeholder: 'Example: see which machine stopped' });
+  const named = () => { if (who && (who.value.trim() || can.value.trim())) name.value = needName(who.value.trim(), text.value.trim(), can.value.trim()); else if (who) name.value = ''; };
+  for (const x of who ? [who, can, text] : []) x.addEventListener('input', () => { if (x !== text || who.value.trim() && !can.value.trim()) named(); });
+  if (who && isNew) named();
   const subsystem = () => type?.selectedOptions[0]?.textContent === 'Subsystem' || !!item && kind === 'parts' && window.Gaps.look(g, S).subsystem(item);
-  const owed = () => { for (const l of leads) l.node.hidden = l.only === 'subsystem' && !subsystem() && !l.input.value || l.only === 'level1' && !l.input.value && !(item ? leadOf(g, S, item).some(x => x[0] === l.word) : links.some(x => g.levelOf(g.byId.get(x.to) ?? {}) === 1)); };
+  const owed = () => { for (const l of leads) l.node.hidden = l.only === 'notes' && !(item && isExtract(g, item)) || l.only === 'subsystem' && !subsystem() && !l.input.value || l.only === 'level1' && !l.input.value && !(item ? leadOf(g, S, item).some(x => x[0] === l.word) : links.some(x => g.levelOf(g.byId.get(x.to) ?? {}) === 1)); };
   owed(); type?.addEventListener('change', owed);
-  const whole = () => [...leads.filter(l => l.input.value.trim()).map(l => `${l.word}: ${l.input.value.trim()}`), text.value.trim()].filter(Boolean).join('\n');
+  const whole = () => [...leadLines(leads), text.value.trim()].filter(Boolean).join('\n');
   const textField = el('div', { className: 'field', hidden: formatted }, field(K.ask ?? 'Text', text), notes);
   asked(); if (item) about.textContent = [words().title, g.docOf(item) ? 'in ' + title(g.docOf(item)) : ''].filter(Boolean).join(', ');
   const fields = props.map(x => field(FIELD_WORDS[x.p.name] ?? x.p.name, x.input)), amounts = kind === 'parts' ? window.Amounts.fields(app, item) : null;
   drawLinks(); drawRest();
   body.append(
     place && (place.docs.length > 1 || KINDS[kind].doc.also && !what || doc != null) ? el('div', { className: 'hm-pick' }, ...place.nodes) : '',
-    ...(K.nameExample ? [nameField, ...leads.map(l => l.node), asIs, textField] : [asIs, textField, ...leads.map(l => l.node), nameField]).filter(Boolean),
+    ...(K.nameExample ? [nameField, ...leads.map(l => l.node), asIs, textField] : who ? [el('div', { className: 'duo' }, field('Who is it? Their role', who), field('What can they do, in a few words?', can)), asIs, textField] : [asIs, textField, ...leads.map(l => l.node), nameField]).filter(Boolean),
     linkBox,
     ...(type ? [field(K.labelTitle ?? 'Type', type)] : []),
     ...fields, ...(amounts?.nodes ?? []),
     el('details', {}, el('summary', { textContent: 'More' }), ...[place && !place.pick.closest('.hm-pick') ? el('div', { className: 'hm-pick' }, ...place.nodes) : null, field('Number', number), moveField, ...more.map(x => field(x.p.name, x.input)), labelBox, el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox), facts(app, item)].filter(Boolean)),
   );
   const tries = item && window.Rounds.tries(app, item); if (tries) body.append(tries);
+  /* The files behind a test or a part, and the way to add one that is named and linked at once. */
+  if (item && ['tests', 'validation', 'parts'].includes(kind) && !g.isOutside(item) && !g.isGroup(item)) {
+    const files = window.Linked.sourcesOf(g, item, ['files']);
+    body.append(el('div', { className: 'answers' }, el('span', { className: 'flabel', textContent: kind === 'parts' ? 'Design files' : 'Evidence of the run' }), files.length ? refs(app, '', files) : el('p', { className: 'small quiet', textContent: 'None yet.' }), el('div', {}, el('button', { type: 'button', textContent: 'Add file', onclick: () => { if (dirty) keep(false); else d.close(); if (!d.open) app.create('files', [app.ctx.g.byId.get(Draft.real(item.id)) ?? item]); } }))));
+  }
   /* What answers this item, and the ways to add the next one. */
   if (item && (rank(kind) >= 0 || INSIDE[kind])) {
     const next = window.Chain.CHAIN.filter(k => rank(k) > rank(kind) && window.Chain.linkFor(k, kind)), then = fn => () => { if (dirty) keep(false); else d.close(); if (!d.open) fn(app.ctx.g.byId.get(Draft.real(item.id)) ?? item); };
@@ -413,7 +446,7 @@ function addRows(app, { kind, rows, doc = null, place = null, parent = null }) {
   Draft.batch(() => {
     const inside = parent ? S.relation('decomposes').id : null, homes = rows.map(r => place ? place.put(r.home) : null);
     rows.forEach((r, i) => {
-      home = homes[i]; const id = Draft.add({ classId, number: n[i], name: r.name || connector.shortName(r.words), html: r.words ? connector.toHtml(r.words) : '', labelIds: labels, attrs: {} }); ids.push(id);
+      home = homes[i]; const id = Draft.add({ classId, number: n[i], name: r.name || (kind === 'needs' && roleOf(g, r.from ?? []) ? needName(roleOf(g, r.from), r.words) : connector.shortName(r.words)), html: r.words ? connector.toHtml(r.words) : '', labelIds: labels, attrs: {} }); ids.push(id);
       if (home) Draft.link(id, home.rel, home.id, S.back(home.rel), true); if (parent) Draft.link(id, inside, parent.id, S.back(inside));
       for (const to of r.from ?? []) { const e = g.byId.get(to), t = e && window.Linked.tie(S, kind, g.kind(e)); if (t) Draft.link(id, t.rel, to, t.back); }
     });
@@ -643,5 +676,5 @@ const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.butt
   if (top) b.classList.add('roomy'); else { b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); } b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { opening, leadOf, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
+window.Kit = { day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
 })();

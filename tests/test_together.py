@@ -263,6 +263,9 @@ async def test_what_is_handed_in_has_the_validation_and_the_evidence(pages):  # 
     await show(f, "documents")
     await expect(file).to_have_count(0)
     await f.locator("#pick-file").set_input_files([{"name": n, "mimeType": "text/plain", "buffer": b"x"} for n in ("Sizing again.txt", "Photo.txt")])
+    for n in ("Sizing again.txt", "Photo.txt"):
+        await f.locator("dialog.fl[open]").get_by_role("group", name=n).get_by_label("What kind of file is it?").select_option("report")
+    await f.locator("dialog.fl[open]").get_by_role("button", name="Upload 2 files").click()
     await expect(f.locator(".drop")).to_contain_text("ART.6 Photo")
     await expect(f.locator(".drop")).to_contain_text("ART.5 Sizing again")
 

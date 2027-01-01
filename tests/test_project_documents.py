@@ -40,6 +40,8 @@ async def show(frame, page_name: str) -> None:
 async def one_transcript(page, frame) -> None:
     """A transcript, five sentences from it, and five needs in two documents. Nothing is saved yet."""
     await frame.locator("#pick-file").set_input_files([{"name": "Interview night shift.txt", "mimeType": "text/plain", "buffer": b"hello"}])
+    await frame.locator("dialog.fl[open]").get_by_label("What kind of file is it?").select_option("report")
+    await frame.locator("dialog.fl[open]").get_by_role("button", name="Upload file").click()
     await frame.get_by_role("button", name="Write down what ART.1 Interview night shift says").click()
     box = frame.locator("dialog.several[open]")
     await expect(box.get_by_label("What to call it")).to_have_value("Extracts from Interview night shift")

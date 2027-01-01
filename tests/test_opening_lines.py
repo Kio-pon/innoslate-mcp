@@ -44,7 +44,7 @@ async def test_a_scenario_is_asked_for_its_opening_lines(pages):  # noqa: F811
 async def test_a_check_and_a_subsystem_are_asked_only_what_they_owe(pages):  # noqa: F811
     page, f, js = await pages(bare, "check")
     i = page.ids
-    await expect(f.locator("#ck-opening")).to_contain_text("2 scenarios, checks and subsystems have an opening line missing")
+    await expect(f.locator("#ck-opening")).to_contain_text("2 items have an opening line missing")
     await expect(f.locator("#ck-opening")).to_contain_text("Missing: mission, grouped because.")
     await expect(f.locator("#ck-opening")).to_contain_text("Missing: kind, priority, starts when, ends when.")
     await js.evaluate(APP)
