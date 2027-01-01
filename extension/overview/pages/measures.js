@@ -85,7 +85,7 @@ function measures(host, app) {
   if (!list.length) tracked.append(el('p', { className: 'quiet', textContent: 'No measures yet. Example: alert time, limit 5 s, goal 2 s, current 3.4 s.' }));
   else tracked.append(el('div', { className: 'table' }, el('table', {}, el('thead', {}, el('tr', {}, ...['Measure', 'Limit', 'Goal', 'Current', 'Result'].map(t => el('th', { textContent: t, attrs: { scope: 'col' } })))), el('tbody', {}, ...list.map(e => {
     const v = ['Threshold Value', 'Objective Value', 'Projected Value'].map(p => get(e, p)), unit = get(e, 'Units'), [tone, words] = standing(...v, !!T.about(e.name));
-    return el('tr', {}, el('th', { attrs: { scope: 'row' } }, el('button', { type: 'button', className: 'open', onclick: () => app.edit(e), textContent: title(e), attrs: { 'aria-label': `Open ${title(e)}` } }), ' ', mark(e), refs(app, 'For', e.rels.map(r => g.byId.get(r.targetId)).filter(x => x && ['system', 'requirements', 'parts'].includes(g.kind(x))))),
+    return el('tr', {}, el('th', { attrs: { scope: 'row' } }, el('button', { type: 'button', className: 'open', onclick: () => app.open(e), textContent: title(e), attrs: { 'aria-label': `Open ${title(e)}` } }), ' ', mark(e), refs(app, 'For', e.rels.map(r => g.byId.get(r.targetId)).filter(x => x && ['system', 'requirements', 'parts'].includes(g.kind(x))))),
       ...v.map((x, i) => el('td', { className: 'tabular' }, x === '' ? 'Not set' : `${x} ${unit}`.trim(), i === 2 ? parts(e) : null)), el('td', { className: tone, textContent: words }));
   })))));
   host.append(steps, el('div', { className: 'halves' }, tests, wording), ...(t.parts.some(p => p !== t.root) && t.can.length ? [amounts] : []), tracked);

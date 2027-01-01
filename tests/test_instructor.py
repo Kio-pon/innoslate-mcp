@@ -94,7 +94,6 @@ async def test_the_page_without_jira_and_without_comments(world):  # noqa: F811
     w.store.comments = []
     await w.become("name@habib.edu.pk", "jira")
     await w.without()
-    await w.inner.evaluate("() => { View.learn('instructor'); }")   # the browser knew it before
     await go(w.frame, "overview")
     await go(w.frame, "review")
     await expect(w.frame.locator("#view")).to_contain_text("Sign in with Jira to see the team's tickets here")

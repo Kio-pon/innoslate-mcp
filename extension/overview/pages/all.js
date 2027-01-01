@@ -27,10 +27,10 @@ function all(host, app) {
     renderPaged(list, hit, el('p', { className: 'quiet', textContent: items.length ? 'Nothing matches those filters.' : 'Nothing in this project yet. Start with a user need.' }), e => {
       const k = g.kind(e), text = textOf(e), made = S.className(e.classId), one = KINDS[k].one, labels = g.labels(e);
       return row({ id: e.id, text: text === nameOf(e) ? '' : text,
-        name: [window.Kit.icon(k), el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), mark(e)],
+        name: [window.Kit.icon(k), el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.open(e), attrs: { 'aria-label': `Open ${title(e)}` } }), mark(e)],
         side: [el('p', { className: 'small quiet', textContent: [k === 'other' ? made : one[0].toUpperCase() + one.slice(1), labels.filter(l => l.toLowerCase() !== one.toLowerCase()).join(', '), count(e.rels.length, 'link')].filter(Boolean).join(', ') }),
           e.modified ? el('p', { className: 'small quiet', textContent: `Changed ${day(e.modified)}${e.modifiedBy ? ` by ${e.modifiedBy}` : ''}` }) : null],
-        acts: [rank(k) >= 0 ? plainBtn('Story', () => app.go('story', { item: e.id }), `View story of ${title(e)}`) : null, window.Draft.isNew(e.id) ? null : plainBtn('Open in Innoslate', () => app.openIn(e), `Open ${title(e)} in Innoslate`)] });
+        acts: [window.Draft.isNew(e.id) ? null : window.Kit.iconBtn('open', `Open ${title(e)} in Innoslate`, () => app.openIn(e), { tip: 'Open in Innoslate' }), ...window.Kit.itemActs(app, e)] });
     }, { onAnnounce: app.announce });
   };
   kind.onchange = () => { st.kind = kind.value; draw(); }; order.onchange = () => { st.order = order.value; draw(); };

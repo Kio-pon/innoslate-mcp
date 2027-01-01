@@ -78,6 +78,8 @@ function comment(c) {
 const info = key => { const f = S.files[key]; return f && { key, name: f.name, mime: f.mime, size: f.size }; }, dataUrl = f => `data:${f.mime || 'application/octet-stream'};base64,${f.data}`;
 /* The addresses the pages ask for: [method, address, answer]. */
 const ANSWERS = [
+  ['GET', `${O}/p`, () => [{ id: pid, name: PRACTICE.name, modified: S.changes[0]?.date, modifiedBy: S.changes[0]?.username }]],
+  ['GET', `${O}/folders`, () => []],
   ['GET', P, () => ({ id: pid, name: PRACTICE.name, description: '' })],
   ['GET', `${P}/schema`, () => ({ ...schema, labels: [...schema.labels, ...S.labels] })],
   ['POST', `${P}/schema`, (q, body) => { S.labels.push(...body.labels); return {}; }],
@@ -88,10 +90,14 @@ const ANSWERS = [
   ['GET', `${P}/comments`, () => S.comments],
   ['GET', `${P}/users`, () => PRACTICE.users],
   ['GET', `${O}/roles`, () => PRACTICE.roles],
-  ['GET', '/api/v4/user', () => ({ username: user })],
+  ['GET', '/api/v4/user', () => ({ username: user, email: S.jira.role === 'instructor' ? 'coach@habib.edu.pk' : 'ab12345@st.habib.edu.pk' })],
   ['GET', `${O}/entities`, q => search(q.get('query')).slice(+q.get('offset'), +q.get('offset') + +q.get('limit'))],
   ['POST', `${O}/entities`, (q, body) => save(body)],
   ['GET', `${O}/entities/([^/]+)`, (q, body, id) => S.items[id] ? [S.items[id]] : []],
+  ['POST', `${P}/intelligence`, (q, body) => {   // two of its checks are enough to practise with
+    const all = Object.values(S.items), run = [...body.errorsToCheck, ...body.warningsToCheck], name = e => schema.classes.find(c => c.id === e.classId)?.name, hits = { 'Global.6': all.filter(e => !e.rels?.length), 'Action.18': all.filter(e => name(e) === 'Action' && !e.rels?.some(r => ['Requirement'].includes(name(S.items[r.targetId] ?? {})))) };
+    return { filePath: '', result: { checksRan: run, classCountsById: {}, duration: 1, startDate: Date.now(), issues: Object.entries(hits).filter(([no]) => run.includes(no)).flatMap(([no, list]) => list.map(e => ({ id: `${no}@${e.id}`, number: no, entityId: e.id, relatedEntityIds: [] }))) } };
+  }],
   ['POST', `${O}/allocate_ids`, q => allocate(+q.get('count'))],
   ['POST', `${O}/comments`, (q, body) => body.map(comment)],
   ['PUT', `${O}/comments`, (q, body) => body.map(comment)],
@@ -109,6 +115,14 @@ function request({ method = 'GET', url, body }) {
 }
 /* Whatever would lead out of the practice project. The page around this one says what would happen for real. */
 const outside = what => { parent.postMessage({ outside: what }, '*'); return true; };
+/* What the screens of screens.js read and write. */
+const INSIDE = named('relations', 'decomposes').id;
+const STORE = {
+  item: id => S.items[id], property: (e, name) => schema.properties.find(p => p.name === name && family(e.classId).includes(p.classId)), save: l => { save(l); keep(); },
+  inside: e => e.rels.filter(r => r.relationId === PARTS).map(r => S.items[r.targetId]).filter(x => x && x.classId === e.classId),
+  blank: (up, n) => ({ ...copy(up), ...allocate(1)[0], number: `${up.number}.${n}`, name: '', description: '', labelIds: [], attrs: {}, rels: [], diagrams: {} }),
+  link: (up, made) => [{ ...copy(up), rels: [...up.rels, ...made.map(e => ({ relationId: PARTS, targetId: e.id, attrs: {} }))] }, ...made.map(e => ({ ...e, rels: [{ relationId: INSIDE, targetId: up.id, attrs: {} }] }))],
+};
 const fileOf = url => S.files[decodeURIComponent(/\/files\/([^/?]+)/.exec(url)[1])];
 function innoslate(m) {
   if (m === 'where') return `${base}/${org}/p/${pid}`;
@@ -116,7 +130,7 @@ function innoslate(m) {
   if (m.upload) { const { name, type, data } = m.upload, key = `${pid}-${allocate(1)[0].id}`; S.files[key] = { name, mime: type, size: atob(data).length, data }; keep(); return { status: 200, text: JSON.stringify([{ key, name, mimeType: type, projectId: pid }]) }; }
   if (m.picture) { const f = fileOf(m.picture); return f && /^image\//.test(f.mime) ? dataUrl(f) : null; }
   if (m.download) { const f = fileOf(m.download.url); if (f?.data) Object.assign(document.createElement('a'), { href: dataUrl(f), download: m.download.name }).click(); return !!f; }
-  if (m.show) return outside(m.show.words || 'Innoslate');
+  if (m.show) return SCREENS.open(new URL(m.show.url).pathname, m.show.words, STORE) ?? outside(m.show.words || 'Innoslate');
   if ('leave' in m) return outside('Innoslate');
   return true;
 }
@@ -128,7 +142,7 @@ const status = () => { const { connected, use } = S.jira; return { ready: true, 
 const JOBS = {
   status, awake: () => null, written: () => null, sites: () => [PRACTICE.jira.site], projects: () => [PRACTICE.jira.project], types: () => [{ ...TASK, needs: [] }],
   connect() { S.jira.connected = true; return status(); }, disconnect() { S.jira.connected = false; return status(); }, choose({ use }) { S.jira.use = use; return status(); },
-  me: () => ({ id: 'a', name: 'Student A', role: S.jira.role, ...(S.jira.role === 'instructor' && { id: 'coach', name: 'Coach' }) }),
+  me: () => ({ id: 'a', name: 'Student A', ...(S.jira.role === 'instructor' && { id: 'coach', name: 'Coach' }) }),
   form: () => ({ people: S.jira.people, owner: true, due: true, text: true, unread: false, must: { owner: false, due: false }, open: {}, missing: [] }),
   create({ item, owner, due }) {
     const now = Date.now(), key = `ALERT-${1 + Math.max(0, ...Object.keys(S.jira.tickets).map(k => +k.split('-')[1]))}`;
@@ -140,7 +154,7 @@ const JOBS = {
 };
 function jira(job, more) { try { const value = JOBS[job](more ?? {}); keep(); return { value }; } catch (e) { return { error: e.message }; } }
 
-const chrome = { runtime: { id: 'practice', getURL: page => new URL(page, location.href).href, sendMessage: async m => structuredClone(m.jira ? jira(m.jira, m.with) : { value: innoslate(m.pass) }) } };
+const chrome = { runtime: { id: 'practice', getURL: page => new URL(page, location.href).href, sendMessage: async m => structuredClone(m.jira ? jira(m.jira, m.with) : { value: await innoslate(m.pass) }) } };
 Object.defineProperty(window, 'chrome', { value: chrome });
 /* For the guides. as: who is looking, 'student' or 'instructor'. id: the item with that number. */
 window.Practice = { as(role) { S.jira.role = role; keep(); }, id: number => Object.values(S.items).find(e => number && e.number === number)?.id };

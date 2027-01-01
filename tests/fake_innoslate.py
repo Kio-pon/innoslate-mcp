@@ -173,11 +173,21 @@ class Store:
         self.refuse = ""   # a part of a path that this account may not read
         self.gets: list[str] = []
         self.roles = {1: "Owner", 2: "Collaborator", 3: "Reviewer", 4: "Viewer"}
+        self.projects: list[dict] = []   # more rows for the list of projects
+        self.checker: dict | None = {}   # what Innoslate's checker finds. None: this account may not run it
+        self.checker_asked: list[tuple] = []
+        self.preferences: dict = {}   # the severities somebody set, as in INTELLIGENCE_ERRORS_TO_CHECK
+        self.email = "ab12345@st.habib.edu.pk"   # of the signed-in account. Invented, like everything here
         self.members = {PID: {"senior.dev": 1, "student": 2, "teammate": 2, "instructor": 3}, OTHER: {"senior.dev": 1, "student": 2}}   # None: this account may not read the list
         self.allocate_method = "POST"  # Innoslate 4.15 and later; "GET" for older servers
         self.may_change_schema = True   # False: the project lets this account edit items, not labels
         self.schema_posts: list[dict] = []
         self.label_ids: set[int] = set()
+
+    def permissions(self) -> list:
+        """What the signed-in account may do, in one list for all projects, as Innoslate sends it."""
+        may = {"Owner": ["force_unlock", "read", "review", "share", "write", "write_baselines", "write_schema", "write_test_cycles"], "Collaborator": ["read", "review", "write"], "Reviewer": ["read", "review"], "Viewer": ["read"]}
+        return [f"organization:{ORG}:project:{pid}:{p}" for pid, m in self.members.items() for p in may.get(self.roles.get((m or {}).get(USER)), [])]
 
     def allocate(self, n: int) -> list[dict]:
         with self.lock:
@@ -306,6 +316,21 @@ class Store:
         return bid
 
     # ------------------------------------------------------------ search
+    def about(self, pid: int) -> dict:
+        """A project as the list of projects and its own address give it. Nobody set up the checker yet, so the severities are missing."""
+        return {"id": pid, "name": "Dashboard Mini Project" if pid == PID else "Second Mini Project", "description": "<p>Course project.</p>", "folder": None, "workflow": None, "version": 1, "created": 1780000000000, "modified": 1790000000000 + pid,
+                "createdBy": "senior.dev", "modifiedBy": "teammate", "preferences": {"intelligenceFilePath": "intelligence/current.json", **self.preferences}}
+
+    def intelligence(self, pid: int, ask: dict) -> dict:
+        """checker: {check: the items it finds, or [(item, the items it is about, a word)]}. Only what was asked for is run."""
+        self.checker_asked.append((pid, ask))
+        runs, found = [n for k in ("errorsToCheck", "warningsToCheck") for n in ask.get(k, [])], []
+        for no, items in self.checker.items():
+            for x in items if no in runs else []:
+                i, related, info = x if isinstance(x, tuple) else (x, [], None)
+                found.append({"id": f"{no}@{i}", "number": no, "entityId": i, "relatedEntityIds": related, **({"info": info} if info else {})})
+        return {"filePath": "intelligence/current.json", "result": {"checksRan": runs, "classCountsById": {"0": len(self.E)}, "duration": 52, "startDate": 1790000000000, "issues": found}}
+
     def search(self, query: str) -> list[dict]:
         q = query or ""
         cls = None
@@ -609,7 +634,11 @@ def make_handler(store: Store):
             p = f"{o}/p/{PID}"
             with store.lock:
                 if path == p:
-                    return self._send(200, {"id": PID, "name": "Dashboard Mini Project", "description": "<p>Course project.</p>"})
+                    return self._send(200, store.about(OTHER if self.other else PID))
+                if path == f"{o}/p":
+                    return self._send(200, [store.about(PID), store.about(OTHER), *store.projects])
+                if path == f"{o}/folders":
+                    return self._send(200, [{"id": 7, "name": "Class of 2027"}])
                 if path == f"{p}/schema":
                     return self._send(200, store.schema)
                 if path == f"{p}/entities/counts":
@@ -633,7 +662,7 @@ def make_handler(store: Store):
                 if path == f"{o}/roles":
                     return self._send(200, [{"id": i, "name": n} for i, n in store.roles.items()])
                 if path == "/api/v4/user":
-                    return self._send(200, {"username": USER, "email": "student@uni.example", "firstName": "Test", "lastName": "Student"})
+                    return self._send(200, {"username": USER, "email": store.email, "firstName": "Test", "lastName": "Student", "permissions": store.permissions()})
                 if path == f"{p}/entities/changes":
                     return self._send(200, [])
                 if path == f"{o}/entities":
@@ -696,6 +725,10 @@ def make_handler(store: Store):
                     return self._send(400, {"message": "bad json"})
                 code, body = store.save(payload, USER)
                 return self._send(code, body)
+            m = re.match(rf"^{o}/p/(\d+)/intelligence$", u.path)
+            if m:
+                ask = json.loads(self._body() or b"{}")
+                return self._send(403, {"message": "Request has been denied"}) if store.checker is None else self._send(200, store.intelligence(int(m.group(1)), ask))
             if u.path == f"{o}/p/{PID}/files":
                 ctype = self.headers.get("Content-Type", "")
                 raw = self._body()

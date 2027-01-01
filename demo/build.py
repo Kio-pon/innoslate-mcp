@@ -28,16 +28,16 @@ def build(out: Path = HERE.parent / "build" / "demo") -> Path:
         made = extension.build(Path(tmp) / "extension")
         shutil.rmtree(out, ignore_errors=True)
         shutil.copytree(made, out, ignore=shutil.ignore_patterns("manifest.json", "background.js", "launcher.js"))
-    (out / "practice.js").write_text(f"const PRACTICE = {json.dumps(project.project(), separators=(',', ':'))};\n" + (HERE / "standin.js").read_text(encoding="utf-8"), encoding="utf-8")
+    (out / "practice.js").write_text(f"const PRACTICE = {json.dumps(project.project(), separators=(',', ':'))};\n" + "\n".join((HERE / f).read_text(encoding="utf-8") for f in ("screens.js", "standin.js")), encoding="utf-8")
     for page, first in (("overview.html", '<script src="overview.js">'), ("page.html", '<script src="app.js">')):
         html = (out / page).read_text(encoding="utf-8")
         assert html.count(first) == 1 and html.count('<meta charset="utf-8">') == 1, page
-        (out / page).write_text(html.replace(first, '<script src="practice.js"></script>\n' + first).replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + ONLY_HERE), encoding="utf-8")
+        (out / page).write_text(html.replace(first, '<script src="practice.js"></script>\n' + first).replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + ONLY_HERE + '\n<link rel="stylesheet" href="screens.css">'), encoding="utf-8")
     guides = sorted((HERE / "guides").glob("*.js"))
     index = (HERE / "index.html").read_text(encoding="utf-8").replace("<!-- only here -->", ONLY_HERE).replace("<!-- guides -->", "\n".join(f'<script src="guides/{g.name}"></script>' for g in guides))
     (out / "index.html").write_text(index, encoding="utf-8")
     shutil.copytree(HERE / "guides", out / "guides")
-    for f in ("player.js", "player.css"):
+    for f in ("player.js", "player.css", "screens.css"):
         shutil.copyfile(HERE / f, out / f)
     return out
 

@@ -45,20 +45,20 @@ async function getMany(ids) {
   const rows = ids.length ? await send(ids.map(i => ({ url: `${at.api}/entities/${i}` }))) : [];
   return new Map(ids.map((id, n) => [id, one(rows[n])]).filter(([, e]) => e));
 }
-async function searchPage(query, offset) {
-  return get(`${at.api}/entities?projectId=${at.pid}&query=${encodeURIComponent(query)}&limit=500&offset=${offset}`);
+async function searchPage(query, offset, pid = at.pid) {
+  return get(`${at.api}/entities?projectId=${pid}&query=${encodeURIComponent(query)}&limit=500&offset=${offset}`);
 }
-async function finishSearch(query, firstPage, totalHint) {
+async function finishSearch(query, firstPage, totalHint, pid) {
   if (firstPage.length < 500) return firstPage;
   const out = firstPage.slice();
   if (Number.isFinite(totalHint) && totalHint > 500) {
     const offsets = [];
     for (let off = 500; off < totalHint; off += 500) offsets.push(off);
-    const pages = await Promise.all(offsets.map(off => searchPage(query, off)));
+    const pages = await Promise.all(offsets.map(off => searchPage(query, off, pid)));
     for (const p of pages) out.push(...p);
     if (!pages.length || pages.at(-1).length < 500) return out;
   }
-  for (let page; !page || page.length === 500;) out.push(...page = await searchPage(query, out.length));
+  for (let page; !page || page.length === 500;) out.push(...page = await searchPage(query, out.length, pid));
   return out;
 }
 
@@ -640,6 +640,42 @@ async function commentOf(id) {
 }
 const paragraphs = t => String(t ?? '').split(/\n+/).map(text).filter(Boolean).map(html).join('');
 
+/* Who somebody is, from the address of their Innoslate account. 'other' is any address that is not from Habib, 'hidden' an account without one. */
+function addressOf(email) {
+  const [name, host] = String(email ?? '').trim().toLowerCase().split('@');
+  if (!host) return 'hidden';
+  if (host === 'st.habib.edu.pk') return /^[a-z]{2}\d{5}$/.test(name) ? 'student' : 'other';
+  return ['habib.edu.pk', 'sse.habib.edu.pk'].includes(host) ? 'instructor' : 'other';
+}
+/* People who get the coach's view in every project and may switch. Each line is the SHA-256 of "silsila:" and the address in small letters, because this code is public. It only changes what is shown: what they may do in a project is up to Innoslate. */
+const LISTED = ['b75a84d7e955da4e9caf48ed1e4549d5b3a186ee0713ff4e3c7cd2b374d02162'];
+async function isListed(email) {
+  if (!email) return false;
+  const sum = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('silsila:' + String(email).trim().toLowerCase()));
+  return LISTED.includes([...new Uint8Array(sum)].map(b => b.toString(16).padStart(2, '0')).join(''));
+}
+/* The role in a project, from the list of what this account may do in all of them ("organization:demo:project:6410:write"). '' when the list says nothing about it. */
+function roleIn(permissions, pid) {
+  const may = new Set((Array.isArray(permissions) ? permissions : []).map(p => String(p).split(':')).filter(p => p[2] === 'project' && p[3] === String(pid)).map(p => p[4]));
+  return may.has('write_schema') ? 'Owner' : may.has('write') ? 'Collaborator' : may.has('review') ? 'Reviewer' : may.has('read') ? 'Viewer' : '';
+}
+
+/* ---------- Innoslate's own checker ---------- */
+/* The severities Innoslate has until a project sets its own. A check in neither list is not run. */
+const nos = (name, ...ns) => ns.map(n => `${name}.${n}`);
+const SHIPPED = {
+  error: [...nos('Action', 3, 8, 17, 18), ...nos('Asset', 3, 8), ...nos('Conduit', 5), ...nos('IO', 1, 8, 10), ...nos('Requirement', 1, 8)],
+  warning: [...nos('Action', 1, 4, 6, 7, 9, 10, 11, 12, 13), ...nos('Asset', 1, 4, 6, 7, 9, 10, 11, 12, 13, 14, 15), ...nos('Conduit', 1, 2, 6, 7, 8, 9), ...nos('Global', 1, 2, 3, 4, 5, 6), ...nos('IO', 4, 5, 6, 7, 9), ...nos('Requirement', 2, 3, 4, 5, 6, 7, 9)],
+  ignore: [],
+};
+const CHECKED = ['Action', 'Asset', 'Conduit', 'Input/Output', 'Requirement', 'Artifact', 'Statement'];
+/* The items a finding is about, as they are now. A long list is read by class, which takes fewer requests. */
+async function foundIn(ids, pid) {
+  const got = new Map(); if (ids.length > 120) for (const list of await Promise.all(CHECKED.map(c => searchPage(classQuery(c), 0, pid).then(first => finishSearch(classQuery(c), first, null, pid)).catch(() => [])))) for (const e of list) got.set(e.id, e);
+  for (const [id, e] of await getMany(ids.filter(id => !got.has(id)))) got.set(id, e);
+  return got;
+}
+
 window.connector = {
   async address() {
     const href = new URLSearchParams(location.search).get('home') || await tell('where');
@@ -648,14 +684,42 @@ window.connector = {
     at = { org: m[2], pid: Number(m[3]), api: `${m[1]}/api/v4/o/${m[2]}`, papi: `${m[1]}/api/v4/o/${m[2]}/p/${m[3]}`, home: m[0] };
     return at.home;
   },
-  /* The signed-in person in this project: { role: its name, team: whether somebody else is a Collaborator }. null when Innoslate does not say. Of the person only the username is read, and nothing is kept. */
+  /* The signed-in person in this project: { by: what their address says, listed, role: its name, team: whether somebody else is a Collaborator }. null when Innoslate does not say. The address and the permissions stay in this function, and nothing is kept. */
   async member() {
     try {
       const [me, users, roles] = (await tell({ requests: [`${at.api.split('/o/')[0]}/user`, `${at.papi}/users`, `${at.api}/roles`].map(url => ({ url })) })).map(r => r.status === 200 ? JSON.parse(r.text) : null);
-      const named = u => roles.find(r => r.id === u?.roleId)?.name ?? '';
-      return { role: named(users.find(u => u.username === me.username)), team: users.some(u => u.username !== me.username && named(u) === 'Collaborator') };
+      if (!me) return null;
+      const named = u => roles?.find(r => r.id === u?.roleId)?.name ?? '';
+      return { by: addressOf(me.email), listed: await isListed(me.email).catch(() => false), role: roleIn(me.permissions, at.pid) || named(users?.find(u => u.username === me.username)), team: !!users?.some(u => u.username !== me.username && named(u) === 'Collaborator') };
     } catch { return null; }
   },
+  /* What the checker flags in a project, with the severities set there: { found: [{ no, level, id, number, name, related, info }], levelOf }. It runs on Innoslate's server and changes nothing. Left out, as in Innoslate: an item that is gone, and one somebody pressed Ignore on. */
+  async checker({ id = at.pid, preferences } = {}) {
+    const url = `${at.api}/p/${id}`, set = preferences ?? (await get(url)).preferences ?? {}, own = k => { const v = set[`INTELLIGENCE_${k}S_TO_CHECK`]; return Array.isArray(v) ? v : null; }, had = { error: own('ERROR'), warning: own('WARNING'), ignore: own('IGNORE') };
+    const level = new Map(Object.entries(SHIPPED).flatMap(([k, list]) => list.map(no => [no, k]))); for (const [k, list] of Object.entries(had)) if (list) { for (const [no, was] of level) if (was === k) level.delete(no); }
+    for (const [k, list] of Object.entries(had)) for (const no of list ?? []) level.set(no, k);
+    const of = k => [...level].filter(x => x[1] === k).map(x => x[0]), [r] = await tell({ requests: [{ method: 'POST', url: `${url}/intelligence`, body: JSON.stringify({ errorsToCheck: of('error'), warningsToCheck: of('warning'), ignoresToCheck: of('ignore') }) }] });
+    if (r.status === 401 || r.status === 403) throw problem("Your Innoslate account can't run the checker in this project.");
+    let issues = null; try { issues = JSON.parse(r.text).result.issues; } catch { /* not an answer */ } if (r.status !== 200 || !Array.isArray(issues)) throw problem("Innoslate's checker didn't answer. Try again.");
+    issues = issues.filter(x => ['error', 'warning'].includes(level.get(x.number))); const items = await foundIn([...new Set(issues.map(x => x.entityId))], id);
+    return { levelOf: no => level.get(no) ?? 'off', found: issues.flatMap(x => { const e = items.get(x.entityId); return e && e.metadata?.[`intelligence_ignore_${x.number}`] !== true ? [{ no: x.number, level: level.get(x.number), id: e.id, number: e.number ?? '', name: e.name ?? '', related: x.relatedEntityIds ?? [], info: typeof x.info === 'string' ? x.info : '' }] : []; }) };
+  },
+  /* Every project this account can open, from one request: { id, name, role, folder, modified, by, preferences }. Only the id and the name are sure to be there. */
+  async projects() {
+    const [list, [folders, me]] = await Promise.all([get(`${at.api}/p`), tell({ requests: [`${at.api}/folders`, `${at.api.split('/o/')[0]}/user`].map(url => ({ url })) }).then(rows => rows.map(r => { try { return r.status === 200 ? JSON.parse(r.text) : null; } catch { return null; } }))]);
+    const called = new Map((Array.isArray(folders) ? folders : []).map(f => [f.id, f.name])), person = u => typeof u === 'string' ? u : u?.username ?? '';
+    return list.map(p => ({ id: p.id, name: p.name || `Project ${p.id}`, role: roleIn(me?.permissions, p.id), folder: called.get(p.folder?.id ?? p.folder) ?? p.folder?.name ?? '', modified: p.modified, by: person(p.modifiedBy), preferences: p.preferences }));
+  },
+  /* The issues of a project with what settles them, and no more than that. An issue that is closed without a decision is still open on a project that follows the standard, and only its top action or the system itself tells that. */
+  async issuesOf(pid) {
+    const schema = schemaOf(await get(`${at.api}/p/${pid}/schema`)), all = name => searchPage(classQuery(name), 0, pid).then(first => finishSearch(classQuery(name), first, null, pid)), issues = await all('Issue'), settles = ['results in', 'resolved by'].map(n => { try { return schema.relation(n).id; } catch { return null; } });
+    const near = await getMany(issues.flatMap(e => (e.rels ?? []).filter(r => settles.includes(r.relationId)).map(r => r.targetId))), loose = issues.some(e => !(e.rels ?? []).some(r => settles.includes(r.relationId)) && Object.values(e.attrs ?? {}).some(v => ['Closed', 'Resolved', 'Declined', 'Duplicate'].includes(v))), frame = loose ? (await Promise.all([all('Action'), all('Asset')])).flat() : [];
+    return { schema, items: [...new Map([...issues, ...near.values(), ...frame].map(e => [e.id, slim(e)])).values()] };
+  },
+  /* Another project in the same tab, on a page of the dashboard. Innoslate underneath stays where it is until somebody goes back to it. */
+  openProject(pid, view) { flushSession(); const q = new URLSearchParams({ home: at.home.replace(/\d+$/, pid), view }); location.assign(`${location.pathname}?${q}${location.hash}`); },
+  /* Back to Innoslate. It is taken along when the dashboard went to another project. */
+  async back() { const now = await tell('where').catch(() => ''); return window.connector.leave(now && !`${now}/`.startsWith(at.home + '/') ? `${at.home}/dashboard` : null); },
   project: async ({ fresh } = {}) => view(await current(fresh)),
   cachedView: () => (known?.home === at?.home ? view(known) : null),
   /* Everything in the project: { project, items, comments, schema }. The same object is returned until something changes. */

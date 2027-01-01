@@ -241,3 +241,14 @@ async def test_do_it_for_me_goes_on_inside_an_open_list(opened, by):
         await (go.click() if by == "mouse" else go.press("Enter"))
     await at(page, 6)
     await expect(frame.locator("dialog[open]")).to_contain_text("SR.1.2")
+
+
+@pytest.mark.parametrize("guide, page_id, words", [("tests-result", "tests", "TC.2 Summary against the log failed."), ("parts-draw", "parts", "C.1.2 Warning light")])
+async def test_what_is_saved_in_innoslate_shows_on_the_dashboard(opened, guide, page_id, words):
+    """The guide goes to one of the two screens of demo/screens.js, saves there and comes back."""
+    page, frame = await opened()
+    for _ in range(await page.evaluate("id => Demo.open(id)", guide)):
+        await page.evaluate("Demo.next()")
+    if await frame.locator("dialog[open]").count():
+        await frame.locator("dialog[open]").get_by_role("button", name="Close").click()
+    await expect(frame.locator("#view")).to_contain_text(words)

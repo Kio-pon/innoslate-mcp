@@ -290,12 +290,12 @@ async def test_what_the_window_refuses(review):
     assert not w.store.comments and not w.jira.issues
 
 
-async def test_a_comment_in_the_item_form(review):
+async def test_a_comment_on_the_page_of_an_item(review):
     w = review
     said(w, "need", "Name the source.", w.jira.seed_issue("CAP", "Comment", assignee_id="acc-2", duedate=on(1)))
     await w.open("overview")
     await row(w, "Name the source.").get_by_role("button", name="Reply").click()
-    form = w.frame.locator("dialog.sheet")
+    form = w.frame.locator("#item-comments")
     await expect(form.locator(".comment")).to_contain_text(re.compile(r"Name the source\..*CAP-1, for Second Member, by .*, tomorrow", re.S))
     assert "atlassian.net" not in await form.locator(".comment").inner_text()
     await form.get_by_label("New comment").fill("And the unit.")

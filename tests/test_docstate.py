@@ -36,7 +36,7 @@ async def test_three_answers_for_each_document(pages):  # noqa: F811
     await expect(f.locator("#dc-h")).to_have_text("8 of 10 documents written")
     assert await f.locator(".gp-docs input, .gp-docs select").count() == 0, "there is no way to save the third answer yet"
     await f.get_by_role("button", name="SYS.1.2", exact=True).click()
-    await expect(f.locator("dialog.sheet[open]")).to_contain_text("SYS.1.2 List of crossings")
+    await expect(f.locator("#view h1")).to_contain_text("SYS.1.2 List of crossings")
 
 
 async def test_what_is_missing_says_when_it_is_due(pages):  # noqa: F811

@@ -66,7 +66,7 @@ async def test_what_the_diagrams_do_not_agree_on(pages):  # noqa: F811
     await f.get_by_role("button", name="Open action diagram: ACT.1.1.2.4 Blink and store").click()
     assert await js.evaluate("() => went") == [f"diagrams/physicalio/{i['ast']}", f"diagrams/action/{i['st2']}"]
     await f.get_by_role("button", name="Open Heat", exact=True).click()
-    await expect(f.locator("dialog.sheet[open]").get_by_label("Name", exact=True)).to_have_value("Heat")
+    await expect(f.locator("#view h1")).to_contain_text("Heat")
 
 
 async def test_both_ways_of_decomposition_and_allocation(pages):  # noqa: F811

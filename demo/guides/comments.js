@@ -22,7 +22,7 @@ Demo.guide({
     { do: 'click', at: { role: 'button', name: /^Reply to comment on UN\.1\.4/ }, call: 'Reply', say: 'Open the item with its comments.' },
     { do: 'type', at: { role: 'textbox', name: 'New comment' }, text: 'We moved it to the document of the operators.', say: 'Write what you did.' },
     { do: 'click', at: { role: 'button', name: 'Post comment' }, say: 'Send it.' },
-    { do: 'click', at: { role: 'button', name: 'Close' }, say: 'Go back to the list.' },
+    { do: 'click', at: { role: 'button', name: 'Back to Comments' }, say: 'Go back to the list.' },
     { do: 'click', at: { role: 'button', name: 'Resolve comment on UN.1.4', nth: 1 }, call: 'Resolve', say: 'Take the comment you answered off the list.' },
   ],
   ends: 'Your answer counts as a comment too. Resolve it when everybody has read it.',

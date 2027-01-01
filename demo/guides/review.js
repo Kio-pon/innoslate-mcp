@@ -5,7 +5,7 @@ Demo.guide({
   steps: [
     { do: 'click', at: { css: '[id^="rv-"]', name: 'Not looked at yet', nth: 0 }, say: 'Open the changes of a document. The newest is at the top.' },
     { do: 'click', at: { css: '.rv-changes button', name: 'UN.1.2 Weekly summary' }, say: 'Read what you want to check.' },
-    { do: 'click', at: { role: 'button', name: 'Close' }, say: 'Close it again.' },
+    { do: 'click', at: { role: 'button', name: 'Back to Review' }, say: 'Go back.' },
     { do: 'click', at: { css: '.rv-changes button', name: /^Mark / }, call: 'Mark as looked at', say: 'Finish the document.' },
   ],
   ends: 'Next time you only see what changed after today. Only this browser remembers it.',
@@ -30,7 +30,7 @@ Demo.guide({
   start: { as: 'instructor' },
   steps: [
     { do: 'click', at: { role: 'button', name: /^VR\.1\.2 / }, say: 'Open the item and look at the change.' },
-    { do: 'click', at: { role: 'button', name: 'Close' }, say: 'Close it again.' },
+    { do: 'click', at: { role: 'button', name: 'Back to Review' }, say: 'Go back.' },
     { do: 'click', at: { role: 'button', name: 'Resolve comment on VR.1.2' }, call: 'Resolve', say: 'It is good, so close the comment. If not, press Reply.' },
   ],
 });
@@ -42,5 +42,16 @@ Demo.guide({
     { do: 'look', at: { css: '.rv-people' }, call: 'One line for each person', say: 'Compare what each person has to do.' },
     { do: 'click', at: { role: 'button', name: 'Show tickets of Student A' }, call: 'Student A', say: 'Pick a person to see their tickets.' },
     { do: 'click', at: { role: 'button', name: /^Comment on R\.1/ }, call: 'Comment', say: 'Ask about the late one.' },
+  ],
+});
+Demo.guide({
+  id: 'review-projects', page: 'Review', title: 'See all your projects in one list',
+  why: 'For coaches and instructors. Each line has the open issues and what Innoslate\'s checker flags.',
+  start: { as: 'instructor' },
+  steps: [
+    { do: 'click', at: '[data-page=projects]', say: 'Open All projects.' },
+    { do: 'pick', at: '#pr-only', option: 'With errors or warnings', say: 'Keep the projects where the checker flags something.' },
+    { do: 'click', at: { css: '#pr-list button.open', nth: 0 }, say: 'Press a project to open its review.' },
+    { do: 'look', at: 'h1', call: 'Review', say: 'You are in that project now.' },
   ],
 });

@@ -112,7 +112,7 @@ async def test_edit_a_study_and_leave_a_foreign_one_alone(pages):  # noqa: F811
     await expect(ours).to_contain_text("Camera (incomplete)")
     await expect(foreign).to_contain_text("works offline")
     assert await foreign.get_by_role("button", name="comparison").count() == 0
-    await foreign.get_by_role("button", name="Edit text of").click()
+    await foreign.get_by_role("button", name="Edit").click()
     await expect(f.locator("dialog.sheet .rich-box table")).to_be_visible()   # shown as it is in Innoslate, and kept unless asked
     await expect(f.locator("dialog.sheet textarea.main-text")).to_be_hidden()
     await f.locator("dialog.sheet").get_by_role("button", name="Close").click()
@@ -229,8 +229,10 @@ async def test_risk_matrix(pages):  # noqa: F811
 
     # rating the unrated one moves it into the matrix
     await side.get_by_role("button", name="R.6 Risk 6").click()
+    await f.locator("#item-edit").click()
     await f.get_by_label("Probability (%)").fill("60")
     await f.get_by_role("button", name="Save to draft").click()
+    await f.locator("#item-back").click()
     await expect(f.locator("#rk-3-2")).to_contain_text("R.6")
     await f.get_by_role("button", name="Edit R.1 Risk 1").click()
     await f.locator("dialog[open]").get_by_label("Impact (%)").fill("20")

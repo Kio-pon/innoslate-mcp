@@ -53,16 +53,17 @@ async def test_edit_unlink_undo_and_a_teammate_in_between(pages):  # noqa: F811
     page, f, _ = await pages(samples.chain, "functions")
     s, f1 = page.store, page.ids["f1"]
     await f.get_by_role("button", name="Open F.1 Detect a machine stop").click()
+    await f.locator("#item-edit").click()
     sheet = f.locator("dialog.sheet[open]")
     await sheet.get_by_label("Name", exact=True).fill("Notice a machine stop")
     await sheet.get_by_role("button", name="Remove").first.click()
     await sheet.get_by_role("button", name="Save to draft").click()
-    await expect(f.locator(f"[data-id='{f1}']")).to_contain_text("Draft (edited)")
+    await expect(f.locator("#view h1 + .lead")).to_contain_text("Draft (edited)")
     await f.get_by_role("button", name="Undo").click()
-    await expect(f.locator(f"[data-id='{f1}']")).to_contain_text("F.1 Detect a machine stop")
+    await expect(f.locator("#view h1")).to_contain_text("F.1 Detect a machine stop")
     await expect(f.locator("#bar")).to_be_hidden()
 
-    await f.get_by_role("button", name="Open F.1 Detect a machine stop").click()
+    await f.locator("#item-edit").click()
     await sheet.get_by_label("Name", exact=True).fill("Notice a machine stop")
     await sheet.get_by_role("button", name="Remove").first.click()
     await sheet.get_by_role("button", name="Save to draft").click()
@@ -155,6 +156,7 @@ async def test_files_and_copies(pages, tmp_path):  # noqa: F811
     await box.get_by_role("button", name="Upload 2 files").click()
     await expect(f.locator(".drop")).to_contain_text("2 files uploaded. Press \"Preview and save\" to add them to the project.")
     await f.get_by_role("button", name="Open ART.1 Factory visit").click()
+    await f.locator("#item-edit").click()
     sheet = f.locator("dialog.sheet[open]")
     await sheet.get_by_role("combobox", name="Evidence for: find").fill("TC.1")
     await page.keyboard.press("Enter")
@@ -163,6 +165,7 @@ async def test_files_and_copies(pages, tmp_path):  # noqa: F811
     s, art = page.store, by_number(page.store)["ART.1"]
     key = next(v for v in art["attrs"].values() if v in s.files)
     assert s.files[key]["name"] == "Factory visit.txt" and linked(s, page.ids["t1"], "sourced by", art["id"]) and linked(s, page.ids["t1"], "references", page.ids["suite"])
+    await go(f, "documents")
     async with page.expect_download() as d:
         await f.get_by_role("button", name="Download Factory visit.txt").click()
     await (await d.value).save_as(tmp_path / "back.txt")
@@ -276,12 +279,13 @@ async def test_any_class_and_comments(pages):  # noqa: F811
     assert any(e["name"] == "Hall 2" and e["classId"] == page.store.class_id["Physical"] for e in page.store.E.values())
     await go(f, "overview")
     await f.get_by_role("button", name="Reply to comment on SR.1.1").click()
-    await expect(sheet.get_by_label("New comment")).to_be_focused()
+    talk = f.locator("#item-comments")
+    await expect(talk.get_by_label("New comment")).to_be_focused()
     await page.keyboard.type("From the interview.")
-    await sheet.get_by_role("button", name="Post comment").click()
-    await expect(sheet).to_contain_text("From the interview.")
-    await sheet.get_by_role("button", name="Resolve").first.click()
-    await expect(sheet).to_contain_text("resolved")
+    await talk.get_by_role("button", name="Post comment").click()
+    await expect(talk).to_contain_text("From the interview.")
+    await talk.get_by_role("button", name="Resolve").first.click()
+    await expect(talk).to_contain_text("resolved")
     assert page.store.comments[0]["resolved"]
 
 
@@ -315,8 +319,8 @@ async def test_add_several_and_a_new_kind_of_document(pages):  # noqa: F811
 async def test_a_requirement_under_another_follows_it(pages):  # noqa: F811
     page, f, js = await pages(samples.chain, "requirements")
     sheet, over = f.locator("dialog.sheet[open]"), page.ids["r1"]
-    await f.locator(f"[data-id='{over}']").get_by_role("button", name="Edit").first.click()
-    await sheet.get_by_role("button", name="Add requirement under it").click()
+    await f.locator(f"[data-id='{over}'] button.open").first.click()
+    await f.locator("#item-add").get_by_role("button", name="Add requirement under it").click()
     await sheet.locator("textarea").first.fill("The sensor shall take 100 readings each second.")
     await sheet.get_by_role("button", name="Add stakeholder requirement", exact=True).click()
     await save(f)
@@ -345,7 +349,7 @@ async def test_innoslate_screens_open_the_right_place(pages):  # noqa: F811
 async def test_every_page_fits_and_opens_fast(pages):  # noqa: F811
     page, f, js = await pages(samples.big, "overview")
     names = await js.evaluate(EVERY)
-    assert len(names) == 50 and {'flows', 'connections'} <= set(names)   # both are a tab now
+    assert len(names) == 51 and {'flows', 'connections'} <= set(names)   # both are a tab now
     for width in (1360, 800, 390):
         await page.set_viewport_size({"width": width, "height": 860})
         for name in names:

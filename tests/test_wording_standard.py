@@ -40,7 +40,7 @@ async def test_a_requirement_form_knows_the_verbs(pages):  # noqa: F811
     # the label decides whether a number is owed
     await text.fill("The system shall list each crossing.")
     await expect(notes).to_have_count(0)
-    await sheet.get_by_label("Type").first.select_option(label="Performance Requirement")
+    await sheet.get_by_label("Type", exact=True).select_option(label="Performance Requirement")
     await expect(notes).to_have_text(["Check: a technical requirement has a number with its unit, or TBD"])
     await text.fill("The system shall list TBD crossings.")
     await expect(notes.filter(has_text="technical requirement")).to_have_count(0)

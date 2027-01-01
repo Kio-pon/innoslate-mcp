@@ -39,13 +39,13 @@ async function status(app) { const st = stateOf(app); st.status = await ask('sta
 const forget = app => { for (const k of ['jira', 'comment', 'comments', 'review', 'said']) delete app.state[k]; };
 /* Whose sign-in this is. When somebody else was signed in before, nothing of theirs stays but the draft, which belongs to the Innoslate project. Who that was is only known while the page is open. */
 async function meet(app) { const was = stateOf(app).who?.id, me = await ask('me', { home: app.ctx?.home }); window.View.unlook({ same: !!was && was === me.id }); return { ...me, other: !!was && was !== me.id }; }
-/* Asked once while the page is open. It also has a say in which view opens. */
+/* Asked once while the page is open. */
 function who(app) {
   const st = stateOf(app);
   return st.asking ??= meet(app).then(me => {
     if (stateOf(app) !== st) return me;   // signed out while this was on its way
     if (me.other) { const { status, asking } = st; forget(app); Object.assign(stateOf(app), { status, asking }); }
-    stateOf(app).who = me; window.View.learn(me.role, app); if (me.other) app.refresh();
+    stateOf(app).who = me; if (me.other) app.refresh();
     return me;
   }, e => { st.asking = null; throw e; });
 }
@@ -149,7 +149,7 @@ function line(app, e) {
 function row(app, { e, t, now: j, why, look }, { id = 'jt', acts = [], note = '' } = {}) {
   const cell = (name, ...kids) => el('div', { className: 'jt-cell' }, el('span', { className: 'jt-name small quiet', textContent: name }), el('div', {}, ...kids.filter(Boolean))), said = (tone, textContent) => el('p', { className: tone, textContent }), far = j && farOf(j), key = j?.key ?? t.key;
   return el('article', { className: 'jt-row', attrs: { 'data-id': String(e.id) } },
-    el('div', { className: 'jt-what' }, icon(app.ctx.g.kind(e)), el('div', {}, el('button', { type: 'button', className: 'open', dir: 'auto', id: `${id}-${e.id}`, textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), why ? el('p', { className: `small line ${look ? 'warn' : 'quiet'}` }, icon('alert'), el('span', { textContent: why })) : null, note ? said('small quiet', note) : null, acts.length ? el('div', { className: 'cm-acts' }, ...acts) : null)),
+    el('div', { className: 'jt-what' }, icon(app.ctx.g.kind(e)), el('div', {}, el('button', { type: 'button', className: 'open', dir: 'auto', id: `${id}-${e.id}`, textContent: title(e), onclick: () => app.open(e), attrs: { 'aria-label': `Open ${title(e)}` } }), why ? el('p', { className: `small line ${look ? 'warn' : 'quiet'}` }, icon('alert'), el('span', { textContent: why })) : null, note ? said('small quiet', note) : null, acts.length ? el('div', { className: 'cm-acts' }, ...acts) : null)),
     cell('Ticket', el('p', {}, el('a', { href: j ? `${stateOf(app).status.use.site.url}/browse/${j.key}` : t.url, target: '_blank', rel: 'noopener', textContent: key, attrs: { 'aria-label': `Open ${key} in Jira` } })), j?.status ? said(`small ${j.closed ? 'good' : ''}`.trim(), statusOf(j)) : null, j?.sprint ? said('small quiet', sprintOf(j).replace(/^s/, 'S')) : null, j && j.key !== t.key ? said('small quiet', `Was ${t.key}`) : null),
     cell('Owner', j ? said(j.owner ? '' : j.closed ? 'quiet' : 'warn', j.owner || (j.closed ? 'No owner' : 'No owner yet')) : said('quiet', 'Not known')),
     cell('Due', j ? said(j.due || j.closed ? 'tabular' : 'warn', j.due ? dayOf(j.due) : j.closed ? 'No date' : 'No date yet') : said('quiet', 'Not known'), far ? said(`small ${far[0]}`, far[1][0].toUpperCase() + far[1].slice(1)) : null));
@@ -159,7 +159,7 @@ function panel(app) {
   const mine = judged(app).filter(r => isMine(app, r)), late = mine.filter(r => isLate(r.now)).length; if (!mine.length) return null;
   const line = ({ e, now, open }) => {
     const [tone, words] = !open ? ['warn', 'settled here, so close it in Jira'] : farOf(now) ?? (now.due ? ['quiet', `due ${dayOf(now.due)}`] : ['warn', 'no date yet']);
-    return el('li', {}, icon(app.ctx.g.kind(e)), el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }),
+    return el('li', {}, icon(app.ctx.g.kind(e)), el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.open(e), attrs: { 'aria-label': `Open ${title(e)}` } }),
       el('p', { className: 'small' }, el('a', { href: `${stateOf(app).status.use.site.url}/browse/${now.key}`, target: '_blank', rel: 'noopener', textContent: now.key, attrs: { 'aria-label': `Open ${now.key} in Jira` } }), ', ', el('span', { className: tone, textContent: words })));
   };
   return el('section', { className: 'panel', id: 'my-tickets', attrs: { 'aria-labelledby': 'my-tickets-h' } }, el('div', { className: 'sechead' }, el('div', { className: 'mt-head' }, el('h2', { id: 'my-tickets-h', className: 'panel-head' }, icon('link'), `Your tickets (${fmtNum(mine.length)})`), late ? el('p', { className: 'small bad', textContent: `${fmtNum(late)} late` }) : null), plainBtn(mine.length > 3 ? 'Show all your tickets' : 'Show your tickets', () => { stateOf(app).tab = 'mine'; app.go('jira'); })),

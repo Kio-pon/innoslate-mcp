@@ -120,7 +120,7 @@ function amounts(host, app, params) {
   const cellOf = what => el('div', { className: `am-cell am-${what}` }, el('span', { className: 'am-name small quiet', textContent: ONE[what], attrs: { 'aria-hidden': 'true' } })), notesOf = key => el('div', { id: `am-${key}-notes`, className: 'am-notes' });
   function box(p, what) {
     const W = WHAT[what], key = `${what}-${p.id}`, notes = notesOf(key), cell = cellOf(what), o = t.own(p, what), say = () => { const x = now(app, p.id); if (x) notes.replaceChildren(...remarks(app, x, what).map(line), ...onTop(x, what)); };
-    if (held(o) === undefined) { cell.append(el('ul', { className: 'am-many' }, ...o.values.map(v => el('li', {}, el('button', { type: 'button', className: 'open', textContent: v.raw, onclick: () => app.edit(v.item), attrs: { 'aria-label': `Open ${title(v.item)}: ${v.raw}` } })))), notes); return { cell, say }; }
+    if (held(o) === undefined) { cell.append(el('ul', { className: 'am-many' }, ...o.values.map(v => el('li', {}, el('button', { type: 'button', className: 'open', textContent: v.raw, onclick: () => app.open(v.item), attrs: { 'aria-label': `Open ${title(v.item)}: ${v.raw}` } })))), notes); return { cell, say }; }
     const { input, calm } = entry(p, { key, what, label: `${W.title} of ${title(p)}`, text: x => shown(t.own(x, what)), read: (text, part) => text ? typed(app, what, text, t.own(part, what)) : null, back: v => v ? T.exact(v) : '', put: (part, v) => put(app, part, what, v), notes, say,
       said: (part, was) => was ? `${W.title} of ${short(part)}: ${was}. Total: ${T.say(what, t.whole(what))}.` : `${W.title} of ${short(part)} emptied.` });
     cell.append(input, notes); return { cell, say: calm };
@@ -150,7 +150,7 @@ function amounts(host, app, params) {
   }
   function build({ p, depth }) {
     const boxes = [...(t.mult == null ? [] : [howMany(p)]), ...can.map(w => box(p, w))], inside = el('div', { className: 'am-inside small tabular' }), more = el('div', { className: 'am-notes' }), id = p.id;
-    const n = el('article', { className: 'am-row', attrs: { 'data-id': String(p.id) } }, el('div', { className: 'am-part' }, el('div', { className: 'row-id' }, el('button', { type: 'button', className: 'open', dir: 'auto', onclick: () => app.edit(now(app, id) ?? p), attrs: { 'aria-label': `Open ${title(p)}` } }, el('span', { className: 'num', textContent: p.number }), (p.number ? ' ' : '') + nameOf(p)), mark(p)), more), ...boxes.map(b => b.cell), inside);
+    const n = el('article', { className: 'am-row', attrs: { 'data-id': String(p.id) } }, el('div', { className: 'am-part' }, el('div', { className: 'row-id' }, el('button', { type: 'button', className: 'open', dir: 'auto', onclick: () => app.open(now(app, id) ?? p), attrs: { 'aria-label': `Open ${title(p)}` } }, el('span', { className: 'num', textContent: p.number }), (p.number ? ' ' : '') + nameOf(p)), mark(p)), more), ...boxes.map(b => b.cell), inside);
     if (depth) n.style.setProperty('--depth', Math.min(depth, 5));
     const say = () => {
       const x = now(app, id); if (!x) return; more.replaceChildren(...about(app, x).map(line));
@@ -220,5 +220,10 @@ function fields(app, item) {
   };
 }
 window.Views = Object.assign(window.Views ?? {}, { amounts });
-window.Amounts = { fields, summary, copy, limitLine };
+/* The same values to read, on the page of a part: [[words, value]]. */
+function said(app, p) {
+  const t = T.of(app.ctx), many = t.mult == null ? [] : t.places(p).map(at => [ONE.count, tally(at)]).filter(x => x[1]);
+  return [...many, ...t.can.map(what => [ONE[what], shown(t.own(p, what))]).filter(x => x[1])];
+}
+window.Amounts = { fields, said, summary, copy, limitLine };
 })();

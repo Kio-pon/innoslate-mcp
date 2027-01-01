@@ -64,7 +64,7 @@ window.Views.chain = (host, app, params) => {
   const choices = all.includes(e) ? all : [e, ...all], pick = select(choices.map(x => [x.id, title(x)]), e.id, { onchange: () => go(choices[pick.selectedIndex]), attrs: { 'aria-label': 'Requirement' } });
   const other = () => { const rest = all.filter(x => x !== e); return rest[Math.floor(Math.random() * rest.length)]; };
   const grid = el('div', { className: 'ch' }), svg = document.createElementNS(SVG, 'svg'), nodes = new Map(); svg.setAttribute('aria-hidden', 'true'); const arrows = arrowsOf(list);
-  const item = (b, x) => el('li', {}, el('button', { type: 'button', className: 'open', dir: 'auto', title: textOf(x), onclick: () => app.edit(x), attrs: { 'data-id': String(x.id), ...(x === e ? { 'aria-current': 'true' } : {}) } }, short(x) === nameOf(x) ? nameOf(x) : `${x.number ? x.number + ' ' : ''}${nameOf(x)}`), b.state ? window.Rounds.text(g, x) : null, mark(x));
+  const item = (b, x) => el('li', {}, el('button', { type: 'button', className: 'open', dir: 'auto', title: textOf(x), onclick: () => app.open(x), attrs: { 'data-id': String(x.id), ...(x === e ? { 'aria-current': 'true' } : {}) } }, short(x) === nameOf(x) ? nameOf(x) : `${x.number ? x.number + ' ' : ''}${nameOf(x)}`), b.state ? window.Rounds.text(g, x) : null, mark(x));
   const card = b => {
     const into = arrows.find(a => a[1] === b.id), FEW = 4, more = b.items.length - FEW, ul = el('ul', {}, ...b.items.slice(0, FEW).map(x => item(b, x)));
     const rest = more > 0 ? el('button', { type: 'button', className: 'plain small', textContent: `${more} more`, onclick: () => { ul.append(...b.items.slice(FEW).map(x => item(b, x))); rest.remove(); } }) : null;

@@ -138,7 +138,7 @@ async def test_after_a_save_the_next_step_is_a_button(pages):  # noqa: F811
     await expect(box).to_contain_text("Next: TC.2 Summary against the log failed.")
     await box.get_by_role("button", name="Open test").click()
     await expect(box).to_have_count(0)
-    await expect(f.get_by_role("dialog")).to_contain_text("TC.2")
+    await expect(f.locator("#view h1")).to_contain_text("TC.2")
 
 
 async def test_the_draft_bar_comes_up_once(pages):  # noqa: F811
@@ -249,6 +249,7 @@ async def test_9_a_link_shows_once_in_the_form(pages):  # noqa: F811
 async def test_10_the_warning_names_the_field_on_the_form(pages):  # noqa: F811
     _, f, _ = await pages(samples.chain, "requirements")
     await f.get_by_role("button", name="Open SR.1.1 Alert within 5 seconds").click()
+    await f.locator("#item-edit").click()
     d = f.get_by_role("dialog")
     await d.get_by_label("Why? (or where this number comes from)").fill("")
     await expect(d.locator(".issues")).to_contain_text('Check: Say under "Why?" where "5 seconds" comes from. If nobody knows yet, write TBD.')
@@ -275,6 +276,7 @@ async def test_12_what_has_the_focus_in_a_form_is_not_cut_off(pages, size):  # n
     page, f, js = await pages(samples.chain, "requirements")
     await page.set_viewport_size({"width": size[0], "height": size[1]})
     await f.get_by_role("button", name="Open SR.1.1 Alert within 5 seconds").click()
+    await f.locator("#item-edit").click()
     cut = await js.evaluate("""async () => {
       const box = document.querySelector('.sheet-body'), out = [];
       for (const x of box.querySelectorAll('input, select, textarea, button, summary')) {
@@ -369,7 +371,7 @@ async def test_6_a_context_diagram_is_not_a_part(pages):  # noqa: F811
     await expect(f.locator("#view")).to_contain_text("Context Diagram for As-is Architecture")
     await go(f, "functions")
     await f.get_by_role("button", name="Open F.1 Detect a stop").first.click()
-    await f.get_by_role("dialog").get_by_role("button", name="Add part", exact=True).click()
+    await f.locator("#item-add").get_by_role("button", name="Add part", exact=True).click()
     d = f.get_by_role("dialog", name="New part")
     assert not (await d.get_by_label("Number", exact=True).input_value()).startswith("OCD")
 

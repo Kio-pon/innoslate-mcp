@@ -201,10 +201,10 @@ const land = id => { $('ck-' + id)?.scrollIntoView({ block: 'start' }); $(`ck-${
 const TIERS = [[1, 'Fix these first'], [1.5, 'Numbers and names'], [2, 'Then fix these'], [3, 'Worth a look']], FEW = 3;
 
 function item(app, f, [e, note, own], redraw) {
-  const [button, fix] = own ?? [f.button, f.fix], id = `${f.id}-${e.id}`;
+  const [words, fix] = own ?? [f.button, f.fix], button = words === 'Record result' ? window.Kit.recordWord(app.ctx.g) : words, id = `${f.id}-${e.id}`;
   const skip = Draft.isNew(e.id) ? null : plainBtn('Leave it', () => { const l = leftAlone(app); l.add(keyOf(f, e)); leave(app, l); redraw(f.id); app.announce('Left as it is.'); }, `Leave ${title(e)} as it is`);
   if (skip) skip.title = 'Stop showing this here';
-  return el('li', { className: 'ck-item' }, el('div', {}, el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), note ? el('p', { className: 'small quiet clamp', dir: 'auto', textContent: note, title: note }) : null, mark(e)),
+  return el('li', { className: 'ck-item' }, el('div', {}, el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.open(e), attrs: { 'aria-label': `Open ${title(e)}` } }), note ? el('p', { className: 'small quiet clamp', dir: 'auto', textContent: note, title: note }) : null, mark(e)),
     el('div', { className: 'ck-acts' }, el('button', { type: 'button', id: 'fix-' + id, textContent: button, onclick: () => { app.state.check.last = f.id; fix(app, e); }, attrs: { 'aria-label': `${button}: ${title(e)}` } }),
       skip));
 }
@@ -225,10 +225,10 @@ function nameRow(app, f, [e, note, , found], st, redraw) {
   const said = [note, inside > 0 ? `${count(inside, 'number')} inside ${inside === 1 ? 'moves' : 'move'} along.` : '', number ? textsWith(g, all) : ''].filter(Boolean).join(' ');
   const box = to ? el('input', { type: 'checkbox', id: 'tick-' + key, checked: st.ticks.has(key), onchange: () => { st.ticks[box.checked ? 'add' : 'delete'](key); st.total(); }, attrs: { 'aria-label': `Change ${title(e)} to ${to}` } }) : el('span');
   return el('li', { className: 'nm-row' }, box,
-    el('div', {}, el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), el('p', { className: 'small quiet', dir: 'auto', textContent: said }), mark(e)),
+    el('div', {}, el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.open(e), attrs: { 'aria-label': `Open ${title(e)}` } }), el('p', { className: 'small quiet', dir: 'auto', textContent: said }), mark(e)),
     to ? el('div', { className: 'nm-to' }, ...(number && e.number ? [el('span', { className: 'quiet', textContent: e.number })] : []), icon('next'), el('span', { className: 'sr-only', textContent: 'to' }), el('strong', { dir: 'auto', textContent: to })) : el('span'),
     el('div', { className: 'ck-acts' }, to ? el('button', { type: 'button', id: `fix-${f.id}-${e.id}`, textContent: number ? 'Use number' : 'Use name', onclick: () => { st.last = f.id; apply(app, [[e, note, , found]], st); }, attrs: { 'aria-label': `Use ${to} for ${title(e)}` } }) : null,
-      found.other ? iconBtn('open', `Open the other one: ${title(found.other)}`, () => app.edit(found.other), { tip: 'Open the other one' }) : null,
+      found.other ? iconBtn('open', `Open the other one: ${title(found.other)}`, () => app.open(found.other), { tip: 'Open the other one' }) : null,
       iconBtn('edit', `Change ${numberish(found.code) ? 'number' : 'name'}: ${title(e)}`, () => { st.last = f.id; editAt(app, e, own, to); }, { tip: to ? 'Write your own' : 'Write a name' }),
       Draft.isNew(e.id) ? null : iconBtn('eye-off', `Leave ${title(e)} as it is`, () => { const l = leftAlone(app); l.add(keyOf(f, e)); leave(app, l); redraw(f.id); app.announce('Left as it is.'); }, { tip: 'Leave it' })));
 }

@@ -17,11 +17,11 @@ async def test_from_any_item(pages):  # noqa: F811
     about = {"n1": "needs", "r1": "requirements", "b1": "system", "vr1": "checks", "t1": "tests", "t2": "validation", "sc1": "scenarios", "la1": "functions", "read": "parts", "wire": "connections",
              "item": "flows", "study": "studies", "sr": "documents", "report": "files"}
     for key, kind in about.items():
-        await js.evaluate("id => app.edit(app.ctx.g.byId.get(id))", i[key])
+        await js.evaluate("id => app.open(app.ctx.g.byId.get(id))", i[key])
         for what in ("open question", "risk", "decision"):
-            await expect(f.locator("dialog.sheet[open] #about-it").get_by_role("button", name=f"Add {what}", exact=True)).to_be_visible()
+            await expect(f.locator("#item-add").get_by_role("button", name=f"Add {what}", exact=True)).to_be_visible()
         assert await js.evaluate("id => app.ctx.g.kind(app.ctx.g.byId.get(id))", i[key]) == kind
-        await f.locator("dialog.sheet[open] #about-it").get_by_role("button", name="Add decision").click()
+        await f.locator("#item-add").get_by_role("button", name="Add decision").click()
         sheet = f.locator("dialog.sheet[open]")
         await sheet.get_by_label("Name", exact=True).fill(f"About {key}")
         await sheet.get_by_role("button", name="Add decision", exact=True).click()

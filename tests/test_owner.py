@@ -108,8 +108,8 @@ async def test_without_jira_the_form_still_saves(pages):  # noqa: F811
     assert linked(page.store, n["ISS.2"]["id"], "caused by", next(e for e in n.values() if "at TBD" in e["description"])["id"])
     await d.get_by_role("button", name="Done").click()
     assert await js.evaluate("() => Gaps.find(app).filter(x => x.rule.id === 'A17').map(x => x.e.number)") == ["ISS.2"]
-    await js.evaluate("id => app.edit(app.ctx.g.byId.get(id))", n["ISS.2"]["id"])
-    await expect(f.locator("dialog.sheet[open]")).to_contain_text("No Jira ticket yet, so nobody owns it.")
+    await js.evaluate("id => app.open(app.ctx.g.byId.get(id))", n["ISS.2"]["id"])
+    await expect(f.locator("#view")).to_contain_text("No Jira ticket yet, so nobody owns it.")
 
 
 async def test_a_tbd_left_open_never_blocks(pages):  # noqa: F811

@@ -11,6 +11,7 @@ It is plain files and works from any folder of any web server. It does not open 
 |---|---|
 | `project.py` | The practice project, made from the sample of the tests. Add what a guide needs here. Keep it invented |
 | `standin.js` | Answers for Innoslate and Jira |
+| `screens.js`, `screens.css` | Two simple screens of Innoslate, a test and a part's diagram, so a guide can save there and come back. Anything else in Innoslate is only named |
 | `player.js`, `player.css`, `index.html` | The panel, the pointer and the ring |
 | `guides/*.js` | The guides, one file for each page of the dashboard. The build finds new files by itself |
 

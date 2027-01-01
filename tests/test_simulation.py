@@ -38,7 +38,7 @@ async def test_the_bar_and_back_as_it_was(pages):  # noqa: F811
     await js.evaluate("scrollTo(0, 700); Draft.edit(Kit.now().byId.get(%d), { name: 'Late name' }); window.mark = 'same page'" % page.ids["n4"])
     top = await js.evaluate("scrollY")
     assert top > 300
-    await js.evaluate("document.querySelector('#view .open, #view .row button').click()")
+    await js.evaluate("document.querySelector('#view button[aria-label^=Edit]').click()")
     await f.locator("dialog[open] textarea").first.fill("Half a sentence")
     await under(page, js)
     await expect(bar(page)).to_contain_text(WORDS)

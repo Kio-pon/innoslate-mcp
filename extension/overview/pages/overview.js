@@ -24,7 +24,7 @@ const DO = { A4: t => `Link a source to ${t}`, A1: (t, _, level) => `Link ${t} t
 function nextSteps(app, kind) {
   const { g } = app.ctx, out = [], seen = new Set(), steps = g.overall(), here = (...kinds) => !kind || kinds.includes(kind), failed = steps.filter(s => here(s.kind)).flatMap(s => s.failed), bad = failed[0];
   if (bad) out.push(failed.length > 1 ? { title: `${count(failed.length, 'test')} failed`, note: failed.slice(0, 3).map(title).join(', '), button: 'Show failed tests', go: () => app.go(g.kind(bad), { filter: 'failed' }) }
-    : { title: `${title(bad)} failed${g.inRound(bad)}`, note: g.result(bad).actual, button: 'Open test', go: () => app.edit(bad) });
+    : { title: `${title(bad)} failed${g.inRound(bad)}`, note: g.result(bad).actual, button: 'Open test', go: () => app.open(bad) });
   for (const e of failed) seen.add(e.id);
   if (!g.lists.needs.length && here('needs')) out.push({ title: 'Add first user need', note: 'Every requirement links back to a user need.', button: 'Add user need', go: () => app.create('needs') });
   const adds = x => typeof x.rule.fix.adds === 'function' ? x.rule.fix.adds(g, x.e) : x.rule.fix.adds, by = new Map(), at = k => { const i = ORDER.indexOf(k); return i < 0 ? ORDER.length : i; };
@@ -41,7 +41,7 @@ function nextSteps(app, kind) {
   const v = steps.find(s => s.kind === 'validation'), e = v?.missing[0];
   if (e && here('validation')) out.push({ title: `Add a validation for ${title(e)}`, note: v.missing.length > 1 ? `${count(v.missing.length, 'user need')} still ${v.missing.length === 1 ? 'has' : 'have'} none.` : 'Show it to the people who asked for it.', button: 'Add validation', go: () => app.create('validation', [e]) });
   const open = steps.filter(s => here(s.kind)).flatMap(s => s.open);
-  if (open.length && !window.Rounds.unsure(g, open)) out.push({ title: `Record the result of ${title(open[0])}`, note: open.length > 1 ? `${count(open.length, 'test')} ${window.Rounds.waits(g, open)}.` : `It has ${window.Rounds.waits(g, open).replace('not run', 'not been run')}.`, button: 'Record result', go: () => app.record(open[0]) });
+  if (open.length && !window.Rounds.unsure(g, open)) out.push({ title: `Record the result of ${title(open[0])}`, note: open.length > 1 ? `${count(open.length, 'test')} ${window.Rounds.waits(g, open)}.` : `It has ${window.Rounds.waits(g, open).replace('not run', 'not been run')}.`, button: window.Kit.recordWord(g), go: () => app.record(open[0]) });
   return out;
 }
 window.NextSteps = nextSteps;   // also said after a save, and on the page of each stage
@@ -56,7 +56,7 @@ const inOrder = ([first, ...rest]) => [el('ol', { className: 'next-first' }, row
 /* The gate the team works towards, counted by What to hand in. */
 function gate(app) {
   const n = window.Handin.next(app), left = n.left.slice(0, 3).map(d => d.name);
-  return el('section', { className: 'panel', id: 'next-gate' }, el('div', { className: 'sechead' }, el('h2', { className: 'panel-head' }, window.Kit.icon('handin'), 'Next gate'), plainBtn('View list', () => { (app.state.handin ??= {}).gate = n.gate; app.go('handin'); }, `View the list for gate ${n.gate}`)),
+  return el('section', { className: 'panel', id: 'next-gate' }, el('div', { className: 'sechead' }, el('h2', { className: 'panel-head' }, window.Kit.icon('handin'), 'Next gate'), plainBtn('Show list', () => { (app.state.handin ??= {}).gate = n.gate; app.go('handin'); }, `View the list for gate ${n.gate}`)),
     el('p', {}, el('b', { textContent: `Gate ${n.gate}, week ${n.week}` }), `, ${n.about[0].toLowerCase()}${n.about.slice(1)}`), el('p', { className: n.left.length ? '' : 'good', textContent: `${n.ready} of ${n.of} ready` }),
     left.length ? el('p', { className: 'small quiet', textContent: `Not ready: ${left.join(', ')}${n.left.length > 3 ? `, and ${n.left.length - 3} more` : ''}.` }) : null);
 }
@@ -66,7 +66,7 @@ function recent(app) {
   const list = app.ctx.g.shown.filter(e => e.modified && !e.draft).sort((a, b) => b.modified - a.modified).slice(0, 3);
   if (!list.length) return null;
   return el('section', { className: 'panel', id: 'recent' }, el('div', { className: 'sechead' }, el('h2', { className: 'panel-head' }, window.Kit.icon('reload'), 'Changed last'), plainBtn('Show all', () => { app.state.all = { kind: 'all', query: '', order: 'changed', who: '', label: '' }; app.go('all'); }, 'Show all items, newest change first')),
-    el('div', { className: 'rows' }, ...list.map(e => itemRow({ name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.edit(e) })], main: [el('p', { className: 'small quiet', textContent: `${day(e.modified)}${e.modifiedBy ? `, by ${e.modifiedBy}` : ''}` })] }))));
+    el('div', { className: 'rows' }, ...list.map(e => itemRow({ name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.open(e) })], main: [el('p', { className: 'small quiet', textContent: `${day(e.modified)}${e.modifiedBy ? `, by ${e.modifiedBy}` : ''}` })] }))));
 }
 
 function overview(host, app) {
@@ -76,7 +76,7 @@ function overview(host, app) {
   host.append(pageHead(project, !app.focus ? '' : app.focus.id === 'rest' ? 'Only the items not linked to a user needs document' : `Only ${title(app.focus)}`, reload));
   const waiting = [window.Welcome.reminder(app), window.Comments.panel(app), window.Jira.panel(app)].filter(Boolean);
   if (!CHAIN.some(k => g.lists[k].length)) return void host.append(...waiting, ...window.Views.guide.first(app));
-  host.append(el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: 'Your project so far' }), g.lists.needs.length ? plainBtn('View stories', () => app.go('story')) : null), path(app)), ...waiting);
+  host.append(el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: 'Your project so far' }), g.lists.needs.length ? plainBtn('Show stories', () => app.go('story')) : null), path(app)), ...waiting);
 
   const list = el('div', { id: 'next-list', className: 'next-list' }), steps = nextSteps(app).slice(0, MOST);
   const head = el('h2', { className: 'panel-head' }, window.Kit.icon('check-page'), 'Do this next'), draw = () => list.replaceChildren(head, ...inOrder(steps.length ? steps : [{ title: 'Every user need is linked, tested, and validated.', note: "Open Documents and files when you're ready to export your report.", button: 'Open documents', go: () => app.go('documents') }]));

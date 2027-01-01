@@ -15,7 +15,7 @@
 @container panel (max-width: 760px) {
   .gp-docs thead { display: none; }
   .gp-docs, .gp-docs :is(tbody, tr, th, td) { display: block; width: auto; } .gp-docs tr { position: relative; padding: 14px 0; border-top: 1px solid var(--rule); } .gp-docs tr :is(th, td) { border: 0; padding: 0; }
-  .gp-docs tbody th { width: auto; padding-inline-end: 48px; font-weight: 600; } .gp-docs td[data-label] { margin-top: 8px; } .gp-docs td[data-label]::before { content: attr(data-label); display: block; color: var(--quiet); font-size: .875rem; }
+  .gp-docs tbody th { width: auto; padding-inline-end: 48px; font-weight: 600; } .gp-docs tbody th p { font-weight: 400; } .gp-docs td[data-label] { margin-top: 8px; } .gp-docs td[data-label]::before { content: attr(data-label); display: block; color: var(--quiet); font-size: .875rem; }
   .gp-docs .gp-act { position: absolute; top: 8px; inset-inline-end: 0; width: auto; }
 }
 .gp-asks { list-style: none; margin: 8px 0 0; padding: 0; } .gp-asks li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 20px; padding: 8px 0; border-top: 1px solid var(--rule); } .gp-asks li:first-child { border-top: 0; } .gp-asks p { margin: 0; flex: 1 1 260px; text-wrap: pretty; }

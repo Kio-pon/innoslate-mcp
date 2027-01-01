@@ -159,7 +159,7 @@ function write(app, kind, id, st) {
 /* ---------- the page ---------- */
 function linked(app, kind, src, hits, st, { foot, narrowed, empty }) {
   const { g } = app.ctx, K = wordsOf(kind), from = window.Chain.srcOn(kind, src), F = wordsOf(from), sub = isSub(kind), all = group(app, kind, src, hits, { gaps: st.filter === 'gaps', narrowed }), box = el('div', { className: 'lk' });
-  const open = (e, words) => el('button', { type: 'button', className: 'open', dir: 'auto', onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }, el('span', { className: 'num', textContent: e.number || (words ? '' : 'No number') }), words ? (e.number ? ' ' : '') + words : '');
+  const open = (e, words) => el('button', { type: 'button', className: 'open', dir: 'auto', onclick: () => app.open(e), attrs: { 'aria-label': `Open ${title(e)}` } }, el('span', { className: 'num', textContent: e.number || (words ? '' : 'No number') }), words ? (e.number ? ' ' : '') + words : '');
   const body = (k, e, cls) => { const [a, b] = say(k, e), head = named(k) || ownName(e) ? a : '', rest = head ? b : a; return { head, rest: rest ? el('p', { className: `it-text ${cls}`, dir: 'auto', textContent: rest }) : null }; };
   const source = s => {
     const { head, rest } = body(src, s, 'clamp4');

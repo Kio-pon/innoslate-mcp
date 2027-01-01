@@ -157,7 +157,8 @@ async def test_one_action_diagram(pages):
     await page.keyboard.press("0")
     assert await zoom.inner_text() == before
     await stage.locator(f"[data-id='{ids['a2']}'].dg-hit").click()
-    await frame.get_by_role("dialog", name="F.4.2 Decide who to tell").get_by_role("button", name="Close").click()
+    await expect(frame.get_by_role("heading", name="F.4.2 Decide who to tell", level=1)).to_be_visible()
+    await frame.locator("#item-back").click()
 
     # the page reads and checks. The drawing itself is changed in Innoslate only
     assert await side.get_by_role("button", name=re.compile("^(Add|Choose who|Connect)")).count() == 0

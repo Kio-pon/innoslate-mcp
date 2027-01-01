@@ -52,3 +52,14 @@ Demo.guide({
     { do: 'look', at: { css: '#view tr, #view li', name: /^Subsystem Requirements Document/ }, call: 'Not there yet', say: 'A missing document says for which gate you need it.' },
   ],
 });
+Demo.guide({
+  id: 'check-innoslate', page: 'Check the project', title: 'See what Innoslate flags',
+  why: 'Innoslate has a checker of its own. Your coach sees the same list.',
+  start: {},
+  steps: [
+    { do: 'click', at: '[data-page=check]', say: 'Open Check the project.' },
+    { do: 'click', at: '[data-tab=checker]', say: "Open Innoslate's checker." },
+    { do: 'click', at: '#ic-set summary', say: 'See which settings differ from the standard.' },
+    { do: 'look', at: '#ic-set', call: 'Change these in Innoslate', say: 'Each line says what the setting is now and what to set it to.' },
+  ],
+});

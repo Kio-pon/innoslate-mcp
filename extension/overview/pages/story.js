@@ -61,7 +61,7 @@ const LIMIT = 24;
 function map(host, app, item) {
   const { g } = app.ctx, roots = rootsOf(g, item), st = app.state.map ??= {};
   if (!roots.length) {
-    host.append(pageHead('Story', `${title(item)} is not linked to a user need yet.`), el('div', { className: 'panel' }, el('div', { className: 'first' }, el('p', { textContent: 'Link it to an item in the previous stage to see its full story here.' }), el('button', { type: 'button', className: 'main', textContent: `Link ${short(item)}`, onclick: () => app.edit(item) }), plainBtn('All user needs', () => app.go('story')))));
+    host.append(pageHead('Story', `${title(item)} is not linked to a user need yet.`), el('div', { className: 'panel' }, el('div', { className: 'first' }, el('p', { textContent: 'Link it to an item in the previous stage to see its full story here.' }), el('button', { type: 'button', className: 'main', textContent: `Link ${short(item)}`, onclick: () => window.Kit.review.editAt(app, item, 'links') }), plainBtn('All user needs', () => app.go('story')))));
     return;
   }
   const need = roots.find(r => r.id === st.root) ?? roots[0], s = g.story(need), [words, tone] = stopText(g, s), needs = g.leaves(g.lists.needs), at = needs.indexOf(need);
@@ -77,15 +77,15 @@ function map(host, app, item) {
   const changed = e => e.modified && !window.Draft.isNew(e.id) ? el('span', { className: 'small quiet', textContent: `${day(e.modified)}${e.modifiedBy ? `, ${e.modifiedBy}` : ''}`, title: 'Last changed' }) : null;
   const proof = evidenceOf(g, need), first = el('section', { className: 'col ' + (proof.list.length ? 'done' : 'none'), attrs: { 'data-kind': 'evidence', 'aria-label': 'Evidence' } },
     el('div', { className: 'col-head' }, el('button', { type: 'button', className: 'plain', textContent: 'Evidence', onclick: () => app.go('notes') }), el('p', { className: 'small quiet', textContent: proof.list.length ? 'Start' : 'None yet' })),
-    ...proof.list.map(e => { const c = el('button', { type: 'button', className: 'card', onclick: () => app.edit(e), attrs: { 'data-id': String(e.id) } }, e.number ? el('span', { className: 'num', textContent: e.number }) : null, el('span', { className: 'card-name', dir: 'auto', textContent: g.kind(e) === 'notes' ? textOf(e) || nameOf(e) : nameOf(e) }), changed(e), mark(e)); cards.set(e.id, c); return c; }),
-    proof.list.length ? null : el('div', { className: 'card gap' }, el('span', { textContent: `${short(need)} has no evidence yet` }), window.Kit.iconBtn('link', `Link evidence to ${short(need)}`, () => app.edit(need), { tip: 'Link evidence', className: 'go small-btn' })));
+    ...proof.list.map(e => { const c = el('button', { type: 'button', className: 'card', onclick: () => app.open(e), attrs: { 'data-id': String(e.id) } }, e.number ? el('span', { className: 'num', textContent: e.number }) : null, el('span', { className: 'card-name', dir: 'auto', textContent: g.kind(e) === 'notes' ? textOf(e) || nameOf(e) : nameOf(e) }), changed(e), mark(e)); cards.set(e.id, c); return c; }),
+    proof.list.length ? null : el('div', { className: 'card gap' }, el('span', { textContent: `${short(need)} has no evidence yet` }), window.Kit.iconBtn('link', `Link evidence to ${short(need)}`, () => window.Kit.review.editAt(app, need, 'links'), { tip: 'Link evidence', className: 'go small-btn' })));
   const colEls = s.steps.map((x, i) => {
     const kids = s.columns[x.kind], mid = e => { const p = g.comesFrom(e).map(y => place.get(y.id)).filter(n => n != null); return p.length ? p.reduce((a, b) => a + b, 0) / p.length : 1e9; };
     const order = (i ? kids.map(e => [mid(e), e]).sort((a, b) => a[0] - b[0]).map(p => p[1]) : kids).sort((a, b) => (g.pageOf(a) === 'subsystem') - (g.pageOf(b) === 'subsystem'));
     order.forEach((e, n) => place.set(e.id, n));
     const shown = st.open === `${need.id}${x.kind}` ? order : order.slice(0, LIMIT);
     const card = e => {
-      const isTest = x.kind === 'tests' || x.kind === 'validation', c = el('button', { type: 'button', className: 'card' + (e.id === item.id && item !== need ? ' here' : ''), onclick: () => app.edit(e), attrs: { 'data-id': String(e.id) } },
+      const isTest = x.kind === 'tests' || x.kind === 'validation', c = el('button', { type: 'button', className: 'card' + (e.id === item.id && item !== need ? ' here' : ''), onclick: () => app.open(e), attrs: { 'data-id': String(e.id) } },
         e.number ? el('span', { className: 'num', textContent: e.number }) : null, el('span', { className: 'card-name', dir: 'auto', textContent: nameOf(e) || textOf(e) }), isTest ? window.Rounds.text(g, e) : null, changed(e), mark(e));
       cards.set(e.id, c); return c;
     };
