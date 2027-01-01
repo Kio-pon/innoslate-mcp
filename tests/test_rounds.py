@@ -118,7 +118,8 @@ async def test_recording_starts_from_the_live_plan_and_shows_the_last_time(pages
     await frame.get_by_role("button", name="Record result for TC.2 Summary against the log").click()
     d = frame.locator("dialog[open]")
     assert await d.locator("input[value='Not Run']").is_checked() and await d.get_by_label("Actual result").input_value() == ""
-    assert "Last time: Failed in Round 1. The summary was 14 minutes short." in await d.inner_text()
+    await expect(d.locator(".run-says")).to_contain_text("Last time")
+    await expect(d.locator(".run-says")).to_contain_text("Failed in Round 1. The summary was 14 minutes short.")
     await d.locator("input[value='Passed']").check()
     await d.get_by_label("Actual result").fill("Differs by 10 seconds.")
     await d.get_by_role("button", name="Save to draft").click()

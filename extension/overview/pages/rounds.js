@@ -132,7 +132,7 @@ function tries(app, e) {
     folded('rd-list', each.map(([r, t]) => el('li', {}, el('div', { className: 'rd-name' }, el('b', { dir: 'auto', textContent: r.name }), el('span', { className: 'small quiet', textContent: day(r.date) })), statusText(t.status), el('p', { className: t.actual ? '' : 'quiet', dir: 'auto', textContent: t.actual || (ran(t.status) ? 'Nobody wrote down what happened.' : '') }))), 4, {}));
 }
 /* While recording a new result: what happened the last time. */
-const last = (g, e) => { const r = g.result(e); return r.round ? el('p', { className: 'quiet', dir: 'auto', textContent: `Last time: ${g.sayResult(e)}${r.actual ? `. ${r.actual}` : ''}` }) : null; };
+const last = (g, e) => { const r = g.result(e); return r.round ? `${g.sayResult(e)}${r.actual ? `. ${r.actual}` : ''}` : ''; };
 
 /* ---------- making one ---------- */
 /* Suites and plans in Innoslate that hold a live result of a test on this page. */

@@ -9,5 +9,5 @@ Demo.guide({
     { do: 'type', at: '#cp-text', text: 'Three operators read five alerts on their own phones while they work.', say: 'Write who tries it and what they do.' },
     { do: 'click', at: { role: 'button', name: 'Add', in: '.it.write' }, say: 'Add it.' },
   ],
-  ends: 'Afterwards, press "Record in Innoslate" beside it, as for a test.',
+  ends: 'Afterwards, press "Record result" beside it, as for a test.',
 });

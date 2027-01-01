@@ -16,14 +16,12 @@ Demo.guide({
   start: {},
   steps: [
     { do: 'click', at: '[data-page=tests]', say: 'Open Tests, below After Gate 4.' },
-    { do: 'click', at: { role: 'button', name: /^Record in Innoslate: TC\.2/ }, call: 'Record in Innoslate', say: 'Find the test you ran. Its result is written in Innoslate.' },
-    { do: 'pick', at: { role: 'select', name: 'Status' }, option: 'Failed', say: 'Innoslate opens on the test. Set its status.' },
-    { do: 'type', at: { role: 'textbox', name: 'Actual Result' }, text: 'The summary was 9 minutes short.', say: 'Write what you measured.' },
-    { do: 'click', at: { role: 'button', name: 'Save' }, say: 'Save in Innoslate.' },
-    { do: 'click', at: { role: 'button', name: 'Back to the dashboard' }, say: 'Go back.' },
-    { do: 'click', at: { role: 'button', name: 'Add question' }, say: 'The test failed, so add an open question about the cause.' },
+    { do: 'click', at: { role: 'button', name: /^Record result for TC\.2/ }, call: 'Record result', say: 'Find the test you ran.' },
+    { do: 'click', at: { role: 'radio', name: 'Failed' }, say: 'Pick what happened.' },
+    { do: 'type', at: { role: 'textbox', name: 'Actual result' }, text: 'The summary was 3 minutes short.', say: 'Write what you measured.' },
+    { do: 'click', at: { role: 'button', name: 'Save to draft' }, say: 'Keep the result.' },
+    { do: 'look', at: { role: 'button', name: 'Add question' }, call: 'Who finds the cause?', say: 'A failed test needs an open question. Add it now or later.' },
   ],
-  ends: 'The result is in Innoslate already. The question is a draft until you save it.',
 });
 Demo.guide({
   id: 'tests-round', page: 'Tests', title: 'Keep the results before testing again',
@@ -35,7 +33,7 @@ Demo.guide({
     { do: 'look', at: '.rd-steps', call: 'You do this in Innoslate', say: 'Read the three steps before you go there.' },
     { do: 'click', at: { role: 'button', name: 'Open in Innoslate' }, say: 'Go there.' },
   ],
-  ends: 'Back on this page, the round is in the list and you can run the tests again.',
+  ends: 'Back on this page, the round is in the list and you can record new results.',
 });
 Demo.guide({
   id: 'tests-compare', page: 'Tests', title: 'See what changed between two test rounds',

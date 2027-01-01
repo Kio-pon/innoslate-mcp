@@ -247,7 +247,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   // the text, with wording help for requirements
   const formatted = !isNew && RICH.test(was.html), begun = opening(kind, isNew ? was.text ?? '' : textOf(was)), text = area(begun.rest, { placeholder: K.example ? 'Example: ' + K.example : '', className: 'main-text' }), notes = el('ul', { className: 'issues', attrs: { 'aria-live': 'polite' } });
   let rewrite = !formatted, timer;
-  const there = n => g.strict && RESULT.includes(n) && ['tests', 'validation'].includes(kind), props = (K.fields ?? []).filter(n => !there(n)).map(n => S.property(n, classId)).filter(id => id != null).map(id => propInput(S.propertyById(id), was.attrs[id] ?? null));
+  const props = (K.fields ?? []).map(n => S.property(n, classId)).filter(id => id != null).map(id => propInput(S.propertyById(id), was.attrs[id] ?? null));
   const why = props.find(x => x.p.name === 'Rationale');
   async function checkWording() {
     if (!K.wording || !text.value.trim()) return notes.replaceChildren();
@@ -290,7 +290,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   for (const box of [type, ...ticks.map(t => t.box)]) box?.addEventListener('change', checkWording);
   const labelBox = ticks.length ? el('fieldset', { className: 'ticks' }, el('legend', { textContent: 'Labels in Innoslate' }), ...ticks.map(t => t.row)) : null;
   if (type && kind === 'parts' && isNew) type.onchange = () => { const at = chosen.findIndex(l => l.usual); if (outside()) { if (at >= 0) chosen.splice(at, 1); } else if (root && at < 0 && !chosen.some(l => l.rel === g.REL.parent)) chosen.push({ rel: g.REL.parent, to: root.id, usual: true }); drawLinks(); };
-  const more = S.properties(classId).filter(p => EDITABLE.has(p.type) && !there(p.name) && !props.some(x => x.p.id === p.id) && !(K.unasked?.includes(p.name) && (was.attrs[p.id] ?? '') === '')).map(p => propInput(p, was.attrs[p.id] ?? null));
+  const more = S.properties(classId).filter(p => EDITABLE.has(p.type) && !props.some(x => x.p.id === p.id) && !(K.unasked?.includes(p.name) && (was.attrs[p.id] ?? '') === '')).map(p => propInput(p, was.attrs[p.id] ?? null));
 
   const nameField = field(K.nameExample ? 'Name' : 'Short name', name, [K.naming, K.nameExample ? 'Example: ' + K.nameExample : 'Leave it empty to use the first few words.'].filter(Boolean).join(' '));
   /* A chosen part is named after what was bought, the system after what it achieves. */
@@ -554,12 +554,11 @@ function commentsBox(app, item) {
 }
 
 /* What happened when a test was run. */
-/* On a project that follows the standard a test is run and recorded in Innoslate. Here it only opens, and a failure is asked about on the way back. */
-const RESULT = ['Status', 'Actual Result'], recordWord = g => g.strict ? 'Record in Innoslate' : 'Record result';
+/* The standard has a test recorded in Innoslate. Both ways are kept: there, or in the window here. A failure is asked about after either. */
 const unasked = (g, e) => ['Failed', 'Blocked'].includes(g.result(e).status) && !e.rels.some(r => g.kind(g.byId.get(r.targetId) ?? {}) === 'issues');
 /* A failure nobody has asked about yet. Gives true when it asks. */
 function askWhy(app, e) {
-  const { g } = app.ctx; if (!unasked(g, e)) return false;
+  const { g } = app.ctx; if (!g.strict || !unasked(g, e)) return false;
   const now = g.result(e).status.toLowerCase(), d = dialog('', `${short(e)} ${now}`); d.append(el('h2', { dir: 'auto', textContent: `${title(e)}: ${now}` }), el('p', { textContent: 'Add an open question, so somebody finds the cause.' }), el('div', { className: 'acts' }, el('button', { type: 'button', className: 'main', textContent: 'Add question', onclick: () => { d.close(); app.create('issues', [e]); } }), el('button', { type: 'button', textContent: 'Not now', onclick: () => d.close() })));
   d.showModal(); return true;
 }
@@ -573,15 +572,15 @@ function recordThere(app, test) {
   app.under(`database/entity/${test.id}`, `Set the status of ${short(test)} and write the actual result. Save, then come back.`, back).catch(e => app.announce(connector.saying(e, "Innoslate didn't open the test. Try again.")));
 }
 function record(app, test) {
-  if (app.ctx.g.strict) return recordThere(app, test);
-  const { g, S } = app.ctx, d = dialog('', 'Record test result'), p = n => S.property(n, test.classId);
+  const { g, S } = app.ctx, d = dialog('run', 'Record test result'), p = n => S.property(n, test.classId);
   const status = p('Status'), choices = S.propertyById(status)?.typeParameters?.choices ?? [], actual = area(String(g.attr(test, 'Actual Result') ?? '')), err = el('p', { className: 'bad', attrs: { role: 'alert' } });
   let now = g.status(test);
   const radios = el('fieldset', { className: 'choices' }, el('legend', { textContent: 'How did it go?' }), ...choices.map(c => el('label', {}, el('input', { type: 'radio', name: 'st', value: c, checked: c === now, onchange: () => { now = c; } }), statusText(c))));
-  d.append(...[el('h2', { textContent: title(test), dir: 'auto' }), textOf(test) ? el('p', { className: 'quiet', dir: 'auto', textContent: textOf(test) }) : null, g.attr(test, 'Expected Result') ? el('p', { dir: 'auto', textContent: 'Expected: ' + connector.plain(String(g.attr(test, 'Expected Result'))) }) : null, window.Rounds.last(g, test),
-    radios, field('Actual result', actual), err, el('div', { className: 'acts' }, el('button', { type: 'button', className: 'main', textContent: 'Save to draft', onclick: () => {
+  const says = [['What to do', textOf(test) && textOf(test) !== nameOf(test) ? rich(test.html) : null], ['Expected result', connector.plain(String(g.attr(test, 'Expected Result') ?? ''))], ['Last time', window.Rounds.last(g, test)]].filter(x => x[1]);
+  d.append(...[el('h2', { textContent: title(test), dir: 'auto' }), says.length ? el('dl', { className: 'run-says' }, ...says.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { dir: 'auto' }, v)])) : null,
+    el('div', { className: 'run-now' }, radios, field('Actual result', actual)), err, el('div', { className: 'acts' }, el('button', { type: 'button', className: 'main', textContent: 'Save to draft', onclick: () => {
       if (/Passed|Failed/.test(now) && !actual.value.trim()) { err.textContent = 'Write down what happened, so somebody can check the result later.'; actual.focus(); return; }
-      Draft.edit(test, { attrs: { [status]: now, [p('Actual Result')]: actual.value.trim() } }); d.close(); app.refresh(); app.announce('Test result saved to draft.');
+      Draft.edit(test, { attrs: { [status]: now, [p('Actual Result')]: actual.value.trim() } }); d.close(); app.refresh(); app.announce('Test result saved to draft.'); askWhy(app, app.ctx.g.byId.get(test.id) ?? test);
     } }), el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() }))].filter(Boolean));
   d.showModal();
 }
@@ -740,5 +739,5 @@ const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.butt
   if (top) b.classList.add('roomy'); else { b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); } b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { EDITABLE, growInside, reach, assume, typePick, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, itemActs, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, recordWord, RESULT, unasked, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
+window.Kit = { EDITABLE, growInside, reach, assume, typePick, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, itemActs, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, recordThere, unasked, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
 })();
