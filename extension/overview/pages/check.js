@@ -45,7 +45,7 @@ const edit = where => (app, e) => editAt(app, e, where), add = kind => (app, e) 
 const source = (app, e) => app.ctx.g.sources('notes').length ? editAt(app, e, 'links') : form(app, { kind: 'notes', links: [{ rel: app.ctx.S.back(relId(app.ctx.S, 'traced from')), to: e.id }], what: `Where ${title(e)} comes from: what somebody said, or what you saw. The link is made for you.` });
 
 /* ---------- what is looked for ----------
-   What standard.json cannot say of each. look: g => items, or [item, note, own button]. fix: what the button does. */
+   What standard.json cannot say of each. look: g => items, or [item, note, own button], for one that is no row there (shapes.js). note: what the page adds to an item of a row. fix: what the button does. */
 const uniq = l => [...new Set(l)];
 const tested = g => ['tests', 'validation'].flatMap(k => g.leaves(g.lists[k]));   // a test that only holds others has their result, not one of its own
 const missing = (kind, next, by) => g => next.some(k => g.lists[k].length) ? g.coverage(kind, by).missing : [];   // only once the next stage has been started
@@ -80,12 +80,10 @@ const FINDINGS = checksOf({
     look: missing('checks', ['tests'], ['tests', 'validation']) },
   how: { fix: (app, e) => methodOf(app.ctx.g, e) ? app.edit(e) : editAt(app, e, KINDS.checks.labelTitle),
     look: g => g.leaves(g.lists.checks).map(e => [e, [methodOf(g, e) ? '' : 'No method.', passOf(e) ? '' : 'Does not say what counts as a pass.'].filter(Boolean).join(' ')]).filter(x => x[1]) },
-  expected: { fix: edit('Expected result'),
-    look: g => [...g.lists.tests, ...g.lists.validation].filter(e => !said(g, e, 'Expected Result')) },
+  expected: { fix: edit('Expected result') },
   bare: { fix: (app, e) => app.record(e),
     look: g => tested(g).filter(e => ['Passed', 'Failed'].includes(g.status(e)) && !said(g, e, 'Actual Result')) },
-  setup: { fix: edit('Setup'),
-    look: g => g.strict ? tested(g).filter(e => !said(g, e, 'Set Up')) : [] },
+  setup: { fix: edit('Setup') },
   phase: { fix: edit('Phase it is first due in (test plan group)'),
     look: g => g.strict ? tested(g).filter(e => !g.groupOf(e)) : [] },
   proof: { fix: add('files'),
@@ -94,8 +92,7 @@ const FINDINGS = checksOf({
     look: g => g.strict ? tested(g).filter(e => ['Failed', 'Blocked'].includes(g.result(e).status) && !e.rels.some(r => g.kind(g.byId.get(r.targetId) ?? {}) === 'issues')) : [] },
   idle: { fix: edit('links'),
     look: g => ['checks', 'tests', 'validation'].flatMap(k => g.leaves(g.lists[k]).filter(e => g.alone(e))) },
-  borrowed: { fix: edit('links'),
-    look: (g, S) => g.strict ? g.lists.checks.map(e => [e, uniq(e.rels.filter(r => r.relationId === relId(S, 'verifies')).map(r => g.byId.get(r.targetId)).filter(Boolean))]).filter(x => x[1].length > 1).map(([e, l]) => [e, `For ${andList(l.map(short))}.`]) : [] },
+  borrowed: { fix: edit('links'), note: (g, S, e) => `For ${andList(uniq(e.rels.filter(r => r.relationId === relId(S, 'verifies')).map(r => g.byId.get(r.targetId)).filter(Boolean)).map(short))}.` },
   backwards: { look: backwards },
   decision: { fix: add('decisions'),
     look: g => g.lists.studies.filter(e => !decisionsOf(g, e).length) },
@@ -120,10 +117,8 @@ const FINDINGS = checksOf({
     look: (g, S) => g.strict && S.label('Scenario', S.classId('Action')) != null ? g.lists.functions.filter(e => g.parents(e).some(g.isTop) && !g.labels(e).includes('Scenario')) : [] },
   opening: { fix: (app, e) => app.edit(e),
     look: (g, S) => g.strict ? [...g.lists.scenarios.filter(e => !g.isTop(e)), ...g.lists.checks, ...g.lists.parts, ...g.lists.documents].map(e => { const { said, rest } = window.Kit.opening(g.kind(e), textOf(e)), gone = window.Kit.leadOf(g, S, e).filter(l => !said[l[0]] && !(l[4].test(rest) && !Object.keys(said).length)).map(l => l[0].toLowerCase()); return gone.length ? [e, `Missing: ${gone.join(', ')}.`] : null; }).filter(Boolean) : [] },
-  assumed: { fix: edit('Assumptions'),
-    look: g => g.strict ? g.lists.decisions.filter(e => !said(g, e, 'Assumptions')) : [] },
-  harm: { fix: edit('What happens if it goes wrong'),
-    look: g => g.strict ? g.lists.risks.filter(e => !said(g, e, 'Consequence Description')) : [] },
+  assumed: { fix: edit('Assumptions') },
+  harm: { fix: edit('What happens if it goes wrong') },
   loose: { fix: edit('links'),
     look: g => ['functions', 'parts', 'connections', 'flows', 'scenarios', 'risks', 'issues', 'studies', 'decisions', 'measures', 'files'].flatMap(k => g.lists[k].filter(e => !g.isTop(e) && e.rels.every(r => { const t = g.byId.get(r.targetId); return !t || k !== 'files' && g.kind(t) === 'documents'; }))) },   // a source document is cited by the notes taken from it
   untold: { fix: (app, e) => editAt(app, e, KINDS.scenarios.ask),
@@ -170,7 +165,8 @@ const NUMBERS = new Set(['renumbered', 'reused', 'twice', 'shared', 'parent', 'o
 function find(app) {
   const { g, S } = app.ctx, was = cache.get(g);
   if (was?.wording === wording.size) return was.all;
-  const all = FINDINGS.filter(f => !f.off).map(f => ({ ...f, list: was && f.id !== 'wording' ? was.all.find(x => x.id === f.id).list : f.look(g, S).map(x => Array.isArray(x) ? x : [x, '']).filter(([e]) => f.id === 'blank' || NUMBERS.has(f.id) || !g.unfilled(e)) }));   // a sentence nobody filled in is one problem, not five
+  const { Shapes, Settings } = window, x = window.Gaps.look(g, S), look = f => f.row ? Shapes.find(f.row, x).map(e => [e, f.note?.(g, S, e) ?? '']) : f.look(g, S), own = Object.entries(Settings.now().set.own ?? {}).map(([id, c]) => Shapes.own(id, c));
+  const all = [...FINDINGS.filter(f => !f.off), ...own].map(f => ({ ...f, list: was && f.id !== 'wording' ? was.all.find(x => x.id === f.id).list : look(f).map(x => Array.isArray(x) ? x : [x, '']).filter(([e]) => Shapes.asked(f.id, e, g)).filter(([e]) => f.id === 'blank' || NUMBERS.has(f.id) || !g.unfilled(e)) }));   // a sentence nobody filled in is one problem, not five
   cache.set(g, { wording: wording.size, all });
   return all;
 }

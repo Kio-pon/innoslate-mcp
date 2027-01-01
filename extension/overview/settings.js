@@ -23,7 +23,8 @@ function wrongLabel(key, v, among) {
   if (typeof v !== 'string' || !v.trim() || v.length > 60) return 'Use 1 to 60 characters.';
   return Object.keys(STANDARD.labels).some(k => k !== key && [k, among[k]].includes(v)) ? `"${v}" is already another label.` : '';
 }
-const lines = kind => [...(KINDS[kind] && STANDARD.kinds[kind].lead || []).map(l => l[0]), ...(STANDARD.kinds[kind]?.fields ?? [])];   // what the form of a kind asks besides its name and its text
+const RESULT = ['Actual Result', 'Status'];   // what a run of a test writes. Every test has it
+const lines = kind => [...(STANDARD.kinds[kind]?.lead ?? []).map(l => l[0]), ...(STANDARD.kinds[kind]?.fields ?? []).filter(f => !RESULT.includes(f))];   // what the form of a kind asks besides its name and its text
 function wrongCheck(id, c) {
   const row = STANDARD.checks[id];
   if (!object(c)) return 'has no value that can be used';
@@ -37,6 +38,7 @@ const PARTS = {
   labels: (key, v, all) => !(key in STANDARD.labels) ? 'The standard has no such label.' : wrongLabel(key, v, all),
   forms: (key, v) => !Array.isArray(v) || !lines(key).length ? 'There is no such form.' : v.some(l => !lines(key).includes(l)) ? `It does not ask for ${v.filter(l => !lines(key).includes(l)).map(l => JSON.stringify(l)).join(', ')}.` : '',
   checks: (key, v) => !(key in STANDARD.checks) ? 'There is no such check.' : wrongCheck(key, v) && `It ${wrongCheck(key, v)}.`,
+  own: (key, v) => /^\w{1,16}$/.test(key) ? window.Shapes.wrong(v) : 'Its name in the document can only have letters and digits.',
 };
 /* { set, faults } of the text of the document. */
 function read(text) {
@@ -93,11 +95,12 @@ function put(app, set) {
   app.refresh();
 }
 /* One value, or back to the standard without one. */
-function change(app, part, key, v) { const all = flat(state.set), at = `${part} ${key}`; v === undefined ? all.delete(at) : all.set(at, v); put(app, unflat(all)); }
+function changeAll(app, list) { const all = flat(state.set); for (const [part, key, v] of list) v === undefined ? all.delete(`${part} ${key}`) : all.set(`${part} ${key}`, v); put(app, unflat(all)); }
+const change = (app, part, key, v) => changeAll(app, [[part, key, v]]);
 
 /* ---------- in words ---------- */
-const nameOfCheck = c => { const t = c.name(2), x = c.list === 'links' ? `${c.noun?.[1] ?? 'items'} ${t}` : t.replace(/^2 /, ''); return x[0].toUpperCase() + x.slice(1); };
-const sayLine = (kind, l) => KINDS[kind] && window.Kit?.FIELD_WORDS[l] || l;
+const nameOfCheck = c => { const t = c.name(2), x = c.list === 'links' ? `${c.about ?? c.noun?.[1] ?? window.Chain.wordsOf(c.row.of[0]).many} ${t}` : t.replace(/^2 /, ''); return x[0].toUpperCase() + x.slice(1); };
+const sayLine = (kind, l) => window.Kit.FIELD_WORDS[l] ?? l;
 function sayCheck(id, c = {}) { const row = STANDARD.checks[id], of = (list, v) => list.find(x => x[0] === v)?.[1].toLowerCase(); return c.off ? 'off' : row.list === 'links' ? Array.isArray(c.when ?? row.when) ? 'by the gate of each item' : of(WHEN, c.when ?? row.when) : of(LEVELS, c.level ?? row.level) ?? 'on'; }
 /* A change as somebody reads it before saving. */
 function say([at, was, now]) {
@@ -105,6 +108,7 @@ function say([at, was, now]) {
   if (part === 'prefixes') return `Prefix of ${STANDARD.prefixes[key].toLowerCase()}: ${was ?? key} to ${now ?? key}`;
   if (part === 'labels') return `Label "${was ?? key}" to "${now ?? key}"`;
   if (part === 'forms') return `Not asked for a ${KINDS[key].one}: ${list(was)} to ${list(now)}`;
+  if (part === 'own') return !now ? `Own check "${was.say}" removed` : `Own check "${now.say}" ${was ? 'changed' : 'added'}`;
   return `Check "${nameOfCheck(CHECKS[key])}": ${sayCheck(key, was)} to ${sayCheck(key, now)}`;
 }
 /* What the draft does to the settings, one line for each value. */
@@ -125,5 +129,5 @@ async function rename(app, was) {
 /* The names of the labels in the settings as they were saved before, when the save that just went out changed them. The page has not read the project again yet. */
 const namesBefore = app => { const was = read(textOf(find(app.ctx.base)[0])).set.labels ?? {}; return same(was, state.set.labels ?? {}) ? null : was; };
 
-window.Settings = { NAME, LEVELS, WHEN, is, without, take, settle, read, write, put, change, changed, say, waiting, rename, namesBefore, lines, sayLine, nameOfCheck, wrongPrefix, wrongLabel, join, now: () => state, find };
+window.Settings = { NAME, LEVELS, WHEN, is, without, take, settle, read, write, put, change, changeAll, changed, say, waiting, rename, namesBefore, lines, sayLine, nameOfCheck, wrongPrefix, wrongLabel, join, now: () => state, find };
 })();

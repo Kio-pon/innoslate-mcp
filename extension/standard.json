@@ -439,35 +439,40 @@
   "checks": {
     "A4": {
       "list": "links", "when": 0, "say": ["has no source", "have no source"],
-      "why": "Link each one to the sentence it came from. Without a source, it's still a question to ask somebody.", "button": "Link a source"
+      "why": "Link each one to the sentence it came from. Without a source, it's still a question to ask somebody.", "button": "Link a source",
+      "row": {"of": ["needs"], "leaf": true, "by": "traced from"}
     },
     "A1": {
-      "list": "links", "when": 0, "say": ["does not say where it comes from", "do not say where they come from"],
-      "why": "Link each one to the user need or requirement it answers. If there's none, ask yourselves why you need it.", "button": "Link it"
+      "list": "links", "about": "Requirements", "when": 0, "say": ["does not say where it comes from", "do not say where they come from"],
+      "why": "Link each one to the user need or requirement it answers. If there's none, ask yourselves why you need it.", "button": "Link it",
+      "row": {"of": ["requirements", "system", "subsystem"], "by": "traced from"}
     },
     "A5": {
-      "list": "links", "when": 0, "say": ["belongs to no subsystem", "belong to no subsystem"], "why": "Say which subsystem has to meet it.",
+      "list": "links", "about": "Subsystem requirements", "when": 0, "say": ["belongs to no subsystem", "belong to no subsystem"], "why": "Say which subsystem has to meet it.",
       "button": "Link it"
     },
     "A15": {
-      "list": "links", "when": 0, "say": ["is not used in any scenario", "are not used in any scenario"],
-      "why": "Link it to a scenario where the system has to do this.", "button": "Link it"
+      "list": "links", "about": "Functional stakeholder requirements", "when": 0, "say": ["is not used in any scenario", "are not used in any scenario"],
+      "why": "Link it to a scenario where the system has to do this.", "button": "Link it",
+      "row": {"of": ["requirements"], "label": "Functional Requirement", "no": ["scenarios"]}
     },
     "A9": {
-      "list": "links", "when": 0, "say": ["says TBD, and no open question asks for the answer", "say TBD, and no open question asks for the answer"],
-      "why": "Add an open question, so somebody goes and finds the answer.", "button": "Add question"
+      "list": "links", "about": "Requirements and checks", "when": 0, "say": ["says TBD, and no open question asks for the answer", "say TBD, and no open question asks for the answer"],
+      "why": "Add an open question, so somebody goes and finds the answer.", "button": "Add question",
+      "row": {"of": ["requirements", "system", "subsystem", "checks"], "words": ["tbd"], "no": ["issues"], "direct": true}
     },
     "A16": {
-      "list": "links", "when": 0, "say": ["has a number the course does not use", "have numbers the course does not use"],
+      "list": "links", "about": "Requirements and checks", "when": 0, "say": ["has a number the course does not use", "have numbers the course does not use"],
       "why": "Requirements start with SR, SYS or SUBSYS, and checks with VR. Searches in Innoslate miss anything else.", "button": "Change number"
     },
     "A2": {
       "list": "links", "when": 0, "say": ["is for no requirement", "are for no requirement"], "why": "Link it to the requirement it's for.",
-      "button": "Link it"
+      "button": "Link it",
+      "row": {"of": ["checks"], "by": "verifies"}
     },
-    "A3": {"list": "links", "when": 0, "say": ["proves nothing yet", "prove nothing yet"], "why": "Link it to the checks it closes.", "button": "Link it"},
+    "A3": {"list": "links", "about": "Tests and validations", "when": 0, "say": ["proves nothing yet", "prove nothing yet"], "why": "Link it to the checks it closes.", "button": "Link it", "row": {"of": ["tests", "validation"], "leaf": true, "by": "verifies"}},
     "A10": {
-      "list": "links", "when": 0, "say": ["meets no requirement", "meet no requirement"],
+      "list": "links", "about": "Parts", "when": 0, "say": ["meets no requirement", "meet no requirement"],
       "why": "Link it to what it was chosen to meet, or take it out of the design.", "button": "Link it"
     },
     "A14": {
@@ -476,15 +481,18 @@
     },
     "A8": {
       "list": "links", "when": 0, "noun": ["decision", "decisions"], "say": ["is about nothing", "are about nothing"],
-      "why": "Link it to what it settled: a study, a risk, a question, or the item it's about.", "button": "Link it"
+      "why": "Link it to what it settled: a study, a risk, a question, or the item it's about.", "button": "Link it",
+      "row": {"of": ["decisions"], "by": "result of"}
     },
     "A6": {
       "list": "links", "when": 0, "noun": ["risk", "risks"], "say": ["is about nothing", "are about nothing"], "why": "Link it to what it threatens.",
-      "button": "Link it"
+      "button": "Link it",
+      "row": {"of": ["risks"], "by": "caused by"}
     },
     "A7": {
       "list": "links", "when": 0, "noun": ["question", "questions"], "say": ["is about nothing", "are about nothing"],
-      "why": "Link it to the item it's about.", "button": "Link it"
+      "why": "Link it to the item it's about.", "button": "Link it",
+      "row": {"of": ["issues"], "by": "caused by"}
     },
     "A18": {
       "list": "links", "when": 0, "noun": ["open risk", "open risks"], "say": ["has no Jira ticket", "have no Jira ticket"],
@@ -496,46 +504,51 @@
     },
     "B1": {
       "list": "links", "when": 2, "say": ["has no requirement", "have no requirement"], "why": "Write a requirement, or drop the need.",
-      "button": "Add requirement"
+      "button": "Add requirement",
+      "row": {"of": ["needs"], "leaf": true, "no": ["requirements"]}
     },
     "B3": {
-      "list": "links", "when": 2, "say": ["calls on no requirement", "call on no requirement"],
+      "list": "links", "about": "Scenarios", "when": 2, "say": ["calls on no requirement", "call on no requirement"],
       "why": "Write what the system has to do in this situation.", "button": "Add requirement"
     },
     "B4": {
-      "list": "links", "when": [2, 3, 4], "say": ["has no check", "have no check"], "why": "Without one, you can't show that it was met.",
-      "button": "Add check"
+      "list": "links", "about": "Requirements", "when": [2, 3, 4], "say": ["has no check", "have no check"], "why": "Without one, you can't show that it was met.",
+      "button": "Add check",
+      "row": {"of": ["requirements", "system", "subsystem"], "leaf": true, "no": ["checks", "tests", "validation"]}
     },
     "B5": {
       "list": "links", "when": 3, "say": ["has no system requirement", "have no system requirement"], "why": "The concept doesn't cover it yet.",
-      "button": "Add system requirement"
+      "button": "Add system requirement",
+      "row": {"of": ["requirements"], "leaf": true, "no": ["system"]}
     },
     "B6": {
-      "list": "links", "when": [3, 4], "say": ["has no requirement", "have no requirement"],
+      "list": "links", "about": "Connections", "when": [3, 4], "say": ["has no requirement", "have no requirement"],
       "why": "Say what has to pass through it, how fast and how much.", "button": "Add requirement"
     },
     "B7": {
       "list": "links", "when": 3, "noun": ["trade study", "trade studies"], "say": ["has no decision", "have no decision"],
-      "why": "Write down what you picked and why.", "button": "Add decision"
+      "why": "Write down what you picked and why.", "button": "Add decision",
+      "row": {"of": ["studies"], "no": ["decisions"], "direct": true}
     },
     "B8": {
-      "list": "links", "when": 4, "say": ["is not given to a subsystem", "are not given to a subsystem"], "why": "Say which parts carry it.",
+      "list": "links", "about": "System requirements", "when": 4, "say": ["is not given to a subsystem", "are not given to a subsystem"], "why": "Say which parts carry it.",
       "button": "Link it"
     },
     "B9": {
-      "list": "links", "when": 4, "say": ["has no subsystem requirement", "have no subsystem requirement"],
-      "why": "Split it into what each subsystem has to do.", "button": "Add requirement"
+      "list": "links", "about": "System requirements", "when": 4, "say": ["has no subsystem requirement", "have no subsystem requirement"],
+      "why": "Split it into what each subsystem has to do.", "button": "Add requirement",
+      "row": {"of": ["system"], "no": ["level3"]}
     },
     "B10": {
-      "list": "links", "when": 4, "say": ["has a number with no source", "have numbers with no source"],
+      "list": "links", "about": "Interface and performance requirements", "when": 4, "say": ["has a number with no source", "have numbers with no source"],
       "why": "Link the study, report or standard the number came from.", "button": "Link it"
     },
     "C9": {
-      "list": "links", "when": 4, "say": ["is done by nobody", "are done by nobody"], "why": "Say which part, person or outside system does it.",
+      "list": "links", "about": "Functions", "when": 4, "say": ["is done by nobody", "are done by nobody"], "why": "Say which part, person or outside system does it.",
       "button": "Add part"
     },
     "M15": {
-      "list": "links", "when": 4, "say": ["has no requirement for the subsystem that does it", "have no requirement for the subsystem that does it"],
+      "list": "links", "about": "Functions of a subsystem", "when": 4, "say": ["has no requirement for the subsystem that does it", "have no requirement for the subsystem that does it"],
       "why": "Write what that subsystem shall do.", "button": "Add requirement"
     },
     "M7": {
@@ -551,19 +564,20 @@
       "why": "Its owner is the lead of the Jira component named after it, such as \"AST.1.2 Power\".", "button": "Open components in Jira"
     },
     "M12": {
-      "list": "links", "when": 4, "say": ["is not met by any chosen part", "are not met by any chosen part"], "why": "Link the part you picked for it.",
+      "list": "links", "about": "Technical performance requirements", "when": 4, "say": ["is not met by any chosen part", "are not met by any chosen part"], "why": "Link the part you picked for it.",
       "button": "Link it"
     },
     "B11": {
       "list": "links", "when": 5, "say": ["has no test", "have no test"], "why": "Link it to the run that closes it. One run can close many checks.",
-      "button": "Add test"
+      "button": "Add test",
+      "row": {"of": ["checks"], "leaf": true, "no": ["tests", "validation"]}
     },
     "B12": {
-      "list": "links", "when": 5, "say": ["still says TBD", "still say TBD"], "why": "Every number has to be there before you build.",
+      "list": "links", "about": "Requirements and checks", "when": 5, "say": ["still says TBD", "still say TBD"], "why": "Every number has to be there before you build.",
       "button": "Write it"
     },
     "A13": {
-      "list": "links", "when": 0, "say": ["is linked to nothing", "are linked to nothing"],
+      "list": "links", "about": "Items", "when": 0, "say": ["is linked to nothing", "are linked to nothing"],
       "why": "Link it to what it belongs with, or delete it in Innoslate.", "button": "Link it"
     },
     "failed": {
@@ -621,7 +635,8 @@
     },
     "expected": {
       "list": "review", "level": 2, "say": ["test has no expected result", "tests have no expected result"],
-      "why": "Write it before the test, so you know what counts as a pass.", "button": "Add expected result"
+      "why": "Write it before the test, so you know what counts as a pass.", "button": "Add expected result",
+      "row": {"of": ["tests", "validation"], "empty": "Expected Result"}
     },
     "bare": {
       "list": "review", "level": 2, "say": ["test has a result but no record of what happened", "tests have a result but no record of what happened"],
@@ -629,7 +644,8 @@
     },
     "setup": {
       "list": "review", "level": 2, "say": ["test has no setup", "tests have no setup"],
-      "why": "Write what has to be ready before the run, so somebody else can repeat it.", "button": "Add setup"
+      "why": "Write what has to be ready before the run, so somebody else can repeat it.", "button": "Add setup",
+      "row": {"of": ["tests", "validation"], "leaf": true, "strict": true, "empty": "Set Up"}
     },
     "phase": {
       "list": "review", "level": 2, "say": ["test is in no group of the test plan", "tests are in no group of the test plan"],
@@ -650,7 +666,8 @@
     },
     "borrowed": {
       "list": "review", "level": 2, "say": ["check is for more than one requirement", "checks are for more than one requirement"],
-      "why": "A check belongs to one requirement. Write one for each, and let one test close them all.", "button": "Split it"
+      "why": "A check belongs to one requirement. Write one for each, and let one test close them all.", "button": "Split it",
+      "row": {"of": ["checks"], "strict": true, "many": "verifies"}
     },
     "backwards": {
       "list": "review", "level": 2, "say": ["link points the wrong way", "links point the wrong way"],
@@ -662,7 +679,8 @@
     },
     "unrated": {
       "list": "review", "level": 2, "say": ["risk has no rating", "risks have no rating"], "why": "Set how likely it is and how hard it would hit.",
-      "button": "Set rating"
+      "button": "Set rating",
+      "asks": "Probability"
     },
     "tbd": {
       "list": "review", "level": 2, "say": ["item still says TBD or \"to be decided\"", "items still say TBD or \"to be decided\""],
@@ -682,12 +700,14 @@
     },
     "whence": {
       "list": "review", "level": 2, "say": ["number has no reason beside it", "numbers have no reason beside them"],
-      "why": "If the evidence did not give the number, write one line on where it came from.", "button": "Add reason"
+      "why": "If the evidence did not give the number, write one line on where it came from.", "button": "Add reason",
+      "asks": "Rationale"
     },
     "worst": {
       "list": "review", "level": 2,
       "say": ["technical requirement does not say the worst case and the margin", "technical requirements do not say the worst case and the margin"],
-      "why": "One line: the worst case the number was sized for, and how much room is left.", "button": "Add it"
+      "why": "One line: the worst case the number was sized for, and how much room is left.", "button": "Add it",
+      "asks": "Rationale"
     },
     "called": {
       "list": "review", "level": 2, "say": "The name of the system says too much",
@@ -704,11 +724,13 @@
     },
     "assumed": {
       "list": "review", "level": 2, "say": ["decision has no assumptions", "decisions have no assumptions"],
-      "why": "Name the one that would change the decision if it turned out wrong.", "button": "Add assumptions"
+      "why": "Name the one that would change the decision if it turned out wrong.", "button": "Add assumptions",
+      "row": {"of": ["decisions"], "strict": true, "empty": "Assumptions"}
     },
     "harm": {
       "list": "review", "level": 2, "say": ["risk does not say what happens then", "risks do not say what happens then"],
-      "why": "Write what goes wrong if the event happens.", "button": "Write it"
+      "why": "Write what goes wrong if the event happens.", "button": "Write it",
+      "row": {"of": ["risks"], "strict": true, "empty": "Consequence Description"}
     },
     "loose": {
       "list": "review", "level": 3, "say": ["item is not linked to anything", "items are not linked to anything"],
@@ -720,7 +742,8 @@
     },
     "reason": {
       "list": "review", "level": 3, "say": ["decision has no reason", "decisions have no reason"], "why": "A reviewer will ask why you picked it.",
-      "button": "Add reason"
+      "button": "Add reason",
+      "asks": "Justification"
     },
     "renumbered": {
       "list": "review", "level": 1, "say": ["number changed after a baseline", "numbers changed after a baseline"],

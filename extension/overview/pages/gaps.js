@@ -47,32 +47,32 @@ function look(g, S) {
 const edit = where => (app, e) => window.Kit.review.editAt(app, e, where), add = (kind, adds = kind) => Object.assign((app, e) => app.create(kind, [e]), { adds });
 /* What closes a check: a validation when it is for stakeholder requirements only, and a test otherwise. */
 const runOf = (g, e) => { const from = g.comesFrom(e); return from.length && from.every(r => g.kind(r) === 'requirements') ? 'validation' : 'tests'; };
-/* What standard.json cannot say of each search. find: the items. fix: what the button does. at: when it is due, for a search where that hangs on the item. button: its words, where those do too. */
+/* What standard.json cannot say of each search. find: the items, for a search that is no row there (shapes.js). older: what an older project has in place of the link. fix: what the button does. at: when it is due, for a search where that hangs on the item. button: its words, where those do too. */
 const RULES = checksOf({
-  A4: { fix: (app, e) => window.Kit.review.source(app, e), find: x => x.leaf(x.kinds('needs')).filter(e => !x.named(e, 'traced from', () => x.g.grounded(e))) },
-  A1: { fix: edit('links'), find: x => x.kinds(...LEVELS).filter(e => !x.named(e, 'traced from', () => x.g.comesFrom(e).length || x.g.up(e).length)) },
+  A4: { fix: (app, e) => window.Kit.review.source(app, e), older: (x, e) => x.g.grounded(e) },
+  A1: { fix: edit('links'), older: (x, e) => x.g.comesFrom(e).length || x.g.up(e).length },
   A5: { fix: edit('Met by'), find: x => x.level(3).filter(e => !x.carried(e)) },
-  A15: { fix: edit('Used in'), find: x => x.level(1).filter(e => x.labelled(e, 'Functional Requirement') && !x.has(e, 'scenarios')) },
-  A9: { fix: add('issues'), find: x => x.kinds(...WRITTEN).filter(e => x.tbd(e) && !x.direct(e, 'issues')) },
+  A15: { fix: edit('Used in') },
+  A9: { fix: add('issues') },
   A16: { fix: edit('Number'), find: x => x.kinds(...WRITTEN).filter(e => !/^(SR|SYS|SUBSYS|VR)\.\d/i.test(std(e.number.trim()))) },
-  A2: { fix: edit('links'), find: x => x.kinds('checks').filter(e => !x.named(e, 'verifies', () => x.g.comesFrom(e).length || x.g.up(e).length)) },
-  A3: { fix: edit('links'), find: x => x.leaf(x.kinds('tests', 'validation')).filter(e => !x.named(e, 'verifies', () => x.has(e, 'needs', ...WRITTEN))) },
+  A2: { fix: edit('links'), older: (x, e) => x.g.comesFrom(e).length || x.g.up(e).length },
+  A3: { fix: edit('links'), older: (x, e) => x.has(e, 'needs', ...WRITTEN) },
   A10: { fix: edit('links'), find: x => x.ours.filter(e => x.chosen(e) ? !x.direct(e, ...LEVELS) : !x.subsystem(e) && x.leaf([e]).length && x.g.alone(e)) },
   A14: { fix: edit('links'), find: x => x.ours.filter(e => x.chosen(e) && !x.g.parents(e).some(p => x.g.kind(p) === 'parts')) },
-  A8: { fix: edit('links'), find: x => x.kinds('decisions').filter(e => !x.named(e, 'result of', () => x.ends(e).some(([r, t]) => r === x.rel['result of'] || !['documents', 'files', 'decisions'].includes(x.g.kind(t))))) },
-  A6: { fix: edit('links'), find: x => x.kinds('risks').filter(e => !about(x, e)) },
-  A7: { fix: edit('links'), find: x => x.kinds('issues').filter(e => !about(x, e)) },
+  A8: { fix: edit('links'), older: (x, e) => x.ends(e).some(([r, t]) => r === x.rel['result of'] || !['documents', 'files', 'decisions'].includes(x.g.kind(t))) },
+  A6: { fix: edit('links'), older: (x, e) => about(x, e) },
+  A7: { fix: edit('links'), older: (x, e) => about(x, e) },
   A18: { fix: app => app.go('risks'), find: x => x.kinds('risks').filter(x.open) },
   A17: { fix: app => app.go('risks'), find: x => x.kinds('issues').filter(x.open) },
 
-  B1: { fix: add('requirements'), find: x => x.leaf(x.kinds('needs')).filter(e => !x.has(e, 'requirements')) },
+  B1: { fix: add('requirements') },
   B3: { fix: add('requirements'), find: x => x.kinds('scenarios').filter(e => !x.g.parents(e).some(p => x.g.kind(p) === 'scenarios') && !x.has(e, ...LEVELS)) },
-  B4: { at: (g, e) => g.levelOf(e) + 1, fix: add('checks'), find: x => x.leaf(x.kinds(...LEVELS)).filter(e => !x.has(e, 'checks', 'tests', 'validation')) },
-  B5: { fix: add('system'), find: x => x.leaf(x.level(1)).filter(e => !x.has(e, 'system')) },
+  B4: { at: (g, e) => g.levelOf(e) + 1, fix: add('checks') },
+  B5: { fix: add('system') },
   B6: { at: (g, e) => g.crosses(e) ? 3 : 4, fix: add('system', (g, e) => g.crosses(e) ? 'system' : 'subsystem'), find: x => x.kinds('connections').filter(e => !x.direct(e, ...LEVELS)) },
-  B7: { fix: add('decisions'), find: x => x.kinds('studies').filter(e => !x.direct(e, 'decisions')) },
+  B7: { fix: add('decisions') },
   B8: { fix: edit('Met by'), find: x => x.leaf(x.level(2)).filter(e => !x.carried(e)) },
-  B9: { fix: add('subsystem'), find: x => x.level(2).filter(e => !x.linkedTo(e, 3)) },
+  B9: { fix: add('subsystem') },
   B10: { fix: edit('Number from'), find: x => [...x.level(2), ...x.level(3)].filter(e => (x.g.strict || !x.tbd(e)) && (x.labelled(e, 'Interface Requirement') || x.labelled(e, 'Performance Requirement') && (x.g.strict || /\d/.test(textOf(e)))) && !x.direct(e, 'studies', 'files')) },
   C9: { button: g => g.strict ? 'Open action diagram' : 'Add part', fix: add('parts'), find: x => (x.g.strict ? x.kinds('functions').filter(e => !x.g.isTop(e)) : x.leaf(x.kinds('functions'))).filter(e => !x.block(e) && !x.has(e, 'parts')) },
   M15: { fix: add('subsystem'), find: x => x.lanes().filter(e => !x.has(e, ...LEVELS)) },
@@ -80,11 +80,11 @@ const RULES = checksOf({
   M9: { fix: add('subsystem'), find: x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 3)) },
   lead: { fix: app => window.Jira.openComponents(app), find: (x, app) => window.Jira.subsystems(app).filter(e => { const c = window.Jira.componentOf(app, e); return c !== undefined && !c?.lead; }) },
   M12: { fix: edit('Met by'), find: x => x.level(3).filter(e => x.labelled(e, 'Performance Requirement') && !x.ends(e).some(([, t]) => x.chosen(t))) },
-  B11: { button: (g, e) => `Add ${KINDS[runOf(g, e)].one}`, fix: Object.assign((app, e) => app.create(runOf(app.ctx.g, e), [e]), { adds: 'tests' }), find: x => x.leaf(x.kinds('checks')).filter(e => !x.has(e, 'tests', 'validation')) },
+  B11: { button: (g, e) => `Add ${KINDS[runOf(g, e)].one}`, fix: Object.assign((app, e) => app.create(runOf(app.ctx.g, e), [e]), { adds: 'tests' }) },
   B12: { fix: (app, e) => app.edit(e), find: x => x.kinds(...WRITTEN).filter(e => x.tbd(e) && (x.g.strict || x.direct(e, 'issues'))) },   // in an older project one without a question is only on A9; the standard counts it on both
 });
-/* What a risk or a question is caused by. Older projects joined a risk to its study in another way. */
-const about = (x, e) => x.named(e, 'caused by', () => x.ends(e).some(([r, t]) => r === x.rel['caused by'] || r !== x.rel['mitigated by'] && !['documents', 'files', 'decisions'].includes(x.g.kind(t))));
+/* What a risk or a question is caused by in an older project, which joined a risk to its study in another way. */
+const about = (x, e) => x.ends(e).some(([r, t]) => r === x.rel['caused by'] || r !== x.rel['mitigated by'] && !['documents', 'files', 'decisions'].includes(x.g.kind(t)));
 /* Linked to nothing at all. An item another rule already names is not told twice. */
 const [ALONE] = checksOf({ A13: { fix: (app, e) => app.edit(e) } });
 const FILED = ['Matrix', 'Slide Set', 'Presentation', 'Compilation'];
@@ -95,7 +95,7 @@ function find(app) {
   const { g, S } = app.ctx, { parts } = window.Jira.stateOf(app), was = cache.get(g); if (was && was.parts === parts) return was.all;   // parts: the components of Jira, which come later
   const x = look(g, S), told = new Set(), all = [];
   const put = (rule, e) => { told.add(e.id); all.push({ rule, e, block: blockOf(g, e), due: Array.isArray(rule.when) ? rule.at(g, e) : rule.when }); };
-  for (const rule of RULES) if (!rule.off) for (const e of rule.find(x, app)) if (!g.unfilled(e)) put(rule, e);   // a sentence nobody filled in is told on Check the project
+  for (const rule of RULES) if (!rule.off) for (const e of rule.row ? window.Shapes.find(rule.row, x, rule.older) : rule.find(x, app)) if (!g.unfilled(e)) put(rule, e);   // a sentence nobody filled in is told on Check the project
   if (!ALONE.off) for (const e of g.shown) if (BLOCK_OF[g.kind(e)] && !told.has(e.id) && !x.ends(e).length && !g.isTop(e) && !x.whole(e) && !x.labelled(e, ...FILED)) put(ALONE, e);
   cache.set(g, { all, parts }); return all;
 }

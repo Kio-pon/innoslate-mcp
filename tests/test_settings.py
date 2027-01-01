@@ -149,3 +149,85 @@ async def test_two_coaches_change_different_values(pages):  # noqa: F811
     await f.get_by_role("button", name="Save to Innoslate").click()
     await f.get_by_role("heading", name="Saved", exact=True).wait_for()
     assert written(document(page.store)[0]) == {"prefixes": {"SR": "REQ", "DEC": "CHOICE", "RSK": "RISK"}}
+
+
+FOUND = "() => JSON.stringify([Gaps.find(app).map(x => [x.rule.id, x.e.number, x.due]), Kit.review.find(app).map(f => [f.id, f.level, f.list.map(x => x[0].number)])])"
+
+
+async def part(f, name):
+    await f.get_by_role("group", name="Parts of the settings").get_by_role("button", name=name, exact=True).click()
+
+
+async def test_a_check_gets_another_gate_or_severity_or_goes_off(pages):  # noqa: F811
+    page, f, js = await pages(standard.faulty, "guide")
+    await js.evaluate(APP)
+    before = json.loads(await js.evaluate(FOUND))
+    assert {"A15", "B7"} <= {r for r, *_ in before[0]} and next(x for x in before[1] if x[0] == "setup")[1:] and next(x for x in before[1] if x[0] == "harm")[2]
+    await coach(f)
+    await part(f, "Checks")
+    assert await f.locator("[data-check]").count() == len(FILE["checks"])
+    await f.locator("#set-c-A15").select_option("3")
+    await expect(f.locator("[data-check=A15] p")).to_have_text("The standard says always.")
+    await f.locator("#set-c-B7").select_option("off")
+    await f.locator("#set-c-harm").select_option("1")
+    await f.locator("#set-c-assumed").select_option("off")
+    now = json.loads(await js.evaluate(FOUND))
+    assert {d for r, _, d in now[0] if r == "A15"} == {3} and "B7" not in {r for r, *_ in now[0]}
+    assert next(x for x in now[1] if x[0] == "harm")[1] == 1 and "assumed" not in [x[0] for x in now[1]]
+    await save(f)
+    assert written(document(page.store)[0]) == {"checks": {"A15": {"when": 3}, "B7": {"off": True}, "harm": {"level": 1}, "assumed": {"off": True}}}
+    for name in ("A15", "B7", "harm", "assumed"):
+        await f.locator(f"[data-check={name}] .plain").click()
+    assert json.loads(await js.evaluate(FOUND)) == before
+
+
+async def test_a_line_that_is_not_asked_is_not_missed(pages):  # noqa: F811
+    page, f, js, make = await ready(pages, standard.faulty)
+    has = "id => Kit.review.find(app).find(x => x.id === id).list.length"
+    assert await js.evaluate(has, "harm") and await js.evaluate(has, "opening")
+    await coach(f)
+    await part(f, "Forms")
+    await f.locator("[data-form=risks]").get_by_label("What happens if it goes wrong").uncheck()
+    for box in await f.locator("[data-form=scenarios] input, [data-form=checks] input, [data-form=parts] input, [data-form=documents] input").all():
+        await box.uncheck()
+    await f.locator("[data-form=requirements]").get_by_label("Why? (or where this number comes from)").uncheck()
+    assert not await js.evaluate(has, "harm") and not await js.evaluate(has, "opening")
+    assert await js.evaluate("() => [Chain.KINDS.requirements.fields, Chain.KINDS.system.fields, Chain.PAGES.subsystem.fields]") == [[], [], []]
+    await js.evaluate("() => app.create('risks')")
+    assert await f.locator("dialog[open]").get_by_label("Probability (%)").is_visible() and not await f.locator("dialog[open]").get_by_label("What happens if it goes wrong").is_visible()
+
+
+async def test_an_own_check_is_made_and_finds_at_once(pages):  # noqa: F811
+    page, f, js = await pages(standard.clean, "guide")
+    await js.evaluate(APP)
+    await coach(f)
+    await part(f, "Own checks")
+    await f.locator("#own-add").click()
+    await f.get_by_label("About").select_option("scenarios")
+    await f.get_by_label("Kind", exact=True).select_option("risks")
+    await expect(f.locator(".set-found p").first).to_have_text(re.compile(r"^Finds \d+ items? in this project\.$"))
+    await f.get_by_role("button", name="Add check").click()
+    await expect(f.locator("#own-say")).to_have_text("Write what the page says about it, in 120 characters or less.")
+    await f.get_by_label("What the page says").fill("nobody asked what can go wrong")
+    await f.get_by_label("How serious").select_option("1")
+    await f.get_by_role("button", name="Add check").click()
+    await expect(f.locator("[data-own] h3")).to_have_text("nobody asked what can go wrong")
+    await save(f)
+    assert list(written(document(page.store)[0])["own"].values()) == [{"of": "scenarios", "no": "risks", "say": "nobody asked what can go wrong", "level": 1}]
+    await go(f, "check")
+    await expect(f.get_by_role("heading", name="2 scenarios: nobody asked what can go wrong")).to_be_visible()
+    await go(f, "settings")
+    await part(f, "Own checks")
+    await f.get_by_role("button", name="Edit check: nobody asked what can go wrong").click()
+    await f.get_by_label("Wrong when it").select_option("words")
+    await f.get_by_label("Words, with commas").fill("day, truck at night")
+    await expect(f.locator(".set-found p").first).to_have_text("Finds 2 items in this project.")
+    await f.get_by_role("button", name="Change check").click()
+    await f.get_by_role("button", name="Remove check: nobody asked what can go wrong").click()
+    assert await js.evaluate("() => Settings.now().set") == {}
+
+
+async def test_an_own_check_nobody_can_use_is_left_out(pages):  # noqa: F811
+    ok = {"of": "parts", "empty": "Text", "say": "no words", "level": 2}
+    page, f, js = await pages(holding({"own": {"a": ok, "b": {**ok, "of": "cars"}, "c": {**ok, "no": "risks"}, "d": {**ok, "level": 9}, "e": {**ok, "run": "alert(1)"}}}), "settings")
+    assert await f.locator("#set-faults li").all_inner_texts() == ["own, b: Pick what it is about.", "own, c: Pick what is wrong with an item.", "own, d: Pick how serious it is.", 'own, e: "run" is no part of a check.']
