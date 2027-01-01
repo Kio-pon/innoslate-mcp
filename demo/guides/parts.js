@@ -1,25 +1,25 @@
 Demo.guide({
-  id: 'parts-add', page: 'Parts', title: 'Add a part and say what it does',
-  why: 'Every function needs a part that does it.',
+  id: 'parts-add', page: 'Parts', title: 'Add a part for a system requirement',
+  why: 'Every system requirement needs a part that carries it.',
   start: {},
   steps: [
     { do: 'click', at: '[data-page=parts]', say: 'Open All parts.' },
-    { do: 'click', at: { role: 'button', name: /^Add part for F\.2/ }, call: '+', say: 'Start at the function the part does.' },
+    { do: 'click', at: { role: 'button', name: /^Add part for SYS\.1\.2/, nth: 0 }, call: '+', say: 'Start at the requirement the part has to meet.' },
     { do: 'type', at: '#cp-name', text: 'Warning light', say: 'Name the part.' },
     { do: 'type', at: '#cp-text', text: 'Flashes above the machine until somebody confirms the alert.', say: 'Say what it does.' },
     { do: 'click', at: { role: 'button', name: 'Add', in: '.it.write' }, say: 'Add it.' },
   ],
 });
 Demo.guide({
-  id: 'parts-share', page: 'Parts', title: 'Let a part do one more function',
-  why: 'Use this when the part you need is already there.',
+  id: 'parts-share', page: 'Parts', title: 'Say which part does a function',
+  why: 'Every function needs a part that does it. One part can do several.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=parts]', say: 'Open All parts.' },
-    { do: 'click', at: { role: 'button', name: 'Link parts to ACT.1' }, call: 'the link icon', say: 'No part does ACT.1 yet. Link one.' },
-    { do: 'click', at: { role: 'checkbox', name: /^C\.1 / }, call: 'C.1 Vibration sensor', say: 'Tick every part that does it.' },
-    { do: 'click', at: { role: 'button', name: 'Done' }, say: 'Keep the link.' },
+    { do: 'click', at: '[data-page=diagrams]', say: 'It is drawn on the action diagram. Open Diagrams.' },
+    { do: 'click', at: { role: 'button', name: 'ACT.1.1 A machine stops at night' }, say: 'Open the scenario.' },
+    { do: 'click', at: { role: 'button', name: 'Draw in Innoslate' }, say: 'Go to its diagram.' },
   ],
+  ends: 'In your own project, Innoslate opens on this diagram. Add a "Branch Asset" for the part, or pick the one you have, and put the function in it. Press "Save" there, then come back.',
 });
 Demo.guide({
   id: 'parts-inside', page: 'Parts', title: 'Put several of the same part inside another',
@@ -28,7 +28,7 @@ Demo.guide({
   steps: [
     { do: 'click', at: '[data-page=parts]', say: 'Open All parts.' },
     { do: 'click', at: { role: 'button', name: /^Edit C\.1 / }, call: 'the pencil', say: 'Open the part they go in.' },
-    { do: 'click', at: { role: 'button', name: 'Add part inside' }, say: 'Start a new one.' },
+    { do: 'click', at: { role: 'button', name: 'Add chosen part' }, say: 'Start a new one.' },
     { do: 'type', at: { role: 'textbox', name: 'Name' }, text: 'Mounting screw', say: 'Name the part.' },
     { do: 'type', at: { role: 'textbox', name: 'How many' }, text: '4', say: 'Write how many there are in one sensor.' },
     { do: 'type', at: { role: 'textbox', name: 'Weight of one' }, text: '5 g', say: 'Weigh one, not all four.' },
@@ -67,16 +67,10 @@ Demo.guide({
   why: 'Do this for every cable, network or pipe, also to people and systems outside yours.',
   start: {},
   steps: [
-    { do: 'click', at: '[data-page=parts]', say: 'Open All parts.' },
-    { do: 'click', at: { role: 'button', name: 'Connections' }, say: 'Open the second tab.' },
-    { do: 'click', at: { role: 'button', name: /^Add connection for C\.2/ }, call: '+', say: 'Start at one end.' },
-    { do: 'type', at: '#cp-name', text: 'Server to supervisor', say: 'Name the two ends.' },
-    { do: 'type', at: '#cp-text', text: 'Alerts over the phone network.', say: 'Say what goes through it.' },
-    { do: 'click', at: { role: 'button', name: 'Change where it comes from' }, call: 'the pencil', say: 'Now the other end.' },
-    { do: 'click', at: { role: 'checkbox', name: /^EXT\.1/ }, call: 'EXT.1 Supervisor', say: 'Tick it. Both ends have to be ticked.' },
-    { do: 'click', at: { role: 'button', name: 'Done' }, say: 'Go back to the connection.' },
-    { do: 'click', at: { role: 'button', name: 'Add', in: '.it.write' }, say: 'Add it.' },
+    { do: 'click', at: '[data-page=diagrams]', say: 'Connections are drawn. Open Diagrams.' },
+    { do: 'click', at: { role: 'button', name: 'Draw in Innoslate: Context diagram' }, call: 'Draw in Innoslate', say: 'Find Context diagram.' },
   ],
+  ends: 'In your own project, Innoslate opens. Drag from one box to the other, name the "Conduit", and add the "Input/Output" that passes through it. Press "Save" there, then come back.',
 });
 Demo.guide({
   id: 'parts-file', page: 'Parts', title: 'Link a part to its code or drawing',
