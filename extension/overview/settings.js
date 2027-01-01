@@ -34,10 +34,10 @@ function wrongCheck(id, c) {
   return '';
 }
 const PARTS = {
-  prefixes: (key, v, all) => !(key in STANDARD.prefixes) ? 'The standard has no such prefix.' : wrongPrefix(key, v, all),
-  labels: (key, v, all) => !(key in STANDARD.labels) ? 'The standard has no such label.' : wrongLabel(key, v, all),
+  prefixes: (key, v, all) => !Object.hasOwn(STANDARD.prefixes, key) ? 'The standard has no such prefix.' : wrongPrefix(key, v, all),
+  labels: (key, v, all) => !Object.hasOwn(STANDARD.labels, key) ? 'The standard has no such label.' : wrongLabel(key, v, all),
   forms: (key, v) => !Array.isArray(v) || !lines(key).length ? 'There is no such form.' : v.some(l => !lines(key).includes(l)) ? `It does not ask for ${v.filter(l => !lines(key).includes(l)).map(l => JSON.stringify(l)).join(', ')}.` : '',
-  checks: (key, v) => !(key in STANDARD.checks) ? 'There is no such check.' : wrongCheck(key, v) && `It ${wrongCheck(key, v)}.`,
+  checks: (key, v) => !Object.hasOwn(STANDARD.checks, key) ? 'There is no such check.' : wrongCheck(key, v) && `It ${wrongCheck(key, v)}.`,
   own: (key, v) => /^\w{1,16}$/.test(key) ? window.Shapes.wrong(v) : 'Its name in the document can only have letters and digits.',
 };
 /* { set, faults } of the text of the document. */
@@ -47,7 +47,7 @@ function read(text) {
   try { raw = JSON.parse(text.slice(from, to + 1)); } catch { /* somebody wrote in it */ }
   if (!object(raw)) return { set, faults: ["The settings document can't be read, so the standard holds. Saving here writes it again."] };
   for (const [part, all] of Object.entries(raw)) {
-    if (!PARTS[part] || !object(all)) { faults.push(`"${part}" is no part of the settings.`); continue; }
+    if (!Object.hasOwn(PARTS, part) || !object(all)) { faults.push(`"${part}" is no part of the settings.`); continue; }
     for (const [key, v] of Object.entries(all)) { const bad = PARTS[part](key, v, all); if (bad) faults.push(`${part}, ${key}: ${bad}`); else if (!same(v, { prefixes: key, labels: key }[part])) (set[part] ??= {})[key] = v; }
   }
   return { set, faults };

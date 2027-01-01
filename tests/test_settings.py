@@ -339,3 +339,17 @@ async def test_a_project_with_all_its_own_prefixes_reads_like_one_on_the_standar
     assert (await js.evaluate("() => app.ctx.g.nextNumber('risks')")).startswith("ZRSK.")
     for k in got[0]:
         assert got[0][k] == got[1][k], k
+
+
+async def test_no_other_page_shows_the_settings_document(pages):  # noqa: F811
+    """Nor does a name that every object in JavaScript has make a page fail."""
+    page, f, js = await pages(holding({"prefixes": {"SR": "REQ", "constructor": "A"}, "checks": {"toString": {"off": True}}, "constructor": {"a": 1}, "forms": {"valueOf": []}}), "guide")
+    await js.evaluate(APP)
+    [doc] = document(page.store)
+    page.store.rewrite(doc["id"], LATER, description=doc["description"] + " ")
+    await js.evaluate("() => app.load(true)")
+    seen = await js.evaluate("""async () => { const out = []; for (const p of [...document.querySelectorAll('[data-page]')].flatMap(b => (Flow.TABS[b.dataset.page] ?? [[b.dataset.page]]).map(t => t[0]))) {
+      app.go(p); await new Promise(r => setTimeout(r, 150)); const t = document.getElementById('view').innerText; if (t.includes('Silsila settings') || t.includes("Couldn't open this page")) out.push(p); } return out; }""")
+    assert seen == []
+    await go(f, "settings")
+    assert await f.locator("#set-faults li").count() == 4
