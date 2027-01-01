@@ -308,6 +308,10 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     const step = INSIDE[kind] ? el('button', { type: 'button', textContent: INSIDE[kind], onclick: then(e => addInside(app, e)) }) : null;
     if (next.length || step) body.append(el('div', { className: 'answers' }, el('span', { className: 'flabel', textContent: 'Next stage' }), refs(app, '', [...(kind === 'system' ? g.down(item) : []), ...g.follows(item)]) ?? el('p', { className: 'small quiet', textContent: 'None yet.' }), el('div', {}, ...next.map(k => el('button', { type: 'button', textContent: `Add ${KINDS[k].one}`, onclick: then(e => app.create(k, [e])) })), step)));
   }
+  /* A question, a risk or a decision starts from the item it is about, so the link is made with it. */
+  const raised = item ? ['issues', 'risks', 'decisions'].filter(k => window.Chain.linkFor(k, kind)) : [];
+  if (raised.length) body.append(el('div', { className: 'answers', id: 'about-it' }, el('span', { className: 'flabel', textContent: raised.length > 1 ? 'Questions, risks and decisions' : 'Decisions' }), refs(app, '', window.Linked.sourcesOf(g, item, raised)) ?? el('p', { className: 'small quiet', textContent: 'None yet.' }),
+    el('div', {}, ...raised.map(k => el('button', { type: 'button', textContent: `Add ${KINDS[k].one}`, onclick: () => { if (dirty) keep(false); else d.close(); if (!d.open) app.create(k, [app.ctx.g.byId.get(Draft.real(item.id)) ?? item]); } })))));
   if (item && !Draft.isNew(item.id)) { const box = app.kit.commentsBox(app, item); body.append(box); if (focus === 'comments') requestAnimationFrame(() => { box.scrollIntoView({ block: 'start' }); box.querySelector('textarea').focus({ preventScroll: true }); }); }
 
   const discard = el('div', { className: 'discard', hidden: true }, el('span', { textContent: 'Drop these changes?' }), el('button', { type: 'button', textContent: 'Drop changes', onclick: () => d.close() }), plainBtn('Keep editing', () => { discard.hidden = true; }));

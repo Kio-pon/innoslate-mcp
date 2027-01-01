@@ -83,6 +83,8 @@ const FINDINGS = [
     g => tested(g).filter(e => ['Passed', 'Failed'].includes(g.status(e)) && !said(g, e, 'Actual Result'))],
   ['setup', 2, n => have(n, 'test', 'tests', 'no setup'), 'Write what has to be ready before the run, so somebody else can repeat it.', 'Add setup', edit('Setup'),
     g => g.strict ? tested(g).filter(e => !said(g, e, 'Set Up')) : []],
+  ['phase', 2, n => `${count(n, 'test is', 'tests are')} in no group of the test plan`, 'Each group is a phase, so the plan shows what is run when.', 'Pick a group', edit('Phase it is first due in (test plan group)'),
+    g => g.strict ? tested(g).filter(e => !g.groupOf(e)) : []],
   ['proof', 2, n => `${count(n, 'test')} passed with no evidence`, 'Upload the log, photo or signed sheet of the run and link it.', 'Add evidence', add('files'),
     (g, S) => g.strict ? tested(g).filter(e => g.result(e).status === 'Passed' && !sourced(g, S, e)) : []],
   ['unasked', 2, n => `${count(n, 'failed or blocked test has', 'failed or blocked tests have')} no open question`, 'Add one the same day, so somebody finds out why.', 'Add question', add('issues'),
@@ -99,6 +101,8 @@ const FINDINGS = [
   ['tbd', 2, n => `${count(n, 'item still says', 'items still say')} TBD or "to be decided"`, 'Add an open question for each one, so somebody goes and finds the answer.', 'Add question', add('issues'),
     g => g.shown.filter(e => !['issues', 'files', 'documents'].includes(g.kind(e)) && UNDECIDED.test(`${e.name}\n${textOf(e)}`) && !e.rels.some(r => g.kind(g.byId.get(r.targetId) ?? {}) === 'issues'))
       .map(e => [e, around(UNDECIDED.test(textOf(e)) ? textOf(e) : ''), linkFor('issues', g.kind(e)) ? null : ['Edit', (app, x) => app.edit(x)]])],
+  ['vague', 2, n => `${count(n, 'open question does', 'open questions do')} not say what is missing`, 'Write what is missing from the number, and what goes wrong if the guess is off.', 'Write it', edit(KINDS.issues.ask),
+    g => g.strict ? g.lists.issues.filter(e => g.isOpen(e) && !window.Jira.wordsOf(e) && e.rels.some(r => { const t = g.byId.get(r.targetId); return t && KINDS[g.kind(t)].wording && UNDECIDED.test(textOf(t)); })) : []],
   ['wording', 2, n => have(n, 'requirement', 'requirements', 'a wording problem'), 'If a requirement is vague or asks for two things, nobody can test it.', 'Fix wording', (app, e) => app.edit(e),
     g => worded(g).filter(e => wording.get(textOf(e))?.length).map(e => [e, wording.get(textOf(e)).map(t => t[0].toUpperCase() + t.slice(1) + '.').join(' ')])],
   ['amount', 2, n => have(n, 'technical requirement', 'technical requirements', 'no number'), 'Give the number with its unit, or write TBD and ask for it.', 'Write it', (app, e) => app.edit(e),
@@ -122,7 +126,7 @@ const FINDINGS = [
   ['untold', 3, n => `${count(n, 'scenario does', 'scenarios do')} not say what happens`, 'Write what happens step by step, and who is there.', 'Write it', (app, e) => editAt(app, e, KINDS.scenarios.ask),
     g => g.lists.scenarios.filter(e => !textOf(e) && !g.children(e).length && !g.parents(e).some(p => g.kind(p) === 'scenarios'))],
   ['reason', 3, n => have(n, 'decision', 'decisions', 'no reason'), 'A reviewer will ask why you picked it.', 'Add reason', edit('Why did you pick this?'),
-    g => g.lists.decisions.filter(e => !said(g, e, 'Justification') && !textOf(e))],
+    g => g.lists.decisions.filter(e => !said(g, e, 'Justification') && (g.strict || !textOf(e)))],
 
   /* Numbers and names, from naming.js. Each line can carry the new number or name it suggests. */
   ...[
