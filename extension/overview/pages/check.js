@@ -46,12 +46,14 @@ const source = (app, e) => app.ctx.g.lists.notes.length ? editAt(app, e, 'links'
 
 /* ---------- what is looked for ----------
    id, how serious (1 to 3), title for n of them, why it matters, the button, what it does, and find: g => items, or [item, note, own button] */
+const uniq = l => [...new Set(l)];
 const have = (n, one, many, rest) => `${count(n, one + ' has', many + ' have')} ${rest}`;
 const tested = g => ['tests', 'validation'].flatMap(k => g.leaves(g.lists[k]));   // a test that only holds others has their result, not one of its own
 const missing = (kind, next, by) => g => next.some(k => g.lists[k].length) ? g.coverage(kind, by).missing : [];   // only once the next stage has been started
 /* What stands behind a test or a part: the file it is sourced by. */
 const sourced = (g, S, e) => { const by = relId(S, 'sourced by'); return e.rels.some(r => r.relationId === by && g.kind(g.byId.get(r.targetId) ?? {}) === 'files'); };
 const TECH = /\b(app|website|web|cloud|ai|ml|iot|wi-?fi|bluetooth|ble|rfid|nfc|gps|lora|gsm|arduino|esp32|raspberry|stm32|fpga|camera|sensor|lidar|radar|robot|drone|blockchain)\b/i;
+const asFinding = ([id, tier, name, why, button, fix, look]) => ({ id, tier, name, why, button, fix, look });
 const FINDINGS = [
   ['failed', 1, n => `${count(n, 'test')} failed`, 'Reviewers ask about these first. Fix the cause, run the test again and record the new result.', 'Record result', (app, e) => app.record(e),
     g => tested(g).filter(e => g.result(e).status === 'Failed').map(e => [e, `${g.result(e).round ? `In ${g.result(e).round}. ` : ''}${g.result(e).actual}`.trim()])],
@@ -87,6 +89,8 @@ const FINDINGS = [
     g => g.strict ? tested(g).filter(e => ['Failed', 'Blocked'].includes(g.result(e).status) && !e.rels.some(r => g.kind(g.byId.get(r.targetId) ?? {}) === 'issues')) : []],
   ['idle', 2, n => `${count(n, 'check or test is', 'checks and tests are')} not linked to a requirement or need`, 'Nobody can tell what these prove.', 'Link it', edit('links'),
     g => ['checks', 'tests', 'validation'].flatMap(k => g.leaves(g.lists[k]).filter(e => g.alone(e)))],
+  ['borrowed', 2, n => `${count(n, 'check is', 'checks are')} for more than one requirement`, 'A check belongs to one requirement. Write one for each, and let one test close them all.', 'Split it', edit('links'),
+    (g, S) => g.strict ? g.lists.checks.map(e => [e, uniq(e.rels.filter(r => r.relationId === relId(S, 'verifies')).map(r => g.byId.get(r.targetId)).filter(Boolean))]).filter(x => x[1].length > 1).map(([e, l]) => [e, `For ${andList(l.map(short))}.`]) : []],
   ['backwards', 2, n => `${count(n, 'link points', 'links point')} the wrong way`, 'Innoslate reads a link in one direction, so its own reports get these wrong.', 'Turn it round', null, backwards],
   ['decision', 2, n => have(n, 'trade study', 'trade studies', 'no decision'), 'Write down which option you picked and why.', 'Add decision', add('decisions'),
     g => g.lists.studies.filter(e => !decisionsOf(g, e).length)],
@@ -139,7 +143,9 @@ const FINDINGS = [
     ['case', 'case', n => `${count(n, 'name starts', 'names start')} with a small letter`, 'Most of the names beside them start with a capital.'],
     ['long', 'long', n => `${count(n, 'name is', 'names are')} too long for a diagram`, 'Keep a few words and move the rest to the text.'],
   ].map(([id, code, name, why, near]) => [id, 1.5, name, why, 'Edit', null, g => Naming.study(g).findings.filter(f => f.code === code && !f.keeps && (near == null || !!f.near === near)).map(f => [f.item, f.say + '.', null, f])]),
-].map(([id, tier, name, why, button, fix, look]) => ({ id, tier, name, why, button, fix, look }));
+].map(asFinding);
+/* More of them, from a page that works out its own. Gives back their names. */
+const also = rows => { FINDINGS.push(...rows.map(asFinding)); return rows.map(r => r[0]); };
 
 function around(t) {
   const m = UNDECIDED.exec(t); if (!m) return '';
@@ -301,5 +307,5 @@ window.Views.check = (host, app, params) => {
     st.last = '';
   });
 };
-window.Kit.review = { editAt, source, around, find, methodOf, passOf, riskOf, decisionsOf, said };
+window.Kit.review = { also, editAt, source, around, find, methodOf, passOf, riskOf, decisionsOf, said };
 })();
