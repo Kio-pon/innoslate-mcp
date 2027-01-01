@@ -229,8 +229,10 @@ async def test_risk_matrix(pages):  # noqa: F811
 
     # rating the unrated one moves it into the matrix
     await side.get_by_role("button", name="R.6 Risk 6").click()
+    await f.locator("#item-edit").click()
     await f.get_by_label("Probability (%)").fill("60")
     await f.get_by_role("button", name="Save to draft").click()
+    await f.locator("#item-back").click()
     await expect(f.locator("#rk-3-2")).to_contain_text("R.6")
     await f.get_by_role("button", name="Edit R.1 Risk 1").click()
     await f.locator("dialog[open]").get_by_label("Impact (%)").fill("20")

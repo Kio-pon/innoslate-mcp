@@ -61,8 +61,8 @@ async def test_a_file_is_named_numbered_and_linked_by_what_it_is(pages):  # noqa
 async def test_a_part_gets_its_file_or_address_from_its_own_window(pages):  # noqa: F811
     page, f, js = await pages(standard.clean, "parts")
     await js.evaluate(APP)
-    await js.evaluate("id => void app.edit(app.ctx.g.byId.get(id))", page.ids["keep"])
-    await f.locator("dialog.sheet[open]").get_by_role("button", name="Add file").click()
+    await js.evaluate("id => void app.open(app.ctx.g.byId.get(id))", page.ids["keep"])
+    await f.locator("#view").get_by_role("button", name="Add file").click()
     box = f.locator("dialog.fl[open]")
     await box.get_by_role("button", name="Add a web address instead").click()
     await box.get_by_label("What is it?").fill("firmware")
