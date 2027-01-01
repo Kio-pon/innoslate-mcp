@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 import samples_standard as standard
+from fake_innoslate import OTHER
 from page_list import go
 from playwright.async_api import expect
 from project_pages import pages, save  # noqa: F401
@@ -231,3 +232,85 @@ async def test_an_own_check_nobody_can_use_is_left_out(pages):  # noqa: F811
     ok = {"of": "parts", "empty": "Text", "say": "no words", "level": 2}
     page, f, js = await pages(holding({"own": {"a": ok, "b": {**ok, "of": "cars"}, "c": {**ok, "no": "risks"}, "d": {**ok, "level": 9}, "e": {**ok, "run": "alert(1)"}}}), "settings")
     assert await f.locator("#set-faults li").all_inner_texts() == ["own, b: Pick what it is about.", "own, c: Pick what is wrong with an item.", "own, d: Pick how serious it is.", 'own, e: "run" is no part of a check.']
+
+
+async def test_the_settings_go_into_a_file_and_come_back(pages, tmp_path):  # noqa: F811
+    page, f, js = await pages(holding({"prefixes": {"SR": "REQ"}, "own": {"a": {"of": "parts", "empty": "Text", "say": "no words", "level": 2}}}), "guide")
+    await js.evaluate(APP)
+    await coach(f)
+    await part(f, "Other projects")
+    async with page.expect_download() as got:
+        await f.get_by_role("button", name="Save as file").click()
+    d = await got.value
+    assert d.suggested_filename == "Silsila settings of Dashboard Mini Project.json"
+    kept = json.loads(Path(await d.path()).read_text(encoding="utf-8"))
+    assert kept == written(document(page.store)[0])
+    file = tmp_path / "mine.json"
+    for text, said in (("no settings", "mine.json holds no settings. Pick a file that was saved here."), (json.dumps(kept), "These are the settings this project has.")):
+        file.write_text(text, encoding="utf-8")
+        await f.locator("#set-file").set_input_files(file)
+        await expect(f.locator("#set-file-say p")).to_have_text(said)
+    file.write_text(json.dumps({"prefixes": {"SR": "STAKE", "VR": "1"}}), encoding="utf-8")
+    await f.locator("#set-file").set_input_files(file)
+    await expect(f.locator("#set-file-say")).to_contain_text("2 settings in your draft.")
+    await expect(f.locator("#set-file-say li")).to_have_text("Left out: prefixes, VR: Use 1 to 8 capital letters.")
+    await save(f)
+    assert written(document(page.store)[0]) == {"prefixes": {"SR": "STAKE"}}
+
+
+async def test_other_projects_get_the_settings_after_a_look_at_what_changes(pages):  # noqa: F811
+    mine, theirs = {"prefixes": {"SR": "REQ"}, "labels": {"Scenario": "Use story"}}, {"prefixes": {"DEC": "CHOICE"}}
+
+    def fill(store):
+        i = holding(mine)(store)
+        store.E[store.add("Artifact", "", NAME, json.dumps(theirs))]["projectId"] = OTHER
+        return i
+    page, f, js = await pages(fill, "guide")
+    await js.evaluate(APP)
+    await coach(f)
+    assert await js.evaluate("() => [Chain.own('SR'), Chain.own('DEC')]") == ["REQ", "DEC"], "settings of another project say nothing here"
+    await part(f, "Other projects")
+    await f.get_by_role("button", name="Show my other projects").click()
+    await expect(f.locator("[data-project]")).to_have_text(["Second Project"])
+    await f.get_by_label("Second Project").check()
+    await expect(f.locator("[data-project] li")).to_have_text(["Prefix of decisions: CHOICE to DEC", "Prefix of stakeholder requirements: SR to REQ", 'Label "Scenario" to "Use story"'])
+    other = next(e for e in document(page.store) if e["projectId"] == OTHER)
+    assert written(other) == theirs, "nothing is written before the button"
+    await f.get_by_role("button", name="Change 1 project").click()
+    await expect(f.locator("[data-project] p")).to_have_text('Changed, but "Use story" still has its old name in Innoslate. Only an owner there can rename a label.')
+    other = next(e for e in document(page.store) if e["projectId"] == OTHER)
+    assert written(other) == mine and len(document(page.store)) == 2
+    await f.get_by_label("Second Project").check()
+    await expect(f.locator("[data-project] p")).to_have_text("It has the same settings.")
+    assert await f.locator("#set-go").is_disabled()
+
+
+async def test_a_project_without_settings_gets_the_document(pages):  # noqa: F811
+    page, f, js = await pages(holding({"prefixes": {"SR": "REQ"}}), "guide")
+    await js.evaluate(APP)
+    await coach(f)
+    await part(f, "Other projects")
+    await f.get_by_role("button", name="Show my other projects").click()
+    await f.get_by_label("Second Project").check()
+    await f.get_by_role("button", name="Change 1 project").click()
+    await expect(f.locator("[data-project] p")).to_have_text("Changed.")
+    [new] = [e for e in document(page.store) if e["projectId"] == OTHER]
+    assert written(new) == {"prefixes": {"SR": "REQ"}} and new["classId"] == page.store.class_id["Artifact"]
+    await part(f, "Prefixes and labels")
+    await f.get_by_label("Risks", exact=True).fill("RISK")
+    await f.get_by_label("Risks", exact=True).press("Tab")
+    await part(f, "Other projects")
+    await expect(f.locator("#set-o-43")).to_be_disabled()
+    await expect(f.get_by_text("Save the settings in your draft first.")).to_be_visible()
+
+
+async def test_an_owner_gives_the_labels_the_names_that_are_still_missing(pages):  # noqa: F811
+    page, f, js = await pages(holding({"labels": {"Scenario": "Use story"}}), "guide")
+    await js.evaluate(APP)
+    assert await js.evaluate("() => app.ctx.g.lists.scenarios.length") == 2, "the old name still finds it"
+    await coach(f)
+    await expect(f.locator("[data-key=Scenario] p")).to_have_text('The standard says Scenario. Still "Scenario" in Innoslate.')
+    await f.get_by_role("button", name="Rename 1 label in Innoslate").click()
+    await expect(f.locator("[data-key=Scenario] p")).to_have_text("The standard says Scenario.")
+    assert next(x for x in page.store.schema["labels"] if x["id"] == 9001)["name"] == "Use story"
+    assert await f.locator("#set-late").count() == 0 and await js.evaluate("() => app.ctx.g.lists.scenarios.length") == 2

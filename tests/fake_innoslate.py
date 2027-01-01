@@ -312,7 +312,7 @@ class Store:
         return bid
 
     # ------------------------------------------------------------ search
-    def search(self, query: str) -> list[dict]:
+    def search(self, query: str, pid: int = PID) -> list[dict]:
         q = query or ""
         cls = None
         m = re.search(r'class:"([^"]+)"|class:(\S+)', q)
@@ -324,7 +324,7 @@ class Store:
         words = re.sub(r'"[^"]*"', "", q).split()
         out = []
         for e in self.E.values():
-            if e["projectId"] != PID:
+            if e["projectId"] != pid:
                 continue
             if cls and self.class_id.get(cls) not in self.family(e["classId"]):   # a search for a class finds its subclasses too
                 continue
@@ -347,7 +347,7 @@ class Store:
                     return 400, {"message": "entity id missing"}
                 if eid not in self.E and eid not in self.allocated:
                     return 400, {"message": f"id {eid} was not allocated"}
-                if e.get("projectId") != PID:
+                if e.get("projectId") not in (PID, OTHER) or e["projectId"] != self.E.get(eid, e)["projectId"]:
                     return 400, {"message": "wrong project"}
                 if eid in self.E and e.get("version") is not None and e["version"] != self.E[eid].get("version"):
                     return 400, {"message": "This entity was changed by somebody else"}   # seen on 30 Dec 2026
@@ -616,6 +616,8 @@ def make_handler(store: Store):
             with store.lock:
                 if path == p:
                     return self._send(200, {"id": PID, "name": "Dashboard Mini Project", "description": "<p>Course project.</p>"})
+                if path == f"{o}/p":
+                    return self._send(200, [{"id": i, "name": n, "folder": None, "preferences": {}, "version": 1} for i, n in ((PID, "Dashboard Mini Project"), (OTHER, "Second Project"), (44, "Read Only Project"))])
                 if path == f"{p}/schema":
                     return self._send(200, store.schema)
                 if path == f"{p}/entities/counts":
@@ -640,13 +642,13 @@ def make_handler(store: Store):
                     return self._send(200, [{"id": i, "name": n} for i, n in store.roles.items()])
                 if path == "/api/v4/user":
                     return self._send(200, {"username": USER, "email": "student@uni.example", "firstName": "Test", "lastName": "Student",
-                                            "permissions": [f"organization:{ORG}:project:{PID}:{x}" for x in ("read", "review", "write", *(["write_schema"] if store.may_change_schema else []))]})
+                                            "permissions": [f"organization:{ORG}:project:{i}:{x}" for i, all_ in ((PID, ("read", "review", "write", *(["write_schema"] if store.may_change_schema else []))), (OTHER, ("read", "review", "write")), (44, ("read",))) for x in all_]})
                 if path == f"{p}/entities/changes":
                     return self._send(200, [])
                 if path == f"{o}/entities":
                     if q.get("projectId") != str(PID):
                         return self._send(400, {"message": "projectId required"})
-                    hits = store.search(q.get("query", ""))
+                    hits = store.search(q.get("query", "")) + (store.search(q.get("query", ""), OTHER) if self.other else [])
                     lim, off = min(int(q.get("limit", 100)), 500), int(q.get("offset", 0))
                     return self._send(200, hits[off:off + lim])
                 m = re.match(rf"^{o}/entities/(\d+)$", path)

@@ -94,26 +94,57 @@ function ownChecks(app, edit) {
   return [section('set-o-h', 'Own checks', 'What this project looks for besides the standard. They show on Check the project.', all.length ? el('ul', { className: 'set-owns' }, ...all.map(one)) : edit ? null : el('p', { className: 'quiet', textContent: 'No own checks.' }), st.own && !st.id ? ownForm(app, st) : null, add)];
 }
 
+/* ---------- as a file, and in other projects ---------- */
+let list = null;   // the other projects: [{ id, name, on, now, bad, done }]. Kept while the page is open
+function share(app) {
+  const waits = Settings.waiting(app).length, say = el('div', { attrs: { role: 'status' } });
+  const pick = el('input', { type: 'file', accept: '.json', hidden: true, id: 'set-file', attrs: { 'aria-label': 'Settings file' }, onchange: async () => {
+    const file = pick.files[0]; if (!file) return; const { set, faults } = Settings.read(await file.text()); pick.value = '';
+    if (!Object.keys(set).length && faults.length) return say.replaceChildren(el('p', { className: 'bad', textContent: `${file.name} holds no settings. Pick a file that was saved here.` }));
+    Settings.put(app, set); const now = document.getElementById('set-file-say'), n = Settings.waiting(app).length;
+    now?.replaceChildren(el('p', { textContent: n ? `${count(n, 'setting')} in your draft.` : 'These are the settings this project has.' }), faults.length ? el('ul', { className: 'set-list warn' }, ...faults.map(t => el('li', { textContent: `Left out: ${t}` }))) : null);
+  } }); say.id = 'set-file-say';
+  const file = section('set-d-h', 'As a file', 'Loading a file replaces the settings of this project.', el('div', { className: 'head-acts' }, el('button', { type: 'button', textContent: 'Save as file', onclick: () => window.Kit.download(`Silsila settings of ${app.ctx.project}.json`, JSON.stringify(Settings.now().set, null, 2), 'application/json') }), el('button', { type: 'button', textContent: 'Load file', onclick: () => pick.click() }), pick), say);
+  const box = el('div', { className: 'set-others' }), names = () => list.filter(p => p.on && p.now?.lines.length);
+  const again = id => { draw(); document.getElementById(id)?.focus(); };
+  async function look(p) { p.now = p.bad = null; p.done = ''; again('set-o-' + p.id); try { p.now = await Settings.there(p.id); } catch (e) { p.bad = connector.saying(e); } again('set-o-' + p.id); }
+  async function go() {
+    const all = names(); for (const b of box.querySelectorAll('input, button')) b.disabled = true;
+    for (const p of all) { try { const kept = await Settings.give(p.id, p.now); p.done = kept.length ? `Changed, but ${window.Kit.andList(kept.map(k => `"${k}"`))} still ${kept.length === 1 ? 'has its old name' : 'have their old names'} in Innoslate. Only an owner there can rename a label.` : 'Changed.'; p.on = false; p.now = null; } catch (e) { p.bad = connector.saying(e); p.now = null; } draw(); }
+    app.announce(`${count(all.filter(p => p.done).length, 'project')} changed.`); document.getElementById('set-others-h')?.focus();
+  }
+  function draw() {
+    if (!list) return box.replaceChildren(el('button', { type: 'button', textContent: 'Show my other projects', disabled: !!waits, onclick: async ev => { ev.target.disabled = true; try { list = (await connector.otherProjects()).map(p => ({ ...p, on: false })); again('set-others-h'); } catch (e) { box.append(el('p', { className: 'bad', textContent: connector.saying(e) })); ev.target.disabled = false; } } }), waits ? el('p', { className: 'small quiet', textContent: 'Save the settings in your draft first.' }) : '');
+    const n = names().length;
+    box.replaceChildren(list.length ? el('ul', { className: 'set-owns' }, ...list.map(p => el('li', { attrs: { 'data-project': p.id } }, el('div', {}, el('label', { className: 'set-pick' }, el('input', { type: 'checkbox', id: 'set-o-' + p.id, checked: p.on, disabled: !!waits, onchange: ev => { p.on = ev.target.checked; if (p.on) look(p); else again('set-o-' + p.id); } }), el('span', { dir: 'auto', textContent: p.name })),
+      p.bad ? el('p', { className: 'small bad', textContent: p.bad }) : p.done ? el('p', { className: p.done === 'Changed.' ? 'small good' : 'small warn', textContent: p.done }) : !p.on ? null : !p.now ? el('p', { className: 'small quiet', textContent: 'Reading...' }) : p.now.lines.length ? el('ul', { className: 'set-list small' }, ...p.now.lines.map(t => el('li', { dir: 'auto', textContent: t }))) : el('p', { className: 'small quiet', textContent: 'It has the same settings.' }))))) : el('p', { className: 'quiet', textContent: "There is no other project you can change." }),
+      waits ? el('p', { className: 'small quiet', textContent: 'Save the settings in your draft first.' }) : '', list.length ? el('div', { className: 'head-acts' }, el('button', { type: 'button', className: 'main', id: 'set-go', textContent: n ? `Change ${count(n, 'project')}` : 'Change projects', disabled: !n, onclick: go })) : '');
+  }
+  draw(); const others = section('set-others-h', 'Use in other projects', 'The settings of this project replace those of the projects you tick. This is saved in Innoslate right away.', box); others.querySelector('h2').tabIndex = -1;
+  return [file, others];
+}
+
 /* ---------- the page ---------- */
 function names(app, edit) {
   const { set } = Settings.now(), raw = app.model.schema, may = edit && renames === true;
   const keeps = key => { const n = app.ctx.items.filter(e => headOf(std(e.number)) === key && headOf(e.number) !== own(key)).length; return n ? `${count(n, 'item keeps', 'items keep')} the old prefix.` : ''; };
   const prefixes = Object.entries(STANDARD.prefixes).map(([key, name]) => value(app, { part: 'prefixes', id: key, name, was: key, now: own(key), wrong: v => Settings.wrongPrefix(key, v, set.prefixes ?? {}), note: keeps(key), edit }));
+  const late = Settings.waiting(app).length ? [] : Settings.renamesIn(raw), old = new Map(late.map(l => [l.name, l.was]));   // names that only an owner can give, and nobody has yet
   const labels = Object.entries(STANDARD.labels).map(([key, cls]) => {
     let classId = null; try { classId = raw.classId(cls); } catch { /* a project without that class has no such label either */ }
     const now = ownLabel(key), there = classId != null && (raw.label(now, classId) ?? raw.label(key, classId)) != null;
-    return value(app, { part: 'labels', id: key, name: key, was: key, now, edit: may, note: there ? '' : 'Not in this project.',
+    return value(app, { part: 'labels', id: key, name: key, was: key, now, edit: may, note: !there ? 'Not in this project.' : old.has(now) ? `Still "${old.get(now)}" in Innoslate.` : '',
       wrong: v => Settings.wrongLabel(key, v, set.labels ?? {}) || (v !== key && classId != null && raw.label(v, classId) != null ? 'Innoslate already has a label with this name.' : '') });
   });
   return [section('set-p-h', 'Prefixes', 'How numbers start. A new prefix is for new items. The ones that are there keep their number.', el('div', { className: 'set-rows' }, ...prefixes)),
-    section('set-l-h', 'Labels', edit && renames === false ? 'Only an owner of the project can rename a label in Innoslate.' : 'A new name is given to the label in Innoslate, so every item that has it keeps it.', el('div', { className: 'set-rows' }, ...labels))];
+    section('set-l-h', 'Labels', edit && renames === false ? 'Only an owner of the project can rename a label in Innoslate.' : 'A new name is given to the label in Innoslate, so every item that has it keeps it.', may && late.length ? el('button', { type: 'button', id: 'set-late', textContent: `Rename ${count(late.length, 'label')} in Innoslate`, onclick: async ev => { ev.target.disabled = true; const kept = await connector.renameLabels(late); await app.reload(); app.announce(kept.length ? "Innoslate didn't take the new names." : 'Renamed.'); } }) : null, el('div', { className: 'set-rows' }, ...labels))];
 }
-const PARTS = [['names', 'Prefixes and labels', names], ['forms', 'Forms', forms], ['checks', 'Checks', checks], ['own', 'Own checks', ownChecks]];
+const PARTS = [['names', 'Prefixes and labels', names], ['forms', 'Forms', forms], ['checks', 'Checks', checks], ['own', 'Own checks', ownChecks], ['share', 'Other projects', share]];
 window.Views = Object.assign(window.Views ?? {}, { settings(host, app, params) {
   askRights(app);
   const st = app.state.settings ??= { part: 'names', own: null, id: '' }; if (PARTS.some(p => p[0] === params.filter)) { st.part = params.filter; delete params.filter; }
-  const edit = coach(); if (!edit) st.own = null;
-  const tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Parts of the settings' } }, ...PARTS.map(([id, name]) => el('button', { type: 'button', id: 'set-to-' + id, textContent: name, onclick: () => { st.part = id; st.own = null; app.refresh(); }, attrs: { 'aria-pressed': String(st.part === id) } })));
+  const edit = coach(); if (!edit) { st.own = null; if (st.part === 'share') st.part = 'names'; }
+  const tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Parts of the settings' } }, ...PARTS.filter(p => edit || p[0] !== 'share').map(([id, name]) => el('button', { type: 'button', id: 'set-to-' + id, textContent: name, onclick: () => { st.part = id; st.own = null; app.refresh(); }, attrs: { 'aria-pressed': String(st.part === id) } })));
   host.append(...head(app), el('div', { className: 'bar' }, tabs), ...PARTS.find(p => p[0] === st.part)[2](app, edit));
 } });
 })();

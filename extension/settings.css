@@ -19,3 +19,4 @@
 .set-own { display: grid; gap: 16px; } .set-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px 20px; }
 .set-found p { margin: 0; }
 @container panel (max-width: 720px) { .set-checks { grid-template-columns: minmax(0, 1fr) minmax(0, 170px); } }
+.set-pick { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; } .set-pick input { flex: none; width: 17px; height: 17px; accent-color: var(--thread); } .set-others { display: grid; gap: 16px; justify-items: start; } .set-others > ul { width: 100%; }

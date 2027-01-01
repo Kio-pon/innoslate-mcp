@@ -115,11 +115,11 @@ function say([at, was, now]) {
 function waiting(app) { const [saved] = find(app.ctx.base); return window.Draft.data().create.some(is) || saved && window.Draft.data().update.some(u => u.id === saved.id) ? changed(read(textOf(saved)).set, state.set).map(say) : []; }
 
 /* ---------- labels in Innoslate ---------- */
-/* The labels that have another name in this Innoslate project than the settings want: [{ id, name }]. was: the names of the settings before. A label the project does not have is not made. */
+/* The labels that have another name in this Innoslate project than the settings want: [{ id, name, was: its name now }]. was: the names of the settings before. A label the project does not have is not made. */
 const renamesIn = (S, was = {}) => Object.entries(STANDARD.labels).flatMap(([key, cls]) => {
   let classId; try { classId = S.classId(cls); } catch { return []; }
   const want = window.Chain.ownLabel(key), names = [...new Set([was[key], key])].filter(n => n && n !== want); if (!names.length || S.label(want, classId) != null) return [];
-  const id = names.map(n => S.label(n, classId)).find(i => i != null); return id == null ? [] : [{ id, name: want }];
+  const old = names.find(n => S.label(n, classId) != null); return old ? [{ id: S.label(old, classId), name: want, was: old }] : [];
 });
 /* After a save that changed the settings. -> the labels that kept their old name, because only an owner may rename one. */
 async function rename(app, was) {
@@ -129,5 +129,15 @@ async function rename(app, was) {
 /* The names of the labels in the settings as they were saved before, when the save that just went out changed them. The page has not read the project again yet. */
 const namesBefore = app => { const was = read(textOf(find(app.ctx.base)[0])).set.labels ?? {}; return same(was, state.set.labels ?? {}) ? null : was; };
 
-window.Settings = { NAME, LEVELS, WHEN, is, without, take, settle, read, write, put, change, changeAll, changed, say, waiting, rename, namesBefore, lines, sayLine, nameOfCheck, wrongPrefix, wrongLabel, join, now: () => state, find };
+/* ---------- in another project ---------- */
+/* What is set there now and what would change: { doc, schema, set, lines }. */
+async function there(pid) { const { docs: [doc = null], schema } = await connector.documentsIn(pid, NAME), { set } = read(textOf(doc)); return { doc, schema, set, lines: changed(set, state.set).map(say) }; }
+/* Gives that project these settings. -> the labels that kept their old name there. */
+async function give(pid, { doc, schema, set }) {
+  const may = await connector.rights();
+  await connector.writeDocumentIn(pid, NAME, write(state.set), doc, schema.classId('Artifact'));
+  const list = renamesIn(schema, set.labels ?? {}); return may('write_schema', pid) ? connector.renameLabels(list, pid) : list.map(l => l.name);
+}
+
+window.Settings = { NAME, there, give, LEVELS, WHEN, is, without, take, settle, read, write, put, change, changeAll, changed, say, waiting, rename, renamesIn, namesBefore, lines, sayLine, nameOfCheck, wrongPrefix, wrongLabel, join, now: () => state, find };
 })();
