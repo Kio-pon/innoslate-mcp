@@ -1,14 +1,15 @@
 // Numbers, names and repeated text: what is wrong with an item, and what to change it to. No DOM access.
 window.Naming = (() => {
-const { KINDS } = window.Chain;
+const { KINDS, std, own: ours } = window.Chain;
 const { numCmp } = window.Graph;
 const textOf = e => window.Kit.textOf(e);   // kit.js comes later
 const add = (m, k, v) => { const l = m.get(k); l ? l.push(v) : m.set(k, [v]); };
 
 /* ---------- numbers ----------
-   SR.1.2 is a head (SR), what joins it (.) and its steps (1, 2). Numbers without a step, such as TS-BE, are names a team chose, so they are left alone. */
+   SR.1.2 is a head (SR), what joins it (.) and its steps (1, 2). Numbers without a step, such as TS-BE, are names a team chose, so they are left alone.
+   Everything here is compared with the standard's prefixes. A number that is offered gets the prefix of this project, by ours(). */
 function parse(number) {
-  const m = /^(.*?\p{L}[\p{L}_]*|)([.\-_ ]?)(\d+(?:\.\d+)*)\.?$/u.exec(number.trim());
+  const m = /^(.*?\p{L}[\p{L}_]*|)([.\-_ ]?)(\d+(?:\.\d+)*)\.?$/u.exec(std(number.trim()));
   return m && { head: m[1], sep: m[2], steps: m[3].split('.'), base: m[1] + m[2] + m[3].slice(0, m[3].lastIndexOf('.') + 1) };
 }
 const norm = p => `${p.head.toUpperCase()}|${p.steps.map(Number).join('.')}`;   // SC-01 and SC.1 are one number
@@ -137,7 +138,7 @@ function study(g) {
   for (const [key, list] of groups) {
     const numbered = list.filter(e => e.number.trim()), tally = new Map(), doc = homeOf(g, list[0]);
     for (const e of numbered) { const p = st.read.get(e.id); if (p) add(tally, p.base, e); }
-    const [base, l] = [...tally].sort((a, b) => b[1].length - a[1].length)[0] ?? ['', []], own = !!doc && base === doc.number + '.', n = l.length;
+    const [base, l] = [...tally].sort((a, b) => b[1].length - a[1].length)[0] ?? ['', []], own = !!doc && base === std(doc.number) + '.', n = l.length;
     const holds = n >= 3 && n >= numbered.length * MOST || own && n >= 2 && n * 2 > numbered.length, last = e => st.read.get(e.id).steps.at(-1);
     st.pattern.set(key, { base: holds ? base : '', tally, own, like: l[0]?.number, pad: Math.max(0, ...l.map(e => last(e)[0] === '0' ? last(e).length : 0)), numbered: numbered.length >= 2 && numbered.length > list.length / 2 });
   }
@@ -225,7 +226,7 @@ function repeats(st, put) {
    A number with letters is free when nobody in the project has it. "1.4" starts again in every document and breakdown, so it only has to be free there. */
 function free(st, kind, doc, parent, e, code = '') {
   const { g } = st, own = kind === 'documents' ? null : st.pattern.get(groupOf(st, kind, doc, parent)), up = parent && parse(parent.number), old = e && st.read.get(e.id), usual = parse(g.nextNumber(kind, null) || KINDS[kind].prefix + '.1');
-  const kept = !code && own?.tally.get(old?.base)?.length > 1 && old.base, base = kept || code !== 'parent' && own?.base || (up && (st.nested[kind] || !old) ? parent.number.trim().replace(/\.$/, '') + '.' : doc && !suite(kind) && parse(doc.number)?.head ? doc.number + '.' : old && !doc ? old.base : usual?.base ?? '');
+  const kept = !code && own?.tally.get(old?.base)?.length > 1 && old.base, base = kept || code !== 'parent' && own?.base || (up && (st.nested[kind] || !old) ? std(parent.number.trim()).replace(/\.$/, '') + '.' : doc && !suite(kind) && parse(doc.number)?.head ? std(doc.number) + '.' : old && !doc ? old.base : usual?.base ?? '');
   const at = parse(base + '1')?.head ? '' : ' ' + (e ? placeOf(g, e) : doc ? doc.id : parent ? placeOf(g, parent) : kind), pad = kept ? /^0/.test(old.steps.at(-1)) ? old.steps.at(-1).length : 0 : own?.pad ?? 0, say = n => base + String(n).padStart(pad, '0');
   const used = s => st.promised.has(keyOf(s) + at) || !at && heldNumbers.has(keyOf(s)) && heldNumbers.get(keyOf(s)) !== e?.id || (st.used.get(keyOf(s)) ?? []).some(o => !at || at === ' ' + placeOf(g, o));
   const taken = n => { const s = say(n); return used(s) || !!e && within(g, e, s).some(c => used(c.to)); };
@@ -234,7 +235,7 @@ function free(st, kind, doc, parent, e, code = '') {
   let n = wanted && !taken(wanted) ? wanted : Math.max(st.highest.get(keyOf(base + '0') + at) ?? 0, given) + 1;
   while (taken(n)) n++;
   st.promised.add(keyOf(say(n)) + at); if (e) for (const c of within(g, e, say(n))) st.promised.add(keyOf(c.to) + at);
-  return say(n);
+  return ours(say(n));
 }
 
 /* What is wrong with a number, given where the item is. */
@@ -315,7 +316,7 @@ function order(g, place) {
   if (!list.length) return [];
   /* The letters most of them have now, or else the usual ones for this stage. */
   const heads = new Map(); for (const e of list) { const p = read(e); if (p?.head) add(heads, p.head + p.sep, e); }
-  const [head, most] = [...heads].sort((x, y) => y[1].length - x[1].length)[0] ?? ['', []], base = doc && parse(doc.number)?.head ? doc.number + '.' : most.length * 2 > list.filter(e => e.number.trim()).length ? head : doc ? '' : KINDS[place].prefix + '.';
+  const [head, most] = [...heads].sort((x, y) => y[1].length - x[1].length)[0] ?? ['', []], base = doc && parse(doc.number)?.head ? std(doc.number) + '.' : most.length * 2 > list.filter(e => e.number.trim()).length ? head : doc ? '' : std(KINDS[place].prefix) + '.';
   if (!base) return [];   // sections of an imported file: they carry the numbers of that file
   const isTitle = e => !!doc && keyOf(e.number) === keyOf(doc.number), owner = new Map(), held = new Map(), loose = new Map(), first = new Map(), sizes = new Map();
   for (const e of [...list].sort(older)) { const k = keyOf(e.number), b = read(e)?.base; if (e.number.trim() && !first.has(k)) first.set(k, e); if (b) sizes.set(b, (sizes.get(b) ?? 0) + 1); }
@@ -328,7 +329,7 @@ function order(g, place) {
   }
   const apart = new Set([...loose.values()].flat()), padOf = l => Math.max(0, ...l.map(e => read(e)?.steps.at(-1) ?? '').map(n => n[0] === '0' ? n.length : 0));
   /* The ones that break the pattern come last, so the others move as little as they can. */
-  const fits = (e, base) => read(e)?.base === base, bySeq = base => (a, b) => (!a.number - !b.number) || (fits(b, base) - fits(a, base)) || numCmp(a.number, b.number) || older(a, b);
+  const fits = (e, base) => read(e)?.base === base, bySeq = base => (a, b) => (!a.number - !b.number) || (fits(b, base) - fits(a, base)) || numCmp(std(a.number), std(b.number)) || older(a, b);
   /* Skip a number that something outside this list has. When another document has the number of this one, that document is told about it instead. */
   const alone = !doc || (st.used.get(keyOf(doc.number)) ?? []).filter(e => g.kind(e) === 'documents').length < 2, losing = o => st.found.get(o.id)?.some(f => f.code === 'taken' && !f.keeps), given = new Set();
   for (const e of list) if (holding(e)) given.add(keyOf(e.number));
@@ -338,8 +339,8 @@ function order(g, place) {
     if (seen.has(e)) continue; seen.add(e);
     const kids = [...g.children(e).filter(c => here.has(c)), ...held.get(e) ?? []];
     if (isTitle(e)) { walk(kids, base); continue; }   // the title of the document
-    let to = e.number; if (!holding(e)) do to = base + String(++i).padStart(pad, '0'); while (busy(to, e));
-    given.add(keyOf(to)); out.push({ item: e, from: e.number, to }); walk(kids, to + '.');
+    let to = e.number; if (!holding(e)) do to = ours(base + String(++i).padStart(pad, '0')); while (busy(to, e));
+    given.add(keyOf(to)); out.push({ item: e, from: e.number, to }); walk(kids, std(to) + '.');
   } };
   walk(list.filter(e => !apart.has(e) && !owner.has(e) && !g.parents(e).some(p => here.has(p))), base);
   for (const [b, l] of [...loose].sort((a, b) => numCmp(a[0], b[0]))) walk(l, b);

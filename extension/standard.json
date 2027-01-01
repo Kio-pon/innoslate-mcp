@@ -1,0 +1,871 @@
+{
+  "version": "1.1",
+  "prefixes": {
+    "UN": "User needs",
+    "SR": "Stakeholder requirements",
+    "SYS": "System requirements",
+    "SUBSYS": "Subsystem requirements",
+    "VR": "Verification requirements",
+    "TS": "Tests and validation",
+    "ACT": "Scenarios and functions",
+    "AST": "System, subsystems and parts",
+    "EXT": "People and systems outside",
+    "OCD": "Context diagram",
+    "EX": "Notes and extracts",
+    "SD": "Stakeholder list",
+    "ART": "Files and trade studies",
+    "RSK": "Risks",
+    "ISS": "Open questions",
+    "DEC": "Decisions"
+  },
+  "labels": {
+    "User Need": "Statement",
+    "Assumption": "Statement",
+    "Constraint": "Statement",
+    "Functional Requirement": "Requirement",
+    "Performance Requirement": "Requirement",
+    "Interface Requirement": "Requirement",
+    "Environmental Requirement": "Requirement",
+    "Reliability Requirement": "Requirement",
+    "Safety Requirement": "Requirement",
+    "Verification Requirement": "Requirement",
+    "Scenario": "Action",
+    "System": "Asset",
+    "Subsystem": "Asset",
+    "Selected Component": "Asset",
+    "External System": "Asset",
+    "Personnel": "Asset",
+    "Organization": "Asset",
+    "Environment": "Asset",
+    "Trade Study": "Artifact",
+    "Report": "Artifact",
+    "Standard": "Artifact"
+  },
+  "outside": ["External System", "Personnel", "Organization", "Environment"],
+  "methods": ["Test", "Analysis", "Demonstration", "Inspection", "Modeling & Simulation"],
+  "chain": ["needs", "requirements", "system", "functions", "parts", "checks", "tests", "validation"],
+  "kinds": {
+    "needs": {
+      "title": "User needs", "one": "user need", "many": "user needs", "cls": "Statement", "prefix": "UN",
+      "doc": {"label": "Requirements Document", "link": "sourced by", "name": "User Needs Document"},
+      "what": "What each person can do once their problem is solved. It names no solution and no number.", "ask": "What do they need?",
+      "example": "The supervisor can tell that a machine has stopped without walking to it."
+    },
+    "requirements": {
+      "naming": "What is required, in two to five words.", "title": "Stakeholder requirements", "one": "stakeholder requirement",
+      "many": "stakeholder requirements", "cls": "Requirement", "prefix": "SR",
+      "doc": {"label": "Requirements Document", "link": "sourced by", "name": "Stakeholder Requirements Document"},
+      "what": "What the system shall do for a user need. One sentence, one \"shall\".", "ask": "What shall the system do?",
+      "example": "The system shall alert the supervisor within 5 seconds of a machine stopping.", "fields": ["Rationale"], "unasked": ["Status"],
+      "labels": [
+        "Functional Requirement",
+        "Performance Requirement",
+        "Interface Requirement",
+        "Environmental Requirement",
+        "Reliability Requirement",
+        "Safety Requirement"
+      ],
+      "wording": true
+    },
+    "system": {
+      "naming": "What is required, in two to five words. For a technical requirement, the quantity it sets.", "title": "System requirements",
+      "one": "system requirement", "many": "system requirements", "cls": "Requirement", "prefix": "SYS",
+      "doc": {
+        "label": "Requirements Document", "link": "sourced by", "name": "System Requirements Document",
+        "also": [["SUBSYS", "Subsystem Requirements Document"]], "old": ["FR", "SSR"]
+      },
+      "what": "Each stakeholder requirement turned into a target you can design for and test.",
+      "ask": "What shall the system do, with a number you can measure?", "example": "The system shall detect a machine stop within 2 seconds.",
+      "fields": ["Rationale"], "unasked": ["Status"],
+      "labels": [
+        "Functional Requirement",
+        "Performance Requirement",
+        "Interface Requirement",
+        "Environmental Requirement",
+        "Reliability Requirement",
+        "Safety Requirement"
+      ],
+      "wording": true
+    },
+    "functions": {
+      "naming": "A verb, then its object.", "title": "Functions", "one": "function", "many": "functions", "cls": "Action", "prefix": "ACT.1.1",
+      "inside": true, "what": "What the system does. Start each name with a verb. The steps inside a function make up its action diagram.",
+      "ask": "What does this function do?", "example": "Compare the sensor reading with the limit.", "nameExample": "Detect a machine stop"
+    },
+    "parts": {
+      "naming": "What it is, or what the subsystem does.", "title": "Parts", "one": "part", "many": "parts", "cls": "Asset", "prefix": "AST.1",
+      "what": "The hardware, software and people that carry out the functions, and how they connect.", "ask": "What is this part and what does it do?",
+      "example": "Measures vibration on one machine.", "nameExample": "Vibration sensor",
+      "labels": ["System", "Subsystem", "Selected Component", "External System", "Personnel", "Environment"],
+      "lead": [
+        ["Mission", "What is this subsystem for, in one line?", "Notices every machine stop", "subsystem", "\\w", "case"],
+        [
+          "Grouped because",
+          "Why do these parts belong together?",
+          "They sit on the machine and share its power",
+          "subsystem",
+          "\\b(because|group|together)"
+        ]
+      ]
+    },
+    "checks": {
+      "naming": "The name of the requirement it checks.", "title": "Verification plan", "one": "check", "many": "checks", "cls": "Requirement",
+      "prefix": "VR", "newLabels": ["Verification Requirement"],
+      "doc": {
+        "label": "Requirements Document", "link": "sourced by", "number": "VR.1", "name": "Stakeholder Verification Requirements",
+        "also": [["VR.2", "System Verification Requirements"], ["VR.3", "Subsystem Verification Requirements"]]
+      },
+      "what": "How you'll check each requirement: the method, the setup and what counts as a pass.",
+      "ask": "How will you check it, and what counts as a pass?",
+      "example": "Stop one machine and time the alert. Pass if the alert arrives within 5 seconds in 10 of 10 trials.",
+      "labels": ["Test", "Analysis", "Demonstration", "Inspection", "Modeling & Simulation"], "labelTitle": "Method", "fields": ["Rationale"],
+      "lead": [
+        ["Evidence", "What will show it?", "Log of ten alerts", "", "\\w[^.]*\\.\\s+\\w[^.]*\\.\\s+\\w", "case"],
+        ["Judged by", "Who judges it, and where?", "The night supervisor, on the factory floor", "level1", "\\bjudge"]
+      ]
+    },
+    "tests": {
+      "title": "Tests", "one": "test", "many": "tests", "cls": "Test Case", "prefix": "TS.1.1",
+      "doc": {
+        "label": "Test Suite", "link": "references", "prefix": "TS", "name": "Verification Tests", "plan": "Test Plan",
+        "group": "Development, Integration, Verification"
+      },
+      "what": "The tests you ran and what happened.", "ask": "What are the test steps?",
+      "example": "Start the machine, trigger a stop, and record the alert time.", "nameExample": "Alert time after machine stop",
+      "fields": ["Set Up", "Expected Result", "Actual Result", "Status"]
+    },
+    "validation": {
+      "title": "Validation", "one": "validation", "many": "validations", "cls": "Test Case", "prefix": "TS.1.2",
+      "doc": {
+        "label": "Test Suite", "link": "references", "prefix": "TS", "name": "Validation with Users", "plan": "Test Plan", "group": "System Validation"
+      },
+      "what": "Try the system with real users to see if it solves their need.", "ask": "Who will try it, and what will they do?",
+      "example": "Two supervisors use the alert system for one shift and report whether they still walk the floor to check machines.",
+      "nameExample": "One-shift trial with two supervisors", "fields": ["Set Up", "Expected Result", "Actual Result", "Status"]
+    },
+    "connections": {
+      "naming": "What joins the two ends, without naming a technology.", "title": "Connections", "one": "connection", "many": "connections",
+      "cls": "Conduit", "prefix": "CN", "bare": true, "what": "A cable, network or pipe between two parts.",
+      "ask": "What passes through this connection?", "example": "Vibration readings over Wi-Fi.", "nameExample": "Machine reading",
+      "fields": ["Capacity", "Units", "Latency"], "labels": ["Interface", "Cable", "Network", "Wireless", "Pipe"]
+    },
+    "flows": {
+      "naming": "What is handed over.", "title": "Inputs and outputs", "one": "input or output", "many": "inputs and outputs", "cls": "Input/Output",
+      "prefix": "IO", "bare": true, "what": "The data, signals and material that pass between functions.", "ask": "What passes between functions?",
+      "example": "Vibration reading, one sample per second.", "nameExample": "Vibration reading", "fields": ["Size", "Units"],
+      "labels": ["Analog", "Digital", "Physical", "Verbal"]
+    },
+    "notes": {
+      "title": "Evidence and notes", "one": "note", "many": "notes", "cls": "Statement", "prefix": "EX",
+      "doc": {
+        "label": "Notes Document", "make": true, "link": "sourced by", "name": "Interview and Source Notes", "also": [["SD", "List of Stakeholders"]],
+        "asks": {
+          "SD": ["What does the project have to do with them?", "Decides what happens when a machine stops."],
+          "SR": ["What do you take as given?", "The factory Wi-Fi covers every machine."]
+        }
+      },
+      "what": "What people said and what you saw: interview extracts, meeting minutes and other text that isn't a requirement. User needs link back to these.",
+      "ask": "What did the source say?", "example": "\"I only find out a machine stopped when I walk past it.\""
+    },
+    "scenarios": {
+      "naming": "A command: a verb, then its object.", "title": "Scenarios", "one": "scenario", "many": "scenarios", "cls": "Action", "prefix": "ACT.1",
+      "what": "Step by step, what happens when somebody uses the system, both normally and when things go wrong.",
+      "ask": "What happens, and who is there?", "example": "A machine stops at night. The sensor notices, the supervisor gets an alert and confirms it.",
+      "nameExample": "Report a stop at night", "newLabels": ["Scenario"],
+      "lead": [
+        [
+          "Kind",
+          "What kind of scenario is it?",
+          ["Nominal", "Start-up and shut-down", "Abnormal but expected", "Failure and fault", "Recovery"],
+          "",
+          "\\b(nominal|start-?up|shut-?down|abnormal|failure|fault|recovery)\\b"
+        ],
+        ["Priority", "Priority", ["H", "M", "L"], "", "[,(:]\\s*(H|M|L|high|medium|low)\\b", "case"],
+        ["Who", "Who is involved?", "Supervisor, operator", "", "\\w", "case"],
+        ["Starts when", "What starts it?", "A machine stops", "", "\\b(start|trigger|begin|when)"],
+        ["Ends when", "How does it end?", "The supervisor confirms the alert", "", "\\b(end|until|finish)"]
+      ]
+    },
+    "risks": {
+      "naming": "The event that may happen, without its consequence.", "title": "Risks", "one": "risk", "many": "risks", "cls": "Risk", "prefix": "RSK",
+      "what": "What could go wrong, how likely it is, and how hard it would hit.", "ask": "What could go wrong, and why?",
+      "example": "The factory Wi-Fi drops and machine stop alerts arrive late.", "nameExample": "Factory Wi-Fi drops",
+      "fields": ["Probability", "Consequence", "Consequence Description"], "unasked": ["Status"], "labels": ["Technical", "Schedule", "Cost", "Other"]
+    },
+    "issues": {
+      "naming": "The question to settle.", "title": "Open questions", "one": "open question", "many": "open questions", "cls": "Issue", "prefix": "ISS",
+      "what": "Things you still need to find out or decide, including anything marked TBD.", "ask": "What do you still need to find out or decide?",
+      "example": "How long are alerts kept?", "nameExample": "How long are alerts kept?", "unasked": ["Priority", "Status", "Assignee"]
+    },
+    "studies": {
+      "title": "Trade studies", "one": "trade study", "many": "trade studies", "cls": "Artifact", "prefix": "ART",
+      "what": "Weigh your options side by side before picking one.", "newLabels": ["Trade Study"]
+    },
+    "decisions": {
+      "naming": "What was decided.", "title": "Decisions", "one": "decision", "many": "decisions", "cls": "Decision", "prefix": "DEC",
+      "what": "What you chose and why.", "ask": "What was decided?", "example": "Use a vibration sensor on each machine.",
+      "nameExample": "Vibration sensor chosen", "fields": ["Justification", "Assumptions"]
+    },
+    "measures": {
+      "title": "Technical measures", "one": "measure", "many": "measures", "cls": "Measure", "prefix": "M", "bare": true,
+      "what": "Numbers you track as you design, like alert time or weight.", "ask": "What does this measure track?",
+      "example": "Time from machine stop to supervisor alert.", "nameExample": "Alert time",
+      "fields": ["Threshold Value", "Objective Value", "Projected Value", "Units"], "labels": ["MOE", "MOP", "KPP", "TPM"]
+    },
+    "amounts": {
+      "title": "Weights and costs", "one": "weight or cost", "many": "weights and costs", "cls": "Characteristic", "prefix": "", "bare": true,
+      "what": "What one part weighs or costs.", "ask": "Where does this number come from?", "example": "Weighed on the lab scale.",
+      "nameExample": "Weight of vibration sensor", "fields": ["Value", "Amount", "Units", "Rate"]
+    },
+    "documents": {
+      "title": "Documents", "one": "document", "many": "documents", "cls": "Artifact", "prefix": "DOC",
+      "what": "Documents and test suites that hold your items.",
+      "lead": [
+        ["Said by", "Who said it? Their role", "Forklift operator", "notes", "\\w", "case"],
+        [
+          "Got by",
+          "How did you get it?",
+          ["Meeting", "Site visit", "Call", "Email", "Survey", "Document"],
+          "notes",
+          "\\b(meeting|visit|call|e-?mail|survey|interview|message|document|phone|website)"
+        ]
+      ]
+    },
+    "files": {
+      "title": "Files", "one": "file", "many": "files", "cls": "Artifact", "prefix": "ART",
+      "what": "Drawings, photos, datasheets, and other proof you upload.", "ask": "What does this file show?",
+      "example": "Photos from the factory visit.", "nameExample": "Factory visit photos"
+    },
+    "report": {
+      "title": "Stage report", "one": "report section", "many": "report sections", "cls": "Statement", "prefix": "REP", "bare": true,
+      "what": "The story of your project, in your team's own words. One document for each stage, one item for each section.",
+      "ask": "What does this section say?"
+    },
+    "headings": {"title": "Headings", "one": "heading", "many": "headings", "cls": "Requirement", "prefix": ""},
+    "other": {"title": "Other items", "one": "item", "many": "items", "prefix": "", "what": "Anything in the project outside the eight stages."}
+  },
+  "pages": {
+    "subsystem": {
+      "kind": "system", "title": "Subsystem requirements", "one": "subsystem requirement", "many": "subsystem requirements",
+      "what": "What each subsystem shall do, so that together they meet the system requirements.",
+      "ask": "What shall the subsystem do, with a number you can measure?",
+      "example": "The alert server shall send each alert within 1 second of a machine stop.",
+      "labels": ["Functional Requirement", "Performance Requirement", "Interface Requirement"], "level": 3, "src": {"system": "system"}
+    },
+    "people": {
+      "kind": "notes", "title": "Stakeholders", "one": "stakeholder", "many": "stakeholders",
+      "what": "Everybody the project affects: people, groups and organisations.", "example": "Night supervisor. Answers for the machines after 6 pm.",
+      "home": "doc:SD"
+    },
+    "vr1": {
+      "kind": "checks", "title": "Verification plan for stakeholder requirements", "level": 1, "nav": "Verification plan",
+      "src": {"requirements": "requirements"}
+    },
+    "vr2": {"kind": "checks", "title": "Verification plan for system requirements", "level": 2, "nav": "Verification plan", "src": {"system": "system"}},
+    "vr3": {
+      "kind": "checks", "title": "Verification plan for subsystem requirements", "level": 3, "nav": "Verification plan", "src": {"system": "subsystem"}
+    },
+    "context": {
+      "kind": "parts", "title": "Context diagram", "one": "person or outside system", "many": "people and outside systems",
+      "what": "The people and systems around yours, and what joins them to it.", "example": "Gets the alert and decides what to do.",
+      "nameExample": "Supervisor", "label": "External System"
+    },
+    "high": {
+      "kind": "functions", "title": "High-level action diagrams", "one": "step", "many": "steps",
+      "what": "What happens in each scenario, with your system as one closed box.", "next": null
+    },
+    "subsystems": {
+      "kind": "parts", "title": "Subsystems", "one": "subsystem", "many": "subsystems",
+      "what": "What the system is divided into, and why each group belongs together.", "label": "Subsystem", "src": {"system": "system"}
+    },
+    "tech": {
+      "kind": "system", "title": "Technical requirements", "one": "technical requirement", "many": "technical requirements",
+      "what": "The numbers each subsystem has to reach, and the study behind each one.", "ask": "What number shall the subsystem reach?",
+      "example": "The alert server shall send each alert within 1 second of a machine stop.", "labels": ["Performance Requirement"], "level": 3,
+      "label": "Performance Requirement"
+    },
+    "components": {
+      "kind": "parts", "title": "Selected components", "one": "selected component", "many": "selected components",
+      "what": "The parts you picked, and the technical requirement each one meets.", "label": "Selected Component", "src": {"system": "tech"},
+      "direct": true
+    },
+    "low": {
+      "kind": "functions", "title": "Low-level action diagrams", "one": "action", "many": "actions",
+      "what": "The steps opened up, so each action is done by one subsystem.", "src": {"functions": "high"}
+    }
+  },
+  "links": [
+    ["needs", "notes", "traced from", "From"],
+    ["requirements", "needs", "traced from", "From"],
+    ["system", ["requirements", "system"], "traced from", "From"],
+    ["scenarios", "requirements", "satisfies", "Calls on"],
+    ["functions", ["system", "requirements"], "satisfies", "Covers"],
+    ["parts", "functions", "performs", "Performs"],
+    ["parts", "system", "satisfies", "Meets"],
+    ["checks", ["system", "requirements"], "verifies", "Verifies"],
+    ["tests", "checks", "verifies", "Covers"],
+    ["tests", ["system", "requirements"], "verifies", "Tests"],
+    ["validation", "checks", "verifies", "Covers"],
+    ["connections", "parts", "connects to", "Connects"],
+    ["connections", "flows", "transfers", "Carries"],
+    ["connections", "system", "satisfies", "Meets"],
+    ["flows", "functions", "generated by", "Sent by"],
+    ["flows", "functions", "received by", "Used by"],
+    [
+      "risks",
+      [
+        "needs",
+        "requirements",
+        "system",
+        "checks",
+        "tests",
+        "scenarios",
+        "functions",
+        "parts",
+        "connections",
+        "studies",
+        "documents",
+        "validation",
+        "flows",
+        "files",
+        "notes"
+      ],
+      "caused by",
+      "Affects"
+    ],
+    ["risks", ["system", "parts", "functions", "requirements", "tests", "validation", "connections", "checks"], "mitigated by", "Reduced by"],
+    [
+      "issues",
+      [
+        "needs",
+        "requirements",
+        "system",
+        "checks",
+        "tests",
+        "scenarios",
+        "functions",
+        "parts",
+        "connections",
+        "studies",
+        "documents",
+        "validation",
+        "flows",
+        "files",
+        "notes"
+      ],
+      "caused by",
+      "About"
+    ],
+    ["documents", "files", "sourced by", "Extracts from"],
+    ["decisions", "studies", "result of", "Based on"],
+    ["decisions", ["issues", "risks"], "result of", "Settles"],
+    ["decisions", ["system", "requirements"], "result of", "Answers"],
+    ["decisions", "parts", "result of", "Selects"],
+    [
+      "decisions",
+      ["needs", "checks", "tests", "scenarios", "functions", "connections", "documents", "validation", "flows", "files", "notes"],
+      "result of",
+      "About"
+    ],
+    ["measures", ["system", "requirements"], "specifies", "Measures"],
+    ["measures", "parts", "specifies", "Limit for part"],
+    ["requirements", "requirements", "decomposes", "Part of"],
+    ["system", "system", "decomposes", "Part of"],
+    ["functions", "functions", "decomposes", "Step of"],
+    ["parts", "parts", "decomposes", "Inside"],
+    [["scenarios", "functions"], "scenarios", "decomposes", "Step of"],
+    [
+      "files",
+      ["tests", "validation", "checks", "needs", "requirements", "system", "functions", "parts", "risks", "decisions"],
+      "source of",
+      "Evidence for"
+    ]
+  ],
+  "asked": [
+    ["requirements", "scenarios", "satisfied by", "Used in"],
+    ["system", ["parts", "functions", "connections"], "satisfied by", "Met by"],
+    ["system", ["studies", "files"], "sourced by", "Number from"]
+  ],
+  "old": [["validation", "needs", "traced from", "Validates"], ["scenarios", "needs", "traced from", "From"]],
+  "from": {
+    "vr1": ["requirements"],
+    "vr2": ["system"],
+    "vr3": ["system"],
+    "high": ["scenarios"],
+    "low": ["functions"],
+    "tech": ["system"],
+    "subsystems": ["system"],
+    "components": ["system"],
+    "needs": ["notes", "files"],
+    "requirements": ["needs"],
+    "system": ["requirements"],
+    "subsystem": ["system"],
+    "functions": ["system", "requirements"],
+    "parts": ["functions", "system"],
+    "checks": ["system", "requirements"],
+    "tests": ["checks", "system", "requirements"],
+    "validation": ["checks"],
+    "scenarios": ["requirements"],
+    "flows": ["functions"],
+    "connections": ["parts"]
+  },
+  "drawn": ["performs", "connects to", "transfers", "generated by", "received by"],
+  "off": [
+    "tests system verifies",
+    "tests requirements verifies",
+    "functions requirements satisfies",
+    "requirements requirements decomposes",
+    "system system decomposes"
+  ],
+  "dropped": [
+    "related to",
+    "relates",
+    "references",
+    "referenced by",
+    "derives",
+    "derived from",
+    "refines",
+    "refined by",
+    "copies",
+    "copied by",
+    "enabled by",
+    "enables",
+    "resolves",
+    "resolved by",
+    "uses",
+    "used by"
+  ],
+  "levelDoc": {"system": {"2": "new", "3": "doc:SUBSYS"}, "checks": {"1": "new", "2": "doc:VR.2", "3": "doc:VR.3"}},
+  "checks": {
+    "A4": {
+      "list": "links", "when": 0, "say": ["has no source", "have no source"],
+      "why": "Link each one to the sentence it came from. Without a source, it's still a question to ask somebody.", "button": "Link a source",
+      "row": {"of": ["needs"], "leaf": true, "by": "traced from"}
+    },
+    "A1": {
+      "list": "links", "about": "Requirements", "when": 0, "say": ["does not say where it comes from", "do not say where they come from"],
+      "why": "Link each one to the user need or requirement it answers. If there's none, ask yourselves why you need it.", "button": "Link it",
+      "row": {"of": ["requirements", "system", "subsystem"], "by": "traced from"}
+    },
+    "A5": {
+      "list": "links", "about": "Subsystem requirements", "when": 0, "say": ["belongs to no subsystem", "belong to no subsystem"], "why": "Say which subsystem has to meet it.",
+      "button": "Link it"
+    },
+    "A15": {
+      "list": "links", "about": "Functional stakeholder requirements", "when": 0, "say": ["is not used in any scenario", "are not used in any scenario"],
+      "why": "Link it to a scenario where the system has to do this.", "button": "Link it",
+      "row": {"of": ["requirements"], "label": "Functional Requirement", "no": ["scenarios"]}
+    },
+    "A9": {
+      "list": "links", "about": "Requirements and checks", "when": 0, "say": ["says TBD, and no open question asks for the answer", "say TBD, and no open question asks for the answer"],
+      "why": "Add an open question, so somebody goes and finds the answer.", "button": "Add question",
+      "row": {"of": ["requirements", "system", "subsystem", "checks"], "words": ["tbd"], "no": ["issues"], "direct": true}
+    },
+    "A16": {
+      "list": "links", "about": "Requirements and checks", "when": 0, "say": ["has a number the course does not use", "have numbers the course does not use"],
+      "why": "Requirements start with SR, SYS or SUBSYS, and checks with VR. Searches in Innoslate miss anything else.", "button": "Change number"
+    },
+    "A2": {
+      "list": "links", "when": 0, "say": ["is for no requirement", "are for no requirement"], "why": "Link it to the requirement it's for.",
+      "button": "Link it",
+      "row": {"of": ["checks"], "by": "verifies"}
+    },
+    "A3": {"list": "links", "about": "Tests and validations", "when": 0, "say": ["proves nothing yet", "prove nothing yet"], "why": "Link it to the checks it closes.", "button": "Link it", "row": {"of": ["tests", "validation"], "leaf": true, "by": "verifies"}},
+    "A10": {
+      "list": "links", "about": "Parts", "when": 0, "say": ["meets no requirement", "meet no requirement"],
+      "why": "Link it to what it was chosen to meet, or take it out of the design.", "button": "Link it"
+    },
+    "A14": {
+      "list": "links", "when": 0, "noun": ["chosen part", "chosen parts"], "say": ["sits in no subsystem", "sit in no subsystem"],
+      "why": "Put it inside the subsystem it belongs to.", "button": "Place it"
+    },
+    "A8": {
+      "list": "links", "when": 0, "noun": ["decision", "decisions"], "say": ["is about nothing", "are about nothing"],
+      "why": "Link it to what it settled: a study, a risk, a question, or the item it's about.", "button": "Link it",
+      "row": {"of": ["decisions"], "by": "result of"}
+    },
+    "A6": {
+      "list": "links", "when": 0, "noun": ["risk", "risks"], "say": ["is about nothing", "are about nothing"], "why": "Link it to what it threatens.",
+      "button": "Link it",
+      "row": {"of": ["risks"], "by": "caused by"}
+    },
+    "A7": {
+      "list": "links", "when": 0, "noun": ["question", "questions"], "say": ["is about nothing", "are about nothing"],
+      "why": "Link it to the item it's about.", "button": "Link it",
+      "row": {"of": ["issues"], "by": "caused by"}
+    },
+    "A18": {
+      "list": "links", "when": 0, "noun": ["open risk", "open risks"], "say": ["has no Jira ticket", "have no Jira ticket"],
+      "why": "The ticket says who looks after it and by when. A decision to accept the risk closes it too.", "button": "Go to risks"
+    },
+    "A17": {
+      "list": "links", "when": 0, "noun": ["open question", "open questions"], "say": ["has no Jira ticket", "have no Jira ticket"],
+      "why": "The ticket says who finds the answer and by when.", "button": "Go to questions"
+    },
+    "B1": {
+      "list": "links", "when": 2, "say": ["has no requirement", "have no requirement"], "why": "Write a requirement, or drop the need.",
+      "button": "Add requirement",
+      "row": {"of": ["needs"], "leaf": true, "no": ["requirements"]}
+    },
+    "B3": {
+      "list": "links", "about": "Scenarios", "when": 2, "say": ["calls on no requirement", "call on no requirement"],
+      "why": "Write what the system has to do in this situation.", "button": "Add requirement"
+    },
+    "B4": {
+      "list": "links", "about": "Requirements", "when": [2, 3, 4], "say": ["has no check", "have no check"], "why": "Without one, you can't show that it was met.",
+      "button": "Add check",
+      "row": {"of": ["requirements", "system", "subsystem"], "leaf": true, "no": ["checks", "tests", "validation"]}
+    },
+    "B5": {
+      "list": "links", "when": 3, "say": ["has no system requirement", "have no system requirement"], "why": "The concept doesn't cover it yet.",
+      "button": "Add system requirement",
+      "row": {"of": ["requirements"], "leaf": true, "no": ["system"]}
+    },
+    "B6": {
+      "list": "links", "about": "Connections", "when": [3, 4], "say": ["has no requirement", "have no requirement"],
+      "why": "Say what has to pass through it, how fast and how much.", "button": "Add requirement"
+    },
+    "B7": {
+      "list": "links", "when": 3, "noun": ["trade study", "trade studies"], "say": ["has no decision", "have no decision"],
+      "why": "Write down what you picked and why.", "button": "Add decision",
+      "row": {"of": ["studies"], "no": ["decisions"], "direct": true}
+    },
+    "B8": {
+      "list": "links", "about": "System requirements", "when": 4, "say": ["is not given to a subsystem", "are not given to a subsystem"], "why": "Say which parts carry it.",
+      "button": "Link it"
+    },
+    "B9": {
+      "list": "links", "about": "System requirements", "when": 4, "say": ["has no subsystem requirement", "have no subsystem requirement"],
+      "why": "Split it into what each subsystem has to do.", "button": "Add requirement",
+      "row": {"of": ["system"], "no": ["level3"]}
+    },
+    "B10": {
+      "list": "links", "about": "Interface and performance requirements", "when": 4, "say": ["has a number with no source", "have numbers with no source"],
+      "why": "Link the study, report or standard the number came from.", "button": "Link it"
+    },
+    "C9": {
+      "list": "links", "about": "Functions", "when": 4, "say": ["is done by nobody", "are done by nobody"], "why": "Say which part, person or outside system does it.",
+      "button": "Add part"
+    },
+    "M15": {
+      "list": "links", "about": "Functions of a subsystem", "when": 4, "say": ["has no requirement for the subsystem that does it", "have no requirement for the subsystem that does it"],
+      "why": "Write what that subsystem shall do.", "button": "Add requirement"
+    },
+    "M7": {
+      "list": "links", "when": 4, "noun": ["subsystem", "subsystems"], "say": ["carries no system requirement", "carry no system requirement"],
+      "why": "Link it to the system requirements it carries, or ask why it's there.", "button": "Link it"
+    },
+    "M9": {
+      "list": "links", "when": 4, "noun": ["subsystem", "subsystems"], "say": ["has no requirements of its own", "have no requirements of their own"],
+      "why": "Write what it has to do.", "button": "Add requirement"
+    },
+    "lead": {
+      "list": "links", "when": 4, "noun": ["subsystem", "subsystems"], "say": ["has no owner in Jira", "have no owner in Jira"],
+      "why": "Its owner is the lead of the Jira component named after it, such as \"AST.1.2 Power\".", "button": "Open components in Jira"
+    },
+    "M12": {
+      "list": "links", "about": "Technical performance requirements", "when": 4, "say": ["is not met by any chosen part", "are not met by any chosen part"], "why": "Link the part you picked for it.",
+      "button": "Link it"
+    },
+    "B11": {
+      "list": "links", "when": 5, "say": ["has no test", "have no test"], "why": "Link it to the run that closes it. One run can close many checks.",
+      "button": "Add test",
+      "row": {"of": ["checks"], "leaf": true, "no": ["tests", "validation"]}
+    },
+    "B12": {
+      "list": "links", "about": "Requirements and checks", "when": 5, "say": ["still says TBD", "still say TBD"], "why": "Every number has to be there before you build.",
+      "button": "Write it"
+    },
+    "A13": {
+      "list": "links", "about": "Items", "when": 0, "say": ["is linked to nothing", "are linked to nothing"],
+      "why": "Link it to what it belongs with, or delete it in Innoslate.", "button": "Link it"
+    },
+    "failed": {
+      "list": "review", "level": 1, "say": ["test failed", "tests failed"],
+      "why": "Reviewers ask about these first. Fix the cause, run the test again and record the new result.", "button": "Record result"
+    },
+    "risk": {
+      "list": "review", "level": 1, "say": ["high risk has nothing reducing it", "high risks have nothing reducing them"],
+      "why": "Link each one to the requirement, function or part that makes it less likely or less harmful.", "button": "Open risk"
+    },
+    "empty": {
+      "list": "review", "level": 1, "say": ["requirement has no text", "requirements have no text"],
+      "why": "Nobody can build or test something from a name alone.", "button": "Write text"
+    },
+    "blank": {
+      "list": "review", "level": 1, "say": ["requirement was never filled in", "requirements were never filled in"],
+      "why": "Innoslate wrote these sentences, and the real value is still missing. Fill it in, or delete the item in Innoslate.", "button": "Write text"
+    },
+    "source": {
+      "list": "review", "level": 1, "say": ["user need has no source", "user needs have no source"],
+      "why": "Link each one to what somebody said or what you saw.", "button": "Link a source"
+    },
+    "origin": {
+      "list": "review", "level": 1, "say": ["requirement does not say where it comes from", "requirements do not say where they come from"],
+      "why": "Link each one to the user need or requirement it answers. If there's none, ask yourselves why you need it.", "button": "Link it"
+    },
+    "check": {
+      "list": "review", "level": 1, "say": ["requirement has no check", "requirements have no check"],
+      "why": "Without a check, you can't show that the requirement was met.", "button": "Add check"
+    },
+    "need": {
+      "list": "review", "level": 2, "say": ["user need has no requirement", "user needs have no requirement"],
+      "why": "Nothing in the design answers these yet.", "button": "Add requirement"
+    },
+    "target": {
+      "list": "review", "level": 2, "say": ["stakeholder requirement has no system requirement", "stakeholder requirements have no system requirement"],
+      "why": "Engineers need a target they can design to and measure.", "button": "Add system requirement"
+    },
+    "doer": {
+      "list": "review", "level": 2, "say": ["system requirement has no function or part", "system requirements have no function or part"],
+      "why": "Nothing in the design does this yet.", "button": "Add function"
+    },
+    "part": {
+      "list": "review", "level": 2, "say": ["function has no part", "functions have no part"], "why": "Say which part does the job.",
+      "button": "Add part"
+    },
+    "test": {
+      "list": "review", "level": 2, "say": ["check has no test", "checks have no test"],
+      "why": "Link it to the run that closes it. One run can close many checks.", "button": "Add test"
+    },
+    "how": {
+      "list": "review", "level": 2,
+      "say": ["check does not say how to check or what counts as a pass", "checks do not say how to check or what counts as a pass"],
+      "why": "Two people should run the same check and agree on the result.", "button": "Edit check"
+    },
+    "expected": {
+      "list": "review", "level": 2, "say": ["test has no expected result", "tests have no expected result"],
+      "why": "Write it before the test, so you know what counts as a pass.", "button": "Add expected result",
+      "row": {"of": ["tests", "validation"], "empty": "Expected Result"}
+    },
+    "bare": {
+      "list": "review", "level": 2, "say": ["test has a result but no record of what happened", "tests have a result but no record of what happened"],
+      "why": "Write down what you saw or measured.", "button": "Record result"
+    },
+    "setup": {
+      "list": "review", "level": 2, "say": ["test has no setup", "tests have no setup"],
+      "why": "Write what has to be ready before the run, so somebody else can repeat it.", "button": "Add setup",
+      "row": {"of": ["tests", "validation"], "leaf": true, "strict": true, "empty": "Set Up"}
+    },
+    "phase": {
+      "list": "review", "level": 2, "say": ["test is in no group of the test plan", "tests are in no group of the test plan"],
+      "why": "Each group is a phase, so the plan shows what is run when.", "button": "Pick a group"
+    },
+    "proof": {
+      "list": "review", "level": 2, "say": ["test passed with no evidence", "tests passed with no evidence"],
+      "why": "Upload the log, photo or signed sheet of the run and link it.", "button": "Add evidence"
+    },
+    "unasked": {
+      "list": "review", "level": 2, "say": ["failed or blocked test has no open question", "failed or blocked tests have no open question"],
+      "why": "Add one the same day, so somebody finds out why.", "button": "Add question"
+    },
+    "idle": {
+      "list": "review", "level": 2,
+      "say": ["check or test is not linked to a requirement or need", "checks and tests are not linked to a requirement or need"],
+      "why": "Nobody can tell what these prove.", "button": "Link it"
+    },
+    "borrowed": {
+      "list": "review", "level": 2, "say": ["check is for more than one requirement", "checks are for more than one requirement"],
+      "why": "A check belongs to one requirement. Write one for each, and let one test close them all.", "button": "Split it",
+      "row": {"of": ["checks"], "strict": true, "many": "verifies"}
+    },
+    "backwards": {
+      "list": "review", "level": 2, "say": ["link points the wrong way", "links point the wrong way"],
+      "why": "Innoslate reads a link in one direction, so its own reports get these wrong.", "button": "Turn it round"
+    },
+    "decision": {
+      "list": "review", "level": 2, "say": ["trade study has no decision", "trade studies have no decision"],
+      "why": "Write down which option you picked and why.", "button": "Add decision"
+    },
+    "unrated": {
+      "list": "review", "level": 2, "say": ["risk has no rating", "risks have no rating"], "why": "Set how likely it is and how hard it would hit.",
+      "button": "Set rating",
+      "asks": "Probability"
+    },
+    "tbd": {
+      "list": "review", "level": 2, "say": ["item still says TBD or \"to be decided\"", "items still say TBD or \"to be decided\""],
+      "why": "Add an open question for each one, so somebody goes and finds the answer.", "button": "Add question"
+    },
+    "vague": {
+      "list": "review", "level": 2, "say": ["open question does not say what is missing", "open questions do not say what is missing"],
+      "why": "Write what is missing from the number, and what goes wrong if the guess is off.", "button": "Write it"
+    },
+    "wording": {
+      "list": "review", "level": 2, "say": ["requirement has a wording problem", "requirements have a wording problem"],
+      "why": "If a requirement is vague or asks for two things, nobody can test it.", "button": "Fix wording"
+    },
+    "amount": {
+      "list": "review", "level": 2, "say": ["technical requirement has no number", "technical requirements have no number"],
+      "why": "Give the number with its unit, or write TBD and ask for it.", "button": "Write it"
+    },
+    "whence": {
+      "list": "review", "level": 2, "say": ["number has no reason beside it", "numbers have no reason beside them"],
+      "why": "If the evidence did not give the number, write one line on where it came from.", "button": "Add reason",
+      "asks": "Rationale"
+    },
+    "worst": {
+      "list": "review", "level": 2,
+      "say": ["technical requirement does not say the worst case and the margin", "technical requirements do not say the worst case and the margin"],
+      "why": "One line: the worst case the number was sized for, and how much room is left.", "button": "Add it",
+      "asks": "Rationale"
+    },
+    "called": {
+      "list": "review", "level": 2, "say": "The name of the system says too much",
+      "why": "Name what it achieves, in three words or fewer, without a technology.", "button": "Edit name"
+    },
+    "unlabelled": {
+      "list": "review", "level": 2,
+      "say": ["action stands directly under ACT.1 and is not marked as a scenario", "actions stand directly under ACT.1 and are not marked as a scenario"],
+      "why": "Everything directly under ACT.1 is a scenario. Steps go inside one.", "button": "Mark as scenario"
+    },
+    "opening": {
+      "list": "review", "level": 2, "say": ["item has an opening line missing", "items have an opening line missing"],
+      "why": "The reviewer reads these lines first.", "button": "Fill in"
+    },
+    "assumed": {
+      "list": "review", "level": 2, "say": ["decision has no assumptions", "decisions have no assumptions"],
+      "why": "Name the one that would change the decision if it turned out wrong.", "button": "Add assumptions",
+      "row": {"of": ["decisions"], "strict": true, "empty": "Assumptions"}
+    },
+    "harm": {
+      "list": "review", "level": 2, "say": ["risk does not say what happens then", "risks do not say what happens then"],
+      "why": "Write what goes wrong if the event happens.", "button": "Write it",
+      "row": {"of": ["risks"], "strict": true, "empty": "Consequence Description"}
+    },
+    "loose": {
+      "list": "review", "level": 3, "say": ["item is not linked to anything", "items are not linked to anything"],
+      "why": "Link each one to the item it belongs with. If you no longer need it, delete it in Innoslate.", "button": "Link it"
+    },
+    "untold": {
+      "list": "review", "level": 3, "say": ["scenario does not say what happens", "scenarios do not say what happens"],
+      "why": "Write what happens step by step, and who is there.", "button": "Write it"
+    },
+    "reason": {
+      "list": "review", "level": 3, "say": ["decision has no reason", "decisions have no reason"], "why": "A reviewer will ask why you picked it.",
+      "button": "Add reason",
+      "asks": "Justification"
+    },
+    "renumbered": {
+      "list": "review", "level": 1, "say": ["number changed after a baseline", "numbers changed after a baseline"],
+      "why": "Every sentence that cites the old number is wrong now.", "button": "Put it back"
+    },
+    "reused": {
+      "list": "review", "level": 1, "say": ["number used again after a baseline", "numbers used again after a baseline"],
+      "why": "A reader of the approved document looks for the item that had it before.", "button": "Give a new number"
+    },
+    "twice": {
+      "list": "review", "level": 1.5, "say": ["item has a number that is already taken", "items have a number that is already taken"],
+      "why": "Nobody can tell which one you mean. The older item keeps the number.", "button": "Edit"
+    },
+    "shared": {
+      "list": "review", "level": 1.5, "say": ["document has the same number as another document", "documents have the same number as another document"],
+      "why": "The numbers inside repeat too. Give one document a new number, and everything inside gets one as well.", "button": "Edit"
+    },
+    "parent": {
+      "list": "review", "level": 1.5, "say": ["number does not match the item it is inside", "numbers do not match the item they are inside"],
+      "why": "People look for SR.1.2.1 under SR.1.2.", "button": "Edit"
+    },
+    "odd": {
+      "list": "review", "level": 1.5, "say": ["number looks different from the ones around it", "numbers look different from the ones around them"],
+      "why": "One pattern makes an item easy to find in a report.", "button": "Edit"
+    },
+    "number": {
+      "list": "review", "level": 1.5, "say": ["item has no number", "items have no number"],
+      "why": "Reviewers point at items by number, and so do your tables.", "button": "Edit"
+    },
+    "copy": {
+      "list": "review", "level": 1.5, "say": ["item repeats another one word for word", "items repeat another one word for word"],
+      "why": "Keep one and link to it. Two copies soon say different things.", "button": "Edit"
+    },
+    "near": {
+      "list": "review", "level": 1.5, "say": ["item says almost the same as another one", "items say almost the same as another one"],
+      "why": "Read both. If they mean the same thing, keep one and link to it.", "button": "Edit"
+    },
+    "leftover": {
+      "list": "review", "level": 1.5, "say": ["item was never given a real name", "items were never given a real name"],
+      "why": "Names like \"New Action\" or \"Test 1\" tell the reader nothing.", "button": "Edit"
+    },
+    "binds": {
+      "list": "review", "level": 1.5, "say": ["user need is written like a requirement", "user needs are written like a requirement"],
+      "why": "Say what the person can do, without must, should, shall or a number.", "button": "Edit"
+    },
+    "nameless": {
+      "list": "review", "level": 1.5, "say": ["item has no name", "items have no name"], "why": "Diagrams and tables show these as blanks.",
+      "button": "Edit"
+    },
+    "cut": {
+      "list": "review", "level": 1.5, "say": ["name is cut off", "names are cut off"], "why": "The end went missing when it was copied or saved.",
+      "button": "Edit"
+    },
+    "filename": {
+      "list": "review", "level": 1.5, "say": ["name is still the name of a file", "names are still the name of a file"],
+      "why": "Say what it shows, who it was with and the date.", "button": "Edit"
+    },
+    "verb": {
+      "list": "review", "level": 1.5, "say": ["function is not named after what it does", "functions are not named after what they do"],
+      "why": "Start with the verb, for example \"Detect a machine stop\".", "button": "Edit"
+    },
+    "noun": {
+      "list": "review", "level": 1.5, "say": ["part or connection is named like a function", "parts and connections are named like a function"],
+      "why": "Name the thing, not what it does.", "button": "Edit"
+    },
+    "case": {
+      "list": "review", "level": 1.5, "say": ["name starts with a small letter", "names start with a small letter"],
+      "why": "Most of the names beside them start with a capital.", "button": "Edit"
+    },
+    "long": {
+      "list": "review", "level": 1.5, "say": ["name is too long for a diagram", "names are too long for a diagram"],
+      "why": "Keep a few words and move the rest to the text.", "button": "Edit"
+    },
+    "uncarried": {
+      "list": "review", "level": 2,
+      "say": [
+        "input or output passes between two sides with no connection carrying it",
+        "inputs and outputs pass between two sides with no connection carrying them"
+      ],
+      "why": "Put it on the connection that joins the two. Pick the one you have from Existing, so it stays one item.", "button": ""
+    },
+    "boundary": {
+      "list": "review", "level": 2,
+      "say": ["item crosses the boundary on one diagram and not on the other", "items cross the boundary on one diagram and not on the other"],
+      "why": "The physical I/O diagram crosses the boundary only where the context diagram does.", "button": ""
+    },
+    "shared-lane": {
+      "list": "review", "level": 2, "say": ["action is not in the lane of one subsystem", "actions are not in the lane of one subsystem"],
+      "why": "Split an action that two subsystems share, until each part has one lane.", "button": ""
+    },
+    "levels": {
+      "list": "review", "level": 2,
+      "say": [
+        "input or output is on one action diagram and not on the one it opens into",
+        "inputs and outputs are on one action diagram and not on the one it opens into"
+      ],
+      "why": "What goes into a step or comes out of it is the same on both diagrams.", "button": ""
+    },
+    "unused": {
+      "list": "review", "level": 2,
+      "say": ["input or output reaches a subsystem that does nothing with it", "inputs and outputs reach a subsystem that does nothing with them"],
+      "why": "Draw the action that sends or uses it in the lane of that subsystem, or move it to the right connection.", "button": ""
+    },
+    "allocated": {
+      "list": "review", "level": 2,
+      "say": [
+        "subsystem requirement names one subsystem and the action of another",
+        "subsystem requirements name one subsystem and the action of another"
+      ],
+      "why": "The subsystem that does the action has to meet the requirement.", "button": "Change links"
+    },
+    "adrift": {
+      "list": "review", "level": 2, "say": ["subsystem is not inside the system", "subsystems are not inside the system"],
+      "why": "Draw it on the physical I/O diagram of the system, so it counts as a part of it.", "button": ""
+    },
+    "hollow": {
+      "list": "review", "level": 2, "say": ["connection leads nowhere or carries nothing", "connections lead nowhere or carry nothing"],
+      "why": "Connect both ends, and put on it what passes through.", "button": ""
+    },
+    "stray": {
+      "list": "review", "level": 2, "say": ["input or output has no action at one end", "inputs and outputs have no action at one end"],
+      "why": "Every input or output is sent by one action and used by another.", "button": ""
+    }
+  }
+}

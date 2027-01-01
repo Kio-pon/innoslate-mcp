@@ -2,7 +2,7 @@
 // A copy is described once ({ name, project, intro, sections }) and written in any format. A template is such a copy with a mark in it.
 (() => {
 const { el, plainBtn, count, renderPaged, fmtNum: fmt } = window.OverviewUI;
-const { KINDS, OUTSIDE, kindOn, wordsOf } = window.Chain;
+const { KINDS, OUTSIDE, kindOn, wordsOf, std, own, ownLabel, stdLabel } = window.Chain;
 const Kit = window.Kit;
 const { nameOf, title, short, textOf, relId, select, field, dialog, andList } = Kit;
 const told = message => Object.assign(new Error(message), { told: true });   // a message that can be shown as it is
@@ -363,7 +363,7 @@ function linkColumns(kind) {
 function columnsOf(kind, S, held = () => false) {
   const K = KINDS[kind], classId = S.classId(K.cls), props = [...(K.fields ?? []), ...(K.unasked ?? []).filter(held)].map(n => S.propertyById(S.property(n, classId))).filter(Boolean), labels = (K.labels ?? []).filter(n => S.label(n, classId) != null);
   return [{ role: 'number', head: 'Number' }, ...(K.nameExample ? [{ role: 'name', head: 'Name' }] : []), { role: 'text', head: K.ask }, ...linkColumns(kind).map(c => ({ role: 'link', ...c })),
-    ...(labels.length ? [{ role: 'type', head: K.labelTitle ?? 'Type', choices: labels }] : []), ...props.map(p => ({ role: 'field', head: sayField(p.name), prop: p, choices: p.type === 'ENUMERATION' ? p.typeParameters?.choices ?? [] : p.type === 'BOOLEAN' ? ['Yes', 'No'] : null }))];
+    ...(labels.length ? [{ role: 'type', head: K.labelTitle ?? 'Type', choices: labels.map(ownLabel) }] : []), ...props.map(p => ({ role: 'field', head: sayField(p.name), prop: p, choices: p.type === 'ENUMERATION' ? p.typeParameters?.choices ?? [] : p.type === 'BOOLEAN' ? ['Yes', 'No'] : null }))];
 }
 const ONWARD = 'Goes to';   // the column with the other direction of the trace
 const orList = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} or ${l.at(-1)}`;
@@ -544,8 +544,8 @@ const isLookup = t => t.name === ABOUT || t.rows.slice(0, 3).some(r => [START, N
 /* What the number of an item says about its kind, the way the standard and older projects number things. A longer match is a surer one: ACT.1.2.1 is a step, ACT.1.2 its scenario. */
 const STARTS = [['needs', 'UN'], ['requirements', 'SR'], ['system', 'SUBSYS|SYS|SSR|FR'], ['checks', 'VR'], ['validation', 'VAL'], ['tests', 'TS|TC'], ['parts', 'AST|EXT|C'], ['connections', 'CN'], ['flows', 'IO'], ['notes', 'EX|SD'], ['risks', 'RSK|R'], ['issues', 'ISS'], ['decisions', 'DEC|D'], ['measures', 'M'], ['functions', 'F']].map(([k, p]) => [k, new RegExp(`^(${p})[\\s.\\-_]*\\d`, 'i')]);
 function kindOfNumber(n) {
-  const t = /^\p{L}{1,8}[\s.\-_]*\d+(?:[.\-_]\d+)*/u.exec(String(n ?? '').trim())?.[0] ?? ''; if (/^ACT[\s.\-_]*\d/i.test(t)) return /^ACT[\s.\-_]*\d+([.\-_]\d+)?$/i.test(t) ? 'scenarios' : 'functions';
-  const g = Kit.now(), at = /^TS\.\d+\.\d+(?=\.\d)/i.exec(t)?.[0].toUpperCase(), group = at && g?.items.find(e => g.isGroup(e) && e.number.toUpperCase() === at); if (group) return /validation/i.test(group.name) ? 'validation' : 'tests';
+  const t = std(/^\p{L}{1,8}[\s.\-_]*\d+(?:[.\-_]\d+)*/u.exec(String(n ?? '').trim())?.[0]); if (/^ACT[\s.\-_]*\d/i.test(t)) return /^ACT[\s.\-_]*\d+([.\-_]\d+)?$/i.test(t) ? 'scenarios' : 'functions';
+  const g = Kit.now(), at = /^TS\.\d+\.\d+(?=\.\d)/i.exec(t)?.[0].toUpperCase(), group = at && g?.items.find(e => g.isGroup(e) && std(e.number).toUpperCase() === at); if (group) return /validation/i.test(group.name) ? 'validation' : 'tests';
   return STARTS.find(([, re]) => re.test(t))?.[0] ?? null;
 }
 /* The kind a file is most likely about: how many headings fit, what the numbers start with, and what the file calls itself. here: the kind of the page the student is on, which wins when it is close. */
@@ -557,7 +557,7 @@ function guess(f, S, here) {
 
 /* ---------- numbers of items, however they are typed ---------- */
 /* "SR 1.2", "sr-1.2" and "SR.1.02" are the same number. */
-const keyOf = t => (String(t).normalize('NFKC').toUpperCase().match(/\p{L}+|\d+/gu) ?? []).map(p => /^\d/.test(p) ? String(Number(p)) : p).join('|');
+const keyOf = t => (std(String(t).normalize('NFKC').trim()).toUpperCase().match(/\p{L}+|\d+/gu) ?? []).map(p => /^\d/.test(p) ? String(Number(p)) : p).join('|');
 /* The numbers in one cell. has(number) gives the number as the project writes it when an item has it, so "un 1.2" becomes UN.1.2. */
 function numbersIn(cell, has) {
   const t = tidy(String(cell ?? '')).replace(/[\u2010-\u2015\u2212]/g, '-'); if (!t || /^(none|n\/?a|tbd|-+|\?+)$/i.test(t)) return [];
@@ -602,7 +602,7 @@ function understand(f, app, wanted = null, here = null) {
       if (w.role === 'link') row.raw[w.key] = c; else if (w.role === 'home') row.into = c; else if (down.has(i) && ['number', 'name', 'text'].includes(w.role)) return;
       else if (w.role === 'field' && w.prop.name === 'Status' && ofRound(kind, w.prop, c)) row.round = c;
       else if (w.role === 'field') { const r = valueOf(w.prop, c); r.bad ? row.bad.push(r.bad) : row.fields[w.prop.name] = r.value; }
-      else if (w.role === 'type') for (const t of w.choices.find(x => plain(x) === plain(c)) ? [c] : c.split(/[,;\n]/)) { const hit = w.choices.find(x => plain(x) === plain(t)) ?? w.choices.find(x => plain(t).length > 2 && plain(x).includes(plain(t))); hit ? row.labels.push(hit) : t.trim() && row.bad.push(`${w.head} is "${t.trim()}". Use ${orList(w.choices)}.`); }
+      else if (w.role === 'type') for (const t of w.choices.find(x => plain(x) === plain(c)) ? [c] : c.split(/[,;\n]/)) { const hit = w.choices.find(x => plain(x) === plain(t)) ?? w.choices.find(x => plain(t).length > 2 && [x, stdLabel(x)].some(n => plain(n).includes(plain(t)))); hit ? row.labels.push(stdLabel(hit)) : t.trim() && row.bad.push(`${w.head} is "${t.trim()}". Use ${orList(w.choices)}.`); }
       else row[w.role] = c;
     });
     if (!row.number && !row.name && !row.text) {   // more links for the row above, whose cells were merged over this one
@@ -642,7 +642,7 @@ function understand(f, app, wanted = null, here = null) {
     add([m?.[1] ?? '', cut?.[1] ?? (K.nameExample && words.length <= 80 ? words : ''), cut?.[2] ?? (K.nameExample && words.length <= 80 ? '' : words)], [col('number'), col('name') ?? { role: 'name' }, col('text')], p.line, `Paragraph ${p.line}`);
   }
   /* A number without letters gets those of the project. One that would then belong to a scenario or to a group of tests is not the number of this row. */
-  const letters = g.ownStyle(kind)?.[0].match(/^\p{L}+/u)?.[0] ?? /^[A-Z]+/.exec(K.prefix)[0], holder = n => ['tests', 'validation'].includes(kind) && /^TS\.\d+\.\d+$/.test(n) && (!!g.plan() || !g.lists[kind].length);
+  const letters = own(g.ownStyle(kind)?.[0]).match(/^\p{L}+/u)?.[0] ?? /^[A-Z]+/.exec(K.prefix)[0], holder = n => ['tests', 'validation'].includes(kind) && /^TS\.\d+\.\d+$/.test(std(n)) && (!!g.plan() || !g.lists[kind].length);
   const mine = new Map(rows.filter(r => r.number).map(r => [keyOf(r.number), r.number])), has = t => { const k = keyOf(t); return /\d/.test(k) && (used.get(k) ?? mine.get(k)) || ''; };
   for (const r of rows) {
     r.name = r.name.replace(/\n/g, ' ').slice(0, 200); r.number = r.number.replace(/\s+/g, ' ').replace(/[\u2010-\u2015]/g, '-').replace(/[.:)]$/, '');
@@ -659,10 +659,10 @@ function understand(f, app, wanted = null, here = null) {
 function settle(app, kind, rows, place) {
   const { g, S } = app.ctx, K = KINDS[kind], links = linkColumns(kind), byKey = new Map(), byName = new Map(), push = (m, k, e) => { const l = m.get(k); l ? l.push(e) : m.set(k, [e]); };
   for (const e of g.items) if (g.kind(e) !== 'headings') { if (e.number) push(byKey, keyOf(e.number), e); push(byName, plain(nameOf(e)), e); }
-  const own = new Map(); for (const r of rows) { const k = keyOf(r.asked ?? ''); if (k && !own.has(k)) own.set(k, r); }
+  const named = new Map(); for (const r of rows) { const k = keyOf(r.asked ?? ''); if (k && !named.has(k)) named.set(k, r); }
   const find = (t, col, self) => {
     const k = keyOf(t), bare = /^\d/.test(k), fits = e => col.to.has(g.kind(e));
-    const hits = byKey.get(k) ?? (bare ? [...byKey].filter(([x]) => x.replace(/^(\p{L}+\|)+/u, '') === k).flatMap(([, l]) => l).filter(fits) : byName.get(plain(t))) ?? [], fit = hits.filter(fits), mate = own.get(k);
+    const hits = byKey.get(k) ?? (bare ? [...byKey].filter(([x]) => x.replace(/^(\p{L}+\|)+/u, '') === k).flatMap(([, l]) => l).filter(fits) : byName.get(plain(t))) ?? [], fit = hits.filter(fits), mate = named.get(k);
     if (fit.length && (!bare || fit.length === 1)) { const l = col.to.get(g.kind(fit[0])); return relId(S, l.rel) == null ? { bad: `This project has no "${l.rel}" link, so ${short(fit[0])} is left out.` } : { e: fit[0], ...l }; }
     if (mate && mate !== self && !mate.was && col.to.has(kind)) return mate.on ? { row: mate, ...col.to.get(kind) } : { bad: `${t} is a row in this file that isn't ticked.` };
     if (fit.length > 1) return { bad: `${t} could be ${orList(fit.slice(0, 3).map(short))}. Write the whole number.` };
@@ -672,11 +672,11 @@ function settle(app, kind, rows, place) {
   const hands = (r, l) => l.bad || !g.strict || !window.Chain.DRAWN.has(l.rel) || r.was && l.e && r.was.rels.some(x => x.targetId === l.e.id) ? l : { bad: `${l.t} is left out. Draw it in Innoslate: that makes the link.` };
   for (const r of rows) r.links = links.flatMap(col => (col.key === 'from' ? r.from : r.also[col.key] ?? []).map(t => ({ t, col: col.key, ...hands(r, { t, ...find(t, col, r) }) })));
   // numbers: what the file says when it is free, otherwise the next free one
-  const taken = new Set(byKey.keys()), written = g.items.map(e => e.number), take = n => { taken.add(keyOf(n)); written.push(n); return n; };
-  const after = stem => `${stem}.${Math.max(g.count(stem), 1 + Math.max(0, ...written.filter(n => n.startsWith(stem + '.') && /^\d+$/.test(n.slice(stem.length + 1))).map(n => Number(n.slice(stem.length + 1)))))}`;
+  const taken = new Set(byKey.keys()), written = g.items.map(e => std(e.number)), take = n => { taken.add(keyOf(n)); written.push(std(n)); return n; };
+  const after = up => { const stem = std(up); return own(`${stem}.${Math.max(g.count(stem), 1 + Math.max(0, ...written.filter(n => n.startsWith(stem + '.') && /^\d+$/.test(n.slice(stem.length + 1))).map(n => Number(n.slice(stem.length + 1)))))}`); };
   const start = n => { const m = /^(.*?)(\d+)$/.exec(n); return m && { stem: m[1], n: Number(m[2]) }; }, usual = start(app.numberIn(kind)), counter = place ? place.counter() : () => usual;
   /* A new scenario goes under the top-level action and a new part inside the system, when the project has those. A person or a system around ours is numbered apart, and stays outside. */
-  const own_ = g.ownStyle(kind), root = own_ ? null : g.rootOf(kind) ?? null, beyond = !own_ && kind === 'parts' ? start(`EXT.${g.count('EXT')}`) : null, isOut = r => !!beyond && r.labels.some(l => OUTSIDE.includes(l));
+  const own_ = g.ownStyle(kind), root = own_ ? null : g.rootOf(kind) ?? null, beyond = !own_ && kind === 'parts' ? start(own(`EXT.${g.count('EXT')}`)) : null, isOut = r => !!beyond && r.labels.some(l => OUTSIDE.includes(l));
   const parentOf = r => { const l = r.links.find(l => l.rel === 'decomposes' && !l.bad); return l && (l.e ?? l.row); };
   for (const r of rows) { r.number = ''; r.moved = ''; r.away = ''; r.parent = null; r.root = null; if (r.pick === 'change') { r.number = r.was.number; continue; } if (!r.on || !r.asked) continue; const owner = place?.owner(r.asked); if (owner && owner !== (r.home ?? place.main)) r.away = owner; else if (taken.has(keyOf(r.asked))) r.moved = r.asked; else r.number = take(r.asked); }
   const give = (r, seen = new Set()) => {
@@ -695,7 +695,7 @@ function differences(app, kind, e, r, linked) {
   const { g } = app.ctx, out = [], add = (what, from, to, more) => out.push({ what, from: from || 'empty', to, ...more }), choices = KINDS[kind].labels ?? [];
   if (r.name && KINDS[kind].nameExample && even(r.name) !== even(nameOf(e))) add('Name', nameOf(e), r.name, { set: 'name' });
   if (r.text && even(r.text) !== even(copyText(e, kind))) add('Text', copyText(e, kind), r.text, { set: 'text' });
-  const worn = g.labels(e).filter(l => choices.includes(l)); if (r.labels.length && [...worn].sort().join() !== [...uniq(r.labels)].sort().join()) add(KINDS[kind].labelTitle ?? 'Type', worn.join(', '), r.labels.join(', '), { set: 'labels' });
+  const worn = g.labels(e).filter(l => choices.includes(l)); if (r.labels.length && [...worn].sort().join() !== [...uniq(r.labels)].sort().join()) add(KINDS[kind].labelTitle ?? 'Type', worn.map(ownLabel).join(', '), r.labels.map(ownLabel).join(', '), { set: 'labels' });
   for (const [n, v] of Object.entries(r.fields)) { const was = valueText(g.attr(e, n)); if (even(was) !== even(valueText(v))) add(sayField(n), n === 'Status' && g.result(e).round ? g.sayResult(e) : was, valueText(v), { set: n }); }
   for (const c of linkColumns(kind)) {
     const said = r.links.filter(l => l.col === c.key), now = linked(e, c.key), have = new Set(now.map(x => keyOf(short(x.item)))), told = new Set(said.map(l => keyOf(l.t)));
@@ -792,9 +792,9 @@ function upload(app, wanted = null, doc = null) {
       const id = `of-${rows.indexOf(r)}`, tick = el('input', { type: 'checkbox', id, checked: r.on, onchange: () => { r.on = tick.checked; again(); }, attrs: { 'aria-label': `Add ${r.where}: ${(r.name || r.text).slice(0, 80)}` } });
       const number = el('input', { type: 'text', onchange: () => { r.asked = number.value.trim(); again(); } }), notes = el('ul', { className: 'issues' }), known = new Map([...rows.filter(x => x.asked).map(x => [keyOf(x.asked), x.asked]), ...g.items.filter(e => e.number).map(e => [keyOf(e.number), e.number])]), has = t => /\d/.test(t) && known.get(keyOf(t)) || '';
       const froms = links.map(c => { const box = el('input', { type: 'text', value: (c.key === 'from' ? r.from : r.also[c.key] ?? []).join(', '), onchange: () => { const l = numbersIn(box.value, has); c.key === 'from' ? r.from = l : r.also[c.key] = l; box.value = l.join(', '); again(); } }), to = el('ul', { className: 'of-to small' }); return { c, to, field: el('div', {}, field(c.head, box), to) }; });
-      const facts = [...r.labels, ...Object.entries(r.fields).map(([k, v]) => `${sayField(k)}: ${typeof v === 'object' ? `${v.value} ${v.units.toLowerCase()}` : v}`)].join(', ');
+      const facts = [...r.labels.map(ownLabel), ...Object.entries(r.fields).map(([k, v]) => `${sayField(k)}: ${typeof v === 'object' ? `${v.value} ${v.units.toLowerCase()}` : v}`)].join(', ');
       /* A subsystem requirement has one of three types. The same file holds system requirements, which have more. */
-      const TYPES = window.Chain.PAGES.subsystem, lacks = () => kind === 'system' && r.on && !r.was && /^SUBSYS\./i.test(r.number) && !r.labels.some(l => TYPES.labels.includes(l)), pick = kind === 'system' && !r.was ? Kit.typePick(TYPES, '', v => { r.labels = v ? [v] : []; again(); }) : null;
+      const TYPES = window.Chain.PAGES.subsystem, lacks = () => kind === 'system' && r.on && !r.was && /^SUBSYS\./i.test(std(r.number)) && !r.labels.some(l => TYPES.labels.includes(l)), pick = kind === 'system' && !r.was ? Kit.typePick(TYPES, '', v => { r.labels = v ? [v] : []; again(); }) : null;
       /* A row about an item that is here already: what is different, and what to do about it. */
       const changes = el('ul', { className: 'of-diff small' }), radios = r.was ? el('fieldset', { className: 'of-pick-one' }, el('legend', { textContent: `What should happen with ${r.where.replace(/^(Row|Paragraph)/, w => w.toLowerCase())}?` }), ...[['change', `Change ${short(r.was)}`], ['new', 'Add as a new one'], ['leave', 'Leave it out']].map(([v, words]) => el('label', {}, el('input', { type: 'radio', name: id, value: v, checked: r.pick === v, onchange: () => { choose(r, v); again(); } }), el('span', { textContent: words })))) : null;
       const li = el('li', { className: r.was ? 'of-asks' : '', attrs: { 'data-line': String(r.line) } }, r.was ? el('span') : el('label', { className: 'of-tick', htmlFor: id }, tick), el('div', { className: 'of-number' }, field('Number', number), el('p', { className: 'small quiet', textContent: r.where })), el('div', { className: 'of-words' }, r.name ? el('p', { dir: 'auto' }, el('b', { textContent: r.name })) : null, r.text && r.text !== r.name ? el('p', { className: 'of-text', dir: 'auto' }, r.was ? marked(r.text, copyText(r.was, kind), 'ins') : r.text) : null, facts && !r.was ? el('p', { className: 'small quiet', dir: 'auto', textContent: facts }) : null, r.was ? changes : null, radios, notes, pick), froms.length ? el('div', { className: 'of-from' }, ...froms.map(x => x.field)) : null);
@@ -909,7 +909,7 @@ function listDoc(app, page, items, { reader = false, rounds = false } = {}) {
   const { g, S, project } = app.ctx, kind = kindOn(page), K = wordsOf(page), cols = columnsOf(kind, S, n => items.some(e => g.attr(e, n))), all = g.on(page).length, homes = new Set(items.map(e => g.docOf(e))), from = linkReader(app)(kind), to = onward(app);
   /* A copy to read shows the result of the last round when the live plan is empty. One to work with keeps the live plan, because it can be uploaded again. */
   const test = ['tests', 'validation'].includes(kind), told = (name, e) => !reader || !test || !g.result(e).round ? null : { Status: g.sayResult(e), 'Actual Result': g.result(e).actual }[name];
-  const read = { number: () => e => e.number, name: () => e => nameOf(e), text: () => e => textOf(e) || (K.nameExample ? '' : nameOf(e)), link: c => e => uniq(from(e, c.key).map(x => x.item)).sort(Kit.byNumber).map(short).join(', '), type: c => e => g.labels(e).filter(l => c.choices.includes(l)).join(', '), field: c => e => told(c.prop.name, e) ?? valueText(g.attr(e, c.prop.name)) };
+  const read = { number: () => e => e.number, name: () => e => nameOf(e), text: () => e => textOf(e) || (K.nameExample ? '' : nameOf(e)), link: c => e => uniq(from(e, c.key).map(x => x.item)).sort(Kit.byNumber).map(short).join(', '), type: c => e => g.labels(e).map(ownLabel).filter(l => c.choices.includes(l)).join(', '), field: c => e => told(c.prop.name, e) ?? valueText(g.attr(e, c.prop.name)) };
   const plainHead = c => !reader ? c.head : c.role === 'text' ? K.nameExample ? 'Description' : upper(K.one) : c.role === 'field' && c.prop.name === 'Rationale' ? 'Why' : c.role === 'link' && c.key === 'from' && LATER.has(kind) ? 'Comes from' : c.head;   // each stage has a word of its own for it, which only says something on the page
   const columns = [...cols.map(c => ({ head: plainHead(c), keep: ['number', 'text'].includes(c.role), get: read[c.role](c) })), ...(homes.size > 1 ? [{ head: 'Document', get: e => { const d = g.docOf(e); return d ? title(d) : ''; } }] : [])];
   const last = cols.findLastIndex(c => c.role === 'link'); columns.splice(last < 0 ? cols.findIndex(c => c.role === 'text') + 1 : last + 1, 0, { head: ONWARD, get: e => to(e).map(short).join(', ') });

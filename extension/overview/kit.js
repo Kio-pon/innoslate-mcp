@@ -1,7 +1,7 @@
 // Pieces the project pages share: item titles, the link picker, the item form, the result form and the save dialog.
 (() => {
 const { $, el, plainBtn, count } = window.OverviewUI;
-const { KINDS, LINKS, ASKED, OUTSIDE, LEVEL_DOC, rank, kindOn, wordsOf } = window.Chain;
+const { KINDS, LINKS, ASKED, OUTSIDE, LEVEL_DOC, rank, kindOn, wordsOf, std, own, ownLabel, stdLabel } = window.Chain;
 const { byNumber } = window.Graph;
 
 /* An item in a list of links: its text, or its name when the text is long, such as the table in a trade study. */
@@ -131,7 +131,7 @@ function opening(kind, t) {
   return { said, rest: words.length ? lines.join('\n').trim() : t };
 }
 /* Which of them an item owes: some are only for a subsystem, or for the check of a stakeholder requirement. */
-const isExtract = (g, e) => g.kind(e) === 'documents' && !/^SD\b/i.test(e.number) && (g.labels(e).includes('Notes Document') || window.Homes.kindOf(g, e) === 'notes');   // sentences taken from a source. The list of stakeholders is no extract
+const isExtract = (g, e) => g.kind(e) === 'documents' && !/^SD\b/i.test(std(e.number)) && (g.labels(e).includes('Notes Document') || window.Homes.kindOf(g, e) === 'notes');   // sentences taken from a source. The list of stakeholders is no extract
 const leadOf = (g, S, e) => (KINDS[g.kind(e)].lead ?? []).filter(l => !l[3] || (l[3] === 'notes' ? isExtract(g, e) : l[3] === 'level1' ? g.levelOf(e) === 1 || g.comesFrom(e).some(r => g.levelOf(r) === 1) : window.Gaps.look(g, S).subsystem(e)));
 /* The fields for the opening lines. begun: what they say now. */
 const leadFields = (lead, begun = {}) => (lead ?? []).map(([word, ask, how, only]) => {
@@ -220,11 +220,11 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     if (!isNew || typed || was.number) return;
     if (place && !place.picked) place.main = into(app, kind, place.docs, chosen);
     const up = chosen.find(l => l.rel === g.REL.parent), out = outside(), now = app.ctx.g;   // now: with what another tab added since
-    number.value = up ? now.inside(now.byId.get(Draft.real(up.to)) ?? g.byId.get(up.to)) : out ? `EXT.${now.count('EXT')}` : partIs(['System']) && !now.rootOf(kind) ? 'AST.1' : place ? place.from() : app.numberIn(kind);
+    number.value = up ? now.inside(now.byId.get(Draft.real(up.to)) ?? g.byId.get(up.to)) : out ? own(`EXT.${now.count('EXT')}`) : partIs(['System']) && !now.rootOf(kind) ? own('AST.1') : place ? place.from() : app.numberIn(kind);
     asked();
   }
   /* A list of people asks something else than a list of what they said. */
-  function asked() { const [ask, example] = Object.entries(K.doc?.asks ?? {}).find(([p]) => number.value.startsWith(p + '.'))?.[1] ?? [words().ask ?? 'Text', words().example]; textField.querySelector('label').textContent = ask; text.placeholder = example ? 'Example: ' + example : ''; if (isNew) { d.setAttribute('aria-label', `New ${words().one}`); head.textContent = `New ${words().one}`; about.textContent = what ?? words().what; add.textContent = `Add ${words().one}`; } types(); offer(); }
+  function asked() { const [ask, example] = Object.entries(K.doc?.asks ?? {}).find(([p]) => std(number.value).startsWith(p + '.'))?.[1] ?? [words().ask ?? 'Text', words().example]; textField.querySelector('label').textContent = ask; text.placeholder = example ? 'Example: ' + example : ''; if (isNew) { d.setAttribute('aria-label', `New ${words().one}`); head.textContent = `New ${words().one}`; about.textContent = what ?? words().what; add.textContent = `Add ${words().one}`; } types(); offer(); }
   /* What a subsystem shall do, offered from the action in its lane. It goes along with the action until the student writes in it. */
   let offered = '';
   function offer() {
@@ -233,7 +233,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     offered = by && does ? `The ${/^\p{Lu}\p{Ll}/u.test(by.name) ? by.name[0].toLowerCase() + by.name.slice(1) : by.name} shall ${does[0].toLowerCase()}${does.slice(1).replace(/\.$/, '')}.` : '';
     text.value = offered;
   }
-  const partIs = types => kind === 'parts' && !g.ownStyle(kind) && types.includes(type?.selectedOptions[0].textContent), outside = () => partIs(OUTSIDE);
+  const partIs = types => kind === 'parts' && !g.ownStyle(kind) && types.includes(stdLabel(type?.selectedOptions[0].textContent)), outside = () => partIs(OUTSIDE);
   // every other link, both ways, with Innoslate's own names
   const restBox = el('div', { className: 'links' });
   function drawRest() {
@@ -277,13 +277,13 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   // type and fields
   if (isNew) was.labelIds = [...new Set([...was.labelIds, ...(K.newLabels ?? []).map(n => S.label(n, classId)).filter(Boolean)])];
   const labelIds = (K.labels ?? []).map(n => [S.label(n, classId), n]).filter(l => l[0] != null), worn = labelIds.filter(l => was.labelIds.includes(l[0])), now = worn[0]?.[0] ?? '';
-  const type = labelIds.length && worn.length < 2 ? select([['', 'Not set'], ...labelIds], isNew && kind === 'requirements' && !now ? labelIds[0][0] : now) : null;   // an item with two types keeps both, as boxes below
+  const type = labelIds.length && worn.length < 2 ? select([['', 'Not set'], ...labelIds.map(([id, n]) => [id, ownLabel(n)])], isNew && kind === 'requirements' && !now ? labelIds[0][0] : now) : null;   // an item with two types keeps both, as boxes below
   /* A subsystem requirement has three types to pick from, and what it is written from says which. A type it already has stays. */
   const typeOn = ([id, n]) => (words().labels ?? []).includes(n) || was.labelIds.includes(id); let typePicked = false; type?.addEventListener('change', () => { typePicked = true; });
   function types() {
     if (!type || kind !== 'system') return;
     const has = k => chosen.some(l => g.kind(g.byId.get(l.to)) === k), usual = !isNew || now || words().level !== 3 ? null : has('connections') ? 'Interface Requirement' : has('functions') ? 'Functional Requirement' : null, on = labelIds.filter(typeOn), value = typePicked ? type.value : String(labelIds.find(l => l[1] === usual)?.[0] ?? now);
-    type.replaceChildren(new Option('Not set', ''), ...on.map(([id, n]) => new Option(n, id))); type.value = on.some(l => String(l[0]) === value) ? value : '';
+    type.replaceChildren(new Option('Not set', ''), ...on.map(([id, n]) => new Option(ownLabel(n), id))); type.value = on.some(l => String(l[0]) === value) ? value : '';
   }
   const ticks = S.labels(classId).map(n => [S.label(n, classId), n]).filter(l => !labelIds.some(x => x[0] === l[0]) || !type && typeOn(l)).map(([id, n]) => { const box = el('input', { type: 'checkbox', checked: was.labelIds.includes(id) }); return { id, box, row: el('label', {}, box, el('span', { textContent: n })) }; });
   const labelsNow = () => [...was.labelIds.filter(l => !ticks.some(t => t.id === l) && !(type && labelIds.some(x => x[0] === l))), ...(type?.value ? [Number(type.value)] : []), ...ticks.filter(t => t.box.checked).map(t => t.id)];
@@ -295,7 +295,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   const nameField = field(K.nameExample ? 'Name' : 'Short name', name, [K.naming, K.nameExample ? 'Example: ' + K.nameExample : 'Leave it empty to use the first few words.'].filter(Boolean).join(' '));
   /* A chosen part is named after what was bought, the system after what it achieves. */
   const ruled = () => {
-    const said = type?.selectedOptions[0]?.textContent, [rule, example] = said === 'Selected Component' ? ['Bought: the maker and part number. Built: what it is.', 'Bosch BMA456'] : said === 'System' || item && g.isSystem(item) ? ['What it achieves, in three words or fewer, without naming a technology.', 'Machine stop alert'] : said === 'Subsystem' ? ['What it does, not what you will buy.', 'Stop detection'] : [K.naming, K.nameExample];
+    const said = stdLabel(type?.selectedOptions[0]?.textContent), [rule, example] = said === 'Selected Component' ? ['Bought: the maker and part number. Built: what it is.', 'Bosch BMA456'] : said === 'System' || item && g.isSystem(item) ? ['What it achieves, in three words or fewer, without naming a technology.', 'Machine stop alert'] : said === 'Subsystem' ? ['What it does, not what you will buy.', 'Stop detection'] : [K.naming, K.nameExample];
     nameField.querySelector('p').textContent = `${rule} Example: ${example}`;
   };
   if (kind === 'parts') { ruled(); type?.addEventListener('change', ruled); }
@@ -305,7 +305,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   const named = () => { if (who && (who.value.trim() || can.value.trim())) name.value = needName(who.value.trim(), text.value.trim(), can.value.trim()); else if (who) name.value = ''; };
   for (const x of who ? [who, can, text] : []) x.addEventListener('input', () => { if (x !== text || who.value.trim() && !can.value.trim()) named(); });
   if (who && isNew) named();
-  const subsystem = () => type?.selectedOptions[0]?.textContent === 'Subsystem' || !!item && kind === 'parts' && window.Gaps.look(g, S).subsystem(item);
+  const subsystem = () => stdLabel(type?.selectedOptions[0]?.textContent) === 'Subsystem' || !!item && kind === 'parts' && window.Gaps.look(g, S).subsystem(item);
   const owed = () => { for (const l of leads) l.node.hidden = l.only === 'notes' && !(item && isExtract(g, item)) || l.only === 'subsystem' && !subsystem() && !l.input.value || l.only === 'level1' && !l.input.value && !(item ? leadOf(g, S, item).some(x => x[0] === l.word) : links.some(x => g.levelOf(g.byId.get(x.to) ?? {}) === 1)); };
   owed(); type?.addEventListener('change', owed);
   const whole = () => [...leadLines(leads), text.value.trim()].filter(Boolean).join('\n');
@@ -461,7 +461,7 @@ function numbersOf(app, kind, rows, doc, parent, place) {
 }
 /* Put new items in the draft as one change: filed in their document, linked to what they come from. rows: { name, words, from: [ids], home } */
 /* The type of a subsystem requirement, picked where several are written. Empty: no type yet. */
-const typePick = (K, now, onchange) => K.kind === 'system' && K.level === 3 && !K.label ? select([['', 'Pick a type'], ...K.labels.map(l => [l, l])], now ?? '', { className: 'cp-doc', onchange: ev => onchange(ev.target.value), attrs: { 'aria-label': 'Type' } }) : null;
+const typePick = (K, now, onchange) => K.kind === 'system' && K.level === 3 && !K.label ? select([['', 'Pick a type'], ...K.labels.map(l => [l, ownLabel(l)])], now ?? '', { className: 'cp-doc', onchange: ev => onchange(ev.target.value), attrs: { 'aria-label': 'Type' } }) : null;
 function addRows(app, { kind, rows, doc = null, place = null, parent = null, type = '' }) {
   if (Draft.fresh()) app.refresh(); rows = rows.map(r => ({ ...r, from: r.from?.map(Draft.real) }));   // another tab may have saved or added something while the window was open
   const K = KINDS[kind], { g, S } = app.ctx, classId = S.classId(K.cls), labels = [...(K.newLabels ?? []), type].map(l => l && S.label(l, classId)).filter(Boolean);
@@ -592,9 +592,10 @@ function changesList(app, d) {
   const row = (what, e, ...lines) => rows.push(el('li', {}, el('span', { className: 'num', textContent: what }), el('div', {}, el('p', { dir: 'auto', textContent: title(e) }), ...lines.filter(Boolean).map(l => el('p', { className: 'small quiet', dir: 'auto', textContent: l })))));
   const say = v => v == null || v === '' ? 'empty' : typeof v === 'object' ? `${v.value} ${String(v.units ?? '').toLowerCase()}` : String(v);
   const names = ids => ids.map(l => S.labelNames.get(l)).join(', ') || 'none';
+  const set = window.Settings.waiting(app); if (set.length) rows.push(el('li', {}, el('span', { className: 'num', textContent: 'Settings' }), el('div', {}, ...set.map(t => el('p', { dir: 'auto', textContent: t })))));
   for (const c of d.create) { const e = get(c.key); if (e) row('Add', e, textOf(e) !== e.name ? textOf(e) : '', ...Object.entries(c.attrs).map(([k, v]) => `${S.propertyName(k)}: ${S.propertyById(Number(k))?.type === 'FILE' ? 'attached' : say(v)}`)); }
   for (const u of d.update) {
-    const o = old.get(u.id); if (!o) continue;
+    const o = old.get(u.id); if (!o || window.Settings.is(o)) continue;
     row('Edit', o, ...['number', 'name'].filter(k => k in u.set).map(k => `${k === 'name' ? 'Name' : 'Number'}: "${o[k]}" to "${u.set[k]}"`), 'html' in u.set ? `Text: "${textOf(o)}" to "${connector.plain(u.set.html)}"` : '', u.set.labelIds ? `Labels: ${names(o.labelIds)} to ${names(u.set.labelIds)}` : '', ...Object.entries(u.set.attrs ?? {}).map(([k, v]) => `${S.propertyName(k)}: "${say(o.attrs[k])}" to "${say(v)}"`));
   }
   /* A link that is in Innoslate already is here for what it says now, such as how many. */
@@ -620,6 +621,7 @@ async function save(app, done) {
   d.addEventListener('cancel', ev => { if (busy) ev.preventDefault(); }); if (done) d.addEventListener('close', done);
   const close = (words, cls, text) => { head.textContent = words; say.className = cls; say.textContent = text; list.replaceChildren(); parted.replaceChildren(); bad.replaceChildren(); then.hidden = go.hidden = true; back.textContent = 'Done'; back.className = 'main'; };
   const finish = async (ids, edits, problems = []) => {
+    const named = window.Settings.namesBefore(app), unnamed = ids && named ? await window.Settings.rename(app, named) : [];   // a label the settings call something else
     try { await app.reload(); Draft.rebase(app.ctx.base); } catch { app.refresh(); }   // it is saved, also when the project cannot be read again right now
     const ok = !problems.length, rows = ok && (refused || !Draft.size()) ? [...list.children] : []; close(ok ? 'Saved' : 'Saved with differences', ok ? 'good' : 'bad', ok ? 'Every change is in Innoslate.' : 'A few things came back different from Innoslate. Check them there:');
     if (ok) { head.className = 'with-icon'; head.replaceChildren(icon('done'), 'Saved'); } list.replaceChildren(...rows);   // the list stays: it says what was saved, and the window keeps its size
@@ -627,6 +629,7 @@ async function save(app, done) {
     /* A change does not close the comment that asked for it, and whoever wrote it cannot see that it is done. */
     const asked = ok && edits.map(id => app.ctx.g.byId.get(id)).find(e => e && app.ctx.comments.some(c => c.entityId === e.id && !c.resolved));
     const next = ok && window.NextSteps(app)[0], onward = refused ? `Changes that need the ${types()} type are still in your draft. Save them once the project owner has added it.` : asked ? `The comment on ${asked.number || title(asked)} is still open. If this change answers it, press Resolve under the comment.` : next ? `Next: ${next.title}.` : '';
+    if (ok && unnamed.length) { say.className = 'warn'; say.textContent = `Saved, but not the new name of the ${andList(unnamed.map(n => `"${n}"`))} label. Only an owner of the project can rename a label in Innoslate.`; }
     then.textContent = onward; then.hidden = !onward;
     if (next && !asked && !refused) back.after(el('button', { type: 'button', textContent: next.button, onclick: () => { d.close(); next.go(); }, attrs: { 'aria-describedby': then.id } }));
     const owned = new Map(Object.entries(ids).filter(([k]) => tickets.has(k)).map(([k, id]) => [id, tickets.get(k)]));

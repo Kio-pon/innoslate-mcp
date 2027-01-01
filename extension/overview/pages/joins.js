@@ -73,26 +73,17 @@ const action = e => ['Open action diagram', app => open(app, app.ctx.g.parents(e
 
 const strict = look => (g, S) => g.strict ? look(read(g, S), g) : [];
 const merge = list => { const m = new Map(); for (const [e, note, own] of list) m.has(e) ? m.get(e)[1] += ' ' + note : m.set(e, [e, note, own]); return [...m.values()]; };
-const FOUND = window.Kit.review.also([
-  ['uncarried', 2, n => `${count(n, 'input or output passes', 'inputs and outputs pass')} between two sides with no connection carrying ${n === 1 ? 'it' : 'them'}`, 'Put it on the connection that joins the two. Pick the one you have from Existing, so it stays one item.', '', null,
-    strict(r => r.uncarried.map(({ e, lost }) => [e, lost.map(({ a, b, by }) => `From ${call(a)} to ${call(b)}. ${by.length ? `${andList(by.slice(0, 2).map(c => call(c.e)))} ${by.length === 1 ? 'joins' : 'join'} them but ${by.length === 1 ? 'does' : 'do'} not carry it.` : 'No connection joins them.'}`).join(' '), lost.some(l => r.whole(l.a) || r.whole(l.b)) ? context : physical]))],
-  ['boundary', 2, n => `${count(n, 'item crosses', 'items cross')} the boundary on one diagram and not on the other`, 'The physical I/O diagram crosses the boundary only where the context diagram does.', '', null,
-    strict(r => merge(r.boundary.map(({ e, o, on }) => on === 'physical' ? [e, `Goes to or from ${call(o)} on the physical I/O diagram. Not on the context diagram.`, context] : [e, `Goes to or from ${call(o)} on the context diagram. No subsystem is connected to it.`, physical])))],
-  ['shared-lane', 2, n => `${count(n, 'action is', 'actions are')} not in the lane of one subsystem`, 'Split an action that two subsystems share, until each part has one lane.', '', null,
-    strict(r => r.shared.map(({ e, by }) => [e, `Done by ${andList(by.map(call))}.`, action(e)]))],
-  ['levels', 2, n => `${count(n, 'input or output is', 'inputs and outputs are')} on one action diagram and not on the one it opens into`, 'What goes into a step or comes out of it is the same on both diagrams.', '', null,
-    strict(r => { const m = new Map(); for (const l of r.levels) m.has(l.e) ? m.get(l.e).push(l) : m.set(l.e, [l]); return [...m].map(([e, all]) => [e, all.map(({ step, way, down }) => { const does = way === 'from' ? 'sends' : 'uses'; return down ? `${title(step)} ${does} it. No action inside that step does.` : `An action inside ${title(step)} ${does} it. The step itself does not.`; }).join(' '), all[0].down ? ['Open action diagram', app => open(app, all[0].step, 'action')] : action(all[0].step)]); })],
-  ['unused', 2, n => `${count(n, 'input or output reaches', 'inputs and outputs reach')} a subsystem that does nothing with ${n === 1 ? 'it' : 'them'}`, 'Draw the action that sends or uses it in the lane of that subsystem, or move it to the right connection.', '', null,
-    strict(r => merge(r.unused.map(({ e, c, s }) => [e, `${call(c)} brings it to ${call(s)}, and no action of ${call(s)} sends or uses it.`, physical])))],
-  ['allocated', 2, n => `${count(n, 'subsystem requirement names', 'subsystem requirements name')} one subsystem and the action of another`, 'The subsystem that does the action has to meet the requirement.', 'Change links', (app, e) => window.Kit.review.editAt(app, e, 'Met by'),
-    strict(r => r.allocated.map(({ e, subs, off }) => [e, `Given to ${andList(subs.map(call))}. ${off.map(({ a, by }) => `${title(a)} is done by ${andList(by.map(call))}.`).join(' ')}`]))],
-  ['adrift', 2, n => `${count(n, 'subsystem is', 'subsystems are')} not inside the system`, 'Draw it on the physical I/O diagram of the system, so it counts as a part of it.', '', null,
-    strict(r => r.adrift.map(e => [e, 'Nothing above it leads to the system.', physical]))],
-  ['hollow', 2, n => `${count(n, 'connection leads', 'connections lead')} nowhere or ${n === 1 ? 'carries' : 'carry'} nothing`, 'Connect both ends, and put on it what passes through.', '', null,
-    strict(r => r.conns.filter(c => c.e.rels.length).map(c => [c.e, [c.ends.length > 1 ? '' : c.ends.length ? `Only joined to ${call(c.ends[0])}.` : 'Joins nothing.', c.carries.length ? '' : 'Carries nothing.'].filter(Boolean).join(' '), c.at.some(r.whole) ? context : physical]).filter(x => x[1]))],
-  ['stray', 2, n => `${count(n, 'input or output has', 'inputs and outputs have')} no action at one end`, 'Every input or output is sent by one action and used by another.', '', null,
-    strict((r, g) => r.flows.filter(f => f.e.rels.length && !(f.from.length && f.to.length)).map(f => { const known = [...f.from, ...f.to][0]; return [f.e, [f.from.length ? '' : 'No action sends it.', f.to.length ? '' : 'No action uses it.'].filter(Boolean).join(' '), known ? action(known) : ['Open diagrams', app => app.go('diagrams')]]; }))],
-]);
+const FOUND = window.Kit.review.also({
+  uncarried: { look: strict(r => r.uncarried.map(({ e, lost }) => [e, lost.map(({ a, b, by }) => `From ${call(a)} to ${call(b)}. ${by.length ? `${andList(by.slice(0, 2).map(c => call(c.e)))} ${by.length === 1 ? 'joins' : 'join'} them but ${by.length === 1 ? 'does' : 'do'} not carry it.` : 'No connection joins them.'}`).join(' '), lost.some(l => r.whole(l.a) || r.whole(l.b)) ? context : physical])) },
+  boundary: { look: strict(r => merge(r.boundary.map(({ e, o, on }) => on === 'physical' ? [e, `Goes to or from ${call(o)} on the physical I/O diagram. Not on the context diagram.`, context] : [e, `Goes to or from ${call(o)} on the context diagram. No subsystem is connected to it.`, physical]))) },
+  'shared-lane': { look: strict(r => r.shared.map(({ e, by }) => [e, `Done by ${andList(by.map(call))}.`, action(e)])) },
+  levels: { look: strict(r => { const m = new Map(); for (const l of r.levels) m.has(l.e) ? m.get(l.e).push(l) : m.set(l.e, [l]); return [...m].map(([e, all]) => [e, all.map(({ step, way, down }) => { const does = way === 'from' ? 'sends' : 'uses'; return down ? `${title(step)} ${does} it. No action inside that step does.` : `An action inside ${title(step)} ${does} it. The step itself does not.`; }).join(' '), all[0].down ? ['Open action diagram', app => open(app, all[0].step, 'action')] : action(all[0].step)]); }) },
+  unused: { look: strict(r => merge(r.unused.map(({ e, c, s }) => [e, `${call(c)} brings it to ${call(s)}, and no action of ${call(s)} sends or uses it.`, physical]))) },
+  allocated: { fix: (app, e) => window.Kit.review.editAt(app, e, 'Met by'), look: strict(r => r.allocated.map(({ e, subs, off }) => [e, `Given to ${andList(subs.map(call))}. ${off.map(({ a, by }) => `${title(a)} is done by ${andList(by.map(call))}.`).join(' ')}`])) },
+  adrift: { look: strict(r => r.adrift.map(e => [e, 'Nothing above it leads to the system.', physical])) },
+  hollow: { look: strict(r => r.conns.filter(c => c.e.rels.length).map(c => [c.e, [c.ends.length > 1 ? '' : c.ends.length ? `Only joined to ${call(c.ends[0])}.` : 'Joins nothing.', c.carries.length ? '' : 'Carries nothing.'].filter(Boolean).join(' '), c.at.some(r.whole) ? context : physical]).filter(x => x[1])) },
+  stray: { look: strict((r, g) => r.flows.filter(f => f.e.rels.length && !(f.from.length && f.to.length)).map(f => { const known = [...f.from, ...f.to][0]; return [f.e, [f.from.length ? '' : 'No action sends it.', f.to.length ? '' : 'No action uses it.'].filter(Boolean).join(' '), known ? action(known) : ['Open diagrams', app => app.go('diagrams')]]; })) },
+});
 
 /* For Diagrams: the steps of the system, who has a lane in each, and what the diagrams do not agree on. */
 function panel(app) {

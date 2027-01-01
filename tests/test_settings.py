@@ -1,0 +1,368 @@
+"""The standard as settings: what the pages use comes from extension/standard.json, and a project can differ from it."""
+from __future__ import annotations
+
+import html
+import json
+import re
+from pathlib import Path
+
+import samples_standard as standard
+from fake_innoslate import OTHER, PID, USER, Store
+from page_list import go
+import pytest
+from playwright.async_api import expect
+from project_pages import pages, save  # noqa: F401
+from test_report import LATER
+from test_standard import APP, ready
+
+FILE = json.loads((Path(__file__).parents[1] / "extension" / "standard.json").read_text(encoding="utf-8"))
+
+
+async def test_the_pages_read_the_standard_from_its_file(pages):  # noqa: F811
+    page, f, js = await pages(standard.clean, "guide")
+    await js.evaluate(APP)
+    found = await js.evaluate("() => ({ links: Gaps.RULES.map(r => r.id), review: Kit.review.find(app).map(r => r.id), prefixes: Object.values(Chain.KINDS).map(k => k.prefix), words: Chain.CHECKS.B1.name(2) })")
+    for which in ("links", "review"):
+        assert set(found[which]) == {k for k, c in FILE["checks"].items() if c["list"] == which}, "a check is in the file and in the code, or in neither"
+    assert found["prefixes"] == [k["prefix"] for k in FILE["kinds"].values()] and found["words"] == FILE["checks"]["B1"]["say"][1]
+    assert {k["prefix"].split(".")[0] for k in FILE["kinds"].values() if k["prefix"] and not k.get("bare")} - {"DOC"} <= set(FILE["prefixes"])
+    named = {label for k in [*FILE["kinds"].values(), *FILE["pages"].values()] for label in [*k.get("newLabels", []), *([k["label"]] if "label" in k else [])]}
+    assert named <= set(FILE["labels"])
+
+
+NAME = "Silsila settings"
+
+
+def document(store):
+    return [e for e in store.E.values() if e["name"] == NAME]
+
+
+def written(e) -> dict:
+    text = html.unescape(re.sub("<[^>]+>", "\n", e["description"]))
+    return json.loads(text[text.index("{"):text.rindex("}") + 1])
+
+
+def holding(value, *more):
+    """A project on the standard with a settings document in it."""
+    def fill(store):
+        i = standard.clean(store)
+        for text in (value, *more):
+            store.add("Artifact", "", NAME, text if isinstance(text, str) else json.dumps(text))
+        return i
+    return fill
+
+
+@pytest.fixture(autouse=True)
+def an_owner_who_may_look_as_both(monkeypatch):
+    """The one account that can switch between the two views. It owns the project, and there is a project it can only read."""
+    first = Store.__init__
+
+    def init(self, *a, **k):
+        first(self, *a, **k)
+        self.email, self.members[PID] = "listed@uni.example", {**self.members[PID], USER: 1}
+        self.projects = [{"id": 44, "name": "Read Only Project"}]
+        self.members[44] = {USER: 4}
+    monkeypatch.setattr(Store, "__init__", init)
+
+
+async def coach(f):
+    await f.locator("#view-as").select_option("instructor")
+    await go(f, "settings")
+
+
+async def test_a_prefix_is_changed_for_everybody_and_nothing_gets_a_new_number(pages):  # noqa: F811
+    page, f, js, make = await ready(pages, standard.clean)
+    await js.evaluate("() => { window.before = Object.values(app.ctx.g.lists).map(l => l.length).join(); window.found = Gaps.find(app).length; window.named = Naming.study(app.ctx.g).findings.length; window.wrong = Kit.review.find(app).flatMap(x => x.list).length; }")
+    await coach(f)
+    box = f.get_by_label("Stakeholder requirements", exact=True)
+    for typed, said in (("SYS", "SYS is already the prefix of system requirements."), ("R2", "Use 1 to 8 capital letters."), ("FR", "FR already means something else in numbers.")):
+        await box.fill(typed)
+        await box.press("Tab")
+        await expect(f.locator("[data-key=SR] p")).to_have_text(said)
+    await box.fill("req")
+    await box.press("Tab")
+    await expect(f.locator("[data-key=SR] p")).to_have_text(re.compile(r"^The standard says SR\. \d+ items keep the old prefix\.$"))
+    assert await js.evaluate("() => Object.values(app.ctx.g.lists).map(l => l.length).join() === before && Gaps.find(app).length === found && Kit.review.find(app).flatMap(x => x.list).length === wrong"), "the old numbers still say what they said"
+    await f.locator("#save").click()
+    await expect(f.locator("dialog .list li")).to_have_text([re.compile("SettingsPrefix of stakeholder requirements: SR to REQ")])
+    await f.get_by_role("button", name="Save to Innoslate").click()
+    await f.get_by_role("heading", name="Saved", exact=True).wait_for()
+    await f.get_by_role("button", name="Done", exact=True).click()
+    [doc] = document(page.store)
+    assert written(doc) == {"prefixes": {"SR": "REQ"}} and not doc["number"] and not doc["labelIds"]
+    await expect(f.locator("#set-who")).to_have_text(re.compile("^Changed last by .+ on "))
+    last = max(int(e["number"].split(".")[2]) for e in page.store.E.values() if re.fullmatch(r"SR\.1\.\d+", e["number"]))
+    await js.evaluate(APP)
+    assert await make("requirements", "n1", words="The system shall wait.") == f"REQ.1.{last + 1}", "the count goes on in the same document"
+    assert await js.evaluate("() => app.ctx.g.lists.requirements.some(e => e.number.startsWith('REQ.1.')) && !app.ctx.items.some(e => e.name === 'Silsila settings') ")
+    assert await js.evaluate("() => Naming.study(app.ctx.g).findings.length === named")
+    # a teammate who only reads
+    await f.locator("#view-as").select_option("student")
+    await go(f, "settings")
+    assert await f.locator("#view input, #view .plain").count() == 0
+    await expect(f.locator("[data-key=SR] .set-now")).to_have_text("REQ")
+
+
+async def test_a_label_keeps_its_items_under_a_new_name(pages):  # noqa: F811
+    page, f, js = await pages(standard.clean, "guide")
+    await js.evaluate(APP)
+    await coach(f)
+    box = f.get_by_label("Scenario", exact=True)
+    await box.fill("Activity")
+    await box.press("Tab")
+    await expect(f.locator("[data-key=Scenario] p")).to_have_text("Innoslate already has a label with this name.")
+    await box.fill("Use story")
+    await box.press("Tab")
+    await expect(f.locator("[data-key=Scenario] p")).to_have_text("The standard says Scenario.")
+    await save(f)
+    [label] = [x for x in page.store.schema["labels"] if x["id"] == 9001]
+    assert label["name"] == "Use story" and written(document(page.store)[0]) == {"labels": {"Scenario": "Use story"}}
+    assert await js.evaluate("() => app.ctx.g.lists.scenarios.length") == 2
+    await f.get_by_role("button", name="Back to the standard: Scenario").click()
+    await save(f)
+    assert next(x for x in page.store.schema["labels"] if x["id"] == 9001)["name"] == "Scenario" and written(document(page.store)[0]) == {}
+
+
+async def test_only_an_owner_renames_a_label(pages):  # noqa: F811
+    def fill(store):
+        store.may_change_schema = False
+        return standard.clean(store)
+    page, f, js = await pages(fill, "guide")
+    await coach(f)
+    await expect(f.get_by_text("Only an owner of the project can rename a label in Innoslate.")).to_be_visible()
+    assert await f.locator("[data-key=Scenario] input").count() == 0 and await f.locator("[data-key=SR] input").count() == 1
+
+
+async def test_what_cannot_be_used_is_told_and_the_rest_holds(pages):  # noqa: F811
+    page, f, js = await pages(holding({"prefixes": {"SR": "REQ", "VR": "SYS", "XX": "Y"}, "labels": {"Scenario": 7}, "colour": {"a": 1}, "checks": {"B7": {"when": 9}}}, "second one"), "guide")
+    await js.evaluate(APP)
+    await go(f, "settings")
+    said = await f.locator("#set-faults li").all_inner_texts()
+    assert len(said) == 6 and "prefixes, VR: SYS is already the prefix of system requirements." in said and "2 settings documents" in said[-1]
+    assert await js.evaluate("() => [Chain.own('SR.1'), Chain.own('VR.1')]") == ["REQ.1", "VR.1"]
+
+
+async def test_a_document_somebody_wrote_in_is_no_blank_page(pages):  # noqa: F811
+    page, f, js = await pages(holding("we do not need this"), "settings")
+    await expect(f.locator("#set-faults li")).to_have_text(["The settings document can't be read, so the standard holds. Saving here writes it again."])
+    await coach(f)
+    await f.get_by_label("Risks", exact=True).fill("RISK")
+    await f.get_by_label("Risks", exact=True).press("Tab")
+    await save(f)
+    assert written(document(page.store)[0]) == {"prefixes": {"RSK": "RISK"}} and await f.locator("#set-faults").count() == 0
+
+
+async def test_two_coaches_change_different_values(pages):  # noqa: F811
+    page, f, js = await pages(holding({"prefixes": {"SR": "REQ"}}), "guide")
+    await js.evaluate(APP)
+    await coach(f)
+    await f.get_by_label("Risks", exact=True).fill("RISK")
+    await f.get_by_label("Risks", exact=True).press("Tab")
+    [doc] = document(page.store)
+    page.store.rewrite(doc["id"], LATER, description=f"<p>{html.escape(json.dumps({'prefixes': {'SR': 'REQ', 'DEC': 'CHOICE'}}))}</p>")
+    await f.locator("#save").click()
+    await f.get_by_role("button", name="Save to Innoslate").click()
+    await f.get_by_role("heading", name="Saved", exact=True).wait_for()
+    assert written(document(page.store)[0]) == {"prefixes": {"SR": "REQ", "DEC": "CHOICE", "RSK": "RISK"}}
+
+
+FOUND = "() => JSON.stringify([Gaps.find(app).map(x => [x.rule.id, x.e.number, x.due]), Kit.review.find(app).map(f => [f.id, f.level, f.list.map(x => x[0].number)])])"
+
+
+async def part(f, name):
+    await f.get_by_role("group", name="Parts of the settings").get_by_role("button", name=name, exact=True).click()
+
+
+async def test_a_check_gets_another_gate_or_severity_or_goes_off(pages):  # noqa: F811
+    page, f, js = await pages(standard.faulty, "guide")
+    await js.evaluate(APP)
+    before = json.loads(await js.evaluate(FOUND))
+    assert {"A15", "B7"} <= {r for r, *_ in before[0]} and next(x for x in before[1] if x[0] == "setup")[1:] and next(x for x in before[1] if x[0] == "harm")[2]
+    await coach(f)
+    await part(f, "Checks")
+    assert await f.locator("[data-check]").count() == len(FILE["checks"])
+    await f.locator("#set-c-A15").select_option("3")
+    await expect(f.locator("[data-check=A15] p")).to_have_text("The standard says always.")
+    await f.locator("#set-c-B7").select_option("off")
+    await f.locator("#set-c-harm").select_option("1")
+    await f.locator("#set-c-assumed").select_option("off")
+    now = json.loads(await js.evaluate(FOUND))
+    assert {d for r, _, d in now[0] if r == "A15"} == {3} and "B7" not in {r for r, *_ in now[0]}
+    assert next(x for x in now[1] if x[0] == "harm")[1] == 1 and "assumed" not in [x[0] for x in now[1]]
+    await save(f)
+    assert written(document(page.store)[0]) == {"checks": {"A15": {"when": 3}, "B7": {"off": True}, "harm": {"level": 1}, "assumed": {"off": True}}}
+    for name in ("A15", "B7", "harm", "assumed"):
+        await f.locator(f"[data-check={name}] .plain").click()
+    assert json.loads(await js.evaluate(FOUND)) == before
+
+
+async def test_a_line_that_is_not_asked_is_not_missed(pages):  # noqa: F811
+    page, f, js, make = await ready(pages, standard.faulty)
+    has = "id => Kit.review.find(app).find(x => x.id === id).list.length"
+    assert await js.evaluate(has, "harm") and await js.evaluate(has, "opening")
+    await coach(f)
+    await part(f, "Forms")
+    await f.locator("[data-form=risks]").get_by_label("What happens if it goes wrong").uncheck()
+    for box in await f.locator("[data-form=scenarios] input, [data-form=checks] input, [data-form=parts] input, [data-form=documents] input").all():
+        await box.uncheck()
+    await f.locator("[data-form=requirements]").get_by_label("Why? (or where this number comes from)").uncheck()
+    assert not await js.evaluate(has, "harm") and not await js.evaluate(has, "opening")
+    assert 'Form of risks: no longer asks "What happens if it goes wrong"' in await js.evaluate("() => Settings.waiting(app)")
+    assert await js.evaluate("() => [Chain.KINDS.requirements.fields, Chain.KINDS.system.fields, Chain.PAGES.subsystem.fields]") == [[], [], []]
+    await js.evaluate("() => app.create('risks')")
+    assert await f.locator("dialog[open]").get_by_label("Probability (%)").is_visible() and not await f.locator("dialog[open]").get_by_label("What happens if it goes wrong").is_visible()
+
+
+async def test_an_own_check_is_made_and_finds_at_once(pages):  # noqa: F811
+    page, f, js = await pages(standard.clean, "guide")
+    await js.evaluate(APP)
+    await coach(f)
+    await part(f, "Own checks")
+    await f.locator("#own-add").click()
+    await f.get_by_label("About").select_option("scenarios")
+    await f.get_by_label("Kind", exact=True).select_option("risks")
+    await expect(f.locator(".set-found p").first).to_have_text(re.compile(r"^Finds \d+ items? in this project\.$"))
+    await f.get_by_role("button", name="Add check").click()
+    await expect(f.locator("#own-say")).to_have_text("Write what the page says about it, in 120 characters or less.")
+    await f.get_by_label("What the page says").fill("nobody asked what can go wrong")
+    await f.get_by_label("How serious").select_option("1")
+    await f.get_by_role("button", name="Add check").click()
+    await expect(f.locator("[data-own] h3")).to_have_text("nobody asked what can go wrong")
+    await save(f)
+    assert list(written(document(page.store)[0])["own"].values()) == [{"of": "scenarios", "no": "risks", "say": "nobody asked what can go wrong", "level": 1}]
+    await go(f, "check")
+    await expect(f.get_by_role("heading", name="2 scenarios: nobody asked what can go wrong")).to_be_visible()
+    await go(f, "settings")
+    await part(f, "Own checks")
+    await f.get_by_role("button", name="Edit check: nobody asked what can go wrong").click()
+    await f.get_by_label("Wrong when it").select_option("words")
+    await f.get_by_label("Words, with commas").fill("day, truck at night")
+    await expect(f.locator(".set-found p").first).to_have_text("Finds 2 items in this project.")
+    await f.get_by_role("button", name="Change check").click()
+    await f.get_by_role("button", name="Remove check: nobody asked what can go wrong").click()
+    assert await js.evaluate("() => Settings.now().set") == {}
+
+
+async def test_an_own_check_nobody_can_use_is_left_out(pages):  # noqa: F811
+    ok = {"of": "parts", "empty": "Text", "say": "no words", "level": 2}
+    page, f, js = await pages(holding({"own": {"a": ok, "b": {**ok, "of": "cars"}, "c": {**ok, "no": "risks"}, "d": {**ok, "level": 9}, "e": {**ok, "run": "alert(1)"}}}), "settings")
+    assert await f.locator("#set-faults li").all_inner_texts() == ["own, b: Pick what it is about.", "own, c: Pick what is wrong with an item.", "own, d: Pick how serious it is.", 'own, e: "run" is no part of a check.']
+
+
+async def test_the_settings_go_into_a_file_and_come_back(pages, tmp_path):  # noqa: F811
+    page, f, js = await pages(holding({"prefixes": {"SR": "REQ"}, "own": {"a": {"of": "parts", "empty": "Text", "say": "no words", "level": 2}}}), "guide")
+    await js.evaluate(APP)
+    await coach(f)
+    await part(f, "Other projects")
+    async with page.expect_download() as got:
+        await f.get_by_role("button", name="Save as file").click()
+    d = await got.value
+    assert d.suggested_filename == "Silsila settings of Dashboard Mini Project.json"
+    kept = json.loads(Path(await d.path()).read_text(encoding="utf-8"))
+    assert kept == written(document(page.store)[0])
+    file = tmp_path / "mine.json"
+    for text, said in (("no settings", "mine.json holds no settings. Pick a file that was saved here."), (json.dumps(kept), "These are the settings this project has.")):
+        file.write_text(text, encoding="utf-8")
+        await f.locator("#set-file").set_input_files(file)
+        await expect(f.locator("#set-file-say p")).to_have_text(said)
+    file.write_text(json.dumps({"prefixes": {"SR": "STAKE", "VR": "1"}}), encoding="utf-8")
+    await f.locator("#set-file").set_input_files(file)
+    await expect(f.locator("#set-file-say")).to_contain_text("2 settings in your draft.")
+    await expect(f.locator("#set-file-say li")).to_have_text("Left out: prefixes, VR: Use 1 to 8 capital letters.")
+    await save(f)
+    assert written(document(page.store)[0]) == {"prefixes": {"SR": "STAKE"}}
+
+
+async def test_other_projects_get_the_settings_after_a_look_at_what_changes(pages):  # noqa: F811
+    mine, theirs = {"prefixes": {"SR": "REQ"}, "labels": {"Scenario": "Use story"}}, {"prefixes": {"DEC": "CHOICE"}}
+
+    def fill(store):
+        i = holding(mine)(store)
+        store.E[store.add("Artifact", "", NAME, json.dumps(theirs))]["projectId"] = OTHER
+        return i
+    page, f, js = await pages(fill, "guide")
+    await js.evaluate(APP)
+    await coach(f)
+    assert await js.evaluate("() => [Chain.own('SR'), Chain.own('DEC')]") == ["REQ", "DEC"], "settings of another project say nothing here"
+    await part(f, "Other projects")
+    await f.get_by_role("button", name="Show my other projects").click()
+    await expect(f.locator("[data-project]")).to_have_text(["Second Mini Project"])
+    await f.get_by_label("Second Mini Project").check()
+    await expect(f.locator("[data-project] li")).to_have_text(["Prefix of decisions: CHOICE to DEC", "Prefix of stakeholder requirements: SR to REQ", 'Label "Scenario" to "Use story"'])
+    other = next(e for e in document(page.store) if e["projectId"] == OTHER)
+    assert written(other) == theirs, "nothing is written before the button"
+    await f.get_by_role("button", name="Change 1 project").click()
+    await expect(f.locator("[data-project] p")).to_have_text('Changed, but "Use story" still has its old name in Innoslate. Only an owner there can rename a label.')
+    other = next(e for e in document(page.store) if e["projectId"] == OTHER)
+    assert written(other) == mine and len(document(page.store)) == 2
+    await f.get_by_label("Second Mini Project").check()
+    await expect(f.locator("[data-project] p")).to_have_text("It has the same settings.")
+    assert await f.locator("#set-go").is_disabled()
+
+
+async def test_a_project_without_settings_gets_the_document(pages):  # noqa: F811
+    page, f, js = await pages(holding({"prefixes": {"SR": "REQ"}}), "guide")
+    await js.evaluate(APP)
+    await coach(f)
+    await part(f, "Other projects")
+    await f.get_by_role("button", name="Show my other projects").click()
+    await f.get_by_label("Second Mini Project").check()
+    await f.get_by_role("button", name="Change 1 project").click()
+    await expect(f.locator("[data-project] p")).to_have_text("Changed.")
+    [new] = [e for e in document(page.store) if e["projectId"] == OTHER]
+    assert written(new) == {"prefixes": {"SR": "REQ"}} and new["classId"] == page.store.class_id["Artifact"]
+    await part(f, "Prefixes and labels")
+    await f.get_by_label("Risks", exact=True).fill("RISK")
+    await f.get_by_label("Risks", exact=True).press("Tab")
+    await part(f, "Other projects")
+    await expect(f.locator("#set-o-43")).to_be_disabled()
+    await expect(f.get_by_text("Save the settings in your draft first.")).to_be_visible()
+
+
+async def test_an_owner_gives_the_labels_the_names_that_are_still_missing(pages):  # noqa: F811
+    page, f, js = await pages(holding({"labels": {"Scenario": "Use story"}}), "guide")
+    await js.evaluate(APP)
+    assert await js.evaluate("() => app.ctx.g.lists.scenarios.length") == 2, "the old name still finds it"
+    await coach(f)
+    await expect(f.locator("[data-key=Scenario] p")).to_have_text('The standard says Scenario. Still "Scenario" in Innoslate.')
+    await f.get_by_role("button", name="Rename 1 label in Innoslate").click()
+    await expect(f.locator("[data-key=Scenario] p")).to_have_text("The standard says Scenario.")
+    assert next(x for x in page.store.schema["labels"] if x["id"] == 9001)["name"] == "Use story"
+    assert await f.locator("#set-late").count() == 0 and await js.evaluate("() => app.ctx.g.lists.scenarios.length") == 2
+
+
+@pytest.mark.parametrize("sample", [standard.clean, standard.faulty])
+async def test_a_project_with_all_its_own_prefixes_reads_like_one_on_the_standard(pages, sample):  # noqa: F811
+    """Every prefix is another one, in the settings and in every number. The pages find the same items and the same problems."""
+    def own(number):
+        head = re.match(r"[A-Z]*", number).group()
+        return f"Z{number}" if head in FILE["prefixes"] else number
+
+    see = """() => { const s = n => Chain.std(n ?? ''), { g } = app.ctx; return { lists: Object.fromEntries(Object.entries(g.lists).map(([k, l]) => [k, l.map(e => s(e.number) || e.name).sort()])),
+      gaps: Gaps.find(app).map(x => `${x.rule.id} ${s(x.e.number) || x.e.name} ${x.due}`).sort(), review: Kit.review.find(app).map(f => [f.id, f.list.map(x => s(x[0].number) || x[0].name).sort()]),
+      next: ['needs', 'requirements', 'system', 'checks', 'tests', 'scenarios', 'functions', 'parts', 'risks', 'issues', 'decisions', 'files'].map(k => s(g.nextNumber(k))) }; }"""
+    page, f, js = await pages(sample, "guide")
+    await js.evaluate(APP)
+    got = [await js.evaluate(see)]
+    for e in page.store.E.values():
+        e["number"] = own(e["number"])
+    page.store.add("Artifact", "", NAME, json.dumps({"prefixes": {p: f"Z{p}" for p in FILE["prefixes"]}}))
+    await js.evaluate("() => app.load(true)")
+    got.append(await js.evaluate(see))
+    assert (await js.evaluate("() => app.ctx.g.nextNumber('risks')")).startswith("ZRSK.")
+    for k in got[0]:
+        assert got[0][k] == got[1][k], k
+
+
+async def test_no_other_page_shows_the_settings_document(pages):  # noqa: F811
+    """Nor does a name that every object in JavaScript has make a page fail."""
+    page, f, js = await pages(holding({"prefixes": {"SR": "REQ", "constructor": "A"}, "checks": {"toString": {"off": True}}, "constructor": {"a": 1}, "forms": {"valueOf": []}}), "guide")
+    await js.evaluate(APP)
+    [doc] = document(page.store)
+    page.store.rewrite(doc["id"], LATER, description=doc["description"] + " ")
+    await js.evaluate("() => app.load(true)")
+    seen = await js.evaluate("""async () => { const out = []; for (const p of [...document.querySelectorAll('[data-page]')].flatMap(b => (Flow.TABS[b.dataset.page] ?? [[b.dataset.page]]).map(t => t[0]))) {
+      app.go(p); await new Promise(r => setTimeout(r, 150)); const t = document.getElementById('view').innerText; if (t.includes('Silsila settings') || t.includes("Couldn't open this page")) out.push(p); } return out; }""")
+    assert seen == []
+    await go(f, "settings")
+    assert await f.locator("#set-faults li").count() == 4

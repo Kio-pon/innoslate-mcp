@@ -40,6 +40,7 @@ def build(out: Path = HERE / "dist", for_tests: bool = False, jira: dict | None 
     # Shared styles extracted once from page.html and reused by both pages.
     (out / "shared.css").write_text(css.group(1), encoding="utf-8")
     rules_js = f"const RULES = {json.dumps(RULES)}, UNIT = {json.dumps(UNIT.pattern)};\n"
+    standard_js = f"const STANDARD = {json.dumps(json.loads((HERE / 'standard.json').read_text(encoding='utf-8')), ensure_ascii=False)};\n"
     connector_js = (HERE / "connector.js").read_text(encoding="utf-8")
     if for_tests:   # the scrambled form of listed@uni.example, which nobody has
         connector_js = connector_js.replace("LISTED = [", "LISTED = ['2c3446e6dab99cb3b2f1db3c2ad631e10e9f2ab61f052852989a358dc5f69433', ")
@@ -64,14 +65,14 @@ def build(out: Path = HERE / "dist", for_tests: bool = False, jira: dict | None 
     overview_html = (HERE / "overview.html").read_text(encoding="utf-8")
     overview_parts = [
         (HERE / "overview" / name).read_text(encoding="utf-8")
-        for name in ("ui.js", "icons.js", "chain.js", "flow.js", "totals.js", "graph.js", "naming.js", "draft.js", "kit.js", "jira.js", "office.js", *PAGES, "main.js")
+        for name in ("ui.js", "icons.js", "chain.js", "settings.js", "flow.js", "totals.js", "graph.js", "naming.js", "draft.js", "kit.js", "shapes.js", "jira.js", "office.js", *PAGES, "main.js")
     ]
     (out / "overview.html").write_text(overview_html, encoding="utf-8")
-    for f in ("overview.css", "project.css", "decide.css", "diagrams.css", "review.css", "write.css", "office.css", "jira.css", "gaps.css", "milestones.css", "report.css", "map.css"):
+    for f in ("overview.css", "project.css", "decide.css", "diagrams.css", "review.css", "write.css", "office.css", "jira.css", "gaps.css", "milestones.css", "report.css", "map.css", "settings.css"):
         shutil.copyfile(HERE / f, out / f)
     if (HERE / "vendor").is_dir():   # open-source libraries, each with its licence, loaded only when a file is made or read
         shutil.copytree(HERE / "vendor", out / "vendor")
-    (out / "overview.js").write_text("\n".join([rules_js, connector_js, *overview_parts, nav_js]), encoding="utf-8")
+    (out / "overview.js").write_text("\n".join([rules_js, standard_js, connector_js, *overview_parts, nav_js]), encoding="utf-8")
 
     # The background half of Jira, with the public client id and the address of the small server in front of it.
     background = [(HERE / name).read_text(encoding="utf-8") for name in ("background.js", "jira.js")]

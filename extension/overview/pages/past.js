@@ -95,7 +95,7 @@ const sayOf = (e, kind) => TITLED.has(kind) || !textOf(e) ? nameOf(e) : (KINDS[k
 function compare(app, was) {
   const { S } = app.ctx, g = window.Graph.build(app.ctx.items, S, null, undefined, window.Rounds.earlier(app)), old = window.Graph.build(was.items, S, null, undefined, window.Rounds.asOf(was.date)), links = window.Office.linkReader({ ctx: { g, S } }), oldLinks = window.Office.linkReader({ ctx: { g: old, S } });
   const out = { added: [], changed: [], removed: [] }, place = x => ORDER.indexOf(x.kind), sorted = l => l.sort((a, b) => place(a) - place(b) || byNumber(a.e, b.e)), linked = kind => window.Office.TEMPLATES.includes(kind) ? window.Office.linkColumns(kind) : [];
-  const labels = (x, e) => x.labels(e).sort().join(', '), field = (x, e, n) => flat(window.Office.valueText(x.attr(e, n)));
+  const labels = (x, e) => x.labels(e).map(window.Chain.ownLabel).sort().join(', '), field = (x, e, n) => flat(window.Office.valueText(x.attr(e, n)));
   for (const e of app.ctx.items) {
     const kind = g.kind(e), b = old.byId.get(e.id); if (!ORDER.includes(kind)) continue;
     if (!b) { out.added.push({ e, kind, from: linked(kind).slice(0, 1).flatMap(c => links(kind)(e, c.key).map(x => x.item)) }); continue; }

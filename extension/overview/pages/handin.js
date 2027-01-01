@@ -28,14 +28,14 @@ function work(app) {
   const some = (list, one, many, button, view, filter) => list.length ? at(count(list.length, one, many), button, view, filter) : null;
   /* A finding of the check page, or the part of it that keep lets through. It opens on a stage page where that page has the same filter. */
   function gap(id, keep, view, filter, words) {
-    const f = found.get(id), ids = new Set(f.list.map(x => x[0]).filter(keep ?? (() => true)).map(e => e.id)), n = ids.size;
+    const f = found.get(id) ?? { list: [] }, ids = new Set(f.list.map(x => x[0]).filter(keep ?? (() => true)).map(e => e.id)), n = ids.size;
     return n ? { text: (words ?? f.name)(n), button: n === 1 ? 'Show it' : 'Show them', go: () => { if (!view && n < f.list.length) (app.state.check ??= {}).only = { id, ids }; app.go(view ?? 'check', { filter: filter ?? id }); } } : null;
   }
   const loose = (kind, one, many) => gap('loose', is(kind), null, null, n => `${count(n, one + ' is', many + ' are')} not linked to anything`);
   const has = (kind, text) => L[kind].length ? [text ?? count(L[kind].length, KINDS[kind].one, KINDS[kind].many), kind] : null, jobs = g.coverage('functions', ['parts']), SEE = ['Open diagrams', 'diagrams'];
 
   /* ---------- which items belong to which deliverable, by their links and types ---------- */
-  const drawnPeople = L.parts.filter(labelled('Personnel', 'Organization')), notedPeople = L.notes.filter(e => /^(SH|SD|STK)(?![a-z])/i.test(e.number) || /stakeholder/i.test(g.docOf(e)?.name ?? ''));
+  const drawnPeople = L.parts.filter(labelled('Personnel', 'Organization')), notedPeople = L.notes.filter(e => /^(SH|SD|STK)(?![a-z])/i.test(window.Chain.std(e.number)) || /stakeholder/i.test(g.docOf(e)?.name ?? ''));
   const people = [...drawnPeople.map(e => ({ number: e.number, who: nameOf(e), what: about(e) })), ...(g.strict ? window.Stakeholders.all(g) : notedPeople.map(e => ({ number: e.number, who: nameOf(e), what: about(e) })))], peopleOn = g.strict ? 'people' : notedPeople.length ? 'notes' : 'parts';
   const outside = L.parts.filter(labelled(...OUTSIDE)), ours = g.leaves(L.parts).filter(e => !outside.includes(e));
   const steps = new Map(L.functions.map(e => [e, g.children(e).filter(is('functions'))])), split = L.functions.filter(e => steps.get(e).length), main = L.functions.filter(e => !g.parents(e).some(is('functions'))), drawn = e => 'LML_ACTION' in (e.diagrams ?? {});

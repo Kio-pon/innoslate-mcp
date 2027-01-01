@@ -187,7 +187,7 @@ class Store:
     def permissions(self) -> list:
         """What the signed-in account may do, in one list for all projects, as Innoslate sends it."""
         may = {"Owner": ["force_unlock", "read", "review", "share", "write", "write_baselines", "write_schema", "write_test_cycles"], "Collaborator": ["read", "review", "write"], "Reviewer": ["read", "review"], "Viewer": ["read"]}
-        return [f"organization:{ORG}:project:{pid}:{p}" for pid, m in self.members.items() for p in may.get(self.roles.get((m or {}).get(USER)), [])]
+        return [f"organization:{ORG}:project:{pid}:{p}" for pid, m in self.members.items() for p in may.get(self.roles.get((m or {}).get(USER)), []) if p != "write_schema" or self.may_change_schema]
 
     def allocate(self, n: int) -> list[dict]:
         with self.lock:
@@ -205,19 +205,25 @@ class Store:
         return out
 
     def save_schema(self, sent: dict, user: str) -> tuple[int, object]:
-        """What the Schema Editor sends for New Label, seen on 30 Dec 2026. The answer is the whole schema."""
+        """What the Schema Editor sends for New Label, seen on 30 Dec 2026, and for a label with another name, tried on 1 Jan 2027: the whole label. The answer is the whole schema."""
         with self.lock:
             if not self.may_change_schema:
                 return 403, {"title": "403 Forbidden", "message": "Request has been denied"}
             if set(sent) != {"classes", "relations", "labels", "properties"}:
                 return 400, {"message": "all four lists are expected"}
+            known = {x["id"]: x for x in self.schema["labels"]}
             for x in sent["labels"]:
+                if x.get("id") in known:
+                    if {**x, "name": 0} != {**known[x["id"]], "name": 0} or not x.get("name"):
+                        return 400, {"message": "a changed label goes back whole"}
+                    continue
                 if x.get("id") not in self.label_ids or not x.get("globalId") or x.get("projectId") != PID:
                     return 400, {"message": "label without an allocated id or a project"}
                 if not x.get("name") or any(c not in self.classes for c in x.get("classIds") or []):
                     return 400, {"message": "label without a name or with an unknown class"}
             self.label_ids -= {x["id"] for x in sent["labels"]}
-            self.schema = {**self.schema, "labels": self.schema["labels"] + [{**x, "createdBy": user, "version": 1} for x in sent["labels"]]}
+            self.schema = {**self.schema, "labels": [{**x, "name": new["name"], "version": x.get("version", 1) + 1} if (new := next((n for n in sent["labels"] if n["id"] == x["id"]), None)) else x for x in self.schema["labels"]]
+                           + [{**x, "createdBy": user, "version": 1} for x in sent["labels"] if x["id"] not in known]}
             self.schema_posts.append(sent)
             return 200, self.schema
 
@@ -331,7 +337,7 @@ class Store:
                 found.append({"id": f"{no}@{i}", "number": no, "entityId": i, "relatedEntityIds": related, **({"info": info} if info else {})})
         return {"filePath": "intelligence/current.json", "result": {"checksRan": runs, "classCountsById": {"0": len(self.E)}, "duration": 52, "startDate": 1790000000000, "issues": found}}
 
-    def search(self, query: str) -> list[dict]:
+    def search(self, query: str, pid: int = PID) -> list[dict]:
         q = query or ""
         cls = None
         m = re.search(r'class:"([^"]+)"|class:(\S+)', q)
@@ -343,7 +349,7 @@ class Store:
         words = re.sub(r'"[^"]*"', "", q).split()
         out = []
         for e in self.E.values():
-            if e["projectId"] != PID:
+            if e["projectId"] != pid:
                 continue
             if cls and self.class_id.get(cls) not in self.family(e["classId"]):   # a search for a class finds its subclasses too
                 continue
@@ -366,7 +372,7 @@ class Store:
                     return 400, {"message": "entity id missing"}
                 if eid not in self.E and eid not in self.allocated:
                     return 400, {"message": f"id {eid} was not allocated"}
-                if e.get("projectId") != PID:
+                if e.get("projectId") not in (PID, OTHER) or e["projectId"] != self.E.get(eid, e)["projectId"]:
                     return 400, {"message": "wrong project"}
                 if eid in self.E and e.get("version") is not None and e["version"] != self.E[eid].get("version"):
                     return 400, {"message": "This entity was changed by somebody else"}   # seen on 30 Dec 2026
@@ -668,7 +674,7 @@ def make_handler(store: Store):
                 if path == f"{o}/entities":
                     if q.get("projectId") != str(PID):
                         return self._send(400, {"message": "projectId required"})
-                    hits = store.search(q.get("query", ""))
+                    hits = store.search(q.get("query", "")) + (store.search(q.get("query", ""), OTHER) if self.other else [])
                     lim, off = min(int(q.get("limit", 100)), 500), int(q.get("offset", 0))
                     return self._send(200, hits[off:off + lim])
                 m = re.match(rf"^{o}/entities/(\d+)$", path)

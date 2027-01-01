@@ -78,7 +78,7 @@ function documents(host, app) {
 
 const HEADS = [...CHAIN.slice(0, 7).map(k => KINDS[k].title), 'Test result', 'Validation'];
 const traceTable = g => [HEADS, ...g.traceRows().map(r => [...CHAIN.slice(0, 7).map(k => r[k].map(title).join('; ')), r.tests.map(g.sayResult).join('; '), r.validation.map(e => `${title(e)}: ${g.sayResult(e)}`).join('; ')])];
-const itemTable = ({ g, S, items }) => [['Number', 'Name', 'Text', 'Stage or type', 'Class', 'Types', 'Document', 'Status', 'Links'], ...[...items].sort(window.Graph.byNumber).map(e => [e.number, e.name, textOf(e), KINDS[g.kind(e)].title, S.className(e.classId), g.labels(e).join('; '), g.docOf(e) ? title(g.docOf(e)) : '', g.attr(e, 'Status') ?? '', e.rels.map(r => { const t = g.byId.get(r.targetId); return t ? `${S.relationName(r.relationId)} ${short(t)}` : ''; }).filter(Boolean).join('; ')])];
+const itemTable = ({ g, S, items }) => [['Number', 'Name', 'Text', 'Stage or type', 'Class', 'Types', 'Document', 'Status', 'Links'], ...[...items].sort(window.Graph.byNumber).map(e => [e.number, e.name, textOf(e), KINDS[g.kind(e)].title, S.className(e.classId), g.labels(e).map(window.Chain.ownLabel).join('; '), g.docOf(e) ? title(g.docOf(e)) : '', g.attr(e, 'Status') ?? '', e.rels.map(r => { const t = g.byId.get(r.targetId); return t ? `${S.relationName(r.relationId)} ${short(t)}` : ''; }).filter(Boolean).join('; ')])];
 
 /* The user needs page, with the sentences of one file in view. */
 function toNeeds(app, said) {

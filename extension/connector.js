@@ -624,6 +624,51 @@ async function giveLabels(p) {
   p.items = p.items.map(({ asks, ...i }) => asks ? { ...i, labelIds: [...i.labelIds, ...asks.map(name => p.s.label(name, i.classId))] } : i);
 }
 
+/* What this account may do in a project, as Innoslate lists it: rights()('write_schema') for the one that is open, rights()('write', id) for another. Asked once. */
+let granted = null;
+async function rights() {
+  granted ??= get(`${at.api.split('/o/')[0]}/user`).then(me => new Set(me.permissions ?? []), e => { granted = null; throw e; });
+  const all = await granted; return (what, pid = at.pid) => all.has(`organization:${at.org}:project:${pid}:${what}`);
+}
+/* ---------- one document in another project ----------
+   Only the page Settings writes outside the project that is open, and only the document with the settings. */
+const inside = pid => `${at.api}/p/${pid}`;
+/* The other projects this account can change: [{ id, name }]. */
+async function otherProjects() { const may = await rights(); return (await get(`${at.api}/p`)).filter(p => p.id !== at.pid && may('write', p.id)).map(p => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)); }
+/* The documents with exactly that name there, the oldest first, and the schema there. */
+async function documentsIn(pid, name) {
+  const [found, schema] = await Promise.all([get(`${at.api}/entities?projectId=${pid}&query=${encodeURIComponent(`"${name}"`)}&limit=500&offset=0`), get(`${inside(pid)}/schema`)]);
+  return { docs: found.filter(e => e.projectId === pid && e.name.trim() === name).sort((a, b) => a.id - b.id).map(slim), schema: schemaOf(schema) };
+}
+/* Writes the text of that document there. was: the document as it was shown, or null to make it. */
+async function writeDocumentIn(pid, name, html, was, classId) {
+  const fail = why => { throw problem(why, { details: [] }); }; let e;
+  if (was) {
+    e = (await getMany([was.id])).get(was.id);
+    if (!e || e.version !== was.version) fail('Somebody changed the settings there in the meantime. Tick the project again to see them.');
+    if (e.isLocked) fail('The settings document there is locked in Innoslate.');
+    e = { ...e, description: html };
+  } else {
+    const [id] = await allocate(1);
+    e = { id: id.id, globalId: id.globalId, projectId: pid, classId, number: '', name, description: html, labelIds: [], attrs: {}, rels: [], controlType: 'SERIAL', branches: [], diagrams: {}, isArchived: false, isLocked: false, isRedacted: false, createdIn: 0, modifiedIn: 0, linkedLabelId: 0 };
+  }
+  const [r] = await send([{ method: 'POST', url: `${at.api}/entities`, body: JSON.stringify([e]) }]);
+  if (!r.status) fail("Innoslate didn't answer. Open that project and look before you try again.");
+  if (r.status !== 200) fail(`Innoslate couldn't save that (error ${r.status}).`);
+  const back = (await getMany([e.id])).get(e.id); if (!back || back.projectId !== pid || plain(back.description) !== plain(html)) fail('The settings there are not what was sent. Open that project and look.');
+}
+
+/* Gives labels another name: [{ id, name }]. Gives back the names that did not get through. Only an account that may write the schema can do this. */
+async function renameLabels(list, pid = at.pid) {
+  if (!list.length) return [];
+  try {
+    const raw = await get(`${inside(pid)}/schema`), all = Array.isArray(raw.labels) ? raw.labels : Object.values(raw.labels ?? {}), labels = list.flatMap(({ id, name }) => all.filter(l => l.id === id).map(l => ({ ...l, name })));
+    const [r] = await send([{ method: 'POST', url: `${inside(pid)}/schema`, body: JSON.stringify({ classes: [], relations: [], labels, properties: [] }) }]);
+    if (r.status !== 200) return list.map(l => l.name);
+    if (pid === at.pid) await readLabels({}); return [];
+  } catch { return list.map(l => l.name); }
+}
+
 /* Whether an item already says all that a change of it says. */
 const says = (e, { html, attrs = {}, ...rest }) => (html === undefined || plain(e.html) === plain(html)) && Object.entries(attrs).every(([k, v]) => same(e.attrs[k], v)) && Object.entries(rest).every(([k, v]) => same(e[k], v));
 
@@ -732,6 +777,11 @@ window.connector = {
   says,
   stepsOf,
   saying,
+  renameLabels,
+  otherProjects,
+  documentsIn,
+  writeDocumentIn,
+  rights,
   shortName,
   toHtml: paragraphs,
   /* adds: the labels the save will make. */
