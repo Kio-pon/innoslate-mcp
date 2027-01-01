@@ -43,8 +43,8 @@ function open(app, { files = [], on = null } = {}) {
       asks.replaceChildren(...[s === 'run' ? field('Which test?', test) : null, s === 'design' ? field('Which part?', part) : null, ask ? field(ask, about) : null, s === 'design' ? field('Version', version) : null, isEvidence(s) || s === 'run' ? field(s === 'run' ? 'Date of the run' : 'Date', date) : null, address ? field('Web address', address) : null].filter(Boolean)); names();
     };
     about.addEventListener('focus', () => what.value === 'report' ? about.setAttribute('list', 'fl-reports') : about.removeAttribute('list'));   // the reports the course asks for by name
-    what.onchange = show; asks.addEventListener('input', () => { err.textContent = ''; names(); }); asks.addEventListener('change', names);
-    r.box = el('fieldset', { className: 'fl-row' }, el('legend', { dir: 'auto', textContent: f?.name ?? 'Web address' }), field('What kind of file is it?', what), asks, el('div', { className: 'sechead' }, result, plainBtn('Leave it out', () => { rows.splice(rows.indexOf(r), 1); draw(); }, `Leave out ${f?.name ?? 'the web address'}`)));
+    what.onchange = show; asks.addEventListener('input', ev => { err.textContent = ''; ev.target.removeAttribute('aria-invalid'); names(); }); asks.addEventListener('change', names);
+    r.box = el('fieldset', { className: 'fl-row' }, el('legend', { dir: 'auto', textContent: f?.name ?? 'Web address' }), field('What kind of file is it?', what), asks, el('div', { className: 'sechead' }, result, plainBtn('Leave it out', () => { rows.splice(rows.indexOf(r), 1); err.textContent = ''; draw(); }, `Leave out ${f?.name ?? 'the web address'}`)));
     rows.push(r); show();
   }
   /* The name the standard gives each file, and a number only for one that the model cites. */
@@ -64,13 +64,15 @@ function open(app, { files = [], on = null } = {}) {
       r.result.textContent = lacks(r) ? '' : `Saved as ${[r.number, r.name].filter(Boolean).join(' ')}`;
     }
   }
-  const lacks = r => r.address && !/^https?:\/\/\S+$/i.test(r.address.value.trim()) ? [r.address, 'Write a web address that starts with https://.'] : SORTS[r.sort][1] && !r.about.value.trim() ? [r.about, `Fill in "${SORTS[r.sort][1]}" first.`] : (isEvidence(r.sort) || r.sort === 'run') && !r.date.value ? [r.date, 'Pick the date first.'] : null;
+  const noAddress = r => r.address && !/^https?:\/\/\S+$/i.test(r.address.value.trim()) ? [r.address, 'Write a web address that starts with https://.'] : null;
+  const refuse = ([input, why]) => { err.textContent = why; input.setAttribute('aria-invalid', 'true'); input.focus(); };
+  const lacks = r => noAddress(r) ?? (SORTS[r.sort][1] && !r.about.value.trim() ? [r.about, `Fill in "${SORTS[r.sort][1]}" first.`] : (isEvidence(r.sort) || r.sort === 'run') && !r.date.value ? [r.date, 'Pick the date first.'] : null);
   function draw() {
     names(); go.disabled = !rows.length; go.textContent = rows.length && rows.every(r => r.address) ? 'Add' : rows.length > 1 ? `Upload ${count(rows.length, 'file')}` : 'Upload file';
-    body.replaceChildren(...rows.map(r => r.box), el('div', { className: 'line' }, wordBtn('files', rows.length ? 'Choose more files' : 'Choose files', () => pick.click()), plainBtn(rows.length ? 'Add a web address' : 'Add a web address instead', () => { put(null); draw(); rows.at(-1).box.querySelector('select').focus(); })));
+    body.replaceChildren(...rows.map(r => r.box), el('div', { className: 'line' }, wordBtn('files', rows.length ? 'Choose more files' : 'Choose files', () => pick.click()), wordBtn('link', rows.length ? 'Add a web address' : 'Add a web address instead', () => { const open = rows.find(noAddress); if (open) return refuse(noAddress(open)); put(null); draw(); rows.at(-1).box.querySelector('select').focus(); })));
   }
   async function send() {
-    for (const r of rows) { const no = lacks(r); if (no) { err.textContent = no[1]; no[0].setAttribute('aria-invalid', 'true'); no[0].focus(); return; } }
+    for (const r of rows) { const no = lacks(r); if (no) return refuse(no); }
     const shut = [...d.querySelectorAll('input, select, button')].filter(x => !x.disabled), done = [], bad = []; for (const x of shut) x.disabled = true;
     for (const [i, r] of rows.entries()) {
       if (r.f) say.textContent = `Uploading ${rows.length > 1 ? `${i + 1} of ${rows.length}: ` : ''}${r.f.name}`;

@@ -78,6 +78,27 @@ async def test_a_part_gets_its_file_or_address_from_its_own_window(pages):  # no
     assert "https://github.com/team/x" in e["description"] and linked(page.store, page.ids["keep"], "sourced by", e["id"])
 
 
+async def test_a_second_address_waits_for_the_first(pages):  # noqa: F811
+    page, f, js = await pages(standard.clean, "parts")
+    await js.evaluate(APP)
+    await js.evaluate("id => void app.open(app.ctx.g.byId.get(id))", page.ids["keep"])
+    await f.locator("#view").get_by_role("button", name="Add file").click()
+    box = f.locator("dialog.fl[open]")
+    await box.get_by_role("button", name="Add a web address instead").click()
+    address, more = box.get_by_label("Web address", exact=True), box.get_by_role("button", name="Add a web address")
+    for words in ("", "github.com/team/x"):
+        await address.fill(words)
+        await more.click()
+        await expect(address).to_have_count(1)
+        await expect(address).to_be_focused()
+        await expect(box.get_by_role("alert")).to_contain_text("starts with https://")
+    await address.fill("https://github.com/team/x")
+    await expect(box.get_by_role("alert")).to_have_text("")
+    await expect(address).not_to_have_attribute("aria-invalid", "true")
+    await more.click()
+    await expect(address).to_have_count(2)
+
+
 async def test_extracts_say_who_and_how_and_the_need_is_named_after_them(pages):  # noqa: F811
     page, f, js = await pages(standard.clean, "documents")
     await f.locator("#pick-file").set_input_files([f_("INT_Night_guard_2026-02-01.txt")])
