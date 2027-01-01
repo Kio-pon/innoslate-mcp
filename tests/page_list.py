@@ -1,7 +1,7 @@
 """How a test gets to a page of the dashboard."""
 from __future__ import annotations
 
-TABS = {"gaps": "check", "docs": "check", "matrix": "story", "chain": "story", "measures": "story", "screens": "guide", "flows": "functions", "connections": "parts", "amounts": "parts", "all": "documents"}   # pages that are a tab of another one
+TABS = {"gaps": "check", "docs": "check", "matrix": "story", "chain": "story", "spider": "story", "measures": "story", "screens": "guide", "flows": "functions", "connections": "parts", "amounts": "parts", "all": "documents"}   # pages that are a tab of another one
 # The same from inside the page, for windows where the list is behind a button. EVERY: all pages the list leads to.
 GO = "n => { const q = s => document.querySelector(s), h = Flow.homeOf(n); q(`[data-page=${h}]`).click(); if (h !== n) q(`[data-tab=${n}]`).click(); }"
 EVERY = "() => [...document.querySelectorAll('[data-page]')].flatMap(b => (Flow.TABS[b.dataset.page] ?? [[b.dataset.page]]).map(t => t[0]))"

@@ -17,11 +17,13 @@ async def test_help_is_on_screen_and_nothing_hides_a_page(pages, bar):  # noqa: 
     page, f, js = await pages(samples.chain, "overview")
     await page.set_viewport_size({"width": 1536, "height": 722})
     if bar:
-        await f.locator("[data-page=needs]").click()
+        await go(f, "needs")
         await js.evaluate(ADD)
         await f.locator("[data-page=overview]").click()
         await expect(f.locator("#bar")).to_be_visible()
     assert await f.locator("[data-page=guide]").evaluate(SEEN)
+    while await f.locator(".stage[aria-expanded=false]").count():   # all open, so the list is at its longest
+        await f.locator(".stage[aria-expanded=false]").first.click()
     lines = f.locator("#pages button")
     await f.locator("#skip").focus()
     for i in range(await lines.count()):   # with Tab, the way a keyboard goes through them
@@ -44,3 +46,31 @@ async def test_every_page_is_open_in_an_empty_project(pages):  # noqa: F811
     for kind in ("parts", "functions", "system", "subsystem", "checks", "tests", "scenarios"):
         await go(f, kind)
         await expect(f.locator("#add")).to_be_visible()
+
+
+async def test_stages_open_and_close(pages):  # noqa: F811
+    """The list opens on the stage the team is in, keeps what somebody opens or closes, and opens a stage by itself when a page in it is shown."""
+    page, f, _ = await pages(samples.empty, "overview")
+    head = lambda n: f.locator(f".stages[data-stage='{n}'] .stage")  # noqa: E731
+    await expect(head(1)).to_have_attribute("aria-expanded", "true")
+    await expect(head(3)).to_have_attribute("aria-expanded", "false")
+    await expect(f.locator("[data-page=subsystem]")).to_be_hidden()
+    assert await f.locator(".stages[data-stage='1'] h3").all_text_contents() == ["Requirements", "Synthesis", "Functional analysis"]
+    await head(1).press("Enter")
+    await expect(f.locator("[data-page=needs]")).to_be_hidden()
+    await expect(head(1)).to_be_focused()
+    await go(f, "map")
+    await f.locator("[data-box=sub] .pm-name").click()
+    await expect(head(3)).to_have_attribute("aria-expanded", "true")
+    await expect(f.locator("#pages [aria-current]")).to_have_attribute("data-page", "subsystem")
+    await expect(head(1)).to_have_attribute("aria-expanded", "false")   # closed by hand, so it stays closed
+
+
+async def test_every_box_of_the_map_has_a_page_in_the_list(pages):  # noqa: F811
+    _, f, js = await pages(samples.chain, "overview")
+    want = await js.evaluate("() => [...new Set(['people', 'notes', 'needs', 'requirements', 'vr1', 'context', 'scenarios', 'high', 'system', 'vr2', 'concept', 'subsystem', 'vr3', 'subsystems', 'sizing', 'tech', 'choosing', 'components', 'low'])].filter(p => !Flow.ORDER.includes(p) || !Views[p])")
+    assert want == []
+    for page in ("vr1", "context", "high", "vr2", "concept", "vr3", "subsystems", "sizing", "tech", "choosing", "components", "low", "people"):
+        await go(f, page)
+        await expect(f.locator("#pages [aria-current]")).to_have_attribute("data-page", page)
+        await expect(f.locator("#view h1")).not_to_have_text("Couldn't open this page")
