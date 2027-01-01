@@ -28,7 +28,7 @@ function work(app) {
   const some = (list, one, many, button, view, filter) => list.length ? at(count(list.length, one, many), button, view, filter) : null;
   /* A finding of the check page, or the part of it that keep lets through. It opens on a stage page where that page has the same filter. */
   function gap(id, keep, view, filter, words) {
-    const f = found.get(id), ids = new Set(f.list.map(x => x[0]).filter(keep ?? (() => true)).map(e => e.id)), n = ids.size;
+    const f = found.get(id) ?? { list: [] }, ids = new Set(f.list.map(x => x[0]).filter(keep ?? (() => true)).map(e => e.id)), n = ids.size;
     return n ? { text: (words ?? f.name)(n), button: n === 1 ? 'Show it' : 'Show them', go: () => { if (!view && n < f.list.length) (app.state.check ??= {}).only = { id, ids }; app.go(view ?? 'check', { filter: filter ?? id }); } } : null;
   }
   const loose = (kind, one, many) => gap('loose', is(kind), null, null, n => `${count(n, one + ' is', many + ' are')} not linked to anything`);

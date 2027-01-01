@@ -1,7 +1,7 @@
 // Check the project: everything a reviewer would circle, worst first, each with the button that fixes it.
 (() => {
 const { $, el, plainBtn, count, fmtNum, renderPaged } = window.OverviewUI;
-const { CHAIN, KINDS, LINKS, METHODS, linkFor, rank } = window.Chain;
+const { checksOf, CHAIN, KINDS, LINKS, METHODS, linkFor, rank } = window.Chain;
 const { title, short, nameOf, textOf, pageHead, mark, csv, download, form, relId, andList, select, icon, iconBtn, wordBtn } = window.Kit;
 const { Naming, Draft } = window;
 
@@ -45,117 +45,101 @@ const edit = where => (app, e) => editAt(app, e, where), add = kind => (app, e) 
 const source = (app, e) => app.ctx.g.sources('notes').length ? editAt(app, e, 'links') : form(app, { kind: 'notes', links: [{ rel: app.ctx.S.back(relId(app.ctx.S, 'traced from')), to: e.id }], what: `Where ${title(e)} comes from: what somebody said, or what you saw. The link is made for you.` });
 
 /* ---------- what is looked for ----------
-   id, how serious (1 to 3), title for n of them, why it matters, the button, what it does, and find: g => items, or [item, note, own button] */
+   What standard.json cannot say of each. look: g => items, or [item, note, own button]. fix: what the button does. */
 const uniq = l => [...new Set(l)];
-const have = (n, one, many, rest) => `${count(n, one + ' has', many + ' have')} ${rest}`;
 const tested = g => ['tests', 'validation'].flatMap(k => g.leaves(g.lists[k]));   // a test that only holds others has their result, not one of its own
 const missing = (kind, next, by) => g => next.some(k => g.lists[k].length) ? g.coverage(kind, by).missing : [];   // only once the next stage has been started
 /* What stands behind a test or a part: the file it is sourced by. */
 const sourced = (g, S, e) => { const by = relId(S, 'sourced by'); return e.rels.some(r => r.relationId === by && g.kind(g.byId.get(r.targetId) ?? {}) === 'files'); };
 const TECH = /\b(app|website|web|cloud|ai|ml|iot|wi-?fi|bluetooth|ble|rfid|nfc|gps|lora|gsm|arduino|esp32|raspberry|stm32|fpga|camera|sensor|lidar|radar|robot|drone|blockchain)\b/i;
-const asFinding = ([id, tier, name, why, button, fix, look]) => ({ id, tier, name, why, button, fix, look });
-const FINDINGS = [
-  ['failed', 1, n => `${count(n, 'test')} failed`, 'Reviewers ask about these first. Fix the cause, run the test again and record the new result.', 'Record result', (app, e) => app.record(e),
-    g => tested(g).filter(e => g.result(e).status === 'Failed').map(e => [e, `${g.result(e).round ? `In ${g.result(e).round}. ` : ''}${g.result(e).actual}`.trim()])],
-  ['risk', 1, n => `${count(n, 'high risk has', 'high risks have')} nothing reducing ${n === 1 ? 'it' : 'them'}`, 'Link each one to the requirement, function or part that makes it less likely or less harmful.', 'Open risk', (app, e) => app.edit(e),
-    (g, S) => { const less = [relId(S, 'mitigated by')]; return g.lists.risks.filter(e => { const r = riskOf(g, e); return r.open && r.level === 'High' && !e.rels.some(l => less.includes(l.relationId)); }); }],
-  ['empty', 1, n => have(n, 'requirement', 'requirements', 'no text'), 'Nobody can build or test something from a name alone.', 'Write text', (app, e) => app.edit(e),
-    g => worded(g).filter(e => e.name.trim() && !textOf(e) && !g.children(e).length)],
-  ['blank', 1, n => n === 1 ? '1 requirement was never filled in' : `${fmtNum(n)} requirements were never filled in`, 'Innoslate wrote these sentences, and the real value is still missing. Fill it in, or delete the item in Innoslate.', 'Write text', (app, e) => app.edit(e),
-    g => worded(g).filter(g.unfilled)],
-  ['source', 1, n => have(n, 'user need', 'user needs', 'no source'), 'Link each one to what somebody said or what you saw.', 'Link a source', source,
-    g => g.leaves(g.lists.needs).filter(e => !g.grounded(e))],
-  ['origin', 1, n => n === 1 ? '1 requirement does not say where it comes from' : `${fmtNum(n)} requirements do not say where they come from`, "Link each one to the user need or requirement it answers. If there's none, ask yourselves why you need it.", 'Link it', edit('links'),
-    g => g.leaves(worded(g)).filter(e => g.alone(e))],
-  ['check', 1, n => have(n, 'requirement', 'requirements', 'no check'), "Without a check, you can't show that the requirement was met.", 'Add check', add('checks'),
-    g => ['requirements', 'system', 'subsystem'].flatMap(k => g.coverage(k, g.CHECKED).missing)],
+const FINDINGS = checksOf({
+  failed: { fix: (app, e) => app.record(e),
+    look: g => tested(g).filter(e => g.result(e).status === 'Failed').map(e => [e, `${g.result(e).round ? `In ${g.result(e).round}. ` : ''}${g.result(e).actual}`.trim()]) },
+  risk: { fix: (app, e) => app.edit(e),
+    look: (g, S) => { const less = [relId(S, 'mitigated by')]; return g.lists.risks.filter(e => { const r = riskOf(g, e); return r.open && r.level === 'High' && !e.rels.some(l => less.includes(l.relationId)); }); } },
+  empty: { fix: (app, e) => app.edit(e),
+    look: g => worded(g).filter(e => e.name.trim() && !textOf(e) && !g.children(e).length) },
+  blank: { fix: (app, e) => app.edit(e),
+    look: g => worded(g).filter(g.unfilled) },
+  source: { fix: source,
+    look: g => g.leaves(g.lists.needs).filter(e => !g.grounded(e)) },
+  origin: { fix: edit('links'),
+    look: g => g.leaves(worded(g)).filter(e => g.alone(e)) },
+  check: { fix: add('checks'),
+    look: g => ['requirements', 'system', 'subsystem'].flatMap(k => g.coverage(k, g.CHECKED).missing) },
 
-  ['need', 2, n => have(n, 'user need', 'user needs', 'no requirement'), 'Nothing in the design answers these yet.', 'Add requirement', add('requirements'), missing('needs', ['requirements'], ['requirements'])],
-  ['target', 2, n => have(n, 'stakeholder requirement', 'stakeholder requirements', 'no system requirement'), 'Engineers need a target they can design to and measure.', 'Add system requirement', add('system'), missing('requirements', ['system'], ['system'])],
-  ['doer', 2, n => have(n, 'system requirement', 'system requirements', 'no function or part'), 'Nothing in the design does this yet.', 'Add function', add('functions'), g => ['system', 'subsystem'].flatMap(k => missing(k, ['functions', 'parts'], ['functions', 'parts'])(g)).map(e => [e, '', g.strict ? ['Pick a subsystem', edit('Met by')] : null])],
-  ['part', 2, n => have(n, 'function', 'functions', 'no part'), 'Say which part does the job.', 'Add part', add('parts'), g => missing('functions', ['parts'], ['parts'])(g).map(e => [e, '', g.strict ? ['Open action diagram', add('parts')] : null])],
-  ['test', 2, n => have(n, 'check', 'checks', 'no test'), 'Link it to the run that closes it. One run can close many checks.', 'Add test', add('tests'), missing('checks', ['tests'], ['tests', 'validation'])],
-  ['how', 2, n => `${count(n, 'check does', 'checks do')} not say how to check or what counts as a pass`, 'Two people should run the same check and agree on the result.', 'Edit check', (app, e) => methodOf(app.ctx.g, e) ? app.edit(e) : editAt(app, e, KINDS.checks.labelTitle),
-    g => g.leaves(g.lists.checks).map(e => [e, [methodOf(g, e) ? '' : 'No method.', passOf(e) ? '' : 'Does not say what counts as a pass.'].filter(Boolean).join(' ')]).filter(x => x[1])],
-  ['expected', 2, n => have(n, 'test', 'tests', 'no expected result'), 'Write it before the test, so you know what counts as a pass.', 'Add expected result', edit('Expected result'),
-    g => [...g.lists.tests, ...g.lists.validation].filter(e => !said(g, e, 'Expected Result'))],
-  ['bare', 2, n => have(n, 'test', 'tests', 'a result but no record of what happened'), 'Write down what you saw or measured.', 'Record result', (app, e) => app.record(e),
-    g => tested(g).filter(e => ['Passed', 'Failed'].includes(g.status(e)) && !said(g, e, 'Actual Result'))],
-  ['setup', 2, n => have(n, 'test', 'tests', 'no setup'), 'Write what has to be ready before the run, so somebody else can repeat it.', 'Add setup', edit('Setup'),
-    g => g.strict ? tested(g).filter(e => !said(g, e, 'Set Up')) : []],
-  ['phase', 2, n => `${count(n, 'test is', 'tests are')} in no group of the test plan`, 'Each group is a phase, so the plan shows what is run when.', 'Pick a group', edit('Phase it is first due in (test plan group)'),
-    g => g.strict ? tested(g).filter(e => !g.groupOf(e)) : []],
-  ['proof', 2, n => `${count(n, 'test')} passed with no evidence`, 'Upload the log, photo or signed sheet of the run and link it.', 'Add evidence', add('files'),
-    (g, S) => g.strict ? tested(g).filter(e => g.result(e).status === 'Passed' && !sourced(g, S, e)) : []],
-  ['unasked', 2, n => `${count(n, 'failed or blocked test has', 'failed or blocked tests have')} no open question`, 'Add one the same day, so somebody finds out why.', 'Add question', add('issues'),
-    g => g.strict ? tested(g).filter(e => ['Failed', 'Blocked'].includes(g.result(e).status) && !e.rels.some(r => g.kind(g.byId.get(r.targetId) ?? {}) === 'issues')) : []],
-  ['idle', 2, n => `${count(n, 'check or test is', 'checks and tests are')} not linked to a requirement or need`, 'Nobody can tell what these prove.', 'Link it', edit('links'),
-    g => ['checks', 'tests', 'validation'].flatMap(k => g.leaves(g.lists[k]).filter(e => g.alone(e)))],
-  ['borrowed', 2, n => `${count(n, 'check is', 'checks are')} for more than one requirement`, 'A check belongs to one requirement. Write one for each, and let one test close them all.', 'Split it', edit('links'),
-    (g, S) => g.strict ? g.lists.checks.map(e => [e, uniq(e.rels.filter(r => r.relationId === relId(S, 'verifies')).map(r => g.byId.get(r.targetId)).filter(Boolean))]).filter(x => x[1].length > 1).map(([e, l]) => [e, `For ${andList(l.map(short))}.`]) : []],
-  ['backwards', 2, n => `${count(n, 'link points', 'links point')} the wrong way`, 'Innoslate reads a link in one direction, so its own reports get these wrong.', 'Turn it round', null, backwards],
-  ['decision', 2, n => have(n, 'trade study', 'trade studies', 'no decision'), 'Write down which option you picked and why.', 'Add decision', add('decisions'),
-    g => g.lists.studies.filter(e => !decisionsOf(g, e).length)],
-  ['unrated', 2, n => have(n, 'risk', 'risks', 'no rating'), 'Set how likely it is and how hard it would hit.', 'Set rating', edit('Probability (%)'),
-    g => g.lists.risks.filter(e => { const r = riskOf(g, e); return r.open && !r.rated; })],
-  ['tbd', 2, n => `${count(n, 'item still says', 'items still say')} TBD or "to be decided"`, 'Add an open question for each one, so somebody goes and finds the answer.', 'Add question', add('issues'),
-    g => g.shown.filter(e => !['issues', 'files', 'documents'].includes(g.kind(e)) && UNDECIDED.test(`${e.name}\n${textOf(e)}`) && !e.rels.some(r => g.kind(g.byId.get(r.targetId) ?? {}) === 'issues'))
-      .map(e => [e, around(UNDECIDED.test(textOf(e)) ? textOf(e) : ''), linkFor('issues', g.kind(e)) ? null : ['Edit', (app, x) => app.edit(x)]])],
-  ['vague', 2, n => `${count(n, 'open question does', 'open questions do')} not say what is missing`, 'Write what is missing from the number, and what goes wrong if the guess is off.', 'Write it', edit(KINDS.issues.ask),
-    g => g.strict ? g.lists.issues.filter(e => g.isOpen(e) && !window.Jira.wordsOf(e) && e.rels.some(r => { const t = g.byId.get(r.targetId); return t && KINDS[g.kind(t)].wording && UNDECIDED.test(textOf(t)); })) : []],
-  ['wording', 2, n => have(n, 'requirement', 'requirements', 'a wording problem'), 'If a requirement is vague or asks for two things, nobody can test it.', 'Fix wording', (app, e) => app.edit(e),
-    g => worded(g).filter(e => wording.get(textOf(e))?.length).map(e => [e, wording.get(textOf(e)).map(t => t[0].toUpperCase() + t.slice(1) + '.').join(' ')])],
-  ['amount', 2, n => have(n, 'technical requirement', 'technical requirements', 'no number'), 'Give the number with its unit, or write TBD and ask for it.', 'Write it', (app, e) => app.edit(e),
-    g => worded(g).filter(e => textOf(e) && !g.unfilled(e) && window.Kit.unmeasured(g, e))],
-  ['whence', 2, n => `${count(n, 'number has', 'numbers have')} no reason beside ${n === 1 ? 'it' : 'them'}`, 'If the evidence did not give the number, write one line on where it came from.', 'Add reason', edit('Why? (or where this number comes from)'),
-    g => worded(g).filter(e => g.levelOf(e) === 1 && /\d/.test(textOf(e)) && !said(g, e, 'Rationale')).map(e => [e, textOf(e)])],
-  ['worst', 2, n => `${count(n, 'technical requirement does', 'technical requirements do')} not say the worst case and the margin`, 'One line: the worst case the number was sized for, and how much room is left.', 'Add it', edit('Why? (or where this number comes from)'),
-    g => g.strict ? worded(g).filter(e => g.levelOf(e) === 3 && g.labels(e).includes('Performance Requirement') && !(/worst/i.test(said(g, e, 'Rationale')) && /margin/i.test(said(g, e, 'Rationale')))) : []],
-  ['called', 2, () => 'The name of the system says too much', 'Name what it achieves, in three words or fewer, without a technology.', 'Edit name', edit('Name'),
-    g => g.strict ? g.lists.parts.filter(g.isSystem).map(e => [e, [nameOf(e).split(/\s+/).length > 3 ? 'More than three words.' : '', TECH.exec(nameOf(e))?.[0] ? `Names a technology: "${TECH.exec(nameOf(e))[0]}".` : ''].filter(Boolean).join(' ')]).filter(x => x[1]) : []],
-  ['unlabelled', 2, n => `${count(n, 'action stands', 'actions stand')} directly under ACT.1 and ${n === 1 ? 'is' : 'are'} not marked as a scenario`, 'Everything directly under ACT.1 is a scenario. Steps go inside one.', 'Mark as scenario', (app, e) => { const { S } = app.ctx; window.Draft.edit(e, { labelIds: [...e.labelIds, S.label('Scenario', e.classId)] }); app.refresh(); app.announce(`${short(e)} is a scenario now.`); },
-    (g, S) => g.strict && S.label('Scenario', S.classId('Action')) != null ? g.lists.functions.filter(e => g.parents(e).some(g.isTop) && !g.labels(e).includes('Scenario')) : []],
-  ['opening', 2, n => have(n, 'item', 'items', 'an opening line missing'), 'The reviewer reads these lines first.', 'Fill in', (app, e) => app.edit(e),
-    (g, S) => g.strict ? [...g.lists.scenarios.filter(e => !g.isTop(e)), ...g.lists.checks, ...g.lists.parts, ...g.lists.documents].map(e => { const { said, rest } = window.Kit.opening(g.kind(e), textOf(e)), gone = window.Kit.leadOf(g, S, e).filter(l => !said[l[0]] && !(l[4].test(rest) && !Object.keys(said).length)).map(l => l[0].toLowerCase()); return gone.length ? [e, `Missing: ${gone.join(', ')}.`] : null; }).filter(Boolean) : []],
-  ['assumed', 2, n => have(n, 'decision', 'decisions', 'no assumptions'), 'Name the one that would change the decision if it turned out wrong.', 'Add assumptions', edit('Assumptions'),
-    g => g.strict ? g.lists.decisions.filter(e => !said(g, e, 'Assumptions')) : []],
-  ['harm', 2, n => `${count(n, 'risk does', 'risks do')} not say what happens then`, 'Write what goes wrong if the event happens.', 'Write it', edit('What happens if it goes wrong'),
-    g => g.strict ? g.lists.risks.filter(e => !said(g, e, 'Consequence Description')) : []],
-  ['loose', 3, n => `${count(n, 'item is', 'items are')} not linked to anything`, 'Link each one to the item it belongs with. If you no longer need it, delete it in Innoslate.', 'Link it', edit('links'),
-    g => ['functions', 'parts', 'connections', 'flows', 'scenarios', 'risks', 'issues', 'studies', 'decisions', 'measures', 'files'].flatMap(k => g.lists[k].filter(e => !g.isTop(e) && e.rels.every(r => { const t = g.byId.get(r.targetId); return !t || k !== 'files' && g.kind(t) === 'documents'; })))],   // a source document is cited by the notes taken from it
-  ['untold', 3, n => `${count(n, 'scenario does', 'scenarios do')} not say what happens`, 'Write what happens step by step, and who is there.', 'Write it', (app, e) => editAt(app, e, KINDS.scenarios.ask),
-    g => g.lists.scenarios.filter(e => !textOf(e) && !g.children(e).length && !g.parents(e).some(p => g.kind(p) === 'scenarios'))],
-  ['reason', 3, n => have(n, 'decision', 'decisions', 'no reason'), 'A reviewer will ask why you picked it.', 'Add reason', edit('Why did you pick this?'),
-    g => g.lists.decisions.filter(e => !said(g, e, 'Justification') && (g.strict || !textOf(e)))],
+  need: { fix: add('requirements'),
+    look: missing('needs', ['requirements'], ['requirements']) },
+  target: { fix: add('system'),
+    look: missing('requirements', ['system'], ['system']) },
+  doer: { fix: add('functions'),
+    look: g => ['system', 'subsystem'].flatMap(k => missing(k, ['functions', 'parts'], ['functions', 'parts'])(g)).map(e => [e, '', g.strict ? ['Pick a subsystem', edit('Met by')] : null]) },
+  part: { fix: add('parts'),
+    look: g => missing('functions', ['parts'], ['parts'])(g).map(e => [e, '', g.strict ? ['Open action diagram', add('parts')] : null]) },
+  test: { fix: add('tests'),
+    look: missing('checks', ['tests'], ['tests', 'validation']) },
+  how: { fix: (app, e) => methodOf(app.ctx.g, e) ? app.edit(e) : editAt(app, e, KINDS.checks.labelTitle),
+    look: g => g.leaves(g.lists.checks).map(e => [e, [methodOf(g, e) ? '' : 'No method.', passOf(e) ? '' : 'Does not say what counts as a pass.'].filter(Boolean).join(' ')]).filter(x => x[1]) },
+  expected: { fix: edit('Expected result'),
+    look: g => [...g.lists.tests, ...g.lists.validation].filter(e => !said(g, e, 'Expected Result')) },
+  bare: { fix: (app, e) => app.record(e),
+    look: g => tested(g).filter(e => ['Passed', 'Failed'].includes(g.status(e)) && !said(g, e, 'Actual Result')) },
+  setup: { fix: edit('Setup'),
+    look: g => g.strict ? tested(g).filter(e => !said(g, e, 'Set Up')) : [] },
+  phase: { fix: edit('Phase it is first due in (test plan group)'),
+    look: g => g.strict ? tested(g).filter(e => !g.groupOf(e)) : [] },
+  proof: { fix: add('files'),
+    look: (g, S) => g.strict ? tested(g).filter(e => g.result(e).status === 'Passed' && !sourced(g, S, e)) : [] },
+  unasked: { fix: add('issues'),
+    look: g => g.strict ? tested(g).filter(e => ['Failed', 'Blocked'].includes(g.result(e).status) && !e.rels.some(r => g.kind(g.byId.get(r.targetId) ?? {}) === 'issues')) : [] },
+  idle: { fix: edit('links'),
+    look: g => ['checks', 'tests', 'validation'].flatMap(k => g.leaves(g.lists[k]).filter(e => g.alone(e))) },
+  borrowed: { fix: edit('links'),
+    look: (g, S) => g.strict ? g.lists.checks.map(e => [e, uniq(e.rels.filter(r => r.relationId === relId(S, 'verifies')).map(r => g.byId.get(r.targetId)).filter(Boolean))]).filter(x => x[1].length > 1).map(([e, l]) => [e, `For ${andList(l.map(short))}.`]) : [] },
+  backwards: { look: backwards },
+  decision: { fix: add('decisions'),
+    look: g => g.lists.studies.filter(e => !decisionsOf(g, e).length) },
+  unrated: { fix: edit('Probability (%)'),
+    look: g => g.lists.risks.filter(e => { const r = riskOf(g, e); return r.open && !r.rated; }) },
+  tbd: { fix: add('issues'),
+    look: g => g.shown.filter(e => !['issues', 'files', 'documents'].includes(g.kind(e)) && UNDECIDED.test(`${e.name}\n${textOf(e)}`) && !e.rels.some(r => g.kind(g.byId.get(r.targetId) ?? {}) === 'issues'))
+      .map(e => [e, around(UNDECIDED.test(textOf(e)) ? textOf(e) : ''), linkFor('issues', g.kind(e)) ? null : ['Edit', (app, x) => app.edit(x)]]) },
+  vague: { fix: edit(KINDS.issues.ask),
+    look: g => g.strict ? g.lists.issues.filter(e => g.isOpen(e) && !window.Jira.wordsOf(e) && e.rels.some(r => { const t = g.byId.get(r.targetId); return t && KINDS[g.kind(t)].wording && UNDECIDED.test(textOf(t)); })) : [] },
+  wording: { fix: (app, e) => app.edit(e),
+    look: g => worded(g).filter(e => wording.get(textOf(e))?.length).map(e => [e, wording.get(textOf(e)).map(t => t[0].toUpperCase() + t.slice(1) + '.').join(' ')]) },
+  amount: { fix: (app, e) => app.edit(e),
+    look: g => worded(g).filter(e => textOf(e) && !g.unfilled(e) && window.Kit.unmeasured(g, e)) },
+  whence: { fix: edit('Why? (or where this number comes from)'),
+    look: g => worded(g).filter(e => g.levelOf(e) === 1 && /\d/.test(textOf(e)) && !said(g, e, 'Rationale')).map(e => [e, textOf(e)]) },
+  worst: { fix: edit('Why? (or where this number comes from)'),
+    look: g => g.strict ? worded(g).filter(e => g.levelOf(e) === 3 && g.labels(e).includes('Performance Requirement') && !(/worst/i.test(said(g, e, 'Rationale')) && /margin/i.test(said(g, e, 'Rationale')))) : [] },
+  called: { fix: edit('Name'),
+    look: g => g.strict ? g.lists.parts.filter(g.isSystem).map(e => [e, [nameOf(e).split(/\s+/).length > 3 ? 'More than three words.' : '', TECH.exec(nameOf(e))?.[0] ? `Names a technology: "${TECH.exec(nameOf(e))[0]}".` : ''].filter(Boolean).join(' ')]).filter(x => x[1]) : [] },
+  unlabelled: { fix: (app, e) => { const { S } = app.ctx; window.Draft.edit(e, { labelIds: [...e.labelIds, S.label('Scenario', e.classId)] }); app.refresh(); app.announce(`${short(e)} is a scenario now.`); },
+    look: (g, S) => g.strict && S.label('Scenario', S.classId('Action')) != null ? g.lists.functions.filter(e => g.parents(e).some(g.isTop) && !g.labels(e).includes('Scenario')) : [] },
+  opening: { fix: (app, e) => app.edit(e),
+    look: (g, S) => g.strict ? [...g.lists.scenarios.filter(e => !g.isTop(e)), ...g.lists.checks, ...g.lists.parts, ...g.lists.documents].map(e => { const { said, rest } = window.Kit.opening(g.kind(e), textOf(e)), gone = window.Kit.leadOf(g, S, e).filter(l => !said[l[0]] && !(l[4].test(rest) && !Object.keys(said).length)).map(l => l[0].toLowerCase()); return gone.length ? [e, `Missing: ${gone.join(', ')}.`] : null; }).filter(Boolean) : [] },
+  assumed: { fix: edit('Assumptions'),
+    look: g => g.strict ? g.lists.decisions.filter(e => !said(g, e, 'Assumptions')) : [] },
+  harm: { fix: edit('What happens if it goes wrong'),
+    look: g => g.strict ? g.lists.risks.filter(e => !said(g, e, 'Consequence Description')) : [] },
+  loose: { fix: edit('links'),
+    look: g => ['functions', 'parts', 'connections', 'flows', 'scenarios', 'risks', 'issues', 'studies', 'decisions', 'measures', 'files'].flatMap(k => g.lists[k].filter(e => !g.isTop(e) && e.rels.every(r => { const t = g.byId.get(r.targetId); return !t || k !== 'files' && g.kind(t) === 'documents'; }))) },   // a source document is cited by the notes taken from it
+  untold: { fix: (app, e) => editAt(app, e, KINDS.scenarios.ask),
+    look: g => g.lists.scenarios.filter(e => !textOf(e) && !g.children(e).length && !g.parents(e).some(p => g.kind(p) === 'scenarios')) },
+  reason: { fix: edit('Why did you pick this?'),
+    look: g => g.lists.decisions.filter(e => !said(g, e, 'Justification') && (g.strict || !textOf(e))) },
 
   /* A number is given once. What the baselines hold is read by past.js. */
-  ['renumbered', 1, n => `${count(n, 'number')} changed after a baseline`, 'Every sentence that cites the old number is wrong now.', 'Put it back', null,
-    g => g.strict ? Naming.moved(g).changed.map(({ item: e, was, in: at }) => [e, `${was} in ${at}, ${e.number.trim() || 'no number'} now.`, g.items.some(x => x !== e && x.number.trim() === was) ? ['Edit', edit('Number')] : ['Put it back', app => { Draft.edit(e, { number: was }); app.refresh(); app.announce(`${was} again, in your draft.`); }]]) : []],
-  ['reused', 1, n => `${count(n, 'number')} used again after a baseline`, 'A reader of the approved document looks for the item that had it before.', 'Give a new number', null,
-    g => g.strict ? Naming.moved(g).again.map(({ item: e, other, in: at }) => [e, `In ${at}, ${e.number} is ${other.name ? `"${other.name}"` : 'another item'}.`, ['Give a new number', app => toDraft(app, Naming.changes(app.ctx.g, [{ item: e, number: Naming.free(app.ctx.g, e) }]))]]) : []],
+  renumbered: { look: g => g.strict ? Naming.moved(g).changed.map(({ item: e, was, in: at }) => [e, `${was} in ${at}, ${e.number.trim() || 'no number'} now.`, g.items.some(x => x !== e && x.number.trim() === was) ? ['Edit', edit('Number')] : ['Put it back', app => { Draft.edit(e, { number: was }); app.refresh(); app.announce(`${was} again, in your draft.`); }]]) : [] },
+  reused: { look: g => g.strict ? Naming.moved(g).again.map(({ item: e, other, in: at }) => [e, `In ${at}, ${e.number} is ${other.name ? `"${other.name}"` : 'another item'}.`, ['Give a new number', app => toDraft(app, Naming.changes(app.ctx.g, [{ item: e, number: Naming.free(app.ctx.g, e) }]))]]) : [] },
 
   /* Numbers and names, from naming.js. Each line can carry the new number or name it suggests. */
-  ...[
-    ['twice', 'taken', n => `${count(n, 'item has', 'items have')} a number that is already taken`, 'Nobody can tell which one you mean. The older item keeps the number.'],
-    ['shared', 'shared', n => `${count(n, 'document has', 'documents have')} the same number as another document`, 'The numbers inside repeat too. Give one document a new number, and everything inside gets one as well.'],
-    ['parent', 'parent', n => `${count(n, 'number does', 'numbers do')} not match the item ${n === 1 ? 'it is' : 'they are'} inside`, 'People look for SR.1.2.1 under SR.1.2.'],
-    ['odd', 'odd', n => `${count(n, 'number looks', 'numbers look')} different from the ones around ${n === 1 ? 'it' : 'them'}`, 'One pattern makes an item easy to find in a report.'],
-    ['number', 'missing', n => have(n, 'item', 'items', 'no number'), 'Reviewers point at items by number, and so do your tables.'],
-    ['copy', 'twin', n => `${count(n, 'item repeats', 'items repeat')} another one word for word`, 'Keep one and link to it. Two copies soon say different things.', false],
-    ['near', 'twin', n => `${count(n, 'item says', 'items say')} almost the same as another one`, 'Read both. If they mean the same thing, keep one and link to it.', true],
-    ['leftover', 'leftover', n => `${count(n, 'item was', 'items were')} never given a real name`, 'Names like "New Action" or "Test 1" tell the reader nothing.'],
-    ['binds', 'binds', n => `${count(n, 'user need is', 'user needs are')} written like a requirement`, 'Say what the person can do, without must, should, shall or a number.'],
-    ['nameless', 'noname', n => have(n, 'item', 'items', 'no name'), 'Diagrams and tables show these as blanks.'],
-    ['cut', 'cut', n => `${count(n, 'name is', 'names are')} cut off`, 'The end went missing when it was copied or saved.'],
-    ['filename', 'filename', n => `${count(n, 'name is', 'names are')} still the name of a file`, 'Say what it shows, who it was with and the date.'],
-    ['verb', 'verb', n => `${count(n, 'function is', 'functions are')} not named after what ${n === 1 ? 'it does' : 'they do'}`, 'Start with the verb, for example "Detect a machine stop".'],
-    ['noun', 'noun', n => `${count(n, 'part or connection is', 'parts and connections are')} named like a function`, 'Name the thing, not what it does.'],
-    ['case', 'case', n => `${count(n, 'name starts', 'names start')} with a small letter`, 'Most of the names beside them start with a capital.'],
-    ['long', 'long', n => `${count(n, 'name is', 'names are')} too long for a diagram`, 'Keep a few words and move the rest to the text.'],
-  ].map(([id, code, name, why, near]) => [id, 1.5, name, why, 'Edit', null, g => Naming.study(g).findings.filter(f => f.code === code && !f.keeps && (near == null || !!f.near === near)).map(f => [f.item, f.say + '.', null, f])]),
-].map(asFinding);
+  ...Object.fromEntries(Object.entries({ twice: ['taken'], shared: ['shared'], parent: ['parent'], odd: ['odd'], number: ['missing'], copy: ['twin', false], near: ['twin', true], leftover: ['leftover'], binds: ['binds'], nameless: ['noname'], cut: ['cut'], filename: ['filename'], verb: ['verb'], noun: ['noun'], case: ['case'], long: ['long'] }).map(([id, [code, near]]) => [id, { look: g => Naming.study(g).findings.filter(f => f.code === code && !f.keeps && (near == null || !!f.near === near)).map(f => [f.item, f.say + '.', null, f]) }])),
+});
 /* More of them, from a page that works out its own. Gives back their names. */
-const also = rows => { FINDINGS.push(...rows.map(asFinding)); return rows.map(r => r[0]); };
+const also = does => { const more = checksOf(does); FINDINGS.push(...more); return more.map(f => f.id); };
 
 function around(t) {
   const m = UNDECIDED.exec(t); if (!m) return '';
@@ -186,7 +170,7 @@ const NUMBERS = new Set(['renumbered', 'reused', 'twice', 'shared', 'parent', 'o
 function find(app) {
   const { g, S } = app.ctx, was = cache.get(g);
   if (was?.wording === wording.size) return was.all;
-  const all = FINDINGS.map(f => ({ ...f, list: was && f.id !== 'wording' ? was.all.find(x => x.id === f.id).list : f.look(g, S).map(x => Array.isArray(x) ? x : [x, '']).filter(([e]) => f.id === 'blank' || NUMBERS.has(f.id) || !g.unfilled(e)) }));   // a sentence nobody filled in is one problem, not five
+  const all = FINDINGS.filter(f => !f.off).map(f => ({ ...f, list: was && f.id !== 'wording' ? was.all.find(x => x.id === f.id).list : f.look(g, S).map(x => Array.isArray(x) ? x : [x, '']).filter(([e]) => f.id === 'blank' || NUMBERS.has(f.id) || !g.unfilled(e)) }));   // a sentence nobody filled in is one problem, not five
   cache.set(g, { wording: wording.size, all });
   return all;
 }
@@ -266,12 +250,12 @@ function orderPanel(app, st) {
 }
 
 function panel(app, f, st, redraw) {
-  const open = st.open.has(f.id), all = f.list, only = st.only?.id === f.id ? all.filter(([e]) => st.only.ids.has(e.id)) : null, items = only ?? all, list = el('ul', { className: 'ck-items' }), n = items.length, names = f.tier === 1.5, draw = x => names ? nameRow(app, f, x, st, redraw) : item(app, f, x, redraw);
+  const open = st.open.has(f.id), all = f.list, only = st.only?.id === f.id ? all.filter(([e]) => st.only.ids.has(e.id)) : null, items = only ?? all, list = el('ul', { className: 'ck-items' }), n = items.length, names = f.level === 1.5, draw = x => names ? nameRow(app, f, x, st, redraw) : item(app, f, x, redraw);
   if (open) renderPaged(list, items, el('li', { className: 'quiet', textContent: 'These are all fixed.' }), draw, { pageSize: 60, onAnnounce: app.announce }); else list.append(...items.slice(0, FEW).map(draw));
   const wide = !open || (only && n < all.length), say = wide ? `Show all ${fmtNum(all.length)}` : 'Show fewer';
   const more = all.length > FEW ? plainBtn(say, () => { wide ? st.open.add(f.id) : st.open.delete(f.id); st.only = null; redraw(f.id); land(f.id); }, `${say}: ${f.name(all.length)}`) : null;
   if (more) more.id = 'more-' + f.id;
-  return el('section', { className: 'panel ck' + (names ? ' nm' : open ? ' all' : ''), id: 'ck-' + f.id, attrs: { 'aria-labelledby': `ck-${f.id}-h` } }, el('div', {}, el('h3', { id: `ck-${f.id}-h`, tabIndex: -1, className: f.id === 'failed' ? 'bad' : f.tier === 1 || f.id === 'twice' ? 'warn' : '', textContent: f.name(n) }), el('p', { className: 'quiet ck-why', textContent: f.why }), names ? tickAll(f, st) : null), list, more);
+  return el('section', { className: 'panel ck' + (names ? ' nm' : open ? ' all' : ''), id: 'ck-' + f.id, attrs: { 'aria-labelledby': `ck-${f.id}-h` } }, el('div', {}, el('h3', { id: `ck-${f.id}-h`, tabIndex: -1, className: f.id === 'failed' ? 'bad' : f.level === 1 || f.id === 'twice' ? 'warn' : '', textContent: f.name(n) }), el('p', { className: 'quiet ck-why', textContent: f.why }), names ? tickAll(f, st) : null), list, more);
 }
 
 /* Work that is left, not a mistake: on the standard it is counted at its gate, on Missing links. The hand-in page can still ask for one of them here. */
@@ -290,7 +274,7 @@ window.Views.check = (host, app, params) => {
       return { title: f.name(f.list.length), text: f.why, head: keep.map(i => ['Number', 'Name or text', 'Note', 'Suggestion'][i]), rows: all.map(r => keep.map(i => r[i])) };
     }) };
     return { name, project, sections: [{ title: name, head: ['How serious', 'Problem', 'Number', 'Name or text', 'Type', 'Document', 'Note', 'Suggestion'],
-      rows: some.flatMap(f => f.list.map(([e, note, , found]) => [TIERS.find(t => t[0] === f.tier)[1], f.name(1).replace(/^1 /, ''), e.number, nameOf(e), KINDS[g.kind(e)].one, g.docOf(e) ? title(g.docOf(e)) : '', note, better(found)])) }] };
+      rows: some.flatMap(f => f.list.map(([e, note, , found]) => [TIERS.find(t => t[0] === f.level)[1], f.name(1).replace(/^1 /, ''), e.number, nameOf(e), KINDS[g.kind(e)].one, g.docOf(e) ? title(g.docOf(e)) : '', note, better(found)])) }] };
   });
   function draw() {
     const left = leftAlone(app), everything = find(app), found = everything.filter(f => !app.ctx.g.strict || !WAITS.has(f.id) || st.open.has(f.id)), later = everything.some(f => !found.includes(f) && f.list.length);
@@ -298,8 +282,8 @@ window.Views.check = (host, app, params) => {
     const some = groups.filter(f => f.list.length), clean = groups.filter(f => !f.list.length), size = l => l.reduce((n, f) => n + f.list.length, 0), hidden = size(found) - size(groups), at = box.contains(document.activeElement) ? document.activeElement.id : '';
     save.hidden = !some.length;
     const redraw = id => { const y = scrollY; draw(); scrollTo(0, y); if (!box.contains(document.activeElement)) $(`ck-${id}-h`)?.focus({ preventScroll: true }); };
-    box.replaceChildren(...TIERS.flatMap(([tier, name]) => { const l = some.filter(f => f.tier === tier); return l.length ? [el('section', { className: 'ck-tier' }, el('h2', { textContent: name }), tier === 1.5 ? el('div', { className: 'nm-groups' }, el('p', { className: 'quiet ck-why', textContent: 'Tick the suggestions you agree with, then change them in one go. They wait in your draft until you save.' }), ...l.map(f => panel(app, f, st, redraw)), orderPanel(app, st), tickBar(app, st, l)) : el('div', { className: 'ck-grid' }, ...l.map(f => panel(app, f, st, redraw))))] : []; }),
-      ...(some.length ? [] : [el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { className: 'good', textContent: 'No problems found' }), el('p', { textContent: `This page looked for ${FINDINGS.length} kinds of mistakes and found none. It can't tell if an idea is good, so ask somebody outside your team to read it too.` })))]),
+    box.replaceChildren(...TIERS.flatMap(([tier, name]) => { const l = some.filter(f => f.level === tier); return l.length ? [el('section', { className: 'ck-tier' }, el('h2', { textContent: name }), tier === 1.5 ? el('div', { className: 'nm-groups' }, el('p', { className: 'quiet ck-why', textContent: 'Tick the suggestions you agree with, then change them in one go. They wait in your draft until you save.' }), ...l.map(f => panel(app, f, st, redraw)), orderPanel(app, st), tickBar(app, st, l)) : el('div', { className: 'ck-grid' }, ...l.map(f => panel(app, f, st, redraw))))] : []; }),
+      ...(some.length ? [] : [el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { className: 'good', textContent: 'No problems found' }), el('p', { textContent: `This page looked for ${everything.length} kinds of mistakes and found none. It can't tell if an idea is good, so ask somebody outside your team to read it too.` })))]),
       ...(some.length && clean.length ? [el('details', { className: 'ck-clean' }, el('summary', { textContent: `${count(clean.length, 'other check')} found nothing` }), el('ul', {}, ...clean.map(f => el('li', { className: 'quiet', textContent: f.name(0) }))))] : []),
       ...(later ? [el('p', { className: 'quiet' }, 'What has no link yet is counted gate by gate. ', plainBtn('Open Missing links', () => app.go('gaps')))] : []),
       ...(hidden ? [el('p', { className: 'quiet' }, `You left ${count(hidden, 'finding')} as ${hidden === 1 ? 'it is' : 'they are'}. `, plainBtn('Show again', () => { leave(app, new Set()); redraw(some[0]?.id); app.announce('Showing everything again.'); }))] : []));

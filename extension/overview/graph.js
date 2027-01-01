@@ -284,7 +284,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
     const [top, n] = [...tally].sort((a, b) => b[1] - a[1])[0] ?? [];
     return n * 2 > free.length || n && KINDS[kind].inside ? [top.slice(0, -1), top.at(-1)] : null;
   }
-  /* The next free number of a kind: the project's own style when it has one, else the one in chain.js. place: the document or test group it goes in. */
+  /* The next free number of a kind: the project's own style when it has one, else the one of the standard. place: the document or test group it goes in. */
   function nextNumber(kind, place) {
     const K = KINDS[kind], own = place?.number && (!K.doc?.prefix || GROUP.test(place.number)) ? null : ownStyle(kind);
     if (own) return own[0] + own[1] + count(...own);

@@ -256,7 +256,7 @@ Jira is off in the Firefox version until it has its own Atlassian app, because A
 
 `tests/firefox_check.py` runs the extension in a real Firefox, and GitHub does so on every push.
 
-The code is in `extension/overview/`: `chain.js` has the stages, numbers, labels and links of the standard, `flow.js` decides which pages are open, `graph.js` works out what is covered, `draft.js` holds unsaved changes, `kit.js` has the shared form and save window, `naming.js` has the rules for numbers and names, `office.js` reads and writes files, and `pages/` has one file for each page. Of those, `homes.js` is no page: it decides which document or test group a new item goes in, for the form, the paste window and the upload. The icons are from Lucide. The libraries and fonts in `extension/vendor/` come with their licences.
+The code is in `extension/overview/`: `chain.js` has the stages and links of the standard as the pages use them (the numbers, labels, forms, links and checks themselves are in `extension/standard.json`), `flow.js` decides which pages are open, `graph.js` works out what is covered, `draft.js` holds unsaved changes, `kit.js` has the shared form and save window, `naming.js` has the rules for numbers and names, `office.js` reads and writes files, and `pages/` has one file for each page. Of those, `homes.js` is no page: it decides which document or test group a new item goes in, for the form, the paste window and the upload. The icons are from Lucide. The libraries and fonts in `extension/vendor/` come with their licences.
 
 ## Jira
 

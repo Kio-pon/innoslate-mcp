@@ -40,6 +40,7 @@ def build(out: Path = HERE / "dist", for_tests: bool = False, jira: dict | None 
     # Shared styles extracted once from page.html and reused by both pages.
     (out / "shared.css").write_text(css.group(1), encoding="utf-8")
     rules_js = f"const RULES = {json.dumps(RULES)}, UNIT = {json.dumps(UNIT.pattern)};\n"
+    standard_js = f"const STANDARD = {json.dumps(json.loads((HERE / 'standard.json').read_text(encoding='utf-8')), ensure_ascii=False)};\n"
     connector_js = (HERE / "connector.js").read_text(encoding="utf-8")
     nav_js = (HERE / "nav.js").read_text(encoding="utf-8")
 
@@ -69,7 +70,7 @@ def build(out: Path = HERE / "dist", for_tests: bool = False, jira: dict | None 
         shutil.copyfile(HERE / f, out / f)
     if (HERE / "vendor").is_dir():   # open-source libraries, each with its licence, loaded only when a file is made or read
         shutil.copytree(HERE / "vendor", out / "vendor")
-    (out / "overview.js").write_text("\n".join([rules_js, connector_js, *overview_parts, nav_js]), encoding="utf-8")
+    (out / "overview.js").write_text("\n".join([rules_js, standard_js, connector_js, *overview_parts, nav_js]), encoding="utf-8")
 
     # The background half of Jira, with the public client id and the address of the small server in front of it.
     background = [(HERE / name).read_text(encoding="utf-8") for name in ("background.js", "jira.js")]
