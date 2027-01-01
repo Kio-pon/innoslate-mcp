@@ -29,7 +29,7 @@ async def test_every_row_finds_its_own_fault_once(pages):  # noqa: F811
     await js.evaluate(APP)
     faults, found = page.ids["faults"], await js.evaluate(FOUND)
     assert {r: sorted(e for x, e, *_ in found if x == r) for r in {x[0] for x in found}} == {r: [e] for r, e in faults.items()} | {"B12": sorted([faults["A9"], faults["B12"]])}   # a TBD nobody asks about is still a TBD
-    assert set(faults) == set(await js.evaluate("() => Gaps.RULES.map(r => r.id)")), "a row without a fault is not tested"
+    assert {*faults, "lead"} == set(await js.evaluate("() => Gaps.RULES.map(r => r.id)")), "a row without a fault is not tested"   # lead needs Jira: test_components.py
     where = {r: (b, d) for r, _, b, d in found}
     assert where["B4"] == ("level1", 2) and where["B6"] == ("connections", 4) and where["B8"] == ("level2", 4) and where["A5"] == ("level3", 0)
 
