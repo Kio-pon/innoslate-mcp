@@ -17,3 +17,12 @@ Demo.guide({
     { do: 'click', at: { role: 'option', name: /^C\.1\.1/ }, say: 'Pick the item to open it.' },
   ],
 });
+Demo.guide({
+  id: 'home-map', page: 'Home', title: 'See the whole process and what is missing in it',
+  why: 'Every box is a page of the list on the left.',
+  start: {},
+  steps: [
+    { do: 'click', at: '[data-page=map]', say: 'Open Process map.' },
+    { do: 'click', at: '[data-box=sub] .pm-name', say: 'Open the page of a box.' },
+  ],
+});

@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build  # noqa: E402
 
 SIZE, SHARP, WIDTH = {"width": 1100, "height": 760}, 1.6, 16   # width in cm on the paper
-TITLE, INTRO = "Project dashboard guide", "The pictures show a made-up project about alerts in a factory. The numbers in a picture are the numbers of the steps."
+TITLE, INTRO = "Silsila guide", "The pictures show a made-up project about alerts in a factory. The numbers in a picture are the numbers of the steps."
 INK, QUIET = RGBColor(0x1F, 0x23, 0x2B), RGBColor(0x5B, 0x62, 0x70)
 
 # Runs in the page. shoot(): the step that is on now joins the picture before it while all its places can still be seen.

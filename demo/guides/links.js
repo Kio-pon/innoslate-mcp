@@ -37,3 +37,24 @@ Demo.guide({
     { do: 'click', at: { css: 'dialog[open] button.main', name: 'Add measure' }, say: 'Add it.' },
   ],
 });
+Demo.guide({
+  id: 'links-spider', page: 'How it links', title: 'See what one item is linked to',
+  why: 'It shows the direct links of one item, and what is missing.',
+  start: {},
+  steps: [
+    { do: 'click', at: '[data-page=story]', say: 'Open How it links.' },
+    { do: 'click', at: { role: 'button', name: 'Spider diagram' }, say: 'Open the third tab.' },
+    { do: 'click', at: { css: '.sp-box', name: /^satisfied by ACT\.1\.1/ }, call: 'ACT.1.1', say: 'Move to one of the items around it.' },
+    { do: 'click', at: '#sp-back', call: 'the arrow', say: 'Go back to the one before.' },
+  ],
+});
+Demo.guide({
+  id: 'links-chain', page: 'How it links', title: 'Explain one requirement from the evidence to its test',
+  why: 'A coach can ask for this at any gate.',
+  start: {},
+  steps: [
+    { do: 'click', at: '[data-page=story]', say: 'Open How it links.' },
+    { do: 'click', at: { role: 'button', name: 'One chain' }, say: 'Open the second tab.' },
+    { do: 'click', at: { role: 'button', name: 'Next chain' }, call: 'the arrow', say: 'Go to the next requirement.' },
+  ],
+});
