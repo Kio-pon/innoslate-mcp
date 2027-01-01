@@ -362,3 +362,4 @@ button.card:active { transform: none; }
 .gate .row-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; } .gate [role=status]:empty { display: none; }
 #given .row-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .sdg-list li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 14px 0; } .sdg-list li > .small { grid-column: 1; margin: 0; } .sdg-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 4px 16px; } .sdg-list textarea { width: 100%; }
+.sh-usual label { display: flex; gap: 12px; align-items: start; cursor: pointer; grid-column: 1 / -1; } .sh-usual input { flex: none; width: 18px; height: 18px; margin-top: 3px; accent-color: var(--thread); } .sh-usual label > span { display: grid; }

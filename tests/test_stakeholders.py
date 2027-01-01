@@ -59,6 +59,45 @@ async def test_rows_are_kept_in_the_document(pages):  # noqa: F811
     assert len(page.store.E) == before   # nothing stands for a stakeholder
 
 
+async def test_the_category_column_comes_with_the_first_category(pages):  # noqa: F811
+    def two(store):
+        i = texted(store)
+        store.E[i["sd"]]["description"] += "<table><tr><th>Stakeholder</th><th>What they have to do with the project</th></tr><tr><td>Cleaner</td><td>Works near the door.</td></tr><tr><td>Guard</td><td></td></tr></table>"
+        return i
+    page, f, _ = await pages(two, "people")
+    head = f.locator("#sh-list thead th")
+    await expect(head).to_have_count(2)
+    await f.get_by_role("button", name="Edit Guard").click()
+    d = f.locator("dialog[open]")
+    assert await d.locator("datalist option").evaluate_all("l => l.map(o => o.value)") == ["User", "Beneficiary", "Maintainer", "Safety and compliance", "Owner or sponsor", "Integrator", "Affected non-user", "Lifecycle stakeholder"]
+    await d.get_by_label("Category (optional)").fill("Night watch")   # an own word
+    await d.get_by_role("button", name="Save to draft").click()
+    await expect(head).to_have_text(["Stakeholder", "What they have to do with the project", "Category"])
+    await f.get_by_role("button", name="Add several").click()
+    await d.locator("textarea").fill("Sponsor\tPays for it.\tSponsor")
+    await d.get_by_role("button", name="Add 1 stakeholder").click()
+    await save(f)
+    text = page.store.E[page.ids["sd"]]["description"]
+    assert "<th>Category</th>" in text and "<td>Cleaner</td><td>Works near the door.</td><td></td>" in text and "<td>Guard</td><td></td><td>Night watch</td>" in text and "<td>Sponsor</td><td>Pays for it.</td><td>Sponsor</td>" in text
+    await f.get_by_role("button", name="Edit Guard").click()
+    await expect(d.get_by_label("Category (optional)")).to_have_value("Night watch")   # read back
+
+
+async def test_the_usual_ones_are_kept_or_left_out(pages):  # noqa: F811
+    page, f, _ = await pages(texted, "people")
+    await f.get_by_role("button", name="Use a template").click()
+    d = f.locator("dialog[open]")
+    await expect(d.get_by_role("checkbox")).to_have_count(9)
+    await d.get_by_label("Recycler").uncheck()
+    await d.get_by_role("button", name="Add 8 stakeholders").click()
+    await expect(f.locator("#sh-list tbody tr")).to_have_count(8)
+    await f.get_by_role("button", name="Use a template").click()
+    await expect(d.get_by_role("checkbox")).to_have_count(1)
+    await d.get_by_role("button", name="Cancel").click()
+    await save(f)
+    assert "<td>Maintenance technician</td><td>Repairs the system and replaces its parts.</td><td>Maintainer</td>" in page.store.E[page.ids["sd"]]["description"]
+
+
 async def test_the_document_is_made_when_there_is_none(pages):  # noqa: F811
     def fill(store):
         i = standard.clean(store)
