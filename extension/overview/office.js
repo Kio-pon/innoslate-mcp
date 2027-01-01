@@ -374,7 +374,7 @@ function sayLinks(c, sample) {
   return `${c.head}: write the number of ${an(orList(same))}${sample ? `, such as ${sample}` : ''}. Put a comma between two numbers.${rest.map(([k, l]) => ` The number of ${an(KINDS[k].one)} means "${l.word.toLowerCase()}".`).join('')}`;
 }
 async function template(kind, format, app) {
-  const { g, S, project } = app.ctx, K = KINDS[kind], cols = columnsOf(kind, S).flatMap(c => { if (c.role !== 'link' || !g.strict) return [c]; const to = new Map([...c.to].filter(([, l]) => !window.Chain.DRAWN.has(l.rel))), word = [...to.values()][0]?.word; return to.size ? [to.size === c.to.size ? c : { ...c, to, head: word === 'From' ? 'Comes from' : word }] : []; }), links = cols.filter(c => c.role === 'link'), excel = format === 'xlsx', whole = g.items;
+  const { g, S, project } = app.ctx, K = KINDS[kind], cols = columnsOf(kind, S).flatMap(c => { if (g.strict && ['tests', 'validation'].includes(kind) && Kit.RESULT.includes(c.prop?.name)) return []; if (c.role !== 'link' || !g.strict) return [c]; const to = new Map([...c.to].filter(([, l]) => !window.Chain.DRAWN.has(l.rel))), word = [...to.values()][0]?.word; return to.size ? [to.size === c.to.size ? c : { ...c, to, head: word === 'From' ? 'Comes from' : word }] : []; }), links = cols.filter(c => c.role === 'link'), excel = format === 'xlsx', whole = g.items;
   const sources = uniq(links.flatMap(c => [...c.to.keys()])).map(k => [k, whole.filter(e => g.kind(e) === k && e.number).sort(Kit.byNumber)]).filter(([, l]) => l.length);
   const sampleFor = c => { const k = [...c.to.keys()][0]; return sources.find(s => s[0] === k)?.[1][0].number ?? `${KINDS[k].prefix}.${KINDS[k].doc && !KINDS[k].doc.prefix ? '1.' : ''}1`; };
   const guide = [K.what, 'One per row, and add rows if you need more. The Example row is skipped.', 'Leave Number empty to get the next free number.', ...links.map(c => sayLinks(c, sampleFor(c))),
@@ -706,6 +706,12 @@ function differences(app, kind, e, r, linked) {
 }
 /* What a copy says about a test round stays in that round: it never goes into the live plan, also not with a new item. items: the ones this row can be about. */
 function leaveRounds(g, r, items, problems) {
+  if (g.strict && (r.round || Kit.RESULT.some(n => n in r.fields))) {   // there a result is recorded in Innoslate only
+    const says = (n, e) => even(valueText(r.fields[n])) === even(valueText(g.attr(e, n))) || n === 'Status' && even(valueText(r.fields[n])) === even(g.status(e)), news = !r.round && Kit.RESULT.some(n => n in r.fields && valueText(r.fields[n]) !== 'Not Run' && !items.some(e => says(n, e)));
+    for (const n of Kit.RESULT) delete r.fields[n];
+    if (news) { const why = 'Record the result in Innoslate. The status and actual result in this row were left out.'; r.bad.push(why); problems.push(`${r.where}: ${why}`); }
+    return;
+  }
   const told = r.fields['Actual Result'], drop = why => { delete r.fields['Actual Result']; if (why) { r.bad.push(why); problems.push(`${r.where}: ${why}`); } };
   if (r.round) return drop(items.some(e => even(r.round) === even(g.sayResult(e)) && (!told || even(told) === even(g.result(e).actual))) ? '' : `Status is "${r.round}". The results of a test round can't be changed, so this row's status and actual result were left out. For a new result, write only the status, such as Passed.`);
   if (!told || items.some(e => even(told) === even(valueText(g.attr(e, 'Actual Result'))))) return;

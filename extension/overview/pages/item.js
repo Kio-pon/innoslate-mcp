@@ -43,7 +43,8 @@ window.Views.item = (host, app, params) => {
   const text = textOf(e), fields = [...fieldsOf(app, e), ...(g.kind(e) === 'parts' ? window.Amounts.said(app, e) : [])], run = ['tests', 'validation'].includes(g.kind(e)) && g.leaves([e]).length ? g.result(e) : null, box = (...kids) => el('section', { className: 'panel' }, ...kids.filter(Boolean)), part = (name, ...kids) => el('div', { className: 'field' }, el('h3', { className: 'flabel', textContent: name }), ...kids.filter(Boolean));
   const jira = ['risks', 'issues'].includes(g.kind(e)) && g.isOpen(e) && (g.strict || window.Jira.ticketOf(e)) ? window.Jira.line(app, e) ?? el('p', { className: 'small warn', textContent: 'No Jira ticket yet, so nobody owns it.' }) : window.Jira.subsystems(app).includes(e) ? window.Jira.leadLine(app, e) : null;
   const says = box(el('h2', { textContent: 'Text' }), text ? rich(e.html) : el('p', { className: 'quiet', textContent: 'No text yet.' }),
-    run ? part('Result', el('p', {}, statusText(run.status), run.round ? ` in ${run.round}` : ''), run.actual ? el('p', { dir: 'auto', textContent: connector.plain(String(run.actual)) }) : null) : null,
+    run ? part('Result', el('p', {}, statusText(run.status), run.round ? ` in ${run.round}` : ''), run.actual ? el('p', { dir: 'auto', textContent: connector.plain(String(run.actual)) }) : null,
+      el('div', { className: 'row-acts' }, wordBtn(g.strict ? 'open' : 'record', window.Kit.recordWord(g), () => app.record(e), { id: 'item-record' }))) : null,
     fields.length ? el('dl', { className: 'item-fields' }, ...fields.map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { dir: 'auto', textContent: v })))) : null,
     jira, window.Rounds.tries(app, e), facts(app, e));
 

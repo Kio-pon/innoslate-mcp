@@ -16,12 +16,9 @@ Demo.guide({
   start: {},
   steps: [
     { do: 'click', at: '[data-page=tests]', say: 'Open Tests, below After Gate 4.' },
-    { do: 'click', at: { role: 'button', name: /^Record result for TC\.2/ }, call: 'Record result', say: 'Find the test you ran.' },
-    { do: 'click', at: { role: 'radio', name: 'Failed' }, say: 'Pick what happened.' },
-    { do: 'type', at: { role: 'textbox', name: 'Actual result' }, text: 'The summary was 3 minutes short.', say: 'Write what you measured.' },
-    { do: 'click', at: { role: 'button', name: 'Save to draft' }, say: 'Keep the result.' },
-    { do: 'look', at: { role: 'button', name: 'Add question' }, call: 'Who finds the cause?', say: 'A failed test needs an open question. Add it now or later.' },
+    { do: 'click', at: { role: 'button', name: /^Record in Innoslate: TC\.2/ }, call: 'Record in Innoslate', say: 'Find the test you ran. In Innoslate, set its status and write what you measured.' },
   ],
+  ends: 'Save there and come back. If the test failed, the dashboard offers to add an open question about it.',
 });
 Demo.guide({
   id: 'tests-round', page: 'Tests', title: 'Keep the results before testing again',
@@ -33,7 +30,7 @@ Demo.guide({
     { do: 'look', at: '.rd-steps', call: 'You do this in Innoslate', say: 'Read the three steps before you go there.' },
     { do: 'click', at: { role: 'button', name: 'Open in Innoslate' }, say: 'Go there.' },
   ],
-  ends: 'Back on this page, the round is in the list and you can record new results.',
+  ends: 'Back on this page, the round is in the list and you can run the tests again.',
 });
 Demo.guide({
   id: 'tests-compare', page: 'Tests', title: 'See what changed between two test rounds',
