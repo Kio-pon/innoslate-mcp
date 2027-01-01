@@ -72,12 +72,12 @@ async def test_the_five_matrices_of_the_standard(pages):  # noqa: F811
         assert sorted(await js.evaluate(HEADS)) == cols, m
         await expect(f.locator("#view")).to_contain_text("No empty rows")
         await expect(f.locator("#view")).to_contain_text("No empty columns")
-    # M7 is filled in in Innoslate (test_recorded_there), the others here: the link is written as the standard names it, and an empty column is seen at once
-    await f.locator("#pair").select_option(label=names["M9"])
-    await f.get_by_role("gridcell", name="SUBSYS.1.3, AST.1.2, linked").click()
-    await expect(f.locator("#view")).to_contain_text("1 empty row of 4")
+    # M7 is where the allocation is entered: the link is written as the standard names it, and an empty column is seen at once
+    await f.locator("#pair").select_option(label=names["M7"])
+    await f.get_by_role("gridcell", name="SYS.1.2, AST.1.2, linked").click()
+    await expect(f.locator("#view")).to_contain_text("1 empty row of 3")
     await expect(f.locator("#view")).to_contain_text("1 empty column of 2")
-    await f.get_by_role("gridcell", name="SUBSYS.1.3, AST.1.1, not linked").click()
+    await f.get_by_role("gridcell", name="SYS.1.2, AST.1.1, not linked").click()
     await expect(f.locator("#msay")).to_contain_text("is met by")
     await save(f)
-    assert linked(page.store, page.ids["b3"], "satisfied by", page.ids["read"]) and not linked(page.store, page.ids["b3"], "satisfied by", page.ids["keep"])
+    assert linked(page.store, page.ids["s2"], "satisfied by", page.ids["read"]) and not linked(page.store, page.ids["s2"], "satisfied by", page.ids["keep"])

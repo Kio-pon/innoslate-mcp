@@ -29,11 +29,11 @@ function matrix(host, app, params) {
   const [rk, ck, five] = pairs[st.pair] ??= PAIRS[st.pair = 0], R = five?.R ?? KINDS[rk], C = five?.C ?? KINDS[ck], [relName, reads] = five ? SAYS[five.id] ?? ['satisfied by', 'is met by'] : (linkFor(rk, ck) ?? oldLink(rk, ck)).slice(2), rel = relId(S, relName);
   const x = five && window.Gaps.look(g, S), allRows = five ? five.rows(x) : g.lists[rk], allCols = five ? five.cols(x) : g.lists[ck], saved = new Map(base.map(e => [e.id, new Set(e.rels.map(r => r.targetId))]));
 
-  /* The standard has the allocation filled in in Innoslate. Here it shows, with what is still empty. */
+  /* The standard has the allocation filled in in Innoslate. Both ways are kept: there, or a square here. Both make the same link. */
   const there = five?.id === 'M7' && g.strict, fill = () => app.under('matrices/traceability', 'Open the matrix of system requirements against subsystems and mark who carries what. Save, then come back.').catch(e => app.announce(connector.saying(e, "Innoslate didn't open its matrices. Try again.")));
-  host.append(pageHead('Traceability matrix', there ? "Shows which subsystem carries each system requirement. A dot is a link." : "Shows what's linked to what. A dot is a link. Click a square to add or remove one.",
+  host.append(pageHead('Traceability matrix', "Shows what's linked to what. A dot is a link. Click a square to add or remove one.",
     allRows.length && allCols.length ? window.Office.menu(copy) : null,
-    there ? window.Kit.wordBtn('open', 'Fill in Innoslate', fill, { className: 'main', id: 'fill' }) : window.Kit.iconBtn('open', 'Open the matrices in Innoslate', () => app.screen('matrices/traceability'), { className: 'box' })));
+    there ? window.Kit.wordBtn('open', 'Fill in Innoslate', fill, { id: 'fill' }) : window.Kit.iconBtn('open', 'Open the matrices in Innoslate', () => app.screen('matrices/traceability'), { className: 'box' })));
 
   const pick = select([], '', { id: 'pair', attrs: { 'aria-label': 'Matrix pair' } }), group = (label, some) => el('optgroup', { label }, ...pairs.flatMap((p, i) => !!p[2] === some ? [new Option(nameOfPair(p), i)] : []));
   pick.append(group('From the standard', true), group('Other pairs', false)); pick.value = String(st.pair);
@@ -92,7 +92,7 @@ function matrix(host, app, params) {
     wide.replaceChildren(head, ...out);
     box.setAttribute('aria-activedescendant', `x${ar}-${ac}`);
   }
-  const tell = () => { const e = rows[st.at[0]], t = cols[st.at[1]]; if (!e || !t || !st.used) return void say.replaceChildren('Point at a square, tap it, or use the arrow keys to see what it links.'); const on = between(e, t).length; say.replaceChildren(el('b', { textContent: title(e) }), ` ${on ? (reads === 'From' ? 'comes from' : reads.toLowerCase()) : 'is not linked to'} `, el('b', { textContent: title(t) }), there ? '.' : on ? '. Select to unlink.' : '. Select to link.'); };
+  const tell = () => { const e = rows[st.at[0]], t = cols[st.at[1]]; if (!e || !t || !st.used) return void say.replaceChildren('Point at a square, tap it, or use the arrow keys to see what it links.'); const on = between(e, t).length; say.replaceChildren(el('b', { textContent: title(e) }), ` ${on ? (reads === 'From' ? 'comes from' : reads.toLowerCase()) : 'is not linked to'} `, el('b', { textContent: title(t) }), on ? '. Select to unlink.' : '. Select to link.'); };
   function size() {
     const some = rows.length && cols.length; box.hidden = say.hidden = !some; none.hidden = !!some; if (!some) return;
     const full = box.clientWidth, least = full < 620 ? 128 : Math.min(300 + Math.max(0, full - 1100) * .2, 560);
@@ -111,7 +111,6 @@ function matrix(host, app, params) {
   }
   function press() {
     const e = rows[st.at[0]], t = cols[st.at[1]]; if (!e || !t) return;
-    if (there) { st.used = true; mark(); tell(); return app.announce('Fill this matrix in Innoslate.'); }
     const have = between(e, t), y = scrollY;
     window.Draft.batch(() => have.length ? have.forEach(r => window.Draft.unlink(e.id, r, t.id, S.back(r))) : window.Draft.link(e.id, rel, t.id, S.back(rel)));
     st.focus = st.used = st.focused = true; app.refresh(); scrollTo(0, y);

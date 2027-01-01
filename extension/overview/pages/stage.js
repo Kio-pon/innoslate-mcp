@@ -53,7 +53,8 @@ function about(app, page, e, wording) {
     status: isTest(kind) && leaf ? window.Rounds.text(g, e) : more?.type ? el('span', { className: 'small quiet', textContent: more.type }) : null, facts: more?.lines ?? (isTest(kind) && leaf && g.strict ? afterRun(app, e) : []), notes: problems(app, e, wording), to,
     next: to.length ? el('div', { className: 'it-foot' }, el('span', { className: 'line lead-to' }, icon('next'), el('span', { className: 'sr-only', textContent: 'Leads to ' })), ...to) : null,
     acts: [
-      isTest(kind) ? wordBtn('record', window.Kit.recordWord(g), () => app.record(e), { attrs: { 'aria-label': `${window.Kit.recordWord(g)}: ${title(e)}`.replace('Record result:', 'Record result for') } }) : null,
+      isTest(kind) ? wordBtn('record', 'Record result', () => app.record(e), { attrs: { 'aria-label': `Record result for ${title(e)}` } }) : null,
+      isTest(kind) && g.strict && leaf ? iconBtn('open', `Record in Innoslate: ${title(e)}`, () => window.Kit.recordThere(app, e), { tip: 'Record in Innoslate' }) : null,
       ['functions', 'scenarios', 'parts'].includes(kind) && saved && (g.children(e).length || Object.keys(e.diagrams ?? {}).length) ? iconBtn('diagrams', `Open diagram for ${title(e)}`, () => app.go('diagrams', { item: e.id }), { tip: 'Diagram' }) : null,
       side ? null : iconBtn('story', `View story of ${title(e)}`, () => app.go('story', { item: e.id }), { tip: 'Story' }),
       fromOf(g, page) ? iconBtn('link', `Change what ${title(e)} comes from`, () => window.Linked.chooseSources(app, e), { tip: 'Change what it comes from' }) : null,

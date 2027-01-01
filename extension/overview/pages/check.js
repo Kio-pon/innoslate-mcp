@@ -201,7 +201,7 @@ const land = id => { $('ck-' + id)?.scrollIntoView({ block: 'start' }); $(`ck-${
 const TIERS = [[1, 'Fix these first'], [1.5, 'Numbers and names'], [2, 'Then fix these'], [3, 'Worth a look']], FEW = 3;
 
 function item(app, f, [e, note, own], redraw) {
-  const [words, fix] = own ?? [f.button, f.fix], button = words === 'Record result' ? window.Kit.recordWord(app.ctx.g) : words, id = `${f.id}-${e.id}`;
+  const [button, fix] = own ?? [f.button, f.fix], id = `${f.id}-${e.id}`;
   const skip = Draft.isNew(e.id) ? null : plainBtn('Leave it', () => { const l = leftAlone(app); l.add(keyOf(f, e)); leave(app, l); redraw(f.id); app.announce('Left as it is.'); }, `Leave ${title(e)} as it is`);
   if (skip) skip.title = 'Stop showing this here';
   return el('li', { className: 'ck-item' }, el('div', {}, el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), note ? el('p', { className: 'small quiet clamp', dir: 'auto', textContent: note, title: note }) : null, mark(e)),
