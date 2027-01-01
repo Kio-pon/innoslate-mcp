@@ -19,7 +19,7 @@ const FIRST = {
   scenarios: ['Add first scenario', 'Show who uses the system, and what happens step by step.'], functions: ['Add first function', 'Write what the system does, one job at a time.'],
   studies: ['Compare your concepts in a trade study', 'It shows why you picked one design over the others.'], parts: ['Add first part', 'Write what the system is made of, and which part does which function.'],
 };
-const DO = { A4: t => `Link a source to ${t}`, A1: (t, _, level) => `Link ${t} to the ${level === 1 ? 'need' : 'requirement'} it answers`, B1: t => `Add a stakeholder requirement for ${t}`, B3: t => `Add a requirement for ${t}`, B4: t => `Add a check for ${t}`, B5: t => `Add a system requirement for ${t}`, B7: t => `Add a decision for ${t}`, B11: (t, button) => `${button.replace('Add', 'Add a')} for ${t}` };
+const DO = { A4: t => `Link a source to ${t}`, A1: (t, _, level) => `Link ${t} to the ${level === 1 ? 'need' : 'requirement'} it answers`, B1: t => `Add a stakeholder requirement for ${t}`, B3: t => `Add a stakeholder requirement for ${t}`, B4: t => `Add a check for ${t}`, B5: t => `Add a system requirement for ${t}`, B7: t => `Add a decision for ${t}`, B11: (t, button) => `${button.replace('Add', 'Add a')} for ${t}` };
 /* kind: only what belongs on that page, which is what its items lack and what is to be added there. Home leaves it out and gets everything. */
 function nextSteps(app, kind) {
   const { g } = app.ctx, out = [], seen = new Set(), steps = g.overall(), here = (...kinds) => !kind || kinds.includes(kind), failed = steps.filter(s => here(s.kind)).flatMap(s => s.failed), bad = failed[0];
@@ -44,7 +44,7 @@ function nextSteps(app, kind) {
   if (open.length && !window.Rounds.unsure(g, open)) out.push({ title: `Record the result of ${title(open[0])}`, note: open.length > 1 ? `${count(open.length, 'test')} ${window.Rounds.waits(g, open)}.` : `It has ${window.Rounds.waits(g, open).replace('not run', 'not been run')}.`, button: 'Record result', go: () => app.record(open[0]) });
   return out;
 }
-window.NextSteps = nextSteps;   // also said after a save, and on the page of each stage
+window.NextSteps = nextSteps;   // also said on the page of each stage
 const MOST = 3;
 /* The first step stands alone and has the one filled button. The two after it are smaller, beside it. */
 const row = (s, first) => {

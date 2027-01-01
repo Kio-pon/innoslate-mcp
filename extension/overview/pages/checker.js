@@ -45,12 +45,14 @@ window.Views.checker = (host, app) => {
   host.append(pageHead("Innoslate's checker", 'What it flags in the saved project.', again, wordBtn('open', 'Open in Innoslate', there, { id: 'ic-there' })), box);
 
   const settings = r => {
-    if (!g.strict) return null;
+    if (!g.strict || window.View.get() !== 'instructor') return null;
     const rows = differs(r.levelOf), level = l => el('span', { className: LEVEL[l][0], textContent: LEVEL[l][1] }), cell = (label, ...kids) => el('td', { attrs: { 'data-label': label } }, ...kids);
-    const table = () => el('table', { className: 'gp-docs' }, el('thead', {}, el('tr', {}, ...['Check', 'Now', 'Set to'].map(h => el('th', { scope: 'col', textContent: h })))),
-      el('tbody', {}, ...rows.map(x => el('tr', { attrs: { 'data-check': x.no } }, el('th', { scope: 'row', textContent: rule(x.no) }), cell('Now', level(x.now)), cell('Set to', level(x.to))))));
-    return el('section', { className: 'panel', id: 'ic-set', attrs: { 'aria-labelledby': 'ic-set-h' } }, el('h2', { id: 'ic-set-h', textContent: rows.length ? `${count(rows.length, 'setting')} ${rows.length === 1 ? 'differs' : 'differ'} from the standard` : 'The settings are as the standard says' }),
-      ...(rows.length ? [el('p', { className: 'quiet ck-why', textContent: 'Change them in Innoslate. They count for everybody in this project.' }), rows.length > 6 ? el('details', { open: !!st.set, ontoggle: ev => { st.set = ev.target.open; } }, el('summary', { textContent: 'Show the settings' }), table()) : table()] : []));
+    const table = () => el('table', { className: 'gp-docs' }, el('thead', {}, el('tr', {}, ...['Check', 'In this project', 'The standard recommends'].map(h => el('th', { scope: 'col', textContent: h })))),
+      el('tbody', {}, ...rows.map(x => el('tr', { attrs: { 'data-check': x.no } }, el('th', { scope: 'row', textContent: rule(x.no) }), cell('In this project', level(x.now)), cell('The standard recommends', level(x.to))))));
+    if (!rows.length) return null;
+    return el('section', { className: 'panel', id: 'ic-set', attrs: { 'aria-labelledby': 'ic-set-h' } }, el('h2', { id: 'ic-set-h', textContent: 'Settings of this checker' }),
+      el('p', { className: 'quiet ck-why', textContent: `Innoslate has its own settings for what it flags here. ${count(rows.length, 'setting')} ${rows.length === 1 ? 'is' : 'are'} not what the standard recommends. Change them in Innoslate, for everybody in this project.` }),
+      el('details', { open: !!st.set, ontoggle: ev => { st.set = ev.target.open; } }, el('summary', { textContent: 'Show the settings' }), table()));
   };
   const group = (no, list) => {
     const open = st.open.has(no), items = el('ul', { className: 'ck-items' }), words = open ? 'Show fewer' : `Show all ${fmtNum(list.length)}`, item = f => {
@@ -64,8 +66,8 @@ window.Views.checker = (host, app) => {
   function draw(r) {
     const by = new Map(); for (const f of r.found) (by.get(f.no) ?? by.set(f.no, []).get(f.no)).push(f);
     const tier = l => { const some = [...by].filter(([, list]) => list[0].level === l).sort((a, b) => b[1].length - a[1].length); return some.length ? el('section', { className: 'ck-tier' }, el('h2', { className: LEVEL[l][0], textContent: count(some.reduce((n, x) => n + x[1].length, 0), l) }), el('div', { className: 'ck-grid' }, ...some.map(x => group(...x)))) : null; };
-    box.replaceChildren(...[window.Draft.size() ? el('p', { className: 'small warn', textContent: 'Your draft is not checked until you save it.' }) : null, settings(r), tier('error'), tier('warning'),
-      r.found.length ? el('p', { className: 'small quiet', textContent: 'If an item is right as it is, press Ignore beside it in Innoslate.' }) : el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { className: 'good', textContent: 'Nothing flagged' })))].filter(Boolean));
+    box.replaceChildren(...[window.Draft.size() ? el('p', { className: 'small warn', textContent: 'Your draft is not checked until you save it.' }) : null, tier('error'), tier('warning'),
+      r.found.length ? el('p', { className: 'small quiet', textContent: 'If an item is right as it is, press Ignore beside it in Innoslate.' }) : el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { className: 'good', textContent: 'Nothing flagged' }))), settings(r)].filter(Boolean));
   }
   async function read() {
     again.disabled = true; if (!st.read) box.replaceChildren(el('p', { className: 'quiet', textContent: 'Running the checker...', attrs: { role: 'status' } }));

@@ -58,3 +58,15 @@ Demo.guide({
     { do: 'click', at: { role: 'button', name: 'Next chain' }, call: 'the arrow', say: 'Go to the next requirement.' },
   ],
 });
+Demo.guide({
+  id: 'links-sdg', page: 'How it links', title: 'Say which development goals the project serves',
+  why: 'Gate 2 asks for it: which goal, through which user need, and how.',
+  start: {},
+  steps: [
+    { do: 'click', at: '[data-page=story]', say: 'Open How it links.' },
+    { do: 'click', at: '[data-tab=sdg]', say: 'Go to the SDG mapping.' },
+    { do: 'click', at: { role: 'button', name: /^UN\.1\.1 and 9 Industry/ }, call: 'the square', say: 'Press where a goal and a user need meet.' },
+    { do: 'type', at: { role: 'textbox', name: /^How does the project serve 9 Industry/ }, text: 'A small factory loses less time when a machine stops.', say: 'Say how in one sentence.' },
+    { do: 'look', at: { role: 'button', name: /^Comment on 9 Industry/ }, call: 'Comment', say: 'A coach can comment on one goal here.' },
+  ],
+});

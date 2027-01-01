@@ -178,7 +178,7 @@ function leave(app, keys) { try { keys.size ? localStorage.setItem(kept(app), JS
 
 /* ---------- the page ---------- */
 const land = id => { $('ck-' + id)?.scrollIntoView({ block: 'start' }); $(`ck-${id}-h`)?.focus({ preventScroll: true }); };
-const TIERS = [[1, 'Fix these first'], [1.5, 'Numbers and names'], [2, 'Then fix these'], [3, 'Worth a look']], FEW = 3;
+const TIERS = [[1, 'Must fix'], [1.5, 'Numbers and names'], [2, 'Should fix'], [3, 'Worth a look']], FEW = 3;
 
 function item(app, f, [e, note, own], redraw) {
   const [button, fix] = own ?? [f.button, f.fix], id = `${f.id}-${e.id}`;

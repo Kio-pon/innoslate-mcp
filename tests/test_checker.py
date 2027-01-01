@@ -7,6 +7,7 @@ import samples_standard as standard
 from fake_innoslate import OTHER, PID, USER
 from page_list import go
 from playwright.async_api import expect
+from test_settings import an_owner_who_may_look_as_both, coach  # noqa: F401
 from project_pages import pages  # noqa: F401
 
 
@@ -35,6 +36,12 @@ async def test_the_page_shows_what_the_checker_flags(pages):  # noqa: F811
 async def test_the_settings_that_differ_from_the_standard(pages):  # noqa: F811
     page, f, _ = await pages(flagged, "checker")
     box = f.locator("#ic-set")
+    await f.locator("#view-as").select_option("student")
+    await go(f, "checker")
+    await expect(f.locator("#view h3").first).to_be_visible()
+    await expect(box).to_have_count(0)   # a student cannot change them
+    await coach(f)
+    await go(f, "checker")
     await box.locator("summary").click()
     row = box.locator("tr[data-check='Global.6']")
     await expect(row).to_contain_text("Items that are linked to nothing")
@@ -43,8 +50,8 @@ async def test_the_settings_that_differ_from_the_standard(pages):  # noqa: F811
     await expect(box.locator("tr[data-check='IO.5']")).to_have_count(0)   # as it should be
     page.store.preferences = {"INTELLIGENCE_ERRORS_TO_CHECK": ["Global.6", "Asset.13", "Conduit.5", "Conduit.6", "Conduit.8"], "INTELLIGENCE_WARNINGS_TO_CHECK": ["IO.5", "IO.6", "IO.7", "Conduit.9", "Requirement.1"], "INTELLIGENCE_IGNORES_TO_CHECK": []}
     await f.locator("#ic-again").click()
-    await expect(box).to_contain_text("The settings are as the standard says")
     await expect(f.locator("#view").get_by_role("heading", name="1 error", exact=True)).to_be_visible()   # the severities of the project count
+    await expect(box).to_have_count(0)   # nothing left to tell
 
 
 async def test_an_older_project_has_no_settings_to_match(pages):  # noqa: F811

@@ -56,7 +56,7 @@ async def test_a_saved_answer_says_that_the_comment_is_still_open(pages):  # noq
         store.comment([{"entityId": i["r1"], "description": "How do you measure this?"}], "instructor")
         return i
     page, f, _ = await pages(fill, "overview")
-    for item, words in (("SR.1.1", "The comment on SR.1.1 is still open."), ("SR.1.2", "Next: ")):
+    for item, words in (("SR.1.1", "The comment on SR.1.1 is still open."), ("SR.1.2", "Every change is in Innoslate.")):
         await f.locator("[data-page=requirements]").click()
         await f.locator(f"[data-id='{page.ids['r1' if item == 'SR.1.1' else 'r2']}']").get_by_role("button", name="Edit").first.click()
         await f.locator("dialog.sheet[open] textarea").first.fill(f"The system shall answer {item} within 5 seconds.")

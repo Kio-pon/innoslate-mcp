@@ -5,7 +5,7 @@ Demo.guide({
   steps: [
     { do: 'click', at: '[data-page=handin]', say: 'Open What to hand in.' },
     { do: 'click', at: '#gate-2', call: 'Gate 2', say: 'Pick the gate you work towards.' },
-    { do: 'click', at: { role: 'button', name: /^Show it: 1 user need has no requirement/ }, call: 'Show it', say: 'Each deliverable says what is missing. Go to it.' },
+    { do: 'click', at: { role: 'button', name: /^Show it: 1 user need has no stakeholder requirement/ }, call: 'Show it', say: 'Each deliverable says what is missing. Go to it.' },
   ],
 });
 Demo.guide({

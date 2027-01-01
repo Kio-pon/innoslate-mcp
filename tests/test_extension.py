@@ -354,7 +354,7 @@ async def test_overview_counts_missing_and_navigation(fake, innoslate):
     # 3 of 5 user needs have no requirement. UN.1.1 is split up, and its part counts through it. SR.1.2 comes from no need.
     assert "3 missing" in await frame.locator('[data-stage="requirements"]').inner_text()
     steps = await frame.locator("#next-list li").all_inner_texts()
-    assert len(steps) == 3 and "5 user needs have no source." in steps[0] and steps[1].startswith("Link SR.1.2") and "3 user needs have no requirement." in steps[2]
+    assert len(steps) == 3 and "5 user needs have no source." in steps[0] and steps[1].startswith("Link SR.1.2") and "3 user needs have no stakeholder requirement." in steps[2]
 
     # The wording of SR.1.1 has a "should" in it. A new item in Innoslate shows up after a reload.
     await go(frame, "requirements")

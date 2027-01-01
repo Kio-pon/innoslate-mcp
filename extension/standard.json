@@ -466,13 +466,13 @@
       "why": "Requirements start with SR, SYS or SUBSYS, and checks with VR. Searches in Innoslate miss anything else.", "button": "Change number"
     },
     "A2": {
-      "list": "links", "when": 0, "say": ["is for no requirement", "are for no requirement"], "why": "Link it to the requirement it's for.",
+      "list": "links", "when": 0, "say": ["does not say which requirement it checks", "do not say which requirement they check"], "why": "Link it to the requirement it checks.",
       "button": "Link it",
       "row": {"of": ["checks"], "by": "verifies"}
     },
     "A3": {"list": "links", "about": "Tests and validations", "when": 0, "say": ["proves nothing yet", "prove nothing yet"], "why": "Link it to the checks it closes.", "button": "Link it", "row": {"of": ["tests", "validation"], "leaf": true, "by": "verifies"}},
     "A10": {
-      "list": "links", "about": "Parts", "when": 0, "say": ["meets no requirement", "meet no requirement"],
+      "list": "links", "about": "Parts", "when": 0, "say": ["meets no system or subsystem requirement", "meet no system or subsystem requirement"],
       "why": "Link it to what it was chosen to meet, or take it out of the design.", "button": "Link it"
     },
     "A14": {
@@ -503,13 +503,13 @@
       "why": "The ticket says who finds the answer and by when.", "button": "Go to questions"
     },
     "B1": {
-      "list": "links", "when": 2, "say": ["has no requirement", "have no requirement"], "why": "Write a requirement, or drop the need.",
-      "button": "Add requirement",
+      "list": "links", "when": 2, "say": ["has no stakeholder requirement", "have no stakeholder requirement"], "why": "Write one, or drop the need.",
+      "button": "Add stakeholder requirement",
       "row": {"of": ["needs"], "leaf": true, "no": ["requirements"]}
     },
     "B3": {
-      "list": "links", "about": "Scenarios", "when": 2, "say": ["calls on no requirement", "call on no requirement"],
-      "why": "Write what the system has to do in this situation.", "button": "Add requirement"
+      "list": "links", "about": "Scenarios", "when": 2, "say": ["calls on no stakeholder requirement", "call on no stakeholder requirement"],
+      "why": "Write what the system has to do in this situation.", "button": "Add stakeholder requirement"
     },
     "B4": {
       "list": "links", "about": "Requirements", "when": [2, 3, 4], "say": ["has no check", "have no check"], "why": "Without one, you can't show that it was met.",
@@ -522,8 +522,8 @@
       "row": {"of": ["requirements"], "leaf": true, "no": ["system"]}
     },
     "B6": {
-      "list": "links", "about": "Connections", "when": [3, 4], "say": ["has no requirement", "have no requirement"],
-      "why": "Say what has to pass through it, how fast and how much.", "button": "Add requirement"
+      "list": "links", "about": "Connections", "when": [3, 4], "say": ["has no interface requirement", "have no interface requirement"],
+      "why": "Say what has to pass through it, how fast and how much.", "button": "Add interface requirement"
     },
     "B7": {
       "list": "links", "when": 3, "noun": ["trade study", "trade studies"], "say": ["has no decision", "have no decision"],
@@ -536,7 +536,7 @@
     },
     "B9": {
       "list": "links", "about": "System requirements", "when": 4, "say": ["has no subsystem requirement", "have no subsystem requirement"],
-      "why": "Split it into what each subsystem has to do.", "button": "Add requirement",
+      "why": "Split it into what each subsystem has to do.", "button": "Add subsystem requirement",
       "row": {"of": ["system"], "no": ["level3"]}
     },
     "B10": {
@@ -548,16 +548,16 @@
       "button": "Add part"
     },
     "M15": {
-      "list": "links", "about": "Functions of a subsystem", "when": 4, "say": ["has no requirement for the subsystem that does it", "have no requirement for the subsystem that does it"],
-      "why": "Write what that subsystem shall do.", "button": "Add requirement"
+      "list": "links", "about": "Functions of a subsystem", "when": 4, "say": ["has no subsystem requirement", "have no subsystem requirement"],
+      "why": "Write what that subsystem shall do.", "button": "Add subsystem requirement"
     },
     "M7": {
       "list": "links", "when": 4, "noun": ["subsystem", "subsystems"], "say": ["carries no system requirement", "carry no system requirement"],
       "why": "Link it to the system requirements it carries, or ask why it's there.", "button": "Link it"
     },
     "M9": {
-      "list": "links", "when": 4, "noun": ["subsystem", "subsystems"], "say": ["has no requirements of its own", "have no requirements of their own"],
-      "why": "Write what it has to do.", "button": "Add requirement"
+      "list": "links", "when": 4, "noun": ["subsystem", "subsystems"], "say": ["has no subsystem requirements", "have no subsystem requirements"],
+      "why": "Write what it has to do.", "button": "Add subsystem requirement"
     },
     "lead": {
       "list": "links", "when": 4, "noun": ["subsystem", "subsystems"], "say": ["has no owner in Jira", "have no owner in Jira"],
@@ -609,8 +609,8 @@
       "why": "Without a check, you can't show that the requirement was met.", "button": "Add check"
     },
     "need": {
-      "list": "review", "level": 2, "say": ["user need has no requirement", "user needs have no requirement"],
-      "why": "Nothing in the design answers these yet.", "button": "Add requirement"
+      "list": "review", "level": 2, "say": ["user need has no stakeholder requirement", "user needs have no stakeholder requirement"],
+      "why": "Nothing in the design answers these yet.", "button": "Add stakeholder requirement"
     },
     "target": {
       "list": "review", "level": 2, "say": ["stakeholder requirement has no system requirement", "stakeholder requirements have no system requirement"],

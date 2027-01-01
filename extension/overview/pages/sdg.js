@@ -1,11 +1,11 @@
 // The SDG mapping: which Sustainable Development Goals the project serves, as a table in the text of the User Needs Document.
 (() => {
-const { el, plainBtn, count } = window.OverviewUI;
-const { dialog, wordBtn, title, byNumber } = window.Kit;
+const { el, plainBtn } = window.OverviewUI;
+const { wordBtn, iconBtn, title, nameOf, byNumber, pageHead } = window.Kit;
 
 const GOALS = ['No poverty', 'Zero hunger', 'Good health and well-being', 'Quality education', 'Gender equality', 'Clean water and sanitation', 'Affordable and clean energy', 'Decent work and economic growth', 'Industry, innovation and infrastructure', 'Reduced inequalities',
   'Sustainable cities and communities', 'Responsible consumption and production', 'Climate action', 'Life below water', 'Life on land', 'Peace, justice and strong institutions', 'Partnerships for the goals'];
-const HEAD = ['SDG', 'How the project serves it', 'User needs'], nameOf = n => `${n} ${GOALS[n - 1]}`;
+const HEAD = ['SDG', 'How the project serves it', 'User needs'], goalName = n => `${n} ${GOALS[n - 1]}`;
 const page = html => new DOMParser().parseFromString(html ?? '', 'text/html').body, cells = tr => [...tr.cells].map(c => c.textContent.trim());
 const same = t => t.trim().toLowerCase().replace(/\s+/g, ' '), goalOf = t => Number(/\d+/.exec(t ?? '')?.[0]) || GOALS.findIndex(g => same(g) === same(t ?? '')) + 1;
 /* The table, also one a team typed in Innoslate: it has our three headings in any order, or its first heading names the goals. */
@@ -19,8 +19,8 @@ function read(html) {
 /* The rest of the document's text stays as it is. */
 function write(html, rows) {
   const body = page(html), doc = body.ownerDocument, old = gridIn(body), grid = doc.createElement('table'), line = (list, tag) => { const tr = doc.createElement('tr'); for (const t of list) { const c = doc.createElement(tag); c.textContent = t; tr.append(c); } return tr; };
-  const thead = doc.createElement('thead'), tbody = doc.createElement('tbody'); thead.append(line(HEAD, 'th')); tbody.append(...rows.map(r => line([nameOf(r.goal), r.how, r.needs.join(', ')], 'td'))); grid.append(thead, tbody);
-  old ? old.replaceWith(grid) : body.append(grid);
+  const thead = doc.createElement('thead'), tbody = doc.createElement('tbody'); thead.append(line(HEAD, 'th')); tbody.append(...rows.map(r => line([goalName(r.goal), r.how, r.needs.join(', ')], 'td'))); grid.append(thead, tbody);
+  if (!rows.length) old?.remove(); else old ? old.replaceWith(grid) : body.append(grid);
   return body.innerHTML;
 }
 
@@ -28,33 +28,38 @@ const homes = app => app.ctx.g.lists.documents.filter(d => window.Homes.kindOf(a
 /* The user needs document whose text has no mapping yet. */
 const lacking = app => app.ctx.g.strict ? homes(app).find(d => !read(d.html)?.some) ?? null : null;
 
-function open(app, home) {
-  const { g } = app.ctx, was = read(home.html), d = dialog('several sdg', 'SDG mapping'), err = el('p', { className: 'bad', attrs: { role: 'alert' } });
-  if (was && !was.rows) {   // somebody laid it out in their own way
-    d.append(el('h2', { textContent: 'SDG mapping' }), el('div', { className: 'several-body' }, el('p', { textContent: `The table in ${title(home)} has its own columns. Change it in Innoslate.` })), el('div', { className: 'acts' }, el('button', { type: 'button', className: 'main', textContent: 'Open in Innoslate', onclick: () => { d.close(); app.openIn(home); } }), el('button', { type: 'button', textContent: 'Close', onclick: () => d.close() })));
-    return d.showModal();
+const open = (app, home) => app.go('sdg', { doc: home.id });
+const used = r => !!r && !!(r.needs.length || r.how.trim());
+
+/* One document: a row for each goal. The sentence belongs to the goal, its dots are the needs. What is pressed or written is in the draft at once. */
+function mapping(app, home) {
+  const { g } = app.ctx, st = app.state.sdg, was = read(home.html), id = `sdg-${home.id}`, head = el('div', { className: 'sechead' }, el('h2', { id: id + '-h', dir: 'auto', textContent: title(home) })), box = (...kids) => el('section', { className: 'panel', attrs: { 'aria-labelledby': id + '-h', 'data-doc': String(home.id) } }, head, ...kids);
+  if (was && !was.rows) return box(el('p', { textContent: 'The table in this document has its own columns. Change it in Innoslate.' }), el('div', { className: 'row-acts' }, el('button', { type: 'button', textContent: 'Open in Innoslate', onclick: () => app.openIn(home) })));   // somebody laid it out in their own way
+  const rows = new Map((was?.rows ?? []).map(r => [r.goal, { ...r }])), inside = g.leaves(g.lists.needs).filter(e => e.number && g.docOf(e) === home), needs = (inside.length ? inside : g.leaves(g.lists.needs).filter(e => e.number)).sort(byNumber), byNo = new Map(needs.map(e => [e.number, e]));
+  const cols = [...new Set([...byNo.keys(), ...[...rows.values()].flatMap(r => r.needs)])];
+  if (!cols.length) return box(el('p', { className: 'quiet', textContent: 'This document has no user needs yet.' }), el('div', { className: 'row-acts' }, wordBtn('plus', 'Add user need', () => app.create('needs', [], undefined, home.id))));
+  const grid = el('table', { className: 'sdg-grid', attrs: { 'aria-labelledby': id + '-h' } }), more = plainBtn('', () => { st.every.has(home.id) ? st.every.delete(home.id) : st.every.add(home.id); draw(); more.focus(); }), say = el('p', { className: 'small quiet', attrs: { role: 'status' } }), talks = !window.Draft.isNew(home.id);
+  let at = [0, 0]; if (!rows.size) st.every.add(home.id);
+  const nameIt = no => byNo.has(no) ? title(byNo.get(no)) : `${no}, which is not in the project`;
+  function keep() {
+    const now = app.ctx.g.byId.get(home.id) ?? home, out = [...rows.values()].filter(used).map(r => ({ ...r, how: r.how.trim().replace(/\s+/g, ' ') })).sort((a, b) => a.goal - b.goal);
+    window.Draft.edit(now, { html: write(now.html, out) }); app.wrote(true);
   }
-  /* One row for each goal, one column for each user need. The sentence belongs to the goal, its dots are the needs. */
-  const rows = new Map((was?.rows ?? []).map(r => [r.goal, { ...r }])), inside = g.leaves(g.lists.needs).filter(e => e.number && g.docOf(e) === home), needs = (inside.length ? inside : g.leaves(g.lists.needs).filter(e => e.number)).sort(byNumber), names = new Map(needs.map(e => [e.number, title(e)]));
-  const cols = [...new Set([...names.keys(), ...[...rows.values()].flatMap(r => r.needs)])], grid = el('table', { className: 'sdg-grid' }), more = plainBtn('Show all 17', () => { every = true; draw(); }), say = el('p', { className: 'small quiet', attrs: { role: 'status' } });
-  let every = !rows.size, at = [0, 0];
-  const used = r => !!r && !!(r.needs.length || r.how.trim()), nameIt = no => names.get(no) ?? `${no}, which is not in the project`;
-  const shown = () => GOALS.map((_, i) => i + 1).filter(n => every || rows.has(n));
   function press(goal, no) {
     const r = rows.get(goal) ?? { goal, how: '', needs: [] }, on = r.needs.includes(no); rows.set(goal, r);
     r.needs = on ? r.needs.filter(x => x !== no) : cols.filter(c => c === no || r.needs.includes(c));
-    draw(); (!on && !r.how.trim() ? grid.querySelector(`#sdg-${goal}`) : grid.querySelector(`[data-goal="${goal}"] [data-need="${CSS.escape(no)}"]`))?.focus();
+    keep(); draw(); (!on && !r.how.trim() ? grid.querySelector(`#${CSS.escape(`${id}-${goal}`)}`) : grid.querySelector(`[data-goal="${goal}"] [data-need="${CSS.escape(no)}"]`))?.focus();
   }
   function draw() {
-    const list = shown(); err.textContent = ''; more.hidden = every || list.length === GOALS.length; at = [Math.min(at[0], Math.max(0, list.length - 1)), at[1]];
-    const body = list.flatMap((goal, i) => {
-      const r = rows.get(goal), row = el('tr', { attrs: { 'data-goal': String(goal) } }, el('th', { scope: 'row', textContent: nameOf(goal) }), ...cols.map((no, j) => {
-        const on = !!r?.needs.includes(no); return el('td', {}, el('button', { type: 'button', className: 'sdg-dot', tabIndex: i === at[0] && j === at[1] ? 0 : -1, title: `${nameIt(no)}\n${nameOf(goal)}`, onclick: () => { at = [i, j]; press(goal, no); }, onfocus: () => { say.textContent = nameIt(no); }, attrs: { 'aria-pressed': String(on), 'aria-label': `${no} and ${nameOf(goal)}`, 'data-need': no, 'data-at': `${i} ${j}` } }, on ? el('i') : null)); }));
-      if (!r) return [row];
-      const how = el('textarea', { id: `sdg-${goal}`, rows: 1, value: r.how, oninput: () => { r.how = how.value; lack.hidden = !r.needs.length || !!r.how.trim(); } }), lack = el('p', { className: 'small warn', textContent: 'No sentence yet.', hidden: !r.needs.length || !!r.how.trim() });
-      return [row, el('tr', { className: 'sdg-how' }, el('td', { colSpan: cols.length + 1 }, el('div', {}, el('label', { htmlFor: how.id, className: 'small', textContent: 'How does the project serve it?' }), how, lack)))];
-    });
-    grid.replaceChildren(el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Goal' }), ...cols.map(no => el('th', { scope: 'col', title: nameIt(no), textContent: no })))), el('tbody', {}, ...body));
+    const every = st.every.has(home.id), list = GOALS.map((_, i) => i + 1).filter(n => every || used(rows.get(n))); more.textContent = every ? 'Show only the goals in use' : 'Show all 17 goals'; more.hidden = every && ![...rows.values()].some(used); at = [Math.min(at[0], Math.max(0, list.length - 1)), at[1]];
+    grid.replaceChildren(el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Goal' }), el('th', { scope: 'col', textContent: HEAD[1] }), ...cols.map(no => el('th', { scope: 'col', className: 'sdg-need', title: nameIt(no) }, byNo.has(no) ? el('button', { type: 'button', className: 'ref', textContent: no, onclick: () => app.open(byNo.get(no)), attrs: { 'aria-label': `Open ${nameIt(no)}` } }) : el('b', { textContent: no }), el('span', { className: 'small', dir: 'auto', textContent: byNo.has(no) ? nameOf(byNo.get(no)) : 'Not in the project' }))), talks ? el('th', { scope: 'col', attrs: { 'aria-label': 'Comment' } }) : '')),
+      el('tbody', {}, ...list.map((goal, i) => {
+        const r = rows.get(goal), lack = el('p', { className: 'small warn', textContent: 'No sentence yet.', hidden: !!r?.how.trim() });
+        const how = used(r) ? el('textarea', { id: `${id}-${goal}`, rows: 2, dir: 'auto', value: r.how, oninput: () => { r.how = how.value; lack.hidden = !!r.how.trim(); }, onchange: keep, attrs: { 'aria-label': `How does the project serve ${goalName(goal)}?` } }) : null;
+        return el('tr', { attrs: { 'data-goal': String(goal) } }, el('th', { scope: 'row', textContent: goalName(goal) }), el('td', { className: 'sdg-how' }, how, how ? lack : null), ...cols.map((no, j) => {
+          const on = !!r?.needs.includes(no); return el('td', {}, el('button', { type: 'button', className: 'sdg-dot', tabIndex: i === at[0] && j === at[1] ? 0 : -1, title: `${nameIt(no)}\n${goalName(goal)}`, onclick: () => { at = [i, j]; press(goal, no); }, onfocus: () => { say.textContent = nameIt(no); }, attrs: { 'aria-pressed': String(on), 'aria-label': `${no} and ${goalName(goal)}`, 'data-need': no, 'data-at': `${i} ${j}` } }, on ? el('i') : null)); }),
+          talks ? el('td', { className: 'sdg-talk' }, iconBtn('comment', `Comment on ${goalName(goal)}`, () => window.Comments.write(app, { item: app.ctx.g.byId.get(home.id), words: `SDG ${goalName(goal)}: ` }), { tip: 'Comment' })) : '');
+      })));
   }
   /* One stop for the keyboard. The arrows move between the squares. */
   grid.addEventListener('keydown', ev => {
@@ -62,16 +67,14 @@ function open(app, home) {
     const to = grid.querySelector(`[data-at="${from[0] + step[0]} ${from[1] + step[1]}"]`); ev.preventDefault(); if (!to) return;
     ev.target.tabIndex = -1; to.tabIndex = 0; at = to.dataset.at.split(' ').map(Number); to.focus();
   });
-  const save = () => {
-    const out = [...rows.values()].filter(used).map(r => ({ ...r, how: r.how.trim().replace(/\s+/g, ' ') })).sort((a, b) => a.goal - b.goal);
-    if (!out.length && !was) { err.textContent = cols.length ? 'Press a square first.' : 'Write a user need first.'; return; }
-    window.Draft.edit(home, { html: write(home.html, out) }); d.close(); app.refresh(); app.announce(`The SDG mapping has ${count(out.length, 'goal')}. It is in your draft.`);
-  };
-  draw();
-  d.append(el('h2', { textContent: 'SDG mapping' }), el('p', { className: 'quiet', textContent: `Press a square where the project serves a goal through a user need. Then say how in one sentence. Kept as a table in ${title(home)}.` }),
-    el('div', { className: 'several-body' }, cols.length ? el('div', { className: 'sdg-wrap' }, grid) : el('p', { textContent: 'This document has no user needs yet.' }), cols.length ? el('div', { className: 'sdg-under' }, more, say) : '', err),
-    el('div', { className: 'acts' }, wordBtn('check', 'Save to draft', save, { className: 'main' }), el('button', { type: 'button', textContent: 'Close', onclick: () => d.close() })));
-  d.showModal(); (grid.querySelector('.sdg-dot[tabindex="0"]') ?? d.querySelector('.acts button'))?.focus();
+  draw(); return box(el('div', { className: 'sdg-wrap' }, grid), el('div', { className: 'sdg-under' }, more, say));
 }
-window.Sdg = { HEAD, nameOf, open, lacking, homes, read, write };
+window.Views.sdg = (host, app, params) => {
+  const { project } = app.ctx, st = app.state.sdg ??= { every: new Set() }, docs = homes(app).sort((a, b) => (String(b.id) === String(params.doc)) - (String(a.id) === String(params.doc))), full = docs.map(d => [d, read(d.html)?.rows ?? []]).filter(([, rows]) => rows.length);
+  const copy = () => ({ name: 'SDG mapping', project, sections: full.map(([d, rows]) => ({ title: title(d), head: HEAD, rows: rows.map(r => [goalName(r.goal), r.how, r.needs.join(', ')]) })) });
+  host.append(pageHead('SDG mapping', 'Press a square where the project serves a goal through a user need. Then say how in one sentence.', full.length ? window.Office.menu(copy) : null));
+  if (!docs.length) return void host.append(el('div', { className: 'panel' }, el('div', { className: 'first' }, window.Kit.icon('needs'), el('h2', { textContent: 'No user needs yet' }), el('p', { textContent: 'The goals are mapped to user needs, so write those first.' }), wordBtn('plus', 'Add first user need', () => app.create('needs'), { className: 'main' }))));
+  host.append(...docs.map(d => mapping(app, d)), ...docs.filter(d => !window.Draft.isNew(d.id) && (docs.length < 2 || app.ctx.comments.some(c => c.entityId === d.id))).map(d => el('section', { className: 'panel' }, docs.length > 1 ? el('h2', { dir: 'auto', textContent: title(d) }) : null, window.Kit.commentsBox(app, d))));
+};
+window.Sdg = { HEAD, nameOf: goalName, open, lacking, homes, read, write };
 })();

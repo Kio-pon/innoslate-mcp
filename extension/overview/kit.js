@@ -151,11 +151,25 @@ function needName(who, words, can = '') {
   return who && can ? `${who}: ${can}` : can;
 }
 const RICH = /<(table|img|ul|ol|a|b|strong|i|em|u|h\d|code|sup|sub|figure)\b/i;
+/* Who has a need: somebody from the list of stakeholders, or somebody else, who can go on that list with the same press. who: the field that holds the role. */
+function whoField(app, who, isNew) {
+  const { g } = app.ctx, people = [...new Set(window.Stakeholders.all(g).map(r => r.who))], same = t => people.find(p => p.toLowerCase() === t.trim().toLowerCase()), ELSE = ' ', takes = window.Stakeholders.takes(g);
+  const box = el('input', { type: 'checkbox', checked: isNew }), also = el('label', { className: 'tick-line' }, box, el('span', { textContent: 'Add them to the list of stakeholders' })), other = field(people.length ? 'Their role' : 'Who is it? Their role', who);
+  const first = same(who.value) ?? (who.value.trim() || !people.length ? ELSE : ''), pick = select([['', 'Pick a stakeholder'], ...people.map(p => [p, p]), [ELSE, 'Somebody else']], first, { onchange: () => { who.value = pick.value.trim(); draw(); who.dispatchEvent(new Event('input', { bubbles: true })); if (pick.value === ELSE) who.focus(); } });
+  const draw = () => { other.hidden = pick.value !== ELSE; also.hidden = !takes || pick.value !== ELSE || !who.value.trim() || !!same(who.value); };
+  if (same(who.value)) who.value = first; who.addEventListener('input', draw); draw();
+  return { node: el('div', { className: 'who' }, people.length ? field('Who is it?', pick) : null, other, also), add: () => { if (!also.hidden && box.checked) window.Stakeholders.add(app, who.value.trim()); } };
+}
 /* Groups of links a kind of item starts from, one group per question: [{ word, rel, kinds }] */
 function linkGroups(kind) {
   const out = [];
   for (const [from, to, rel, word] of [...LINKS, ...ASKED]) if (from === kind) { const g = out.find(g => g.word === word && g.rel === rel); g ? g.kinds.push(to) : out.push({ word, rel, kinds: [to] }); }
   return out;
+}
+/* Asks before something goes. button: what it does, in words. */
+function sure(name, words, button, go) {
+  const d = dialog('', name); d.append(el('h2', { dir: 'auto', textContent: name }), words ? el('p', { textContent: words }) : '', el('div', { className: 'acts' }, el('button', { type: 'button', className: 'main', textContent: button, onclick: () => { d.close(); go(); } }), el('button', { type: 'button', textContent: 'Keep it', onclick: () => d.close() })));
+  d.showModal(); d.querySelector('.acts button:last-child').focus();
 }
 /* What a new item inside this one is called on the button. */
 const INSIDE = { requirements: 'Add requirement under it', system: 'Add subsystem requirement', functions: 'Add step', scenarios: 'Add step', parts: 'Add part inside' };
@@ -302,6 +316,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   const leads = formatted ? [] : leadFields(K.lead, begun.said);
   /* A need is named by a role and an ability, so those are what the form asks. */
   const part = /^([^:]{2,40}):\s+(.+)$/s.exec(was.name), who = kind === 'needs' ? el('input', { type: 'text', dir: 'auto', value: part?.[1] ?? (isNew ? roleOf(g, links.map(l => l.to)) : ''), placeholder: 'Example: Supervisor' }) : null, can = who && el('input', { type: 'text', dir: 'auto', maxLength: 150, value: part?.[2] ?? was.name, placeholder: 'Example: see which machine stopped' });
+  const from = who && whoField(app, who, isNew);
   const named = () => { if (who && (who.value.trim() || can.value.trim())) name.value = needName(who.value.trim(), text.value.trim(), can.value.trim()); else if (who) name.value = ''; };
   for (const x of who ? [who, can, text] : []) x.addEventListener('input', () => { if (x !== text || who.value.trim() && !can.value.trim()) named(); });
   if (who && isNew) named();
@@ -317,7 +332,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   const block = (name, ...kids) => el('div', { className: `sheet-${name}` }, ...kids.filter(Boolean));
   body.append(
     block('says', place && (place.docs.length > 1 || app.grouped(kind) || KINDS[kind].doc.also && !what || doc != null) ? el('div', { className: 'hm-pick' }, ...place.nodes) : null,
-      ...(K.nameExample ? [nameField, ...leads.map(l => l.node), asIs, textField] : who ? [el('div', { className: 'duo' }, field('Who is it? Their role', who), field('What can they do, in a few words?', can)), asIs, textField] : [asIs, textField, ...leads.map(l => l.node), nameField])),
+      ...(K.nameExample ? [nameField, ...leads.map(l => l.node), asIs, textField] : who ? [el('div', { className: 'duo' }, from.node, field('What can they do, in a few words?', can)), asIs, textField] : [asIs, textField, ...leads.map(l => l.node), nameField])),
     block('links', el('h3', { textContent: 'Links' }), linkBox, el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox)),
     block('fields', ownedBy?.node, el('div', { className: 'sheet-short' }, ...(type ? [field(K.labelTitle ?? 'Type', type)] : []), ...fields, ...(amounts?.nodes ?? [])),
       el('details', {}, el('summary', { textContent: 'More' }), el('div', { className: 'sheet-short' }, ...[place && !place.pick.closest('.hm-pick') ? el('div', { className: 'hm-pick' }, ...place.nodes) : null, field('Number', number, item && window.Naming.heldIn(item) ? `${window.Naming.heldIn(item)} holds this number. Keep it.` : ''), moveField, ...more.map(x => field(x.p.name, x.input)), labelBox].filter(Boolean)))),
@@ -358,7 +373,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
       }
       for (const l of dropped) Draft.unlink(item.id, l.rel, l.to, S.back(l.rel));
       for (const l of chosen) Draft.link(id, l.rel, l.to, S.back(l.rel));
-      amounts?.keep(id, called, ups);
+      amounts?.keep(id, called, ups); from?.add();
       const what = isTbd() && gone.value.trim(), about = relId(S, 'caused by');
       if (what) {
         const ticket = askedOf.read(), at = harm.value.trim();
@@ -627,10 +642,9 @@ async function save(app, done) {
     bad.replaceChildren(...problems.map(t => el('li', { textContent: t })));
     /* A change does not close the comment that asked for it, and whoever wrote it cannot see that it is done. */
     const asked = ok && edits.map(id => app.ctx.g.byId.get(id)).find(e => e && app.ctx.comments.some(c => c.entityId === e.id && !c.resolved));
-    const next = ok && window.NextSteps(app)[0], onward = refused ? `Changes that need the ${types()} type are still in your draft. Save them once the project owner has added it.` : asked ? `The comment on ${asked.number || title(asked)} is still open. If this change answers it, press Resolve under the comment.` : next ? `Next: ${next.title}.` : '';
+    const onward = refused ? `Changes that need the ${types()} type are still in your draft. Save them once the project owner has added it.` : asked ? `The comment on ${asked.number || title(asked)} is still open. If this change answers it, press Resolve under the comment.` : '';
     if (ok && unnamed.length) { say.className = 'warn'; say.textContent = `Saved, but not the new name of the ${andList(unnamed.map(n => `"${n}"`))} label. Only an owner of the project can rename a label in Innoslate.`; }
     then.textContent = onward; then.hidden = !onward;
-    if (next && !asked && !refused) back.after(el('button', { type: 'button', textContent: next.button, onclick: () => { d.close(); next.go(); }, attrs: { 'aria-describedby': then.id } }));
     const owned = new Map(Object.entries(ids).filter(([k]) => tickets.has(k)).map(([k, id]) => [id, tickets.get(k)]));
     if (ok && !refused && owned.size && window.Jira.follow(app, owned)) d.close(); else window.Jira.offer(app, Object.values(ids), back);
   };
@@ -677,7 +691,7 @@ async function save(app, done) {
 
 const andList = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
 
-const PAGE_ICON = { people: 'notes', vr1: 'checks', vr2: 'checks', vr3: 'checks', context: 'diagrams', high: 'functions', low: 'functions', subsystems: 'parts', components: 'parts', tech: 'measures', concept: 'decisions', sizing: 'studies', choosing: 'studies', map: 'diagrams', phases: 'handin', chain: 'story', spider: 'diagrams', changes: 'turn', report: 'file', welcome: 'overview', check: 'check-page', jira: 'link', comments: 'comment', review: 'eye', checker: 'check', projects: 'overview', gaps: 'alert', docs: 'file' };
+const PAGE_ICON = { people: 'notes', vr1: 'checks', vr2: 'checks', vr3: 'checks', context: 'diagrams', high: 'functions', low: 'functions', subsystems: 'parts', components: 'parts', tech: 'measures', concept: 'decisions', sizing: 'studies', choosing: 'studies', map: 'diagrams', phases: 'handin', chain: 'story', spider: 'diagrams', changes: 'turn', report: 'file', welcome: 'overview', check: 'check-page', jira: 'link', comments: 'comment', review: 'eye', checker: 'check', projects: 'overview', gaps: 'alert', docs: 'file', sdg: 'needs' };
 let pageIcon = '';
 function pageHead(name, what, ...actions) {
   return el('header', {}, el('div', {}, el('h1', { tabIndex: -1 }, pageIcon ? icon(pageIcon) : null, name), what ? el('p', { className: 'quiet lead', textContent: what }) : null), actions.some(Boolean) ? el('div', { className: 'head-acts' }, ...actions.filter(Boolean)) : null);
@@ -739,5 +753,5 @@ const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.butt
   if (top) b.classList.add('roomy'); else { b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); } b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { EDITABLE, growInside, reach, assume, typePick, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, itemActs, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, recordThere, unasked, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
+window.Kit = { EDITABLE, sure, growInside, reach, assume, typePick, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, itemActs, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, recordThere, unasked, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
 })();

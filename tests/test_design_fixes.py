@@ -124,7 +124,7 @@ async def test_a_page_with_no_scenario_yet_shows_one_and_a_place_for_it(pages): 
     await expect(f.locator(".it.write")).to_be_visible()
 
 
-async def test_after_a_save_the_next_step_is_a_button(pages):  # noqa: F811
+async def test_after_a_save_nothing_else_is_asked(pages):  # noqa: F811
     page, f, _ = await pages(samples.chain, "needs")
     await f.locator("#add").click()
     await f.get_by_role("dialog").locator("textarea").first.fill("Drivers need to know when a machine is free.")
@@ -135,10 +135,8 @@ async def test_after_a_save_the_next_step_is_a_button(pages):  # noqa: F811
     await box.get_by_role("button", name="Save to Innoslate").click()
     await expect(box.get_by_role("heading", name="Saved", exact=True)).to_be_visible()
     assert await box.locator(".list li").count() == lines   # what was saved can still be read
-    await expect(box).to_contain_text("Next: TC.2 Summary against the log failed.")
-    await box.get_by_role("button", name="Open test").click()
-    await expect(box).to_have_count(0)
-    await expect(f.locator("#view h1")).to_contain_text("TC.2")
+    assert await box.locator(".acts button:visible").all_text_contents() == ["Done"]
+    await expect(box.locator("#save-next")).to_be_hidden()
 
 
 async def test_the_draft_bar_comes_up_once(pages):  # noqa: F811

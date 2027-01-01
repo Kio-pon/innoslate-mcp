@@ -4,7 +4,7 @@ Demo.guide({
   start: {},
   steps: [
     { do: 'click', at: '[data-page=requirements]', say: 'In Stage 1, open Stakeholder requirements.' },
-    { do: 'click', at: { role: 'button', name: /^Add stakeholder requirement for UN\.1\.4/, nth: 0 }, call: '+', say: 'UN.1.4 has no requirement yet. Write one.' },
+    { do: 'click', at: { role: 'button', name: /^Add stakeholder requirement for UN\.1\.4/, nth: 0 }, call: '+', say: 'UN.1.4 has no stakeholder requirement yet. Write one.' },
     { do: 'type', at: '#cp-text', text: 'The system shall show each alert in text of at least 5 mm on a phone.', say: 'Write one sentence with "shall" and something you can measure.' },
     { do: 'click', at: { role: 'button', name: 'Add', in: '.it.write' }, say: 'Add it.' },
   ],

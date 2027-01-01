@@ -47,13 +47,13 @@ async def test_every_mistake_is_found_once(pages):  # noqa: F811
     assert await js.evaluate(TITLES) == {
         "failed": "1 test failed", "risk": "1 high risk has nothing reducing it", "twice": "1 item has a number that is already taken", "empty": "1 requirement has no text",
         "source": "5 user needs have no source", "check": "4 requirements have no check",
-        "need": "1 user need has no requirement", "target": "1 stakeholder requirement has no system requirement", "doer": "3 system requirements have no function or part", "part": "1 function has no part",
+        "need": "1 user need has no stakeholder requirement", "target": "1 stakeholder requirement has no system requirement", "doer": "3 system requirements have no function or part", "part": "1 function has no part",
         "how": "1 check does not say how to check or what counts as a pass", "expected": "1 test has no expected result", "bare": "1 test has a result but no record of what happened",
         "backwards": "1 link points the wrong way", "decision": "1 trade study has no decision", "unrated": "1 risk has no rating", "tbd": '1 item still says TBD or "to be decided"',
         "wording": "1 requirement has a wording problem", "leftover": "1 item was never given a real name",
         "number": "1 item has no number", "loose": "4 items are not linked to anything", "copy": "1 item repeats another one word for word"}
     # worst first, the reason under each title, and what is fine in one folded line
-    assert await f.locator(".ck-tier > h2").all_text_contents() == ["Fix these first", "Numbers and names", "Then fix these", "Worth a look"]
+    assert await f.locator(".ck-tier > h2").all_text_contents() == ["Must fix", "Numbers and names", "Should fix", "Worth a look"]
     await expect(f.locator("#ck-how")).to_contain_text("No method. Does not say what counts as a pass.")
     await expect(f.locator("#ck-copy")).to_contain_text("Same text as SR.1.2")
     await expect(f.locator("#ck-tbd")).to_contain_text("each alert for TBD days")
@@ -65,7 +65,7 @@ async def test_every_mistake_is_found_once(pages):  # noqa: F811
     await js.evaluate(OPEN, ["check", {}])
     rows = await rows_of(page, f.locator("#view > header").get_by_role("button", name="Download"))
     assert rows[0] == ["How serious", "Problem", "Number", "Name or text", "Type", "Document", "Note", "Suggestion"] and len(rows) == 35
-    assert rows[1][:4] == ["Fix these first", "test failed", "TC.2", "Summary against the log"]
+    assert rows[1][:4] == ["Must fix", "test failed", "TC.2", "Summary against the log"]
 
 
 async def test_fixes_reach_innoslate(pages):  # noqa: F811

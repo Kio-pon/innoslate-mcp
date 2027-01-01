@@ -24,6 +24,17 @@ Demo.guide({
   ],
 });
 Demo.guide({
+  id: 'notes-template', page: 'Stakeholders', title: 'Start the list from the usual stakeholders',
+  why: 'It goes through eight questions, so nobody is forgotten.',
+  start: {},
+  steps: [
+    { do: 'click', at: '[data-page=people]', say: 'In Stage 1, open Stakeholders.' },
+    { do: 'click', at: { role: 'button', name: 'Use a template' }, say: 'Open the list.' },
+    { do: 'click', at: { role: 'checkbox', name: /^Regulator/ }, say: 'Tick who your project has.' },
+    { do: 'click', at: { css: 'dialog[open] button.main', name: /^Add \d+ stakeholder/ }, say: 'Add them. Then make each role exact.' },
+  ],
+});
+Demo.guide({
   id: 'notes-two-documents', page: 'Evidence and notes', title: 'Take needs for two documents out of one interview',
   why: 'A supervisor and an operator spoke in one interview. Write down what they said once, as notes. Then write a need for each note and choose its document: UN.1 for the supervisor, UN.2 for the operator.',
   start: {},

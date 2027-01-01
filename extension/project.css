@@ -160,7 +160,7 @@ dialog.sheet[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto
 .linked { list-style: none; margin: 0; padding: 0; }
 .linked li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 7px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
 .linked li > :nth-last-child(2) { flex: 1 1 240px; min-width: 0; }
-.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .duo[hidden] { display: none; } .duo.wide { grid-template-columns: 200px 1fr; }
 details > summary { cursor: pointer; font-weight: 600; color: var(--thread); padding: 6px 0; }
 details[open] > .field { margin-top: 16px; }
@@ -361,10 +361,15 @@ button.card:active { transform: none; }
 .gate { max-width: 34rem; margin: clamp(32px, 14vh, 140px) auto 0; padding: 0 24px 48px; display: grid; gap: 16px; } .gate[hidden] { display: none; } .gate h1 { text-wrap: balance; } .gate h1:focus { outline: none; }
 .gate .row-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; } .gate [role=status]:empty { display: none; }
 #given .row-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.sdg-wrap { overflow: auto; max-height: min(60dvh, 560px); border: 1px solid var(--rule); border-radius: 8px; scrollbar-width: thin; }
-.sdg-grid { border-collapse: separate; border-spacing: 0; } .sdg-grid :is(th, td) { padding: 0; border-bottom: 1px solid var(--rule); font-weight: 400; text-align: start; } .sdg-grid tbody > tr:last-child > * { border-bottom: 0; }
-.sdg-grid thead th { position: sticky; top: 0; z-index: 2; background: var(--raised); padding: 8px 6px; font-size: .875rem; font-weight: 600; text-align: center; white-space: nowrap; } .sdg-grid tr > th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--raised); width: 260px; min-width: 180px; padding: 6px 12px; text-align: start; } .sdg-grid thead tr > th:first-child { z-index: 3; }
-.sdg-grid tr:has(+ .sdg-how) > * { border-bottom: 0; } .sdg-how > td > div { position: sticky; inset-inline-start: 12px; display: grid; gap: 4px; width: min(620px, calc(100vw - 130px)); margin: 0 12px 12px; } .sdg-how textarea { min-height: 40px; field-sizing: content; } .sdg-how label { color: var(--quiet); }
-.sdg-dot { display: grid; place-items: center; width: 100%; min-width: 64px; height: 40px; min-height: 0; padding: 0; border: 0; border-inline-start: 1px solid var(--rule); border-radius: 0; background: none; } .sdg-dot i { width: 14px; height: 14px; border-radius: 50%; background: var(--thread); } .sdg-dot:focus-visible { outline-offset: -3px; }
-@media (hover: hover) { .sdg-dot:hover { background: var(--hover); } } .sdg-under { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
-.sh-usual label { display: flex; gap: 12px; align-items: start; cursor: pointer; grid-column: 1 / -1; } .sh-usual input { flex: none; width: 18px; height: 18px; margin-top: 3px; accent-color: var(--thread); } .sh-usual label > span { display: grid; }
+/* The SDG mapping: a row for each goal, a column for each user need. */
+.sdg-wrap { overflow: auto; max-height: max(440px, calc(100dvh - 330px)); border: 1px solid var(--rule); border-radius: 8px; }
+.sdg-grid { border-collapse: separate; border-spacing: 0; width: 100%; } .sdg-grid :is(th, td) { padding: 0; border-bottom: 1px solid var(--rule); font-weight: 400; text-align: start; vertical-align: middle; } .sdg-grid tbody > tr:last-child > * { border-bottom: 0; }
+.sdg-grid thead th { position: sticky; top: 0; z-index: 2; padding: 12px; vertical-align: bottom; font-weight: 600; background: var(--raised); } .sdg-grid tr > th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--raised); min-width: 190px; padding: 12px 16px; } .sdg-grid thead tr > th:first-child { z-index: 3; }
+.sdg-grid thead .sdg-need { width: 128px; min-width: 128px; border-inline-start: 1px solid var(--rule); } .sdg-need > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-weight: 400; color: var(--quiet); line-height: 1.35; }
+.sdg-grid .sdg-how { min-width: 280px; padding: 10px 16px 10px 12px; } .sdg-how textarea { width: 100%; min-height: 62px; field-sizing: content; } .sdg-how p { margin: 4px 0 0; }
+.sdg-grid td:has(> .sdg-dot) { border-inline-start: 1px solid var(--rule); height: 1px; } .sdg-dot { display: grid; place-items: center; width: 100%; height: 100%; min-height: 48px; padding: 0; border: 0; border-radius: 0; background: none; } .sdg-dot i { width: 16px; height: 16px; border-radius: 50%; background: var(--thread); } .sdg-dot:focus-visible { outline-offset: -3px; }
+.sdg-grid .sdg-talk { border-inline-start: 1px solid var(--rule); width: 56px; text-align: center; }
+@media (hover: hover) { .sdg-dot:hover { background: var(--hover); } } .sdg-under { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; margin-top: 12px; }
+.sh-usual { border: 0; margin: 0; padding: 0; min-width: 0; } .sh-usual legend { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; width: 100%; padding: 0 0 6px; } .sh-usual ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.sh-usual label { display: flex; gap: 14px; align-items: start; padding: 10px 0; cursor: pointer; } .sh-usual input { flex: none; width: 18px; height: 18px; margin-top: 3px; accent-color: var(--thread); } .sh-usual label > span { display: grid; gap: 2px; } .sh-usual label b { font-weight: 500; }
+.duo:has(> .who) { align-items: start; } .who { display: grid; gap: 14px; align-content: start; } .tick-line { display: flex; gap: 10px; align-items: center; cursor: pointer; } .tick-line input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--thread); } .tick-line[hidden] { display: none; }

@@ -51,6 +51,10 @@ async def test_rows_are_kept_in_the_document(pages):  # noqa: F811
     await expect(d).to_contain_text("1 line is on the list already.")
     await d.get_by_role("button", name="Add 2 stakeholders").click()
     await f.get_by_role("button", name="Remove Sponsor").click()
+    await d.get_by_role("button", name="Keep it").click()
+    await expect(f.locator("#sh-list tbody tr")).to_have_count(4)
+    await f.get_by_role("button", name="Remove Sponsor").click()
+    await d.get_by_role("button", name="Take off the list").click()
     await expect(f.locator("#sh-list tbody tr")).to_have_count(3)
     await save(f)
     text = page.store.E[page.ids["sd"]]["description"]
@@ -87,12 +91,15 @@ async def test_the_usual_ones_are_kept_or_left_out(pages):  # noqa: F811
     page, f, _ = await pages(texted, "people")
     await f.get_by_role("button", name="Use a template").click()
     d = f.locator("dialog[open]")
-    await expect(d.get_by_role("checkbox")).to_have_count(9)
+    await expect(d.get_by_role("group")).to_have_count(8)   # the eight categories of the course, one ticked in each
+    await expect(d.locator("input:checked")).to_have_count(8)
     await d.get_by_label("Recycler").uncheck()
+    await d.get_by_label("Approving authority").check()
     await d.get_by_role("button", name="Add 8 stakeholders").click()
     await expect(f.locator("#sh-list tbody tr")).to_have_count(8)
     await f.get_by_role("button", name="Use a template").click()
-    await expect(d.get_by_role("checkbox")).to_have_count(1)
+    await expect(d.get_by_label("Operator")).to_have_count(0)   # on the list already
+    await expect(d.locator("input:checked")).to_have_count(1)   # the one category nobody is in yet
     await d.get_by_role("button", name="Cancel").click()
     await save(f)
     assert "<td>Maintenance technician</td><td>Repairs the system and replaces its parts.</td><td>Maintainer</td>" in page.store.E[page.ids["sd"]]["description"]

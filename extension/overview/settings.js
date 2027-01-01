@@ -12,7 +12,7 @@ const find = items => items.filter(is).sort((a, b) => (typeof a.id === 'string')
 /* ---------- reading ---------- */
 /* Prefixes that already say something: those of the standard, and those graph.js reads in older projects. */
 const TAKEN = new Set([...Object.keys(STANDARD.prefixes), 'SC', 'UC', 'SSR', 'SUB', 'FR', 'TR', 'SH', 'STK', 'VAL', 'F', 'DOC', 'REP', 'CN', 'IO', 'M', 'TC', 'R', 'C', 'D']);
-const LEVELS = [[1, 'Fix first'], [2, 'Then fix'], [3, 'Worth a look']], WHEN = [[0, 'Always'], [2, 'By gate 2'], [3, 'By gate 3'], [4, 'By gate 4'], [5, 'By the final architecture']];
+const LEVELS = [[1, 'Must fix'], [2, 'Should fix'], [3, 'Worth a look']], WHEN = [[0, 'Always'], [2, 'By gate 2'], [3, 'By gate 3'], [4, 'By gate 4'], [5, 'By the final architecture']];
 /* Why a prefix or a label can't be used, or ''. among: the others, as this project has them. */
 function wrongPrefix(key, v, among) {
   if (typeof v !== 'string' || !/^[A-Z]{1,8}$/.test(v)) return 'Use 1 to 8 capital letters.';

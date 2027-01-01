@@ -14,13 +14,15 @@ function askRights(app) { if (renames === null && coach()) connector.rights().th
 /* One value: what it is for, what it is here, what the standard says when that is something else. wrong(v) gives why a value can't be used. */
 function value(app, { part, id, name, was, now, wrong, note = '', edit = true }) {
   const key = `set-${part}-${id.replace(/\W+/g, '-')}`, say = el('p', { className: 'small', id: key + '-say' }), differs = now !== was;
-  const tell = (bad = '') => { say.className = 'small ' + (bad ? 'bad' : 'quiet'); say.textContent = bad || [differs ? `The standard says ${was}.` : '', note].filter(Boolean).join(' '); };
+  const tell = (bad = '') => { say.className = 'small ' + (bad ? 'bad' : 'quiet'); say.textContent = bad || note; };
   const set = v => { Settings.change(app, part, id, v === was ? undefined : v); app.announce(`${name}: ${v}. In your draft.`); };
   const box = edit ? el('input', { type: 'text', id: key, value: now, spellcheck: false, autocomplete: 'off', attrs: { 'aria-describedby': say.id } }) : el('span', { className: 'set-now', textContent: now });
   if (edit) box.onchange = () => { const v = part === 'prefixes' ? box.value.trim().toUpperCase() : box.value.trim(), bad = v === now ? '' : wrong(v); box.toggleAttribute('aria-invalid', !!bad); tell(bad); if (!bad) { box.value = v; if (v !== now) set(v); } };
   tell();
-  return el('div', { className: 'set-row', attrs: { 'data-key': id } }, el(edit ? 'label' : 'span', { className: 'set-name', textContent: name, ...(edit && { htmlFor: key }) }), box, say, edit && differs ? plainBtn('Back to the standard', () => { set(was); document.getElementById(key)?.focus(); }, `Back to the standard: ${name}`) : el('span'));
+  return el('div', { className: 'set-row', attrs: { 'data-key': id } }, el(edit ? 'label' : 'span', { className: 'set-name', textContent: name, ...(edit && { htmlFor: key }) }), part === 'prefixes' ? el('span', { textContent: was }) : null, box, say, edit && differs ? plainBtn('Back to the standard', () => { set(was); document.getElementById(key)?.focus(); }, `Back to the standard: ${name}`) : el('span'));
 }
+/* What each column of values is. */
+const heads = (...names) => el('div', { className: 'set-row set-heads', attrs: { 'aria-hidden': 'true' } }, ...names.map(n => el('span', { textContent: n })));
 const section = (id, name, what, ...rest) => el('section', { className: 'panel', attrs: { 'aria-labelledby': id } }, el('div', {}, el('h2', { id, textContent: name }), el('p', { className: 'quiet', textContent: what })), ...rest);
 
 /* Who changed the settings last, and what of them can't be used. Innoslate lets every collaborator edit the document, so this is told to everybody. */
@@ -35,14 +37,14 @@ function head(app) {
 const FORMS = ['requirements', 'checks', 'tests', 'validation', 'scenarios', 'parts', 'connections', 'flows', 'decisions', 'risks', 'measures', 'documents'];
 function forms(app, edit) {
   const gone = k => Settings.now().set.forms?.[k] ?? [];
-  const block = (k, kinds = [k]) => el('fieldset', { className: 'set-form', attrs: { 'data-form': k } }, el('legend', { textContent: upper(k === 'requirements' ? 'requirements, all levels' : k === 'documents' ? 'notes documents' : wordsOf(k).many) }), ...Settings.lines(k).map(l => {
+  const block = (k, kinds = [k]) => el('fieldset', { className: 'set-form', attrs: { 'data-form': k } }, el('legend', { textContent: upper(k === 'requirements' ? 'requirements, all levels' : k === 'documents' ? 'notes documents' : wordsOf(k).many) }), el('div', { className: 'set-lines' }, ...Settings.lines(k).map(l => {
     const on = !gone(k).includes(l), name = Settings.sayLine(k, l);
     if (!edit) return el('p', { className: on ? '' : 'quiet', textContent: on ? name : `${name}: not asked` });
     return el('label', {}, el('input', { type: 'checkbox', id: `set-f-${k}-${l.replace(/\W+/g, '-')}`, checked: on, onchange: ev => {
       const now = ev.target.checked ? gone(k).filter(x => x !== l) : [...gone(k), l];
       Settings.changeAll(app, kinds.map(x => ['forms', x, now.length ? now : undefined])); app.announce(`${name}: ${ev.target.checked ? 'asked' : 'not asked'}. In your draft.`);
     } }), name);
-  }), edit && gone(k).length ? plainBtn('Back to the standard', () => Settings.changeAll(app, kinds.map(x => ['forms', x, undefined])), `Back to the standard: ${wordsOf(k).many}`) : null);
+  })), edit && gone(k).length ? plainBtn('Back to the standard', () => Settings.changeAll(app, kinds.map(x => ['forms', x, undefined])), `Back to the standard: ${wordsOf(k).many}`) : null);
   return [section('set-f-h', 'Forms', 'What the form of each kind asks. A line that is off is not asked, and no check misses it. What is written there already stays.', el('div', { className: 'set-forms' }, ...FORMS.filter(k => Settings.lines(k).length).map(k => block(k, k === 'requirements' ? ['requirements', 'system'] : [k]))))];
 }
 
@@ -90,7 +92,7 @@ function ownForm(app, st) {
 function ownChecks(app, edit) {
   const st = app.state.settings, all = Object.entries(Settings.now().set.own ?? {}), add = edit && !st.own ? el('button', { type: 'button', id: 'own-add', textContent: 'Add check', onclick: () => { st.id = ''; st.own = { of: 'requirements', no: 'files', say: '', level: 2 }; app.refresh(); document.getElementById('own-of')?.focus(); } }) : null;
   const one = ([id, c]) => st.own && st.id === id ? el('li', {}, ownForm(app, st)) : el('li', { attrs: { 'data-own': id } }, el('div', {}, el('h3', { dir: 'auto', textContent: c.say }), el('p', { className: 'quiet', dir: 'auto', textContent: `${sayRule(c)}. ${Settings.LEVELS.find(l => l[0] === c.level)[1]}.` }), found(app, c)),
-    edit && !st.own ? el('div', { className: 'set-acts' }, plainBtn('Edit', () => { st.id = id; st.own = structuredClone(c); app.refresh(); document.getElementById('own-of')?.focus(); }, `Edit check: ${c.say}`), plainBtn('Remove', () => { Settings.change(app, 'own', id, undefined); app.announce('Removed in your draft.'); document.getElementById('own-add')?.focus(); }, `Remove check: ${c.say}`)) : null);
+    edit && !st.own ? el('div', { className: 'set-acts' }, plainBtn('Edit', () => { st.id = id; st.own = structuredClone(c); app.refresh(); document.getElementById('own-of')?.focus(); }, `Edit check: ${c.say}`), plainBtn('Remove', () => window.Kit.sure(`Remove the check “${c.say}”?`, '', 'Remove check', () => { Settings.change(app, 'own', id, undefined); app.announce('Removed in your draft.'); document.getElementById('own-add')?.focus(); }), `Remove check: ${c.say}`)) : null);
   return [section('set-o-h', 'Own checks', 'What this project looks for besides the standard. They show on Check the project.', all.length ? el('ul', { className: 'set-owns' }, ...all.map(one)) : edit ? null : el('p', { className: 'quiet', textContent: 'No own checks.' }), st.own && !st.id ? ownForm(app, st) : null, add)];
 }
 
@@ -136,8 +138,8 @@ function names(app, edit) {
     return value(app, { part: 'labels', id: key, name: key, was: key, now, edit: may, note: !there ? 'Not in this project.' : old.has(now) ? `Still "${old.get(now)}" in Innoslate.` : '',
       wrong: v => Settings.wrongLabel(key, v, set.labels ?? {}) || (v !== key && classId != null && raw.label(v, classId) != null ? 'Innoslate already has a label with this name.' : '') });
   });
-  return [section('set-p-h', 'Prefixes', 'How numbers start. A new prefix is for new items. The ones that are there keep their number.', el('div', { className: 'set-rows' }, ...prefixes)),
-    section('set-l-h', 'Labels', edit && renames === false ? 'Only an owner of the project can rename a label in Innoslate.' : 'A new name is given to the label in Innoslate, so every item that has it keeps it.', may && late.length ? el('button', { type: 'button', id: 'set-late', textContent: `Rename ${count(late.length, 'label')} in Innoslate`, onclick: async ev => { ev.target.disabled = true; const kept = await connector.renameLabels(late); await app.reload(); app.announce(kept.length ? "Innoslate didn't take the new names." : 'Renamed.'); } }) : null, el('div', { className: 'set-rows' }, ...labels))];
+  return [section('set-p-h', 'Prefixes', 'How numbers start. A new prefix is for new items. The ones that are there keep their number.', el('div', { className: 'set-rows set-prefixes' }, heads('Used for', 'In the standard', 'In this project'), ...prefixes)),
+    section('set-l-h', 'Labels', edit && renames === false ? 'Only an owner of the project can rename a label in Innoslate.' : 'A new name is given to the label in Innoslate, so every item that has it keeps it.', may && late.length ? el('button', { type: 'button', id: 'set-late', textContent: `Rename ${count(late.length, 'label')} in Innoslate`, onclick: async ev => { ev.target.disabled = true; const kept = await connector.renameLabels(late); await app.reload(); app.announce(kept.length ? "Innoslate didn't take the new names." : 'Renamed.'); } }) : null, el('div', { className: 'set-rows' }, heads('Name in the standard', 'Name in this project'), ...labels))];
 }
 const PARTS = [['names', 'Prefixes and labels', names], ['forms', 'Forms', forms], ['checks', 'Checks', checks], ['own', 'Own checks', ownChecks], ['share', 'Other projects', share]];
 window.Views = Object.assign(window.Views ?? {}, { settings(host, app, params) {

@@ -7,9 +7,17 @@ const { dialog, field, area, wordBtn, iconBtn, title, short, nameOf, textOf, row
 const HEAD = ['Stakeholder', 'What they have to do with the project'], CATEGORY = 'Category', headFor = rows => rows.some(r => r.kind) ? [...HEAD, CATEGORY] : HEAD;
 /* The eight categories of the crash course, "owners and sponsors" as two. */
 const CATEGORIES = ['User', 'Beneficiary', 'Maintainer', 'Safety and compliance', 'Owner or sponsor', 'Integrator', 'Affected non-user', 'Lifecycle stakeholder'];
-/* Who most projects have to think of. The last word is the category, as a place in the list above. */
-const USUAL = [['Operator', 'Uses the system every day.', 0], ['Customer', 'Gets what the operator does with the system.', 1], ['Maintenance technician', 'Repairs the system and replaces its parts.', 2], ['Safety officer', 'Checks that the system follows the safety rules of the site.', 3], ['Site owner', 'Decides whether the system may be installed.', 4],
-  ['Sponsor', 'Pays for the project.', 4], ['Installer', 'Connects the system to what is already there.', 5], ['Passer-by', 'Is near the system without using it.', 6], ['Recycler', 'Takes the system apart at the end of its life.', 7]].map(([who, what, i]) => ({ who, what, kind: CATEGORIES[i] }));
+/* Who to think of, under the eight categories. From the course, SEBoK (stakeholders by life cycle stage), NASA's handbook (Table 4.1-1) and the onion model of Alexander and Robertson. The first of each category is ticked. */
+const USUAL = [
+  ['Who uses it?', ['Operator', 'Uses the system every day.'], ['Unexpected user', 'Uses the system without being meant to.']],
+  ['Who gains from it?', ['Customer', 'Gets what the operator does with the system.']],
+  ['Who keeps it working?', ['Maintenance technician', 'Repairs the system and replaces its parts.'], ['Help desk', 'Answers questions when something does not work.'], ['Parts supplier', 'Delivers replacement parts.']],
+  ['Who checks that it is safe and allowed?', ['Safety officer', 'Checks that the system follows the safety rules of the site.'], ['Regulator', 'Makes the rules the system has to follow.'], ['Approving authority', 'Approves the system before it may be used.']],
+  ['Who owns it or pays for it?', ['Sponsor', 'Pays for the project.'], ['System owner', 'Owns the system and decides who may use it.'], ['Purchaser', 'Chooses and buys the system for others.']],
+  ['Who connects it to other things?', ['Installer', 'Connects the system to what is already there.'], ['Owner of a connected system', 'Runs a system that this one depends on.']],
+  ['Who is affected without using it?', ['Passer-by', 'Is near the system without using it.'], ['Worker whose job changes', 'Has to work differently because of the system.']],
+  ['Who meets it before or after its use?', ['Recycler', 'Takes the system apart at the end of its life.'], ['Manufacturer', 'Builds the system.'], ['Trainer', 'Teaches others to use and repair the system.']],
+].map(([ask, ...roles], i) => ({ ask, kind: CATEGORIES[i], roles: roles.map(([who, what], n) => ({ who, what, kind: CATEGORIES[i], first: !n })) }));
 const ROLE = 'Write a role, not the name of a person.';
 const page = html => new DOMParser().parseFromString(html ?? '', 'text/html').body, cells = tr => [...tr.cells].map(c => c.textContent.trim()), key = t => t.trim().toLowerCase().replace(/\s+/g, ' ');
 const gridIn = body => body.querySelector('table');
@@ -38,12 +46,14 @@ function all(g) {
 
 /* The document that takes new rows, and its rows. */
 function at(g) { const all = homes(g), home = all.find(d => !read(d.html)?.own) ?? null; return { home, rows: home ? read(home.html)?.rows ?? [] : [], stuck: !home && all[0] }; }
+function put(app, home, rows) {
+  if (home) window.Draft.edit(home, { html: write(home.html, rows) });
+  else window.Homes.make(app, 'notes', { number: app.newDocNumber('notes', 'doc:SD'), name: app.newDoc('notes', 'doc:SD').name, html: write('', rows) });
+}
+/* One more role, from the form of a user need. takes: whether the list can be written here. */
+const takes = g => g.strict && !at(g).stuck, add = (app, who) => { const { home, rows } = at(app.ctx.g); put(app, home, [...rows, { who, what: '', kind: '' }]); };
 function keep(app, home, rows, say, also) {
-  window.Draft.batch(() => {
-    if (home) window.Draft.edit(home, { html: write(home.html, rows) });
-    else window.Homes.make(app, 'notes', { number: app.newDocNumber('notes', 'doc:SD'), name: app.newDoc('notes', 'doc:SD').name, html: write('', rows) });
-    also?.();
-  });
+  window.Draft.batch(() => { put(app, home, rows); also?.(); });
   app.refresh(); app.announce(say);
 }
 /* Somebody laid the table out in their own way. */
@@ -76,13 +86,15 @@ function several(app) {
   d.showModal(); text.focus();
 }
 
-/* The usual ones, each to keep or to leave out. What is on the list already is not offered again. */
+/* Who most projects have to think of, category by category. What is on the list already is not offered again. */
 function template(app) {
   const { g } = app.ctx, to = at(g); if (to.stuck) return locked(app, to.stuck);
-  const has = new Set(all(g).map(r => key(r.who))), rows = USUAL.filter(r => !has.has(key(r.who))), d = dialog('several', 'Usual stakeholders'), keepIt = new Set(rows), go = wordBtn('check', '', () => { const list = rows.filter(r => keepIt.has(r)); d.close(); keep(app, to.home, [...to.rows, ...list], `${count(list.length, 'stakeholder')} added. They are in your draft.`); }, { className: 'main' });
+  const has = new Set(all(g).map(r => key(r.who))), filled = new Set(all(g).map(r => key(r.kind ?? ''))), groups = USUAL.map(c => ({ ...c, roles: c.roles.filter(r => !has.has(key(r.who))) })).filter(c => c.roles.length), rows = groups.flatMap(c => c.roles);
+  const d = dialog('several', 'Usual stakeholders'), keepIt = new Set(rows.filter(r => r.first && !filled.has(key(r.kind)))), go = wordBtn('check', '', () => { const list = rows.filter(r => keepIt.has(r)).map(({ who, what, kind }) => ({ who, what, kind })); d.close(); keep(app, to.home, [...to.rows, ...list], `${count(list.length, 'stakeholder')} added. They are in your draft.`); }, { className: 'main' });
   const draw = () => { go.disabled = !keepIt.size; go.lastChild.textContent = keepIt.size ? `Add ${count(keepIt.size, 'stakeholder')}` : 'Add stakeholders'; };
-  const list = el('ul', { className: 'several-list sh-usual' }, ...rows.map(r => { const box = el('input', { type: 'checkbox', checked: true, onchange: () => { box.checked ? keepIt.add(r) : keepIt.delete(r); draw(); } }); return el('li', {}, el('label', {}, box, el('span', {}, el('b', { textContent: r.who }), el('span', { className: 'small quiet', textContent: r.kind }), el('span', { textContent: r.what })))); }));
-  draw(); d.append(el('h2', { textContent: 'Usual stakeholders' }), el('p', { className: 'quiet', textContent: rows.length ? 'Untick who your project does not have. Change the words afterwards.' : 'All of them are on the list already.' }), el('div', { className: 'several-body' }, list), el('div', { className: 'acts' }, ...(rows.length ? [go] : []), el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() })));
+  const line = r => { const box = el('input', { type: 'checkbox', checked: keepIt.has(r), onchange: () => { box.checked ? keepIt.add(r) : keepIt.delete(r); draw(); } }); return el('li', {}, el('label', {}, box, el('span', {}, el('b', { textContent: r.who }), el('span', { textContent: r.what })))); };
+  draw(); d.append(el('h2', { textContent: 'Usual stakeholders' }), el('p', { className: 'quiet', textContent: rows.length ? 'Tick who your project has. Afterwards, make each role exact: “Forklift operator”, not “Operator”.' : 'All of them are on the list already.' }),
+    el('div', { className: 'several-body' }, ...groups.map(c => el('fieldset', { className: 'sh-usual' }, el('legend', {}, el('b', { textContent: c.ask }), el('span', { className: 'small quiet', textContent: c.kind })), el('ul', {}, ...c.roles.map(line))))), el('div', { className: 'acts' }, ...(rows.length ? [go] : []), el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() })));
   d.showModal();
 }
 
@@ -106,9 +118,9 @@ function view(host, app, { next, beside }) {
   else if (all(g).length === rows.length) host.append(...[next].filter(Boolean));   // otherwise somebody still has to go into the table
   if (rows.length) host.append(el('section', { className: 'panel', id: 'sh-list' }, el('div', { className: 'sechead' }, el('h2', { dir: 'auto', textContent: [...new Set(rows.map(r => title(r.doc)))].join(', ') })),
     el('table', { className: 'gp-docs' }, el('thead', {}, el('tr', {}, ...head.map(h => el('th', { scope: 'col', textContent: h })), el('td'))), el('tbody', {}, ...rows.map(r => el('tr', {}, el('th', { scope: 'row', dir: 'auto', textContent: r.who }), el('td', { dir: 'auto', textContent: r.what, attrs: { 'data-label': HEAD[1] } }), head.length > 2 ? el('td', { dir: 'auto', textContent: r.kind, attrs: { 'data-label': CATEGORY } }) : '',
-      el('td', { className: 'gp-act' }, own.includes(r.doc) ? null : el('div', { className: 'sh-acts' }, iconBtn('edit', `Edit ${r.who}`, () => form(app, r), { tip: 'Edit' }), plainBtn('Remove', () => off(r), `Remove ${r.who}`))))))),
+      el('td', { className: 'gp-act' }, own.includes(r.doc) ? null : el('div', { className: 'sh-acts' }, iconBtn('edit', `Edit ${r.who}`, () => form(app, r), { tip: 'Edit' }), plainBtn('Remove', () => window.Kit.sure(`Take ${r.who} off the list?`, 'Innoslate still has the row until you save.', 'Take off the list', () => off(r)), `Remove ${r.who}`))))))),
     ...own.map(d => el('p', { className: 'small quiet' }, `The table in ${short(d)} has its own columns. `, plainBtn('Change it in Innoslate', () => app.openIn(d))))));
   host.append(...older(app), ...[beside].filter(Boolean));
 }
-window.Stakeholders = { HEAD, CATEGORIES, read, write, listed, all, form, several, view };
+window.Stakeholders = { takes, add, HEAD, CATEGORIES, read, write, listed, all, form, several, view };
 })();

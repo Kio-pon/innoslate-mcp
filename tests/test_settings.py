@@ -81,7 +81,7 @@ async def test_a_prefix_is_changed_for_everybody_and_nothing_gets_a_new_number(p
         await expect(f.locator("[data-key=SR] p")).to_have_text(said)
     await box.fill("req")
     await box.press("Tab")
-    await expect(f.locator("[data-key=SR] p")).to_have_text(re.compile(r"^The standard says SR\. \d+ items keep the old prefix\.$"))
+    await expect(f.locator("[data-key=SR] p")).to_have_text(re.compile(r"^\d+ items keep the old prefix\.$"))
     assert await js.evaluate("() => Object.values(app.ctx.g.lists).map(l => l.length).join() === before && Gaps.find(app).length === found && Kit.review.find(app).flatMap(x => x.list).length === wrong"), "the old numbers still say what they said"
     await f.locator("#save").click()
     await expect(f.locator("dialog .list li")).to_have_text([re.compile("SettingsPrefix of stakeholder requirements: SR to REQ")])
@@ -113,7 +113,7 @@ async def test_a_label_keeps_its_items_under_a_new_name(pages):  # noqa: F811
     await expect(f.locator("[data-key=Scenario] p")).to_have_text("Innoslate already has a label with this name.")
     await box.fill("Use story")
     await box.press("Tab")
-    await expect(f.locator("[data-key=Scenario] p")).to_have_text("The standard says Scenario.")
+    await expect(f.locator("[data-key=Scenario] p")).to_have_text("")
     await save(f)
     [label] = [x for x in page.store.schema["labels"] if x["id"] == 9001]
     assert label["name"] == "Use story" and written(document(page.store)[0]) == {"labels": {"Scenario": "Use story"}}
@@ -240,6 +240,7 @@ async def test_an_own_check_is_made_and_finds_at_once(pages):  # noqa: F811
     await expect(f.locator(".set-found p").first).to_have_text("Finds 2 items in this project.")
     await f.get_by_role("button", name="Change check").click()
     await f.get_by_role("button", name="Remove check: nobody asked what can go wrong").click()
+    await f.locator("dialog[open]").get_by_role("button", name="Remove check").click()
     assert await js.evaluate("() => Settings.now().set") == {}
 
 
@@ -324,9 +325,9 @@ async def test_an_owner_gives_the_labels_the_names_that_are_still_missing(pages)
     await js.evaluate(APP)
     assert await js.evaluate("() => app.ctx.g.lists.scenarios.length") == 2, "the old name still finds it"
     await coach(f)
-    await expect(f.locator("[data-key=Scenario] p")).to_have_text('The standard says Scenario. Still "Scenario" in Innoslate.')
+    await expect(f.locator("[data-key=Scenario] p")).to_have_text('Still "Scenario" in Innoslate.')
     await f.get_by_role("button", name="Rename 1 label in Innoslate").click()
-    await expect(f.locator("[data-key=Scenario] p")).to_have_text("The standard says Scenario.")
+    await expect(f.locator("[data-key=Scenario] p")).to_have_text("")
     assert next(x for x in page.store.schema["labels"] if x["id"] == 9001)["name"] == "Use story"
     assert await f.locator("#set-late").count() == 0 and await js.evaluate("() => app.ctx.g.lists.scenarios.length") == 2
 
