@@ -2,7 +2,7 @@
 (() => {
 const { $, el, plainBtn, count, renderPaged } = window.OverviewUI;
 const { KINDS, LINKS } = window.Chain;
-const { title, short, nameOf, row, mark, relId, byNumber } = window.Kit;
+const { title, short, nameOf, row, mark, relId, byNumber, itemActs } = window.Kit;
 
 /* The kinds one link of a risk or an open question can go to, as chain.js has them. */
 const reach = (from, rel) => LINKS.filter(l => l[0] === from && l[2] === rel).map(l => l[1]);
@@ -27,7 +27,6 @@ function linkEdit(app, e, word, rel, kinds, none, ask) {
 const said = (tone, textContent) => el('span', { className: 'status ' + tone, textContent });
 const openBtn = (app, e, go = () => app.open(e)) => el('button', { type: 'button', className: 'open', id: 'open-' + e.id, onclick: go, attrs: { 'aria-label': `Open ${title(e)}` } }, el('span', { className: 'num', textContent: e.number }), (e.number && nameOf(e) ? ' ' : '') + (nameOf(e) || (e.number ? '' : 'Untitled item')));
 /* The id lets the page put the focus back here after the form closes and the list is drawn again. */
-const editBtn = (app, e, label = 'Edit') => Object.assign(plainBtn(label, () => app.edit(e), `${label.split(' ')[0]} ${title(e)}`), { id: 'edit-' + e.id });
 /* The text without the address of its Jira ticket, which has a line of its own. */
 const wordsOf = e => window.Jira.wordsOf(e);
 const words = v => v == null ? '' : connector.plain(String(v));
@@ -73,7 +72,7 @@ function riskRow(app, r) {
   const { g } = app.ctx, { e } = r, after = words(g.attr(e, 'Consequence Description')), less = linked(app, e, 'mitigated by');
   return row({ id: e.id, text: wordsOf(e) === nameOf(e) ? '' : wordsOf(e),
     name: [openBtn(app, e), !r.open ? said('quiet', r.status) : r.rated ? said(LEVEL[r.level][1], LEVEL[r.level][0] + ' risk') : said('warn', 'Unrated'), mark(e)],
-    acts: [editBtn(app, e, r.open && !r.rated ? 'Set rating' : 'Edit')],
+    acts: [r.open && !r.rated ? plainBtn('Set rating', () => app.edit(e), `Set rating of ${title(e)}`) : null, ...itemActs(app, e)],
     main: [after ? el('p', { className: 'row-text', dir: 'auto' }, el('span', { className: 'quiet', textContent: 'Impact: ' }), after) : null,
     r.p != null || r.c != null ? el('p', { className: 'small quiet tabular', textContent: `Probability ${r.p == null ? 'not set' : r.p + '%'}, impact ${r.c == null ? 'not set' : r.c + '%'}${r.open ? ', open' : ''}` }) : null],
     side: [linkEdit(app, e, 'Affects', 'caused by', reach('risks', 'caused by'), r.open ? 'Affects nothing yet' : '', 'What does this risk affect?'),
@@ -93,7 +92,7 @@ function questions(app) {
     const priority = g.attr(e, 'Priority'), settled = g.settledBy(e), status = g.standing(e);
     return row({ id: e.id, text: wordsOf(e) === nameOf(e) ? '' : wordsOf(e),
       name: [openBtn(app, e), said(done(e) ? 'good' : 'quiet', status), priority ? said(!done(e) && URGENT.includes(priority) ? 'bad' : 'quiet', `${priority} priority`) : null, !done(e) && e.modified ? said('quiet', `last changed ${window.Kit.day(e.modified)}`) : null, mark(e)],
-      acts: [editBtn(app, e)], side: [linkEdit(app, e, 'About', 'caused by', reach('issues', 'caused by'), '', 'What is this question about?'), linkLine(app, 'Settled by', settled), window.Jira.line(app, e)] });
+      acts: itemActs(app, e), side: [linkEdit(app, e, 'About', 'caused by', reach('issues', 'caused by'), '', 'What is this question about?'), linkLine(app, 'Settled by', settled), window.Jira.line(app, e)] });
   }, { onAnnounce: app.announce });
   return box;
 }
@@ -135,5 +134,5 @@ window.Views = Object.assign(window.Views ?? {}, { risks(host, app) {
   el('section', { className: 'panel', attrs: { 'aria-labelledby': 'rk-h' } }, el('div', { className: 'sechead' }, head, el('div', { className: 'head-acts' }, alone, showAll, here)), list)), questions(app));
   draw();
 } });
-Object.assign(window.Kit, { linked, linkLine, linkEdit, openBtn, editBtn });
+Object.assign(window.Kit, { linked, linkLine, linkEdit, openBtn });
 })();

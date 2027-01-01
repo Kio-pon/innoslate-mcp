@@ -112,7 +112,7 @@ async def test_edit_a_study_and_leave_a_foreign_one_alone(pages):  # noqa: F811
     await expect(ours).to_contain_text("Camera (incomplete)")
     await expect(foreign).to_contain_text("works offline")
     assert await foreign.get_by_role("button", name="comparison").count() == 0
-    await foreign.get_by_role("button", name="Edit text of").click()
+    await foreign.get_by_role("button", name="Edit").click()
     await expect(f.locator("dialog.sheet .rich-box table")).to_be_visible()   # shown as it is in Innoslate, and kept unless asked
     await expect(f.locator("dialog.sheet textarea.main-text")).to_be_hidden()
     await f.locator("dialog.sheet").get_by_role("button", name="Close").click()

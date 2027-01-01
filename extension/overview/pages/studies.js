@@ -102,7 +102,7 @@ window.Study = { glean, encode, decode, totals, verdict, sensitivity };
 /* ---------- comparisons being worked on. Kept in the browser, like the draft, until they are added or thrown away ---------- */
 const { $, el, plainBtn, count, renderPaged } = window.OverviewUI;
 const { KINDS } = window.Chain;
-const { title, short, textOf, nameOf, row: itemRow, mark, field, area, select, pageHead, linked, linkLine, openBtn, editBtn, linkGroups } = window.Kit;
+const { title, short, textOf, nameOf, row: itemRow, mark, field, area, select, pageHead, linked, linkLine, openBtn, itemActs, linkGroups } = window.Kit;
 const place = app => 'project-studies:' + app.ctx.home;
 /* Only comparisons in the shape this version works with; one kept by another version is left out instead of breaking the page. */
 const whole = w => w?.s && Array.isArray(w.other) && [w.s.options, w.s.criteria, w.s.scores].every(Array.isArray) && w.s.scores.length === w.s.criteria.length && w.other.length === w.s.criteria.length && [...w.s.scores, ...w.other].every(r => Array.isArray(r) && r.length === w.s.options.length);
@@ -224,8 +224,8 @@ const ranked = f => el('ul', { className: 'ts-rank' }, ...f.options.map((o, i) =
 function studyRow(app, e) {
   const { g } = app.ctx, s = decode(e.html), f = s ? null : glean(e.html), t = s && totals(s), key = String(e.id), look = () => app.go(from(app), { item: key });
   return itemRow({ id: key, name: [openBtn(app, e, look), mark(e)],
-    acts: [plainBtn(s ? 'Edit comparison' : 'Edit text', s ? look : () => app.edit(e), `${s ? 'Edit comparison in' : 'Edit text of'} ${title(e)}`), s || f?.pictures ? null : plainBtn('Score it here', () => score(app, e, f), `Score the options of ${title(e)} here`), plainBtn('Add decision', () => decide(app, e, s), `Add decision for ${title(e)}`),
-      s ? plainBtn('Details', () => app.open(e), `View details, links, and comments for ${title(e)}`) : null],
+    acts: [s ? plainBtn('Edit comparison', look, `Edit comparison in ${title(e)}`) : null, s || f?.pictures ? null : plainBtn('Score it here', () => score(app, e, f), `Score the options of ${title(e)} here`), plainBtn('Add decision', () => decide(app, e, s), `Add decision for ${title(e)}`),
+      s ? plainBtn('Details', () => app.open(e), `View details, links, and comments for ${title(e)}`) : null, ...itemActs(app, e)],
     main: [...(s ? [s.question === e.name ? null : el('p', { className: 'row-text', dir: 'auto', textContent: s.question }), el('p', { className: 'status ' + (!t.complete ? 'warn' : t.leaders.length > 1 ? 'quiet' : 'good'), textContent: verdict(s, t) }),
       el('p', { className: 'small quiet', textContent: `${METHODS[s.method].name}, ${count(s.criteria.length, 'criterion', 'criteria')}. Options: ${s.options.map((_, i) => `${called(s, i)} (${t.each[i].done ? show(s, t.each[i]) : 'incomplete'})`).join(', ')}` })]
       : [f?.given ? el('p', { className: 'status good', textContent: leading(f) }) : null, f?.options.length ? el('p', { className: 'small quiet', textContent: `${f.criteria.length ? count(f.criteria.length, 'criterion', 'criteria') + '. ' : ''}Options: ${f.options.map((o, i) => f.given ? `${o} (${f.given[i]})` : o).join(', ')}` })
@@ -242,7 +242,7 @@ function score(app, e, f) { works(app)[String(e.id)] ??= adopt(e, f ?? { options
 /* A study that is not in our table shape, read on our page: the result, the criteria, the words as written and the file that came with it. */
 function reader(host, app, e) {
   const { g } = app.ctx, f = glean(e.html) ?? { options: [], criteria: [], text: '' }, file = fileOf(app, e);
-  host.append(pageHead(title(e), 'Written in Innoslate. You can edit it here.', window.Kit.wordBtn('back', 'Trade studies', () => app.go(from(app))), window.Kit.iconBtn('edit', `Edit text of ${title(e)}`, () => app.edit(e), { className: 'box', tip: 'Edit text and links' }),
+  host.append(pageHead(title(e), 'Written in Innoslate. You can edit it here.', window.Kit.wordBtn('back', 'Trade studies', () => app.go(from(app))), window.Kit.iconBtn('edit', `Edit ${title(e)}`, () => app.edit(e), { className: 'box', tip: 'Edit' }),
     f.pictures ? null : window.Kit.wordBtn('studies', 'Score it here', () => score(app, e, f), { className: 'main', id: 'ts-adopt' })));
   const part = (icon, name, ...kids) => el('section', { className: 'panel' }, el('h2', {}, window.Kit.icon(icon), name), ...kids), sum = f.criteria.reduce((a, c) => a + (c.weight ?? 0), 0), facts = [];
   if (f.given) facts.push(part('done', 'Result', el('p', { className: 'status good', textContent: leading(f) }), ranked(f)));
@@ -260,7 +260,7 @@ function decisionRow(app, e) {
   const { g } = app.ctx, why = connector.plain(String(g.attr(e, 'Justification') ?? ''));
   // the links come from the registry in chain.js, so this row and the form always ask for the same ones. Older decisions carry other names for them.
   const lines = linkGroups('decisions').map(x => ({ ...x, list: [...new Set(e.rels.map(r => g.byId.get(r.targetId)).filter(y => y && x.kinds.includes(g.kind(y))))].sort(window.Graph.byNumber) })), used = lines.some(x => !x.kinds.includes('studies') && x.list.length);
-  return itemRow({ id: e.id, name: [openBtn(app, e), mark(e)], acts: [editBtn(app, e)], text: textOf(e) === nameOf(e) ? '' : textOf(e),
+  return itemRow({ id: e.id, name: [openBtn(app, e), mark(e)], acts: itemActs(app, e), text: textOf(e) === nameOf(e) ? '' : textOf(e),
     main: [why ? el('p', { className: 'row-text', dir: 'auto' }, el('span', { className: 'quiet', textContent: 'Reason: ' }), why) : el('p', { className: 'small warn', textContent: 'No reason written yet' })],
     side: [...lines.map(x => linkLine(app, x.word, x.list)), used ? null : el('p', { className: 'small warn', textContent: 'Not linked to a requirement or part yet' })] });
 }

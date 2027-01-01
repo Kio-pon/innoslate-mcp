@@ -29,8 +29,7 @@ window.Views.item = (host, app, params) => {
   /* ---------- what it is ---------- */
   const isNew = Draft.isNew(e.id), doc = g.docOf(e), go = x => app.open(x), is = g.labels(e).join(', '), open = (x, words = title(x)) => el('button', { type: 'button', className: 'open', dir: 'auto', textContent: words, title: textOf(x), onclick: () => go(x), attrs: { 'aria-label': `Open ${title(x)}` } });
   const what = el('p', { className: 'quiet lead' }, window.Chain.wordsOf(home).one.replace(/^./, c => c.toUpperCase()), is ? `, ${is}` : '', doc && doc !== e ? ', in ' : '', doc && doc !== e ? el('button', { type: 'button', className: 'ref', dir: 'auto', textContent: title(doc), onclick: () => go(doc) }) : '', e.draft ? ' ' : '', mark(e) ?? '');
-  const head = pageHead(title(e), '', wordBtn('edit', 'Edit', () => app.edit(e), { className: 'main', id: 'item-edit' }), isNew ? null : wordBtn('open', 'Open in Innoslate', () => app.openIn(e)), rank(g.kind(e)) >= 0 ? wordBtn('story', 'View story', () => app.go('story', { item: e.id })) : null,
-    isNew ? plainBtn('Remove', () => { Draft.drop(e.id); from ? history.back() : app.go(to.view); }) : null);
+  const head = pageHead(title(e), '', isNew ? plainBtn('Remove', () => { Draft.drop(e.id); from ? history.back() : app.go(to.view); }) : wordBtn('open', 'Open in Innoslate', () => app.openIn(e)), rank(g.kind(e)) >= 0 ? wordBtn('story', 'Story', () => app.go('story', { item: e.id }), { attrs: { 'aria-label': `View story of ${title(e)}` } }) : null, wordBtn('edit', 'Edit', () => app.edit(e), { className: 'main', id: 'item-edit' }));
   head.querySelector('h1').dir = 'auto'; head.firstChild.append(what);
 
   /* ---------- what is missing ---------- */

@@ -681,6 +681,14 @@ function pageHead(name, what, ...actions) {
   return el('header', {}, el('div', {}, el('h1', { tabIndex: -1 }, pageIcon ? icon(pageIcon) : null, name), what ? el('p', { className: 'quiet lead', textContent: what }) : null), actions.some(Boolean) ? el('div', { className: 'head-acts' }, ...actions.filter(Boolean)) : null);
 }
 
+/* How a list looks depends on what it is for, and every page with the same kind of list has the same one:
+   - items of the chain, with what they come from and lead to: the table with lines of stage.js.
+   - other items, each with its own facts (risks, questions, studies, decisions, documents, files, all items, what changed): row() below.
+   - the same few facts about many things, to compare down a column: a table, .gp-docs. Tickets and comments have .jt, which also holds buttons.
+   - something to put right, one button each (Check the project, Missing links, Innoslate's checker, a box of the process map): the list .ck-items.
+   - how things hang together: the matrix, the process map, one chain, the spider and the diagrams keep their own picture.
+   The name opens the page of an item. What can be done with it stands at the right end: first what belongs to this list only, in words, then itemActs(). */
+const itemActs = (app, e) => [window.Chain.rank(graph.kind(e)) >= 0 ? iconBtn('story', `View story of ${title(e)}`, () => app.go('story', { item: e.id }), { tip: 'Story' }) : null, Object.assign(iconBtn('edit', `Edit ${title(e)}`, () => app.edit(e), { tip: 'Edit' }), { id: `edit-${e.id}` })].filter(Boolean);
 /* One item in a list: what it is, what it is joined to, what can be done with it. Side by side on a wide page, one under the other on a narrow one. */
 function row({ id, depth = 0, name, text, main = [], side = [], acts = [] }) {
   const has = l => l.filter(Boolean), s = has(side), a = has(acts);
@@ -729,5 +737,5 @@ const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.butt
   if (top) b.classList.add('roomy'); else { b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); } b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { EDITABLE, growInside, reach, assume, typePick, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, recordWord, RESULT, unasked, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
+window.Kit = { EDITABLE, growInside, reach, assume, typePick, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, itemActs, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, recordWord, RESULT, unasked, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
 })();

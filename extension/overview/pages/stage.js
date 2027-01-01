@@ -3,7 +3,7 @@
 (() => {
 const { el, plainBtn, count, renderPaged, fmtNum } = window.OverviewUI;
 const { CHAIN, KINDS, PAGES, fromOf, linkFor, rank, kindOn, wordsOf, srcOn } = window.Chain;
-const { title, short, textOf, nameOf, ownName, mark, pageHead, refs, andList, linkGroups, relId, byNumber, icon, iconBtn, wordBtn, headBtn, select } = window.Kit;
+const { title, short, textOf, nameOf, ownName, mark, pageHead, refs, andList, linkGroups, relId, byNumber, icon, iconBtn, wordBtn, headBtn, itemActs, select } = window.Kit;
 
 /* The stage a new item here answers, and the one that answers it, by the links in the registry. */
 const before = kind => CHAIN.filter(k => k !== kind && (rank(kind) < 0 || rank(k) < rank(kind)) && linkFor(kind, k));
@@ -115,7 +115,7 @@ function besides(app, page) {
   const list = through ? g.lists.connections.filter(g.crosses) : g.lists.parts.filter(e => ['Personnel', 'Organization'].some(l => g.labels(e).includes(l)));
   if (!list.length && (!through || !g.on(page).length)) return null;
   return el('section', { className: 'panel', id: 'beside' }, el('div', { className: 'sechead' }, el('h2', { textContent: through ? 'What passes between them and the system' : 'Drawn as parts' }), through ? el('div', { className: 'row-acts' }, wordBtn('plus', 'Add connection', () => app.create('connections'))) : null),
-    list.length ? el('div', { className: 'rows' }, ...[...list].sort(byNumber).map(e => window.Kit.row({ id: e.id, name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.open(e) }), mark(e)], text: textOf(e) === nameOf(e) ? '' : textOf(e) }))) : el('p', { className: 'small quiet', textContent: 'Nothing yet.' }));
+    list.length ? el('div', { className: 'rows' }, ...[...list].sort(byNumber).map(e => window.Kit.row({ id: e.id, name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.open(e) }), mark(e)], text: textOf(e) === nameOf(e) ? '' : textOf(e), acts: itemActs(app, e) }))) : el('p', { className: 'small quiet', textContent: 'Nothing yet.' }));
 }
 
 /* page: a kind, or a page that lists part of one. */
@@ -201,7 +201,7 @@ function stage(page) {
     let beside = null; const { S } = app.ctx;
     if (kind === 'requirements' && all.length && S.label('Assumption', S.classId('Statement')) != null) {
       const given = g.lists.notes.filter(g.given).sort(window.Graph.byNumber), more = label => wordBtn('plus', `Add ${label.toLowerCase()}`, () => window.Kit.assume(app, label));
-      beside = el('section', { className: 'panel', id: 'given' }, el('div', { className: 'sechead' }, el('h2', { textContent: 'Assumptions and constraints' }), el('div', { className: 'row-acts' }, more('Assumption'), more('Constraint'))), ...(given.length ? [el('div', { className: 'rows' }, ...given.map(e => window.Kit.row({ id: e.id, name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: `${e.number} ${textOf(e)}`.trim(), onclick: () => app.open(e) }), mark(e)], main: [el('p', { className: 'small quiet', textContent: g.labels(e).filter(l => ['Assumption', 'Constraint'].includes(l)).join(', ') })], acts: [] })))] : [el('p', { className: 'quiet', textContent: 'None yet. Write down what you take as given.' })]));
+      beside = el('section', { className: 'panel', id: 'given' }, el('div', { className: 'sechead' }, el('h2', { textContent: 'Assumptions and constraints' }), el('div', { className: 'row-acts' }, more('Assumption'), more('Constraint'))), ...(given.length ? [el('div', { className: 'rows' }, ...given.map(e => window.Kit.row({ id: e.id, name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: `${e.number} ${textOf(e)}`.trim(), onclick: () => app.open(e) }), mark(e)], main: [el('p', { className: 'small quiet', textContent: g.labels(e).filter(l => ['Assumption', 'Constraint'].includes(l)).join(', ') })], acts: itemActs(app, e) })))] : [el('p', { className: 'quiet', textContent: 'None yet. Write down what you take as given.' })]));
     }
     beside ??= besides(app, page);
     if (kind === 'scenarios' && g.strict) {

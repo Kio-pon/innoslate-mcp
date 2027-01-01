@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import samples
 import samples_standard as standard
+from page_list import go
 from playwright.async_api import expect
 from project_pages import pages  # noqa: F401
 
@@ -116,3 +117,15 @@ async def test_an_older_project_has_the_page_too(pages):  # noqa: F811
     await expect(f.locator("#view h1")).to_contain_text("F.1 Detect a machine stop")
     await js.evaluate("history.back()")
     await expect(f.get_by_role("heading", level=1, name="Functions")).to_be_visible()
+
+
+async def test_every_list_of_items_ends_with_the_same_button(pages):  # noqa: F811
+    """What can be done with an item stands at the right end, and Edit is the last of it."""
+    _, f, _ = await pages(standard.clean, "overview")
+    for to, rows in (("functions", ".tr[data-id]"), ("tests", ".tr[data-id]"), ("studies", ".row[data-id]"), ("all", ".row[data-id]")):
+        await go(f, to)
+        if await f.locator("#view-list").count():
+            await f.locator("#view-list").click()
+        await f.locator(rows).first.wait_for()
+        last = await f.locator(rows).evaluate_all("l => l.map(r => [...r.querySelectorAll('.td-acts button, .row-actions button')].at(-1)?.dataset.tip)")
+        assert set(last) == {"Edit"}, (to, last)

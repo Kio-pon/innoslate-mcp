@@ -56,7 +56,7 @@ const inOrder = ([first, ...rest]) => [el('ol', { className: 'next-first' }, row
 /* The gate the team works towards, counted by What to hand in. */
 function gate(app) {
   const n = window.Handin.next(app), left = n.left.slice(0, 3).map(d => d.name);
-  return el('section', { className: 'panel', id: 'next-gate' }, el('div', { className: 'sechead' }, el('h2', { className: 'panel-head' }, window.Kit.icon('handin'), 'Next gate'), plainBtn('View list', () => { (app.state.handin ??= {}).gate = n.gate; app.go('handin'); }, `View the list for gate ${n.gate}`)),
+  return el('section', { className: 'panel', id: 'next-gate' }, el('div', { className: 'sechead' }, el('h2', { className: 'panel-head' }, window.Kit.icon('handin'), 'Next gate'), plainBtn('Show list', () => { (app.state.handin ??= {}).gate = n.gate; app.go('handin'); }, `View the list for gate ${n.gate}`)),
     el('p', {}, el('b', { textContent: `Gate ${n.gate}, week ${n.week}` }), `, ${n.about[0].toLowerCase()}${n.about.slice(1)}`), el('p', { className: n.left.length ? '' : 'good', textContent: `${n.ready} of ${n.of} ready` }),
     left.length ? el('p', { className: 'small quiet', textContent: `Not ready: ${left.join(', ')}${n.left.length > 3 ? `, and ${n.left.length - 3} more` : ''}.` }) : null);
 }
@@ -76,7 +76,7 @@ function overview(host, app) {
   host.append(pageHead(project, !app.focus ? '' : app.focus.id === 'rest' ? 'Only the items not linked to a user needs document' : `Only ${title(app.focus)}`, reload));
   const waiting = [window.Welcome.reminder(app), window.Comments.panel(app), window.Jira.panel(app)].filter(Boolean);
   if (!CHAIN.some(k => g.lists[k].length)) return void host.append(...waiting, ...window.Views.guide.first(app));
-  host.append(el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: 'Your project so far' }), g.lists.needs.length ? plainBtn('View stories', () => app.go('story')) : null), path(app)), ...waiting);
+  host.append(el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: 'Your project so far' }), g.lists.needs.length ? plainBtn('Show stories', () => app.go('story')) : null), path(app)), ...waiting);
 
   const list = el('div', { id: 'next-list', className: 'next-list' }), steps = nextSteps(app).slice(0, MOST);
   const head = el('h2', { className: 'panel-head' }, window.Kit.icon('check-page'), 'Do this next'), draw = () => list.replaceChildren(head, ...inOrder(steps.length ? steps : [{ title: 'Every user need is linked, tested, and validated.', note: "Open Documents and files when you're ready to export your report.", button: 'Open documents', go: () => app.go('documents') }]));
