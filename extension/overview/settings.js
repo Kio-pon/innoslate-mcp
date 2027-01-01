@@ -104,10 +104,10 @@ const sayLine = (kind, l) => window.Kit.FIELD_WORDS[l] ?? l;
 function sayCheck(id, c = {}) { const row = STANDARD.checks[id], of = (list, v) => list.find(x => x[0] === v)?.[1].toLowerCase(); return c.off ? 'off' : row.list === 'links' ? Array.isArray(c.when ?? row.when) ? 'by the gate of each item' : of(WHEN, c.when ?? row.when) : of(LEVELS, c.level ?? row.level) ?? 'on'; }
 /* A change as somebody reads it before saving. */
 function say([at, was, now]) {
-  const i = at.indexOf(' '), part = at.slice(0, i), key = at.slice(i + 1), list = (v = []) => v.length ? v.map(l => sayLine(key, l)).join(', ') : 'nothing';
+  const i = at.indexOf(' '), part = at.slice(0, i), key = at.slice(i + 1), list = (a = [], b = []) => a.filter(l => !b.includes(l)).map(l => `"${sayLine(key, l)}"`).join(', ');
   if (part === 'prefixes') return `Prefix of ${STANDARD.prefixes[key].toLowerCase()}: ${was ?? key} to ${now ?? key}`;
   if (part === 'labels') return `Label "${was ?? key}" to "${now ?? key}"`;
-  if (part === 'forms') return `Not asked for a ${KINDS[key].one}: ${list(was)} to ${list(now)}`;
+  if (part === 'forms') return `Form of ${KINDS[key].many}: ${[['no longer asks', list(now, was)], ['asks again', list(was, now)]].filter(x => x[1]).map(x => x.join(' ')).join(', ')}`;
   if (part === 'own') return !now ? `Own check "${was.say}" removed` : `Own check "${now.say}" ${was ? 'changed' : 'added'}`;
   return `Check "${nameOfCheck(CHECKS[key])}": ${sayCheck(key, was)} to ${sayCheck(key, now)}`;
 }

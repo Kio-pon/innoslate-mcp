@@ -9,6 +9,7 @@ from pathlib import Path
 import samples_standard as standard
 from fake_innoslate import OTHER
 from page_list import go
+import pytest
 from playwright.async_api import expect
 from project_pages import pages, save  # noqa: F401
 from test_report import LATER
@@ -193,6 +194,7 @@ async def test_a_line_that_is_not_asked_is_not_missed(pages):  # noqa: F811
         await box.uncheck()
     await f.locator("[data-form=requirements]").get_by_label("Why? (or where this number comes from)").uncheck()
     assert not await js.evaluate(has, "harm") and not await js.evaluate(has, "opening")
+    assert 'Form of risks: no longer asks "What happens if it goes wrong"' in await js.evaluate("() => Settings.waiting(app)")
     assert await js.evaluate("() => [Chain.KINDS.requirements.fields, Chain.KINDS.system.fields, Chain.PAGES.subsystem.fields]") == [[], [], []]
     await js.evaluate("() => app.create('risks')")
     assert await f.locator("dialog[open]").get_by_label("Probability (%)").is_visible() and not await f.locator("dialog[open]").get_by_label("What happens if it goes wrong").is_visible()
@@ -314,3 +316,26 @@ async def test_an_owner_gives_the_labels_the_names_that_are_still_missing(pages)
     await expect(f.locator("[data-key=Scenario] p")).to_have_text("The standard says Scenario.")
     assert next(x for x in page.store.schema["labels"] if x["id"] == 9001)["name"] == "Use story"
     assert await f.locator("#set-late").count() == 0 and await js.evaluate("() => app.ctx.g.lists.scenarios.length") == 2
+
+
+@pytest.mark.parametrize("sample", [standard.clean, standard.faulty])
+async def test_a_project_with_all_its_own_prefixes_reads_like_one_on_the_standard(pages, sample):  # noqa: F811
+    """Every prefix is another one, in the settings and in every number. The pages find the same items and the same problems."""
+    def own(number):
+        head = re.match(r"[A-Z]*", number).group()
+        return f"Z{number}" if head in FILE["prefixes"] else number
+
+    see = """() => { const s = n => Chain.std(n ?? ''), { g } = app.ctx; return { lists: Object.fromEntries(Object.entries(g.lists).map(([k, l]) => [k, l.map(e => s(e.number) || e.name).sort()])),
+      gaps: Gaps.find(app).map(x => `${x.rule.id} ${s(x.e.number) || x.e.name} ${x.due}`).sort(), review: Kit.review.find(app).map(f => [f.id, f.list.map(x => s(x[0].number) || x[0].name).sort()]),
+      next: ['needs', 'requirements', 'system', 'checks', 'tests', 'scenarios', 'functions', 'parts', 'risks', 'issues', 'decisions', 'files'].map(k => s(g.nextNumber(k))) }; }"""
+    page, f, js = await pages(sample, "guide")
+    await js.evaluate(APP)
+    got = [await js.evaluate(see)]
+    for e in page.store.E.values():
+        e["number"] = own(e["number"])
+    page.store.add("Artifact", "", NAME, json.dumps({"prefixes": {p: f"Z{p}" for p in FILE["prefixes"]}}))
+    await js.evaluate("() => app.load(true)")
+    got.append(await js.evaluate(see))
+    assert (await js.evaluate("() => app.ctx.g.nextNumber('risks')")).startswith("ZRSK.")
+    for k in got[0]:
+        assert got[0][k] == got[1][k], k
