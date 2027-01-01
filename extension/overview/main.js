@@ -142,7 +142,7 @@ function pages() {
   const said = window.Comments.open(app), waits = id => id === 'comments' && said.n ? el('span', { className: `n${said.late ? ' bad' : ''}` }, String(said.n), el('span', { className: 'sr-only', textContent: ` open${said.late ? `, ${said.late} late` : ''}` })) : null;
   const boxes = new Map(); for (const b of window.ProcessMap.boxes(app)) { const was = boxes.get(b.page); boxes.set(b.page, was ? { ...was, n: Math.max(was.n, b.n), lack: [...was.lack, ...b.lack] } : b); }
   const line = ({ id, title }, path) => {
-    const s = steps.get(id), box = boxes.get(id), n = path && (id === 'people' ? box.n : g.on(id)?.length ?? box.n), b = el('button', { type: 'button', onclick: () => { menu(false); id === 'write' ? app.openWrite() : app.go(id); }, attrs: { 'data-page': id } }, window.Kit.icon(window.Kit.pageIconOf(id)), el('span', { textContent: title }), path ? el('span', { className: 'n', textContent: fmtNum(n) }) : waits(id));
+    const s = steps.get(id), box = boxes.get(id), counted = path || ['checks', 'functions', 'parts'].includes(id), n = counted && (id === 'people' ? box.n : g.on(id)?.length ?? box.n), b = el('button', { type: 'button', onclick: () => { menu(false); id === 'write' ? app.openWrite() : app.go(id); }, attrs: { 'data-page': id } }, window.Kit.icon(window.Kit.pageIconOf(id)), el('span', { textContent: title }), counted ? el('span', { className: 'n', textContent: fmtNum(n) }) : waits(id));
     if (id === here) b.setAttribute('aria-current', 'page');
     const [tone, now] = s ? window.Gaps.stateOf(app, s) : [];
     if (now) { b.title = sayStep(s); b.append(el('span', { className: 'sr-only', textContent: `, ${now.toLowerCase()}` })); }
