@@ -46,12 +46,14 @@ const source = (app, e) => app.ctx.g.lists.notes.length ? editAt(app, e, 'links'
 
 /* ---------- what is looked for ----------
    id, how serious (1 to 3), title for n of them, why it matters, the button, what it does, and find: g => items, or [item, note, own button] */
+const uniq = l => [...new Set(l)];
 const have = (n, one, many, rest) => `${count(n, one + ' has', many + ' have')} ${rest}`;
 const tested = g => ['tests', 'validation'].flatMap(k => g.leaves(g.lists[k]));   // a test that only holds others has their result, not one of its own
 const missing = (kind, next, by) => g => next.some(k => g.lists[k].length) ? g.coverage(kind, by).missing : [];   // only once the next stage has been started
 /* What stands behind a test or a part: the file it is sourced by. */
 const sourced = (g, S, e) => { const by = relId(S, 'sourced by'); return e.rels.some(r => r.relationId === by && g.kind(g.byId.get(r.targetId) ?? {}) === 'files'); };
 const TECH = /\b(app|website|web|cloud|ai|ml|iot|wi-?fi|bluetooth|ble|rfid|nfc|gps|lora|gsm|arduino|esp32|raspberry|stm32|fpga|camera|sensor|lidar|radar|robot|drone|blockchain)\b/i;
+const asFinding = ([id, tier, name, why, button, fix, look]) => ({ id, tier, name, why, button, fix, look });
 const FINDINGS = [
   ['failed', 1, n => `${count(n, 'test')} failed`, 'Reviewers ask about these first. Fix the cause, run the test again and record the new result.', 'Record result', (app, e) => app.record(e),
     g => tested(g).filter(e => g.result(e).status === 'Failed').map(e => [e, `${g.result(e).round ? `In ${g.result(e).round}. ` : ''}${g.result(e).actual}`.trim()])],
@@ -70,8 +72,8 @@ const FINDINGS = [
 
   ['need', 2, n => have(n, 'user need', 'user needs', 'no requirement'), 'Nothing in the design answers these yet.', 'Add requirement', add('requirements'), missing('needs', ['requirements'], ['requirements'])],
   ['target', 2, n => have(n, 'stakeholder requirement', 'stakeholder requirements', 'no system requirement'), 'Engineers need a target they can design to and measure.', 'Add system requirement', add('system'), missing('requirements', ['system'], ['system'])],
-  ['doer', 2, n => have(n, 'system requirement', 'system requirements', 'no function or part'), 'Nothing in the design does this yet.', 'Add function', add('functions'), g => ['system', 'subsystem'].flatMap(k => missing(k, ['functions', 'parts'], ['functions', 'parts'])(g))],
-  ['part', 2, n => have(n, 'function', 'functions', 'no part'), 'Say which part does the job.', 'Add part', add('parts'), missing('functions', ['parts'], ['parts'])],
+  ['doer', 2, n => have(n, 'system requirement', 'system requirements', 'no function or part'), 'Nothing in the design does this yet.', 'Add function', add('functions'), g => ['system', 'subsystem'].flatMap(k => missing(k, ['functions', 'parts'], ['functions', 'parts'])(g)).map(e => [e, '', g.strict ? ['Pick a subsystem', edit('Met by')] : null])],
+  ['part', 2, n => have(n, 'function', 'functions', 'no part'), 'Say which part does the job.', 'Add part', add('parts'), g => missing('functions', ['parts'], ['parts'])(g).map(e => [e, '', g.strict ? ['Open action diagram', add('parts')] : null])],
   ['test', 2, n => have(n, 'check', 'checks', 'no test'), 'Link it to the run that closes it. One run can close many checks.', 'Add test', add('tests'), missing('checks', ['tests'], ['tests', 'validation'])],
   ['how', 2, n => `${count(n, 'check does', 'checks do')} not say how to check or what counts as a pass`, 'Two people should run the same check and agree on the result.', 'Edit check', (app, e) => methodOf(app.ctx.g, e) ? app.edit(e) : editAt(app, e, KINDS.checks.labelTitle),
     g => g.leaves(g.lists.checks).map(e => [e, [methodOf(g, e) ? '' : 'No method.', passOf(e) ? '' : 'Does not say what counts as a pass.'].filter(Boolean).join(' ')]).filter(x => x[1])],
@@ -81,12 +83,16 @@ const FINDINGS = [
     g => tested(g).filter(e => ['Passed', 'Failed'].includes(g.status(e)) && !said(g, e, 'Actual Result'))],
   ['setup', 2, n => have(n, 'test', 'tests', 'no setup'), 'Write what has to be ready before the run, so somebody else can repeat it.', 'Add setup', edit('Setup'),
     g => g.strict ? tested(g).filter(e => !said(g, e, 'Set Up')) : []],
+  ['phase', 2, n => `${count(n, 'test is', 'tests are')} in no group of the test plan`, 'Each group is a phase, so the plan shows what is run when.', 'Pick a group', edit('Phase it is first due in (test plan group)'),
+    g => g.strict ? tested(g).filter(e => !g.groupOf(e)) : []],
   ['proof', 2, n => `${count(n, 'test')} passed with no evidence`, 'Upload the log, photo or signed sheet of the run and link it.', 'Add evidence', add('files'),
     (g, S) => g.strict ? tested(g).filter(e => g.result(e).status === 'Passed' && !sourced(g, S, e)) : []],
   ['unasked', 2, n => `${count(n, 'failed or blocked test has', 'failed or blocked tests have')} no open question`, 'Add one the same day, so somebody finds out why.', 'Add question', add('issues'),
     g => g.strict ? tested(g).filter(e => ['Failed', 'Blocked'].includes(g.result(e).status) && !e.rels.some(r => g.kind(g.byId.get(r.targetId) ?? {}) === 'issues')) : []],
   ['idle', 2, n => `${count(n, 'check or test is', 'checks and tests are')} not linked to a requirement or need`, 'Nobody can tell what these prove.', 'Link it', edit('links'),
     g => ['checks', 'tests', 'validation'].flatMap(k => g.leaves(g.lists[k]).filter(e => g.alone(e)))],
+  ['borrowed', 2, n => `${count(n, 'check is', 'checks are')} for more than one requirement`, 'A check belongs to one requirement. Write one for each, and let one test close them all.', 'Split it', edit('links'),
+    (g, S) => g.strict ? g.lists.checks.map(e => [e, uniq(e.rels.filter(r => r.relationId === relId(S, 'verifies')).map(r => g.byId.get(r.targetId)).filter(Boolean))]).filter(x => x[1].length > 1).map(([e, l]) => [e, `For ${andList(l.map(short))}.`]) : []],
   ['backwards', 2, n => `${count(n, 'link points', 'links point')} the wrong way`, 'Innoslate reads a link in one direction, so its own reports get these wrong.', 'Turn it round', null, backwards],
   ['decision', 2, n => have(n, 'trade study', 'trade studies', 'no decision'), 'Write down which option you picked and why.', 'Add decision', add('decisions'),
     g => g.lists.studies.filter(e => !decisionsOf(g, e).length)],
@@ -95,6 +101,8 @@ const FINDINGS = [
   ['tbd', 2, n => `${count(n, 'item still says', 'items still say')} TBD or "to be decided"`, 'Add an open question for each one, so somebody goes and finds the answer.', 'Add question', add('issues'),
     g => g.shown.filter(e => !['issues', 'files', 'documents'].includes(g.kind(e)) && UNDECIDED.test(`${e.name}\n${textOf(e)}`) && !e.rels.some(r => g.kind(g.byId.get(r.targetId) ?? {}) === 'issues'))
       .map(e => [e, around(UNDECIDED.test(textOf(e)) ? textOf(e) : ''), linkFor('issues', g.kind(e)) ? null : ['Edit', (app, x) => app.edit(x)]])],
+  ['vague', 2, n => `${count(n, 'open question does', 'open questions do')} not say what is missing`, 'Write what is missing from the number, and what goes wrong if the guess is off.', 'Write it', edit(KINDS.issues.ask),
+    g => g.strict ? g.lists.issues.filter(e => g.isOpen(e) && !window.Jira.wordsOf(e) && e.rels.some(r => { const t = g.byId.get(r.targetId); return t && KINDS[g.kind(t)].wording && UNDECIDED.test(textOf(t)); })) : []],
   ['wording', 2, n => have(n, 'requirement', 'requirements', 'a wording problem'), 'If a requirement is vague or asks for two things, nobody can test it.', 'Fix wording', (app, e) => app.edit(e),
     g => worded(g).filter(e => wording.get(textOf(e))?.length).map(e => [e, wording.get(textOf(e)).map(t => t[0].toUpperCase() + t.slice(1) + '.').join(' ')])],
   ['amount', 2, n => have(n, 'technical requirement', 'technical requirements', 'no number'), 'Give the number with its unit, or write TBD and ask for it.', 'Write it', (app, e) => app.edit(e),
@@ -118,7 +126,13 @@ const FINDINGS = [
   ['untold', 3, n => `${count(n, 'scenario does', 'scenarios do')} not say what happens`, 'Write what happens step by step, and who is there.', 'Write it', (app, e) => editAt(app, e, KINDS.scenarios.ask),
     g => g.lists.scenarios.filter(e => !textOf(e) && !g.children(e).length && !g.parents(e).some(p => g.kind(p) === 'scenarios'))],
   ['reason', 3, n => have(n, 'decision', 'decisions', 'no reason'), 'A reviewer will ask why you picked it.', 'Add reason', edit('Why did you pick this?'),
-    g => g.lists.decisions.filter(e => !said(g, e, 'Justification') && !textOf(e))],
+    g => g.lists.decisions.filter(e => !said(g, e, 'Justification') && (g.strict || !textOf(e)))],
+
+  /* A number is given once. What the baselines hold is read by past.js. */
+  ['renumbered', 1, n => `${count(n, 'number')} changed after a baseline`, 'Every sentence that cites the old number is wrong now.', 'Put it back', null,
+    g => g.strict ? Naming.moved(g).changed.map(({ item: e, was, in: at }) => [e, `${was} in ${at}, ${e.number.trim() || 'no number'} now.`, g.items.some(x => x !== e && x.number.trim() === was) ? ['Edit', edit('Number')] : ['Put it back', app => { Draft.edit(e, { number: was }); app.refresh(); app.announce(`${was} again, in your draft.`); }]]) : []],
+  ['reused', 1, n => `${count(n, 'number')} used again after a baseline`, 'A reader of the approved document looks for the item that had it before.', 'Give a new number', null,
+    g => g.strict ? Naming.moved(g).again.map(({ item: e, other, in: at }) => [e, `In ${at}, ${e.number} is ${other.name ? `"${other.name}"` : 'another item'}.`, ['Give a new number', app => toDraft(app, Naming.changes(app.ctx.g, [{ item: e, number: Naming.free(app.ctx.g, e) }]))]]) : []],
 
   /* Numbers and names, from naming.js. Each line can carry the new number or name it suggests. */
   ...[
@@ -139,7 +153,9 @@ const FINDINGS = [
     ['case', 'case', n => `${count(n, 'name starts', 'names start')} with a small letter`, 'Most of the names beside them start with a capital.'],
     ['long', 'long', n => `${count(n, 'name is', 'names are')} too long for a diagram`, 'Keep a few words and move the rest to the text.'],
   ].map(([id, code, name, why, near]) => [id, 1.5, name, why, 'Edit', null, g => Naming.study(g).findings.filter(f => f.code === code && !f.keeps && (near == null || !!f.near === near)).map(f => [f.item, f.say + '.', null, f])]),
-].map(([id, tier, name, why, button, fix, look]) => ({ id, tier, name, why, button, fix, look }));
+].map(asFinding);
+/* More of them, from a page that works out its own. Gives back their names. */
+const also = rows => { FINDINGS.push(...rows.map(asFinding)); return rows.map(r => r[0]); };
 
 function around(t) {
   const m = UNDECIDED.exec(t); if (!m) return '';
@@ -166,7 +182,7 @@ function backwards(g, S) {
 
 /* Everything found, worst first: [{ id, tier, name, why, button, fix, list: [[item, note, own button]] }]. Worked out once for each state of the project. */
 const cache = new WeakMap();
-const NUMBERS = new Set(['twice', 'shared', 'parent', 'odd', 'number']);
+const NUMBERS = new Set(['renumbered', 'reused', 'twice', 'shared', 'parent', 'odd', 'number']);
 function find(app) {
   const { g, S } = app.ctx, was = cache.get(g);
   if (was?.wording === wording.size) return was.all;
@@ -301,5 +317,5 @@ window.Views.check = (host, app, params) => {
     st.last = '';
   });
 };
-window.Kit.review = { editAt, source, around, find, methodOf, passOf, riskOf, decisionsOf, said };
+window.Kit.review = { also, editAt, source, around, find, methodOf, passOf, riskOf, decisionsOf, said };
 })();

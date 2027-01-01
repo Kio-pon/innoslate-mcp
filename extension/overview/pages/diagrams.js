@@ -328,16 +328,24 @@ function loader() {
 /* ---------- drawing, which happens in Innoslate ---------- */
 /* Its editor opens under a thin bar with the words, and this page is read again on the way back. item: null for the list of diagrams there. */
 const draw = (app, item, screen, words) => app.under(item ? `diagrams/${screen}/${item.id}` : 'diagrams', words).catch(e => app.announce(connector.saying(e, "Innoslate didn't open its diagrams. Try again.")));
-const drawItem = (app, item, screen) => draw(app, item, screen, `Draw ${title(item)}. Press "Save" there, then come back.`);
+const drawItem = (app, item, screen) => draw(app, item, screen, item ? `Draw ${title(item)}. Press "Save" there, then come back.` : 'Open a diagram, or choose "Create Diagram".');
+/* Where a link between an item of this kind and e is drawn: who does an action and what it hands over in the action diagram around it, a connection between the parts it joins. */
+const around = (g, e, kinds) => g.parents(e).find(p => kinds.includes(g.kind(p)) || g.isFrame(p)) ?? e;
+const drawnWord = (kind, from) => [kind, from].includes('functions') ? 'Open action diagram' : 'Open physical I/O diagram';
+function drawFor(app, kind, e) {
+  const { g } = app.ctx, act = drawnWord(kind, g.kind(e)) === 'Open action diagram', at = g.kind(e) === 'functions' ? around(g, e, ['functions', 'scenarios']) : act ? null : g.kind(e) === 'parts' ? around(g, e, ['parts']) : g.rootOf('parts');
+  return drawItem(app, at && !Draft.isNew(at.id) ? at : null, act ? 'action' : 'physicalio');
+}
 const CONTEXT = ['Context Diagram for As-is Architecture', 'Context Diagram for To-be Architecture'];   // the two the course asks for, with its own names
 const isDrawn = (g, e) => Object.keys(e.diagrams ?? {}).length > 0 || g.children(e).length > 0;
 /* The kinds of diagram the course asks for. next: the first item of the project that has none yet. how: what to press when Innoslate has nothing to open. */
 function kinds(app) {
-  const { g } = app.ctx, saved = e => !Draft.isNew(e.id), frames = g.items.filter(g.isFrame).sort(byNumber), mine = g.lists.parts.filter(e => !g.isFrame(e) && !g.isOutside(e)), make = type => `Choose "Create Diagram", then ${type}.`;
+  const { g } = app.ctx, saved = e => !Draft.isNew(e.id), frames = g.items.filter(g.isFrame).sort(byNumber), mine = g.lists.parts.filter(e => !g.isFrame(e) && !g.isOutside(e)), make = type => `Choose "Create Diagram", then ${type}.`, steps = g.strict && mine.length > 1 ? window.Joins.read(g, app.ctx.S).steps.filter(s => saved(s.e)) : [];
   return [
     { name: 'Context diagram', what: 'The system, the people and things around it, and what passes between them.', screen: 'physicalio', next: frames.find(e => saved(e) && !isDrawn(g, e)), how: `${make('Physical I/O Diagram')}${CONTEXT[frames.length] ? ` Number OCD.${g.count('OCD')}, name "${CONTEXT[frames.length]}".` : ''}` },
     { name: 'Action diagram', what: 'What happens in a scenario, step by step, and what passes from one step to the next.', screen: 'action', next: g.lists.scenarios.find(e => saved(e) && !g.isTop(e) && !isDrawn(g, e)), how: make('Action Diagram') },
     { name: 'Physical I/O diagram', what: 'The parts inside the system or a subsystem, and what passes between them.', screen: 'physicalio', next: mine.find(e => saved(e) && !e.diagrams?.LML_PHYSICAL_INPUT_OUTPUT_DIAGRAM), how: make('Physical I/O Diagram') },
+    ...(steps.length ? [{ name: 'Low-level action diagram', what: 'What each subsystem does inside one step, with a lane for each.', screen: 'action', next: steps.find(s => !s.opened && saved(s.e))?.e ?? steps[0].e, how: make('Action Diagram') }] : []),
   ];
 }
 const begin = (app, k) => k.next ? drawItem(app, k.next, k.screen) : draw(app, null, '', k.how);
@@ -348,7 +356,7 @@ function wanted(app) {
   if (steps.next && !g.lists.scenarios.some(e => !g.isTop(e) && isDrawn(g, e))) out.steps = { title: `Draw the steps of ${title(steps.next)}`, note: 'Who does what, in which order, and what can go another way.', button: 'Draw in Innoslate', go: () => begin(app, steps) };
   return out;
 }
-window.Diagrams = { wanted };
+window.Diagrams = { wanted, project, drawItem, drawFor, drawnWord };
 
 /* ---------- the list of diagrams ---------- */
 const heading = item => item === 'functions' ? 'All functions, in number order' : item === 'parts' ? 'All parts and their connections' : title(item);
@@ -394,6 +402,7 @@ function everything(host, app) {
     renderPaged(list, could, null, x => el('article', { className: 'row' }, el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(x.item), onclick: () => app.go('diagrams', { item: x.item.id, type: x.type })}), el('p', { className: 'small quiet', textContent: x.words }), mark(x.item), simulates(app, x.item, x.type) ? window.Simulate.button(app, x.item.id) : null), { pageSize: 24, onAnnounce: app.announce });
     host.append(el('section', { className: 'panel', attrs: { 'data-group': 'could' } }, el('div', {}, el('h2', { textContent: 'Ready to draw' }), el('p', { className: 'quiet dg-text', textContent: 'These have steps or connections but no Innoslate diagram yet. Open one, then press "Draw in Innoslate".' })), list));
   }
+  const lanes = window.Joins.panel(app); if (lanes) host.append(lanes);
   host.append(howTo(app, empty));
 }
 /* Every kind of diagram the course asks for, with the button that opens Innoslate on the next one. */

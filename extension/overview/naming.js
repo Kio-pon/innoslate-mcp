@@ -16,6 +16,21 @@ const keyOf = number => { const p = parse(number); return p ? norm(p) : number.t
 const under = (p, q) => p.head.toUpperCase() === q.head.toUpperCase() && p.steps.length > q.steps.length && q.steps.every((s, i) => Number(s) === Number(p.steps[i]));   // p continues q
 const MOST = .75;
 
+/* What the baselines hold: id -> { number, name, in }. A number a gate has approved is given once, so it is never offered for another one, and nobody else gets it. */
+let held = new Map(), heldNumbers = new Map();
+const holding = e => { const h = e && held.get(e.id); return !!h && keyOf(h.number) === keyOf(e.number); };
+function hold(map) { held = map; heldNumbers = new Map([...map].map(([id, h]) => [keyOf(h.number), id])); studies = new WeakMap(); }
+/* Numbers that are not what a baseline says: changed since, or given to something else. [{ item, was, in }] and [{ item, other, in }] */
+function moved(g) {
+  const out = { changed: [], again: [] }; if (!held.size) return out;
+  for (const e of g.shown) {
+    const h = held.get(e.id), own = e.number.trim(), id = own && heldNumbers.get(keyOf(own)), o = id != null && id !== e.id && held.get(id), now = o && g.byId.get(id);
+    if (h && keyOf(h.number) !== keyOf(own)) out.changed.push({ item: e, was: h.number, in: h.in });
+    if (o && !(now && keyOf(now.number) === keyOf(own)) && !holding(e)) out.again.push({ item: e, other: o, in: o.in });
+  }
+  return out;
+}
+
 /* ---------- names ---------- */
 const THING = 'action|asset|artifact|requirement|statement|function|part|step|item|entity|element|component|connection|conduit|link|input/output|i/o|risk|issue|decision|document|diagram|test|test case|scenario|use case|measure|check';
 const LEFTOVER = new RegExp(`^((new|untitled|unnamed) (${THING})|(${THING})[ _-]?\\d+|untitled|unnamed|copy of .+|test(ing)?|todo|tbd|asdf\\w*|xxx+|lorem ipsum.*|action|asset|artifact|requirement|statement|item|entity|i/o|input/output|performing asset)[ _(#-]*\\d*\\)?$`, 'i');
@@ -105,7 +120,7 @@ const OWED = ['functions', 'scenarios', 'parts', 'risks', 'issues', 'decisions']
 const older = (a, b) => (!!a.draft - !!b.draft) || (a.created ?? Infinity) - (b.created ?? Infinity) || numCmp(String(a.id), String(b.id));
 const called = e => { const n = window.Kit.nameOf(e); return !n ? 'an item with no name' : n.length > 48 ? `"${n.slice(0, n.lastIndexOf(' ', 46) > 20 ? n.lastIndexOf(' ', 46) : 46)}..."` : `"${n}"`; };   // short enough for one line
 const suite = kind => !!KINDS[kind].doc?.prefix;   // tests are numbered across suites
-const studies = new WeakMap();
+let studies = new WeakMap();
 function study(g) {
   let st = studies.get(g);
   if (st) return st;
@@ -145,7 +160,7 @@ function study(g) {
     if (k.close) add(st.close, k.close, e); for (const [gap, word] of k.gaps) add(st.gaps, gap, [e, word]);
   }
 
-  const put = (e, f) => { add(st.found, e.id, f); st.findings.push({ item: e, ...f }); };
+  const put = (e, f) => { if (f.fix?.number && holding(e)) { const { fix, ...rest } = f; f = { ...rest, say: `${f.say}. ${held.get(e.id).in} holds this number, so it stays` }; } add(st.found, e.id, f); st.findings.push({ item: e, ...f }); };
   repeats(st, put);
   const place = new Map(shown.map((e, i) => [e, i]));
   for (const [e, x] of spec) {
@@ -186,7 +201,7 @@ function repeats(st, put) {
     if (list.length < 2) continue;
     const places = new Map(); for (const e of list) add(places, placeOf(g, e), e);
     for (const l of places.values()) {
-      const real = l.filter(e => g.kind(e) !== 'headings').sort(older), title = l.find(e => g.kind(e) === 'headings'), keep = title ?? real[0], rest = title ? real : real.slice(1);
+      const real = l.filter(e => g.kind(e) !== 'headings').sort((a, b) => holding(b) - holding(a) || older(a, b)), title = l.find(e => g.kind(e) === 'headings'), keep = title ?? real[0], rest = title ? real : real.slice(1);
       if (!rest.length) continue;
       if (!title) put(keep, { code: 'taken', level: 'bad', keeps: true, other: rest[0], say: `${keep.number} is also the number of ${called(rest[0])}`, why });
       for (const e of rest) put(e, { code: 'taken', level: 'bad', other: keep, say: `${e.number} is already the number of ${called(keep)}`, why, fix: { number: free(st, g.kind(e), homeOf(g, e), parentOf(g, e), e) } });
@@ -212,7 +227,7 @@ function free(st, kind, doc, parent, e, code = '') {
   const { g } = st, own = kind === 'documents' ? null : st.pattern.get(groupOf(st, kind, doc, parent)), up = parent && parse(parent.number), old = e && st.read.get(e.id), usual = parse(g.nextNumber(kind, null) || KINDS[kind].prefix + '.1');
   const kept = !code && own?.tally.get(old?.base)?.length > 1 && old.base, base = kept || code !== 'parent' && own?.base || (up && (st.nested[kind] || !old) ? parent.number.trim().replace(/\.$/, '') + '.' : doc && !suite(kind) && parse(doc.number)?.head ? doc.number + '.' : old && !doc ? old.base : usual?.base ?? '');
   const at = parse(base + '1')?.head ? '' : ' ' + (e ? placeOf(g, e) : doc ? doc.id : parent ? placeOf(g, parent) : kind), pad = kept ? /^0/.test(old.steps.at(-1)) ? old.steps.at(-1).length : 0 : own?.pad ?? 0, say = n => base + String(n).padStart(pad, '0');
-  const used = s => st.promised.has(keyOf(s) + at) || (st.used.get(keyOf(s)) ?? []).some(o => !at || at === ' ' + placeOf(g, o));
+  const used = s => st.promised.has(keyOf(s) + at) || !at && heldNumbers.has(keyOf(s)) && heldNumbers.get(keyOf(s)) !== e?.id || (st.used.get(keyOf(s)) ?? []).some(o => !at || at === ' ' + placeOf(g, o));
   const taken = n => { const s = say(n); return used(s) || !!e && within(g, e, s).some(c => used(c.to)); };
   const wanted = code && old && Number(old.steps.at(-1));
   const given = /[.\-_ ]$/.test(base) && !at ? g.count(base.slice(0, -1), base.at(-1)) - 1 : 0;   // the number of a deleted item is not given again
@@ -283,7 +298,7 @@ function changes(g, list) {
     const all = renumber(g, item, to); for (const c of all) now.set(c.item, c.to);
     moved.push([item.number, to, new Set(all.map(c => c.item))]);
   }
-  return [...now].map(([item, to]) => ({ item, from: item.number, to })).filter(c => c.from !== c.to);
+  return [...now].map(([item, to]) => ({ item, from: item.number, to })).filter(c => c.from !== c.to && !holding(c.item));
 }
 
 /* Documents and stages that can be numbered from 1 again: [{ id, name, count, change, repeated, missing }] */
@@ -316,13 +331,14 @@ function order(g, place) {
   const fits = (e, base) => read(e)?.base === base, bySeq = base => (a, b) => (!a.number - !b.number) || (fits(b, base) - fits(a, base)) || numCmp(a.number, b.number) || older(a, b);
   /* Skip a number that something outside this list has. When another document has the number of this one, that document is told about it instead. */
   const alone = !doc || (st.used.get(keyOf(doc.number)) ?? []).filter(e => g.kind(e) === 'documents').length < 2, losing = o => st.found.get(o.id)?.some(f => f.code === 'taken' && !f.keeps), given = new Set();
-  const busy = (n, e) => given.has(keyOf(n)) || alone && keyOf(n) !== keyOf(e.number) && (st.used.get(keyOf(n)) ?? []).some(o => !here.has(o) && o !== doc && g.kind(o) !== 'headings' && !losing(o));
+  for (const e of list) if (holding(e)) given.add(keyOf(e.number));
+  const busy = (n, e) => given.has(keyOf(n)) || heldNumbers.has(keyOf(n)) && heldNumbers.get(keyOf(n)) !== e.id || alone && keyOf(n) !== keyOf(e.number) && (st.used.get(keyOf(n)) ?? []).some(o => !here.has(o) && o !== doc && g.kind(o) !== 'headings' && !losing(o));
   const seen = new Set(), out = [];
   const walk = (items, base) => { const pad = padOf(items.filter(e => fits(e, base))); let i = 0; for (const e of items.sort(bySeq(base))) {
     if (seen.has(e)) continue; seen.add(e);
     const kids = [...g.children(e).filter(c => here.has(c)), ...held.get(e) ?? []];
     if (isTitle(e)) { walk(kids, base); continue; }   // the title of the document
-    let to; do to = base + String(++i).padStart(pad, '0'); while (busy(to, e));
+    let to = e.number; if (!holding(e)) do to = base + String(++i).padStart(pad, '0'); while (busy(to, e));
     given.add(keyOf(to)); out.push({ item: e, from: e.number, to }); walk(kids, to + '.');
   } };
   walk(list.filter(e => !apart.has(e) && !owner.has(e) && !g.parents(e).some(p => here.has(p))), base);
@@ -355,5 +371,5 @@ function forNew(g, { kind, number = '', name = '', text = '', docId, parentId, e
   return out;
 }
 const NONE = [];
-return { study, of: (g, e) => study(g).found.get(e.id) ?? NONE, forNew, renumber, changes, order, places, mentions };
+return { hold, holding, heldIn: e => holding(e) ? held.get(e.id).in : '', given: () => [...held.values()].map(h => h.number), moved, free: (g, e) => { const st = study(g), n = free(st, g.kind(e), homeOf(g, e), parentOf(g, e), e, 'again'); st.promised.clear(); return n; }, study, of: (g, e) => study(g).found.get(e.id) ?? NONE, forNew, renumber, changes, order, places, mentions };
 })();

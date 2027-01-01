@@ -30,6 +30,10 @@
 .jira-rows > li > p:first-child { font-weight: 600; }
 .jira-rows { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 18px; max-height: 60vh; overflow: auto; }
 .jira-asks { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 8px; }
+.jira-owner:empty { display: none; }
+.jira-owner > p { margin: 8px 0 0; }
+.tbd-asks { display: grid; gap: 12px; margin-top: 12px; }
+.tbd-asks[hidden] { display: none; }
 .jira-rows [role=status] { margin-top: 8px; }
 .jira-again { display: flex; align-items: start; gap: 8px; margin-top: 8px; cursor: pointer; }
 .jira-again[hidden] { display: none; }

@@ -79,17 +79,18 @@ const RULES = [
   ['B9', 4, n => tell(n, 'has', 'have') + ' no subsystem requirement', 'Split it into what each subsystem has to do.', 'Add requirement', add('subsystem'), x => x.level(2).filter(e => !x.linkedTo(e, 3))],
   ['B10', 4, n => tell(n, 'has a number', 'have numbers') + ' with no source', 'Link the study, report or standard the number came from.', 'Link it', edit('Number from'),
     x => [...x.level(2), ...x.level(3)].filter(e => (x.g.strict || !x.tbd(e)) && (x.labelled(e, 'Interface Requirement') || x.labelled(e, 'Performance Requirement') && (x.g.strict || /\d/.test(textOf(e)))) && !x.direct(e, 'studies', 'files'))],
-  ['C9', 4, n => tell(n, 'is', 'are') + ' done by nobody', 'Say which part, person or outside system does it.', 'Add part', add('parts'), x => (x.g.strict ? x.kinds('functions').filter(e => !x.g.isTop(e)) : x.leaf(x.kinds('functions'))).filter(e => !x.block(e) && !x.has(e, 'parts'))],
+  ['C9', 4, n => tell(n, 'is', 'are') + ' done by nobody', 'Say which part, person or outside system does it.', g => g.strict ? 'Open action diagram' : 'Add part', add('parts'), x => (x.g.strict ? x.kinds('functions').filter(e => !x.g.isTop(e)) : x.leaf(x.kinds('functions'))).filter(e => !x.block(e) && !x.has(e, 'parts'))],
   ['M15', 4, n => tell(n, 'has', 'have') + ' no requirement for the subsystem that does it', 'Write what that subsystem shall do.', 'Add requirement', add('subsystem'), x => x.lanes().filter(e => !x.has(e, ...LEVELS))],
   ['M7', 4, n => tell(n, 'carries', 'carry') + ' no system requirement', "Link it to the system requirements it carries, or ask why it's there.", 'Link it', edit('links'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 2))],
   ['M9', 4, n => tell(n, 'has no requirements of its own', 'have no requirements of their own'), 'Write what it has to do.', 'Add requirement', add('subsystem'), x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 3))],
+  ['lead', 4, n => tell(n, 'has', 'have') + ' no owner in Jira', 'Its owner is the lead of the Jira component named after it, such as "AST.1.2 Power".', 'Open components in Jira', app => window.Jira.openComponents(app), (x, app) => window.Jira.subsystems(app).filter(e => { const c = window.Jira.componentOf(app, e); return c !== undefined && !c?.lead; })],
   ['M12', 4, n => tell(n, 'is', 'are') + ' not met by any chosen part', 'Link the part you picked for it.', 'Link it', edit('Met by'),
     x => x.level(3).filter(e => x.labelled(e, 'Performance Requirement') && !x.ends(e).some(([, t]) => x.chosen(t)))],
   ['B11', 5, n => tell(n, 'has', 'have') + ' no test', 'Link it to the run that closes it. One run can close many checks.', (g, e) => `Add ${KINDS[runOf(g, e)].one}`, Object.assign((app, e) => app.create(runOf(app.ctx.g, e), [e]), { adds: 'tests' }), x => x.leaf(x.kinds('checks')).filter(e => !x.has(e, 'tests', 'validation'))],
   ['B12', 5, n => tell(n, 'still says', 'still say') + ' TBD', 'Every number has to be there before you build.', 'Write it', (app, e) => app.edit(e), x => x.kinds(...WRITTEN).filter(e => x.tbd(e) && (x.g.strict || x.direct(e, 'issues')))],   // in an older project one without a question is only on A9; the standard counts it on both
 ].map(([id, due, name, why, button, fix, find]) => ({ id, due, name, why, button, fix, find }));
 /* Where a block holds more than one kind of thing, a rule says which one it means. */
-const NOUN = { A14: ['chosen part', 'chosen parts'], A8: ['decision', 'decisions'], A6: ['risk', 'risks'], A7: ['question', 'questions'], A18: ['open risk', 'open risks'], A17: ['open question', 'open questions'], B7: ['trade study', 'trade studies'], M7: ['subsystem', 'subsystems'], M9: ['subsystem', 'subsystems'] };
+const NOUN = { A14: ['chosen part', 'chosen parts'], A8: ['decision', 'decisions'], A6: ['risk', 'risks'], A7: ['question', 'questions'], A18: ['open risk', 'open risks'], A17: ['open question', 'open questions'], B7: ['trade study', 'trade studies'], M7: ['subsystem', 'subsystems'], M9: ['subsystem', 'subsystems'], lead: ['subsystem', 'subsystems'] };
 /* What a risk or a question is caused by. Older projects joined a risk to its study in another way. */
 const about = (x, e) => x.named(e, 'caused by', () => x.ends(e).some(([r, t]) => r === x.rel['caused by'] || r !== x.rel['mitigated by'] && !['documents', 'files', 'decisions'].includes(x.g.kind(t))));
 /* Linked to nothing at all. An item another rule already names is not told twice. */
@@ -99,12 +100,12 @@ const FILED = ['Matrix', 'Slide Set', 'Presentation', 'Compilation'];
 /* Everything that is missing: [{ rule, e, block, due }]. Worked out once for each state of the project. */
 const cache = new WeakMap();
 function find(app) {
-  const { g, S } = app.ctx; let all = cache.get(g); if (all) return all;
-  const x = look(g, S), told = new Set(); all = [];
+  const { g, S } = app.ctx, { parts } = window.Jira.stateOf(app), was = cache.get(g); if (was && was.parts === parts) return was.all;   // parts: the components of Jira, which come later
+  const x = look(g, S), told = new Set(), all = [];
   const put = (rule, e) => { told.add(e.id); all.push({ rule, e, block: blockOf(g, e), due: typeof rule.due === 'function' ? rule.due(g, e) : rule.due }); };
-  for (const rule of RULES) for (const e of rule.find(x)) if (!g.unfilled(e)) put(rule, e);   // a sentence nobody filled in is told on Check the project
+  for (const rule of RULES) for (const e of rule.find(x, app)) if (!g.unfilled(e)) put(rule, e);   // a sentence nobody filled in is told on Check the project
   for (const e of g.shown) if (BLOCK_OF[g.kind(e)] && !told.has(e.id) && !x.ends(e).length && !g.isTop(e) && !x.whole(e) && !x.labelled(e, ...FILED)) put(ALONE, e);
-  cache.set(g, all); return all;
+  cache.set(g, { all, parts }); return all;
 }
 
 const buttonOf = (rule, g, e) => typeof rule.button === 'function' ? rule.button(g, e) : rule.button;
@@ -175,7 +176,7 @@ window.Views = Object.assign(window.Views ?? {}, { gaps(host, app, params) {
   const pieces = app.pieces.filter(p => p.id !== 'rest').length;
   host.append(pageHead('Missing links', WHAT, save), ...(pieces > 1 && !app.focus ? [el('p', { className: 'small quiet', textContent: `This project has ${pieces} user needs documents, counted together here. To see just one, pick it under "Show" in the list of pages.` })] : []),
     el('div', { className: 'bar' }, tabs, el('div', { className: 'controls-end' }, doc, all.length > 5 ? search : null)), blocks, list);
-  draw();
+  draw(); if (g.strict) window.Jira.load(app);   // who owns each subsystem
 } });
 window.Gaps = { look, find, say, buttonOf, grouped, stateOf, RULES: [...RULES, ALONE] };
 })();

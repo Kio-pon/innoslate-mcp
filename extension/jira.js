@@ -243,6 +243,11 @@ const JOBS = {
     const r = await get(cloud, `issue/createmeta/${id(project)}/issuetypes`, { maxResults: 100 });
     return Promise.all((r.issueTypes ?? r.values ?? []).filter(t => !t.subtask).map(async t => ({ id: t.id, name: t.name, needs: needs(await fieldsOf(cloud, project, t.id).catch(e => { if (e.gone) throw e; return []; })) })));
   },
+  /* The components of the team's project and who leads each. */
+  async components({ home }) {
+    const { site, project } = await inUse(home);
+    return (await get(site.id, `project/${id(project.key)}/components`, {}) ?? []).map(c => ({ name: c.name ?? '', lead: c.lead?.displayName ?? '' }));
+  },
   async choose({ home, use }) { await box.set({ [USE + home]: use }); return status({ home }); },
   /* Who can own a ticket, what this kind of ticket has room for, and what is still open for these items (their addresses). */
   async form({ home, items = [] }) {

@@ -55,13 +55,11 @@ async def test_a_project_on_the_standard(pages):  # noqa: F811
     assert got == {"scenario": "ACT.1.3", "stakeholder check": "VR.1.3", "system check": "VR.2.4", "subsystem check": "VR.3.5", "part": "AST.1.3", "risk": "RSK.2", "issue": "ISS.2",
                    "decision": "DEC.2", "test": "TS.1.1.2", "validation": "TS.1.2.2", "loose step": "", "person": "EXT.2"}
 
-    # what is inside something else is numbered under it, and a requirement for a subsystem is traced from the one above it
-    for key, words in (("sc2", "New step"), ("s1", "The record keeping shall keep a year of crossings.")):
-        await js.evaluate("([id, words]) => { Kit.addInside(app, app.ctx.g.byId.get(id)); const d = document.querySelector('dialog.sheet[open]'), box = Chain.KINDS[app.ctx.g.kind(app.ctx.g.byId.get(id))].nameExample ? [...d.querySelectorAll('label')].find(l => l.textContent === 'Name').control : d.querySelector('.main-text'); box.value = words; box.dispatchEvent(new Event('input', { bubbles: true })); d.querySelector('.sheet-foot .main').click(); }", [i[key], words])
+    # a requirement for a subsystem is traced from the one above it
+    await js.evaluate("([id, words]) => { Kit.addInside(app, app.ctx.g.byId.get(id)); const d = document.querySelector('dialog.sheet[open]'), box = d.querySelector('.main-text'); box.value = words; box.dispatchEvent(new Event('input', { bubbles: true })); d.querySelector('.sheet-foot .main').click(); }", [i["s1"], "The record keeping shall keep a year of crossings."])
     await save(f)
     s, n = page.store, by_number(page.store)
     assert labels(s, n["ACT.1.3"]) == {"Scenario"} and linked(s, n["ACT.1.3"]["id"], "decomposes", i["top"])
-    assert labels(s, n["ACT.1.2.2"]) == set() and linked(s, n["ACT.1.2.2"]["id"], "decomposes", i["sc2"])
     assert linked(s, n["AST.1.3"]["id"], "decomposes", i["ast"]) and not n["EXT.2"]["rels"]
     assert "Verification Requirement" in labels(s, n["VR.2.4"]) and linked(s, n["VR.2.4"]["id"], "sourced by", i["plan2"])
     assert linked(s, n["TS.1.1.2"]["id"], "decomposes", i["g1"]) and linked(s, n["TS.1.1.2"]["id"], "verifies", i["vs1"]) and len(n["TS.1.1.2"]["rels"]) == 2

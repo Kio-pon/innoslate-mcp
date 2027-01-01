@@ -90,6 +90,7 @@ class JiraStore:
             {"key": "CAP", "name": "Capstone Project", "types": [dict(t) for t in DEFAULT_TYPES]},
             {"key": "ALT", "name": "Backup Project", "types": [dict(t) for t in DEFAULT_TYPES]},
         ]
+        self.components: dict[str, list[dict]] = {}   # project key -> [{"name", "lead": an account id or None}]
         self.people = [dict(p) for p in DEFAULT_PEOPLE]
         self.type_fields: dict[tuple[str, str], list[dict]] = {}
         self.site_fields = [{"id": "summary", "name": "Summary", "custom": False, "schema": {"type": "string", "system": "summary"}}, {"id": "customfield_10020", "name": "Sprint", "custom": True, "schema": {"type": "string", "custom": "com.atlassian.jira.plugin.system.customfieldtypes:textfield"}}]
@@ -646,6 +647,12 @@ class FakeJira:
                         "isLast": start_at + len(page) >= len(matches),
                         "values": page,
                     }
+
+                m_parts = re.fullmatch(r"project/([^/]+)/components", sub)
+                if method == "GET" and m_parts:
+                    if not any(p["key"] == m_parts.group(1) for p in store.projects):
+                        return 404, {"errorMessages": ["No project could be found."]}
+                    return 200, [{"id": str(n), "name": c["name"], **({"lead": store._person_obj(c["lead"])} if c.get("lead") else {})} for n, c in enumerate(store.components.get(m_parts.group(1), []), 10000)]
 
                 if "createmeta" in sub and int(query.get("maxResults", ["50"])[0]) > 200:
                     return 400, {"errorMessages": ["Parameter 'maxResults' must not exceed the limit '200'"]}

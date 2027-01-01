@@ -154,10 +154,14 @@ function linkGroups(kind) {
 }
 /* What a new item inside this one is called on the button. */
 const INSIDE = { requirements: 'Add requirement under it', system: 'Add subsystem requirement', functions: 'Add step', scenarios: 'Add step', parts: 'Add part inside' };
+/* Steps, lane actions and subsystems are drawn on the diagram of what they are in, which also puts them there. A scenario and a chosen part have a form. */
+const drawnIn = (g, e) => g.strict && !g.isTop(e) && ['functions', 'scenarios', 'parts'].includes(g.kind(e)) && (g.kind(e) !== 'parts' || g.isSystem(e));
+const insideWord = (g, e) => drawnIn(g, e) ? window.Diagrams.drawnWord(g.kind(e) === 'parts' ? 'parts' : 'functions', '') : g.strict && g.kind(e) === 'parts' ? 'Add chosen part' : INSIDE[g.kind(e)];
 /* A step of a scenario is an action like any other, not a scenario of its own. A requirement under a system requirement is one of a subsystem: it is traced from it and has a document of its own. */
 function addInside(app, e) {
-  const kind = app.ctx.g.kind(e), S = app.ctx.S;
-  return form(app, { kind: kind === 'scenarios' ? 'functions' : kind, links: [{ rel: S.relation(kind === 'system' ? 'traced from' : 'decomposes').id, to: e.id }] });
+  const { g, S } = app.ctx, kind = g.kind(e), chosen = g.strict && kind === 'parts' && S.label('Selected Component', e.classId);
+  if (drawnIn(g, e)) return window.Diagrams.drawItem(app, Draft.isNew(e.id) ? null : e, kind === 'parts' ? 'physicalio' : 'action');
+  return form(app, { kind: kind === 'scenarios' ? 'functions' : kind, links: [{ rel: S.relation(kind === 'system' ? 'traced from' : 'decomposes').id, to: e.id }], ...(chosen && { preset: { labelIds: [chosen] } }) });
 }
 /* what: the line under the title, when the usual one does not say what this new item is for. */
 function form(app, { kind, item = null, links = [], preset = {}, focus, doc, what }) {
@@ -187,11 +191,12 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   /* A new scenario goes under the top-level action and a new part inside the system, when the project has those. Both show as a link the student can take away. */
   const root = isNew && !under && !g.ownStyle(kind) ? g.rootOf(kind) : null, chosen = [...links.map(l => ({ ...l })), ...(root ? [{ rel: g.REL.parent, to: root.id, usual: true }] : [])], dropped = new Set(), linkBox = el('div', { className: 'links' });
   const existing = item ? item.rels.map(r => ({ rel: r.relationId, to: r.targetId, e: g.byId.get(r.targetId) })).filter(l => l.e) : [];
-  const groups = linkGroups(kind).map(x => ({ ...x, id: relId(S, x.rel) })).filter(x => x.id);
+  const byHand = rel => !(g.strict && window.Chain.DRAWN.has(rel)), groups = linkGroups(kind).map(x => ({ ...x, id: relId(S, x.rel) })).filter(x => x.id);
   const filed = new Set((kind === 'documents' ? [] : ['sourced by', 'references']).map(n => relId(S, n)));   // a document is sourced by a file, and that is worth seeing
   function drawLinks() {
-    const row = (e, words, off) => el('li', {}, el('span', { dir: 'auto' }, el('b', { textContent: short(e) }), ' ' + inShort(e)), words ? el('span', { className: 'small quiet', textContent: words }) : null, plainBtn('Remove', () => { off(); touched(); drawLinks(); }, `Remove link to ${short(e)}`));
+    const row = (e, words, off) => el('li', {}, el('span', { dir: 'auto' }, el('b', { textContent: short(e) }), inShort(e) === short(e) ? '' : ' ' + inShort(e)), words ? el('span', { className: 'small quiet', textContent: words }) : null, off ? plainBtn('Remove', () => { off(); touched(); drawLinks(); }, `Remove link to ${short(e)}`) : null);
     const mine = groups.map(x => {
+      if (!byHand(x.rel)) { const have = existing.filter(l => l.rel === x.id && x.kinds.includes(g.kind(l.e))); return have.length ? el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: `${x.word} (drawn in Innoslate)` }), el('ul', { className: 'linked' }, ...have.map(l => row(l.e)))) : null; }
       const have = [...existing.filter(l => l.rel === x.id && x.kinds.includes(g.kind(l.e)) && !dropped.has(l)).map(l => row(l.e, '', () => dropped.add(l))), ...chosen.filter(l => l.rel === x.id && x.kinds.includes(g.kind(g.byId.get(l.to)))).map(l => row(g.byId.get(l.to), '', () => chosen.splice(chosen.indexOf(l), 1)))];
       const optional = x !== groups[0] || kind === 'needs';
       if (optional && !have.length && !x.kinds.some(k => g.lists[k].length)) return null;   // nothing to pick yet
@@ -224,7 +229,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   function drawRest() {
     const rest = existing.filter(l => !groups.some(x => x.id === l.rel && x.kinds.includes(g.kind(l.e))) && !filed.has(l.rel) && l.rel !== g.REL.inside && !homes.some(h => h.rel === l.rel && h.e === l.e) && !dropped.has(l)), extra = chosen.filter(l => !groups.some(x => x.id === l.rel && x.kinds.includes(g.kind(g.byId.get(l.to)))));
     const row = (e, rel, off) => el('li', {}, el('span', { className: 'small quiet', textContent: S.relationName(rel) }), el('span', { dir: 'auto' }, el('b', { textContent: short(e) }), ' ' + nameOf(e)), plainBtn('Remove', () => { off(); touched(); drawRest(); }, `Remove link ${S.relationName(rel)} ${short(e)}`));
-    const words = select([['', 'Select link type'], ...S.relationsFrom(classId).map(r => [r.id, r.name])], '', { attrs: { 'aria-label': 'Link type' } });
+    const words = select([['', 'Select link type'], ...S.relationsFrom(classId).filter(r => !g.strict || !window.Chain.DROPPED.has(r.name) && ![r.name, S.relationName(S.back(r.id))].some(n => window.Chain.DRAWN.has(n))).map(r => [r.id, r.name])], '', { attrs: { 'aria-label': 'Link type' } });
     restBox.replaceChildren(rest.length + extra.length ? el('ul', { className: 'linked' }, ...rest.map(l => row(l.e, l.rel, () => dropped.add(l))), ...extra.map(l => row(g.byId.get(l.to), l.rel, () => chosen.splice(chosen.indexOf(l), 1)))) : el('p', { className: 'small quiet', textContent: 'No other links.' }),
       el('div', { className: 'duo wide' }, words, picker({ label: 'Find an item to link to', items: () => words.value ? g.items.filter(e => e !== item && S.allowed(classId, e.classId)?.includes(Number(words.value)) !== false) : [], onPick: e => { chosen.push({ rel: Number(words.value), to: e.id }); touched(); drawRest(); } })));
   }
@@ -241,10 +246,20 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     if (words() !== K && labelsNow().includes(S.label('Performance Requirement', classId)) && !(/worst/i.test(why?.input.value ?? '') && /margin/i.test(why.input.value))) bare.push({ level: 'warning', text: 'say under "Why?" which worst case the number is for, and the margin' });
     /* "The factory will provide power" states a fact, and nobody can be held to it. */
     const fact = isNew && /\bwill\b/i.test(text.value) && !/\b(shall|must|should)\b/i.test(text.value) ? el('li', {}, el('button', { type: 'button', textContent: 'File it as an assumption', onclick: () => { dirty = false; d.close(); assume(app, 'Assumption', text.value.trim(), place?.main); } })) : null;
-    notes.replaceChildren(...[...bare, ...rows[0]].map(f => el('li', { className: f.level === 'error' ? 'bad' : 'warn', textContent: (f.level === 'error' ? 'Fix: ' : 'Check: ') + f.text })), ...(fact ? [fact] : []));
+    notes.replaceChildren(...[...bare, ...rows[0].filter(f => missing.hidden || !/^TBD has no/.test(f.text))].map(f => el('li', { className: f.level === 'error' ? 'bad' : 'warn', textContent: (f.level === 'error' ? 'Fix: ' : 'Check: ') + f.text })), ...(fact ? [fact] : []));
   }
   text.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(checkWording, 300); if (!nameTouched) name.placeholder = connector.shortName(text.value); });
   why?.input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(checkWording, 300); });
+  /* A number nobody knows yet is a question somebody has to answer. It is asked here, and becomes an open question caused by this requirement. */
+  const asks = ['requirements', 'system'].includes(kind) && !(item && window.Linked.sourcesOf(g, item, ['issues']).length), gone = asks ? area('', { rows: 2, placeholder: 'Example: How long are alerts kept?' }) : null, harm = asks ? el('input', { type: 'text', dir: 'auto', placeholder: 'Example: The memory fills up before the trailer arrives.' }) : null;
+  const missing = el('div', { className: 'tbd-asks', hidden: true }), isTbd = () => asks && /\btbd\b/i.test(text.value); let askedOf = null;
+  function askMissing() {
+    missing.hidden = !isTbd(); if (missing.hidden || askedOf) return;
+    askedOf = window.Jira.owner(app, {}, touched);
+    missing.append(field('What is missing?', gone, 'It becomes an open question about this requirement.'), field('What goes wrong if the guess is off?', harm), askedOf.node);
+  }
+  text.addEventListener('input', askMissing); askMissing();
+  const ownedBy = ['risks', 'issues'].includes(kind) && (isNew || Draft.isNew(item.id)) ? window.Jira.owner(app, item ? Draft.data().create.find(c => c.key === item.id)?.ticket : undefined, touched) : null;
   let nameTouched = !!was.name; name.addEventListener('input', () => { nameTouched = !!name.value; });
   checkWording();
   const asIs = formatted ? el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: K.ask ?? 'Text' }), el('div', { className: 'rich-box', tabIndex: 0, attrs: { role: 'group', 'aria-label': 'Text with formatting' } }, rich(was.html)), el('p', { className: 'small quiet', textContent: 'This text has a table, list or other formatting. Edit it in Innoslate to keep that, or turn it into plain text here.' }), el('div', {}, plainBtn('Turn into plain text', () => { rewrite = true; asIs.remove(); textField.hidden = false; touched(); text.focus(); }))) : null;
@@ -284,7 +299,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   const owed = () => { for (const l of leads) l.node.hidden = l.only === 'notes' && !(item && isExtract(g, item)) || l.only === 'subsystem' && !subsystem() && !l.input.value || l.only === 'level1' && !l.input.value && !(item ? leadOf(g, S, item).some(x => x[0] === l.word) : links.some(x => g.levelOf(g.byId.get(x.to) ?? {}) === 1)); };
   owed(); type?.addEventListener('change', owed);
   const whole = () => [...leadLines(leads), text.value.trim()].filter(Boolean).join('\n');
-  const textField = el('div', { className: 'field', hidden: formatted }, field(K.ask ?? 'Text', text), notes);
+  const textField = el('div', { className: 'field', hidden: formatted }, field(K.ask ?? 'Text', text), notes, missing);
   asked(); if (item) about.textContent = [words().title, g.docOf(item) ? 'in ' + title(g.docOf(item)) : ''].filter(Boolean).join(', ');
   const fields = props.map(x => field(FIELD_WORDS[x.p.name] ?? x.p.name, x.input)), amounts = kind === 'parts' ? window.Amounts.fields(app, item) : null;
   drawLinks(); drawRest();
@@ -292,9 +307,11 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     place && (place.docs.length > 1 || app.grouped(kind) || KINDS[kind].doc.also && !what || doc != null) ? el('div', { className: 'hm-pick' }, ...place.nodes) : '',
     ...(K.nameExample ? [nameField, ...leads.map(l => l.node), asIs, textField] : who ? [el('div', { className: 'duo' }, field('Who is it? Their role', who), field('What can they do, in a few words?', can)), asIs, textField] : [asIs, textField, ...leads.map(l => l.node), nameField]).filter(Boolean),
     linkBox,
+    ownedBy?.node ?? (item && ['risks', 'issues'].includes(kind) && g.isOpen(item) && (g.strict || window.Jira.ticketOf(item)) ? window.Jira.line(app, item) ?? el('p', { className: 'small warn', textContent: 'No Jira ticket yet, so nobody owns it.' }) : ''),
+    (item && window.Jira.subsystems(app).includes(item) && window.Jira.leadLine(app, item)) || '',
     ...(type ? [field(K.labelTitle ?? 'Type', type)] : []),
     ...fields, ...(amounts?.nodes ?? []),
-    el('details', {}, el('summary', { textContent: 'More' }), ...[place && !place.pick.closest('.hm-pick') ? el('div', { className: 'hm-pick' }, ...place.nodes) : null, field('Number', number), moveField, ...more.map(x => field(x.p.name, x.input)), labelBox, el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox), facts(app, item)].filter(Boolean)),
+    el('details', {}, el('summary', { textContent: 'More' }), ...[place && !place.pick.closest('.hm-pick') ? el('div', { className: 'hm-pick' }, ...place.nodes) : null, field('Number', number, item && window.Naming.heldIn(item) ? `${window.Naming.heldIn(item)} holds this number. Keep it.` : ''), moveField, ...more.map(x => field(x.p.name, x.input)), labelBox, el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox), facts(app, item)].filter(Boolean)),
   );
   const tries = item && window.Rounds.tries(app, item); if (tries) body.append(tries);
   /* The files behind a test or a part, and the way to add one that is named and linked at once. */
@@ -305,9 +322,13 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   /* What answers this item, and the ways to add the next one. */
   if (item && (rank(kind) >= 0 || INSIDE[kind])) {
     const next = window.Chain.CHAIN.filter(k => rank(k) > rank(kind) && window.Chain.linkFor(k, kind)), then = fn => () => { if (dirty) keep(false); else d.close(); if (!d.open) fn(app.ctx.g.byId.get(Draft.real(item.id)) ?? item); };
-    const step = INSIDE[kind] ? el('button', { type: 'button', textContent: INSIDE[kind], onclick: then(e => addInside(app, e)) }) : null;
-    if (next.length || step) body.append(el('div', { className: 'answers' }, el('span', { className: 'flabel', textContent: 'Next stage' }), refs(app, '', [...(kind === 'system' ? g.down(item) : []), ...g.follows(item)]) ?? el('p', { className: 'small quiet', textContent: 'None yet.' }), el('div', {}, ...next.map(k => el('button', { type: 'button', textContent: `Add ${KINDS[k].one}`, onclick: then(e => app.create(k, [e])) })), step)));
+    const step = INSIDE[kind] ? el('button', { type: 'button', textContent: insideWord(g, item), onclick: then(e => addInside(app, e)) }) : null;
+    if (next.length || step) body.append(el('div', { className: 'answers' }, el('span', { className: 'flabel', textContent: 'Next stage' }), refs(app, '', [...(kind === 'system' ? g.down(item) : []), ...g.follows(item)]) ?? el('p', { className: 'small quiet', textContent: 'None yet.' }), el('div', {}, ...next.map(k => el('button', { type: 'button', textContent: window.Chain.isDrawn(g, k, kind) ? window.Diagrams.drawnWord(k, kind) : `Add ${KINDS[k].one}`, onclick: then(e => app.create(k, [e])) })), step)));
   }
+  /* A question, a risk or a decision starts from the item it is about, so the link is made with it. */
+  const raised = item ? ['issues', 'risks', 'decisions'].filter(k => window.Chain.linkFor(k, kind)) : [];
+  if (raised.length) body.append(el('div', { className: 'answers', id: 'about-it' }, el('span', { className: 'flabel', textContent: raised.length > 1 ? 'Questions, risks and decisions' : 'Decisions' }), refs(app, '', window.Linked.sourcesOf(g, item, raised)) ?? el('p', { className: 'small quiet', textContent: 'None yet.' }),
+    el('div', {}, ...raised.map(k => el('button', { type: 'button', textContent: `Add ${KINDS[k].one}`, onclick: () => { if (dirty) keep(false); else d.close(); if (!d.open) app.create(k, [app.ctx.g.byId.get(Draft.real(item.id)) ?? item]); } })))));
   if (item && !Draft.isNew(item.id)) { const box = app.kit.commentsBox(app, item); body.append(box); if (focus === 'comments') requestAnimationFrame(() => { box.scrollIntoView({ block: 'start' }); box.querySelector('textarea').focus({ preventScroll: true }); }); }
 
   const discard = el('div', { className: 'discard', hidden: true }, el('span', { textContent: 'Drop these changes?' }), el('button', { type: 'button', textContent: 'Drop changes', onclick: () => d.close() }), plainBtn('Keep editing', () => { discard.hidden = true; }));
@@ -328,7 +349,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     let id = item?.id, home;
     Draft.batch(() => {
       if (isNew) {
-        id = Draft.add({ classId, number: number.value.trim(), name: called, html: connector.toHtml(words), labelIds: labels, attrs });
+        const ticket = ownedBy?.read(); id = Draft.add({ classId, number: number.value.trim(), name: called, html: connector.toHtml(words), labelIds: labels, attrs, ...(ticket && { ticket }) });
         if (place && !chosen.some(l => l.rel === g.REL.parent)) { const at = place.put(); home = at.id; Draft.link(id, at.rel, at.id, S.back(at.rel), true); }
       } else {
         const set = {};
@@ -337,6 +358,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
         if (rewrite && words !== textOf(was)) set.html = connector.toHtml(words);
         if (relabelled) set.labelIds = labels;
         if (Object.keys(attrs).length) set.attrs = attrs;
+        const ticket = ownedBy?.read(); if (ticket) set.ticket = ticket;
         if (Object.keys(set).length) Draft.edit(item, set);
         if (moveTo && moveTo.main !== String(homes[0]?.e.id ?? '')) {
           if (homes[0]) Draft.unlink(id, homes[0].rel, homes[0].e.id, S.back(homes[0].rel));
@@ -346,6 +368,11 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
       for (const l of dropped) Draft.unlink(item.id, l.rel, l.to, S.back(l.rel));
       for (const l of chosen) Draft.link(id, l.rel, l.to, S.back(l.rel));
       amounts?.keep(id, called, ups);
+      const what = isTbd() && gone.value.trim(), about = relId(S, 'caused by');
+      if (what) {
+        const ticket = askedOf.read(), at = harm.value.trim();
+        Draft.link(Draft.add({ classId: S.classId('Issue'), number: app.numberIn('issues'), name: connector.shortName(what), html: connector.toHtml(at ? `${what}\nIf the guess is off: ${at}` : what), ...(ticket && { ticket }) }), about, id, S.back(about));
+      }
     });
     dirty = false; d.close(); app.refresh(); if (isNew) arrive(app, id, again);
     app.announce(isNew ? `Added ${number.value} to draft.` : 'Saved to draft.');
@@ -581,6 +608,7 @@ async function save(app, done) {
   d.append(head, say, then, bad, parted, list, el('div', { className: 'acts' }, go, back));
   /* refused: set once Innoslate did not let this account add a type. From then on the window saves what can do without it, and shows what waits. */
   let token = null, busy = false, refused = null, late = '';
+  const tickets = new Map(), note = () => { for (const c of Draft.data().create) if (c.ticket) tickets.set(c.key, c.ticket); };   // who was picked to own what is new. The draft forgets it once the item is saved
   const part = () => refused ? Draft.part(refused.refused, app.ctx.g.REL) : { now: Draft.data() }, types = () => andList(refused.refused.map(a => `"${a.name}"`));
   d.addEventListener('cancel', ev => { if (busy) ev.preventDefault(); }); if (done) d.addEventListener('close', done);
   const close = (words, cls, text) => { head.textContent = words; say.className = cls; say.textContent = text; list.replaceChildren(); parted.replaceChildren(); bad.replaceChildren(); then.hidden = go.hidden = true; back.textContent = 'Done'; back.className = 'main'; };
@@ -594,10 +622,11 @@ async function save(app, done) {
     const next = ok && window.NextSteps(app)[0], onward = refused ? `Changes that need the ${types()} type are still in your draft. Save them once the project owner has added it.` : asked ? `The comment on ${asked.number || title(asked)} is still open. If this change answers it, press Resolve under the comment.` : next ? `Next: ${next.title}.` : '';
     then.textContent = onward; then.hidden = !onward;
     if (next && !asked && !refused) back.after(el('button', { type: 'button', textContent: next.button, onclick: () => { d.close(); next.go(); }, attrs: { 'aria-describedby': then.id } }));
-    window.Jira.offer(app, Object.values(ids), back);
+    const owned = new Map(Object.entries(ids).filter(([k]) => tickets.has(k)).map(([k, id]) => [id, tickets.get(k)]));
+    if (ok && !refused && owned.size && window.Jira.follow(app, owned)) d.close(); else window.Jira.offer(app, Object.values(ids), back);
   };
   const show = async () => {
-    const p = part(), rows = changesList(app, p.now);
+    note(); const p = part(), rows = changesList(app, p.now);
     if (refused) { head.textContent = 'Some changes have to wait'; parted.replaceChildren(el('h3', { textContent: `Stays in your draft until ${types()} is added` }), el('ul', { className: 'list' }, ...changesList(app, p.later)), el('h3', { textContent: 'Can be saved now' })); }
     go.textContent = refused ? 'Save the rest' : 'Save to Innoslate'; list.replaceChildren(...rows); go.disabled = then.hidden = true; bad.replaceChildren();
     const both = window.Report.held(app); if (both) { say.className = 'warn'; say.textContent = both.say; go.hidden = true; back.textContent = both.button; back.className = 'main'; back.onclick = () => { d.close(); both.go(); }; return back.focus(); }   // a text two people changed
@@ -615,7 +644,7 @@ async function save(app, done) {
   };
   const send = async () => {
     try {
-      Draft.fresh(); const edits = Draft.data().update.map(u => u.id), came = await arrived(app);
+      Draft.fresh(); note(); const edits = Draft.data().update.map(u => u.id), came = await arrived(app);
       if (came) await finish(came.ids, edits);
       else if (!Draft.size()) close('Nothing left to save', 'quiet', 'Your draft is empty now. It was saved or undone in another tab.');
       else {

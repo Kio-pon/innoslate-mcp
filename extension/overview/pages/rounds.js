@@ -173,5 +173,5 @@ function tables(app, tests, kind) {
 }
 const sections = (...x) => tables(...x).map(([name, head, rows, , words]) => ({ title: name, text: words, head, rows }));
 
-window.Rounds = { RESULTS, say, tally, strip, isRound, earlier: app => { open(app); return earlier; }, asOf: date => newest(st.list.filter(r => r.date <= date)), unsure, waits, read, ready, text, where, source, section, had, tries, last, tables, sections, HEADS, TITLE };
+window.Rounds = { RESULTS, redraw, say, tally, strip, isRound, earlier: app => { open(app); return earlier; }, asOf: date => newest(st.list.filter(r => r.date <= date)), unsure, waits, read, ready, text, where, source, section, had, tries, last, tables, sections, HEADS, TITLE };
 })();
