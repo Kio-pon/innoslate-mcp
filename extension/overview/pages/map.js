@@ -31,7 +31,7 @@ function boxes(app) {
   const ids = l => { const s = new Set(l); return e => s.has(e); }, kind = e => g.kind(e), lvl = e => ['requirements', 'system'].includes(kind(e)) ? g.levelOf(e) : 0;
   const asks = new Map(); const of = (rules, keep = () => true) => { for (const r of rules) asks.set(r, [...(asks.get(r) ?? []), keep]); return all.filter(f => rules.includes(f.rule.id) && keep(f.e)); };
   const checks = n => g.on(`vr${n}`), people = [...window.Stakeholders.all(g), ...L.parts.filter(e => has(e, 'Personnel') || has(e, 'Organization'))];
-  const sourced = relId(S, 'sourced by'), notes = L.documents.filter(d => has(d, 'Notes Document') && !/^(SD|STK|SH)\b/i.test(d.number)), sources = uniq(notes.flatMap(d => d.rels.filter(r => r.relationId === sourced).map(r => g.byId.get(r.targetId)).filter(Boolean)));
+  const sourced = relId(S, 'sourced by'), notes = L.documents.filter(d => has(d, 'Notes Document') && !/^(SD|STK|SH)\b/i.test(window.Chain.std(d.number))), sources = uniq(notes.flatMap(d => d.rels.filter(r => r.relationId === sourced).map(r => g.byId.get(r.targetId)).filter(Boolean)));
   const { concept, sizing: forNumbers, choosing: forParts } = studiesFor(g, S);
   const made = uniq(concept.flatMap(s => R.decisionsOf(g, s))), subs = x.ours.filter(x.subsystem), chosen = x.ours.filter(x.chosen), around = L.connections.filter(g.crosses), within = L.connections.filter(e => !g.crosses(e));
   const high = g.on('high'), low = g.on('low');

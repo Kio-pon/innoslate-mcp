@@ -1,9 +1,9 @@
 // Works out what each item is, how the items hang together and where a user need's story stops. No DOM access.
 (() => {
 const BINDS = /\b(shall|must|should)\b/i;   // the verbs of a requirement
-const { CHAIN, KINDS, OUTSIDE, rank } = window.Chain;
+const { CHAIN, KINDS, OUTSIDE, rank, std, own, stdLabel } = window.Chain;
 const numCmp = new Intl.Collator('en', { numeric: true }).compare;
-const byNumber = (a, b) => (!a.number - !b.number) || numCmp(a.number, b.number) || numCmp(a.name, b.name);   // items without a number come last
+const byNumber = (a, b) => (!a.number - !b.number) || numCmp(std(a.number), std(b.number)) || numCmp(a.name, b.name);   // items without a number come last
 const PASSED = 'Passed', FAILED = 'Failed';
 
 /* What a number, or the name of a document, says about the items. Students and imported files number things in many ways. */
@@ -14,15 +14,16 @@ const NAMED = [['checks', /verification/i], ['needs', /user needs?\b/i], ['requi
    spent: the highest number given so far under each stem, also when that item was deleted since.
    earlier: the newest result of each test in the test rounds, see pages/rounds.js. */
 function build(items, schema, only = null, spent = new Map(), earlier = new Map()) {
+  items = window.Settings.without(items);
   const byId = new Map(items.map(e => [e.id, e])), S = schema;
   const id = name => { try { return S.relation(name).id; } catch { return null; } };
   const REL = { parent: id('decomposes'), child: id('decomposed by'), source: id('sourced by'), inside: id('source of'), references: id('references'), met: id('satisfied by'), traced: id('traced from'), led: id('traced to'), proves: id('verifies'), settled: [id('results in'), id('resolved by')] };
   const is = (e, cls) => S.family(e.classId).some(c => S.className(c) === cls);
   const to = (e, rel) => e.rels.filter(r => r.relationId === rel).map(r => byId.get(r.targetId)).filter(Boolean);
-  const labels = e => [...e.labelIds.map(l => S.labelNames.get(l)).filter(Boolean), ...(e.asks ?? [])];
+  const labels = e => [...e.labelIds.map(l => S.labelNames.get(l)).filter(Boolean), ...(e.asks ?? [])].map(stdLabel), no = e => std(e?.number);   // both by the names of the standard
   const attr = (e, name) => { const p = S.property(name, e.classId); return p == null ? undefined : e.attrs[p]; };
   const isSuite = e => labels(e).includes('Test Suite');
-  const starts = (e, ...prefixes) => prefixes.some(p => new RegExp(`^${p}(?![a-z])`, 'i').test(e?.number ?? ''));
+  const starts = (e, ...prefixes) => prefixes.some(p => new RegExp(`^${p}(?![a-z])`, 'i').test(no(e)));
 
   const parents = e => to(e, REL.parent).filter(p => p.id !== e.id && is(e, 'Statement') === is(p, 'Statement'));
   /* Steps follow the diagram in Innoslate. Everything else follows its number. */
@@ -51,15 +52,15 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   /* ---------- the levels of the standard ---------- */
   /* A test plan has one group for each phase, and the group is a Test Case too: TS.1.2 System Validation holds TS.1.2.1. It tests nothing itself. */
   const isPlan = d => /^test plan$/i.test(d.name.trim()), filled = (e, ...names) => names.some(n => attr(e, n));
-  const GROUP = /^TS\.\d+\.\d+$/i, isGroup = e => is(e, 'Test Case') && GROUP.test(e.number) && !e.rels.some(r => JOINED.includes(r.relationId)) && !filled(e, 'Set Up', 'Expected Result', 'Actual Result')
+  const GROUP = /^TS\.\d+\.\d+$/i, isGroup = e => is(e, 'Test Case') && GROUP.test(no(e)) && !e.rels.some(r => JOINED.includes(r.relationId)) && !filled(e, 'Set Up', 'Expected Result', 'Actual Result')
     && to(e, REL.references).some(s => isSuite(s) && (isPlan(s) || to(e, REL.child).some(c => is(c, 'Test Case'))));
   const groupOf = (e, seen = new Set()) => { for (const p of to(e, REL.parent)) if (!seen.has(p)) { seen.add(p); const x = isGroup(p) ? p : groupOf(p, seen); if (x) return x; } return null; };
   /* Where an item is kept: its group of the test plan, or else its document. */
   const homeOf = e => (is(e, 'Test Case') && groupOf(e)) || docOf(e);
   const groups = suite => items.filter(e => isGroup(e) && docOf(e) === suite).sort(byNumber);
   /* ACT.1 is everything the system and its surroundings do, with one block for each scenario. Where ACT.2 stands beside it, ACT.1 is a function like any other. */
-  const only1 = pre => !items.some(e => new RegExp(`^${pre}\\.([2-9]|[1-9]\\d+)$`, 'i').test(e.number)), tree = { ACT: only1('ACT'), AST: only1('AST') };
-  const isTop = e => tree.ACT && /^ACT\.1$/i.test(e.number) && is(e, 'Action'), isSystem = e => tree.AST && /^AST\.1$/i.test(e.number) && is(e, 'Asset');
+  const only1 = pre => !items.some(e => new RegExp(`^${pre}\\.([2-9]|[1-9]\\d+)$`, 'i').test(no(e))), tree = { ACT: only1('ACT'), AST: only1('AST') };
+  const isTop = e => tree.ACT && /^ACT\.1$/i.test(no(e)) && is(e, 'Action'), isSystem = e => tree.AST && /^AST\.1$/i.test(no(e)) && is(e, 'Asset');
   /* A project that starts from the template follows the standard. There, a link counts under its own name only, and what a requirement is inside of says nothing. Older projects are read as they were made. */
   const strict = items.some(e => isTop(e) || isSystem(e)), FLAT = ['needs', 'requirements', 'system', 'checks'];
   /* A context diagram is an asset in Innoslate, but it is a drawing with parts on it and not a part of the system. */
@@ -93,7 +94,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
       if (isGroup(e)) return 'headings';
       const phase = groupOf(e); if (phase) return /validation/i.test(phase.name) ? 'validation' : 'tests';
       /* In a test plan but in none of its groups: System Validation is the stakeholder level of the chain, so there every check it closes is one of a stakeholder requirement. */
-      const closes = to(e, REL.proves).map(c => docOf(c)), user = d => !!d && /^VR\.1$/i.test(d.number) && /stakeholder/i.test(d.name);
+      const closes = to(e, REL.proves).map(c => docOf(c)), user = d => !!d && /^VR\.1$/i.test(no(d)) && /stakeholder/i.test(d.name);
       return starts(e, 'VAL') || /validation/i.test(doc?.name ?? '') || to(e, REL.traced).some(n => is(n, 'Statement') && !is(n, 'Requirement')) || doc && isPlan(doc) && closes.length && closes.every(user) ? 'validation' : 'tests';
     }
     if (is(e, 'Task')) return 'other';
@@ -160,17 +161,17 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   const leaves = list => list.filter(e => !isTop(e) && (strict && FLAT.includes(kindOf.get(e.id)) || !children(e).some(c => kindOf.get(c.id) === kindOf.get(e.id))));
   /* Which level a requirement or a check belongs to: 1 stakeholder, 2 system, 3 subsystem. A check has the level of what it verifies, and can have more than one. */
   const SUB = /^(SUBSYS|SSR|SUB)(?![a-z])/i, binding = e => /\b(shall|must)\b/i.test(e.html);
-  const isSub = e => SUB.test(e.number) || SUB.test(docOf(e)?.number ?? '') || /sub-?systems?\b/i.test(docOf(e)?.name ?? '') || !(strict && starts(e, 'SYS')) && up(e).some(binding);
+  const isSub = e => SUB.test(no(e)) || SUB.test(no(docOf(e))) || /sub-?systems?\b/i.test(docOf(e)?.name ?? '') || !(strict && starts(e, 'SYS')) && up(e).some(binding);
   const levels = new Map(), levelOf = e => { if (!levels.has(e.id)) { const k = kindOf.get(e.id); levels.set(e.id, k === 'requirements' ? 1 : k === 'system' ? isSub(e) ? 3 : 2 : 0); } return levels.get(e.id); };
   /* The page an item is on, and what a page lists. pageFor: the page for a few items of one kind. */
   const pageOf = e => levelOf(e) === 3 ? 'subsystem' : kindOf.get(e.id), on = page => KEEP[page] ? lists[window.Chain.kindOn(page)].filter(KEEP[page]) : ['system', 'subsystem'].includes(page) ? lists.system.filter(e => pageOf(e) === page) : lists[page];
   /* Which items a box of the process map holds. A check goes by the requirement it is for, then by its number or its document. */
   const wears = (e, l) => labels(e).includes(l), inner = e => !isOutside(e) && !isSystem(e) && !wears(e, 'System'), group = e => inner(e) && !wears(e, 'Selected Component') && (wears(e, 'Subsystem') || parents(e).some(p => isSystem(p) || wears(p, 'System')));
-  const planOf = e => { const from = comesFrom(e).map(levelOf).filter(Boolean); return from.length ? Math.max(...from) : Number(/^VR\.([123])/i.exec(e.number)?.[1]) || docLevel(docOf(e) ?? { name: '', number: '' }) || 2; };
+  const planOf = e => { const from = comesFrom(e).map(levelOf).filter(Boolean); return from.length ? Math.max(...from) : Number(/^VR\.([123])/i.exec(no(e))?.[1]) || docLevel(docOf(e) ?? { name: '', number: '' }) || 2; };
   const inStep = e => parents(e).some(p => kindOf.get(p.id) === 'functions' && !isTop(p));
   /* The list of stakeholders is kept like notes, and has a page of its own. "Notes from stakeholders" are still notes. */
-  const namesPeople = d => /^(list of |our |the )?stakeholders?( list)?$/i.test(d.name.trim()) || /^SD(?![a-z])/i.test(d.number) && /stakeholder/i.test(d.name) && !/interview|note|extract|minute|need|require/i.test(d.name);
-  const person = e => { const d = docOf(e); return d ? namesPeople(d) : /^(SH|SD|STK)(?![a-z])/i.test(e.number); };
+  const namesPeople = d => /^(list of |our |the )?stakeholders?( list)?$/i.test(d.name.trim()) || /^SD(?![a-z])/i.test(no(d)) && /stakeholder/i.test(d.name) && !/interview|note|extract|minute|need|require/i.test(d.name);
+  const person = e => { const d = docOf(e); return d ? namesPeople(d) : /^(SH|SD|STK)(?![a-z])/i.test(no(e)); };
   /* What a need can come from: what somebody said, and on a standard project not the person. One that is linked already still shows. */
   const quoted = strict ? lists.notes.filter(e => !person(e) || e.rels.some(r => kindOf.get(r.targetId) === 'needs')) : lists.notes, sources = kind => kind === 'notes' ? quoted : lists[kind];
   const KEEP = {
@@ -182,7 +183,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   const partsOf = e => e.rels.map(r => byId.get(r.targetId)).filter(t => t && kindOf.get(t.id) === 'parts'), carriers = e => [...new Set([...partsOf(e), ...follows(e, 'functions').flatMap(partsOf)])].sort(byNumber);
   const split = e => e.rels.some(r => { const t = byId.get(r.targetId); return t && levelOf(t) === 3; });
   /* The level a document is for, by its name or its number. 0: it takes any. */
-  const docLevel = d => /sub-?systems?\b/i.test(d.name) || SUB.test(d.number) ? 3 : /stakeholder/i.test(d.name) ? 1 : /\bsystem\b/i.test(d.name) ? 2 : /^VR\.[23]$/i.test(d.number) ? Number(d.number.at(-1)) : 0;
+  const docLevel = d => /sub-?systems?\b/i.test(d.name) || SUB.test(no(d)) ? 3 : /stakeholder/i.test(d.name) ? 1 : /\bsystem\b/i.test(d.name) ? 2 : /^VR\.[23]$/i.test(no(d)) ? Number(d.number.at(-1)) : 0;
 
   /* The subsystem documents after the system ones, which their numbers alone would turn around. */
   const byLevel = (a, b) => (docLevel(a) === 3) - (docLevel(b) === 3);
@@ -274,25 +275,25 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   }
 
   /* The next free number under a stem. A number is given once: what a deleted item had stays used. */
-  const taken = items.map(e => e.number);
-  const count = (pre, sep = '.') => 1 + Math.max(0, spent.get((pre + sep).toUpperCase()) ?? 0, ...taken.filter(n => n.startsWith(pre + sep)).map(n => n.slice(pre.length + 1)).filter(n => /^\d+$/.test(n)).map(Number));
+  const taken = items.map(no);   // SR.1.4 and REQ.1.4 never stand for two things, also when the prefix was changed in between
+  const count = (pre, sep = '.') => { const at = std(pre) + sep; return 1 + Math.max(0, ...[at, own(at)].map(s => spent.get(s.toUpperCase()) ?? 0), ...taken.filter(n => n.startsWith(at)).map(n => n.slice(at.length)).filter(n => /^\d+$/.test(n)).map(Number)); };
   /* The way most items of a kind are numbered already, when that is not a number inside something else: [stem, sign]. */
   const styles = new Map(), ownStyle = kind => { if (!styles.has(kind)) styles.set(kind, styleOf(kind)); return styles.get(kind); };
   function styleOf(kind) {
-    const free = lists[kind].filter(e => e.number && !isTop(e) && !isSystem(e) && !(kind === 'parts' && starts(e, 'EXT')) && !parents(e).some(p => p.id !== e.id && kindOf.get(p.id) === kind)), own = free.map(e => /^(.*?[A-Za-z][\w ]*)([.-])\d+$/.exec(e.number)).filter(Boolean), tally = new Map();
+    const free = lists[kind].filter(e => e.number && !isTop(e) && !isSystem(e) && !(kind === 'parts' && starts(e, 'EXT')) && !parents(e).some(p => p.id !== e.id && kindOf.get(p.id) === kind)), own = free.map(e => /^(.*?[A-Za-z][\w ]*)([.-])\d+$/.exec(no(e))).filter(Boolean), tally = new Map();
     for (const m of own) tally.set(m[1] + m[2], (tally.get(m[1] + m[2]) ?? 0) + 1);
     const [top, n] = [...tally].sort((a, b) => b[1] - a[1])[0] ?? [];
     return n * 2 > free.length || n && KINDS[kind].inside ? [top.slice(0, -1), top.at(-1)] : null;
   }
   /* The next free number of a kind: the project's own style when it has one, else the one of the standard. place: the document or test group it goes in. */
   function nextNumber(kind, place) {
-    const K = KINDS[kind], own = place?.number && (!K.doc?.prefix || GROUP.test(place.number)) ? null : ownStyle(kind);
-    if (own) return own[0] + own[1] + count(...own);
-    if (place?.number) return `${place.number}.${count(place.number)}`;
+    const K = KINDS[kind], usual = place?.number && (!K.doc?.prefix || GROUP.test(no(place))) ? null : ownStyle(kind);
+    if (usual) return own(usual[0] + usual[1] + count(...usual));
+    if (place?.number) return own(`${place.number}.${count(place.number)}`);
     return K.bare || K.inside || !K.prefix ? '' : `${K.prefix}.${count(K.prefix)}`;
   }
-  const inside = e => e.number ? `${e.number}.${count(e.number)}` : '';
-  const starting = K => [K.prefix, ...(K.doc.old ?? []), ...(K.doc.also ?? []).map(a => a[0])];
+  const inside = e => e.number ? own(`${e.number}.${count(e.number)}`) : '';
+  const starting = K => [std(K.prefix), ...(K.doc.old ?? []), ...(K.doc.also ?? []).map(a => a[0])];
   /* The documents a new item of a kind can go in. For a test with a test plan those are the groups of the plan, or the plan itself when whole. */
   const plan = () => lists.documents.find(d => isSuite(d) && (isPlan(d) || groups(d).length));
   /* What a team takes as given stands beside the requirements. It is a statement, and nobody has to meet it. */

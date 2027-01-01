@@ -63,10 +63,10 @@ def build(out: Path = HERE / "dist", for_tests: bool = False, jira: dict | None 
     overview_html = (HERE / "overview.html").read_text(encoding="utf-8")
     overview_parts = [
         (HERE / "overview" / name).read_text(encoding="utf-8")
-        for name in ("ui.js", "icons.js", "chain.js", "flow.js", "totals.js", "graph.js", "naming.js", "draft.js", "kit.js", "jira.js", "office.js", *PAGES, "main.js")
+        for name in ("ui.js", "icons.js", "chain.js", "settings.js", "flow.js", "totals.js", "graph.js", "naming.js", "draft.js", "kit.js", "jira.js", "office.js", *PAGES, "main.js")
     ]
     (out / "overview.html").write_text(overview_html, encoding="utf-8")
-    for f in ("overview.css", "project.css", "decide.css", "diagrams.css", "review.css", "write.css", "office.css", "jira.css", "gaps.css", "milestones.css", "report.css", "map.css"):
+    for f in ("overview.css", "project.css", "decide.css", "diagrams.css", "review.css", "write.css", "office.css", "jira.css", "gaps.css", "milestones.css", "report.css", "map.css", "settings.css"):
         shutil.copyfile(HERE / f, out / f)
     if (HERE / "vendor").is_dir():   # open-source libraries, each with its licence, loaded only when a file is made or read
         shutil.copytree(HERE / "vendor", out / "vendor")

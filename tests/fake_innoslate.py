@@ -195,19 +195,25 @@ class Store:
         return out
 
     def save_schema(self, sent: dict, user: str) -> tuple[int, object]:
-        """What the Schema Editor sends for New Label, seen on 30 Dec 2026. The answer is the whole schema."""
+        """What the Schema Editor sends for New Label, seen on 30 Dec 2026, and for a label with another name, tried on 1 Jan 2027: the whole label. The answer is the whole schema."""
         with self.lock:
             if not self.may_change_schema:
                 return 403, {"title": "403 Forbidden", "message": "Request has been denied"}
             if set(sent) != {"classes", "relations", "labels", "properties"}:
                 return 400, {"message": "all four lists are expected"}
+            known = {x["id"]: x for x in self.schema["labels"]}
             for x in sent["labels"]:
+                if x.get("id") in known:
+                    if {**x, "name": 0} != {**known[x["id"]], "name": 0} or not x.get("name"):
+                        return 400, {"message": "a changed label goes back whole"}
+                    continue
                 if x.get("id") not in self.label_ids or not x.get("globalId") or x.get("projectId") != PID:
                     return 400, {"message": "label without an allocated id or a project"}
                 if not x.get("name") or any(c not in self.classes for c in x.get("classIds") or []):
                     return 400, {"message": "label without a name or with an unknown class"}
             self.label_ids -= {x["id"] for x in sent["labels"]}
-            self.schema = {**self.schema, "labels": self.schema["labels"] + [{**x, "createdBy": user, "version": 1} for x in sent["labels"]]}
+            self.schema = {**self.schema, "labels": [{**x, "name": new["name"], "version": x.get("version", 1) + 1} if (new := next((n for n in sent["labels"] if n["id"] == x["id"]), None)) else x for x in self.schema["labels"]]
+                           + [{**x, "createdBy": user, "version": 1} for x in sent["labels"] if x["id"] not in known]}
             self.schema_posts.append(sent)
             return 200, self.schema
 
@@ -633,7 +639,8 @@ def make_handler(store: Store):
                 if path == f"{o}/roles":
                     return self._send(200, [{"id": i, "name": n} for i, n in store.roles.items()])
                 if path == "/api/v4/user":
-                    return self._send(200, {"username": USER, "email": "student@uni.example", "firstName": "Test", "lastName": "Student"})
+                    return self._send(200, {"username": USER, "email": "student@uni.example", "firstName": "Test", "lastName": "Student",
+                                            "permissions": [f"organization:{ORG}:project:{PID}:{x}" for x in ("read", "review", "write", *(["write_schema"] if store.may_change_schema else []))]})
                 if path == f"{p}/entities/changes":
                     return self._send(200, [])
                 if path == f"{o}/entities":

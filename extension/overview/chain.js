@@ -75,10 +75,34 @@ function sayStep({ kind, have, want }) {
 /* The same, short enough for a column title. */
 const sayShort = ({ kind, have, want }) => `${have} of ${want} ${STEP_WORDS[kind][want === 1 ? 0 : 1].replace(/ (has|have|was|were)$/, '')} covered`;
 
+/* ---------- what this project calls things ----------
+   The code speaks the standard's names everywhere. A project with names of its own (settings.js) is translated at the edge: std() for a number that is read, own() for one that is made, and the same for labels.
+   Numbers with the standard's prefix are still read after a change, because an item keeps the number it has. */
+let OWN = new Map(), BACK = new Map(), NAMED = new Map(), MEANT = new Map(), dressed = new WeakMap();
+const swap = (map, n) => { const head = map.size && /^[a-z]+/i.exec(n)?.[0], to = head && map.get(head.toUpperCase()); return to ? to + n.slice(head.length) : n; };
+const std = n => swap(BACK, n ?? ''), own = n => swap(OWN, n ?? ''), ownLabel = l => NAMED.get(l) ?? l, stdLabel = l => MEANT.get(l) ?? l;
+/* The schema of the project, asked for a label of the standard by its own name here. Until somebody renamed it in Innoslate the old name still finds it. */
+function dress(S) {
+  let d = dressed.get(S); if (!d) { d = Object.create(S); d.label = (name, classId) => S.label(ownLabel(name), classId) ?? S.label(name, classId); dressed.set(S, d); }
+  return d;
+}
 /* A check as standard.json has it: what it says about one and about more, why it matters, its button. when: the gate it is due at, 0 for always, several when that hangs on the item. level: how serious, 1 to 3, and 1.5 for numbers and names. off: nobody looks for it.
    The pages add what only code can say: how to find the items and what the button does. */
-const CHECKS = Object.fromEntries(Object.entries(STANDARD.checks).map(([id, c]) => [id, { ...c, id, name: n => typeof c.say === 'string' ? c.say : c.list === 'links' ? c.say[n === 1 ? 0 : 1] : window.OverviewUI.count(n, ...c.say) }]));
+const CHECKS = Object.fromEntries(Object.entries(STANDARD.checks).map(([id, c]) => [id, { ...c, id, name: n => here(typeof c.say === 'string' ? c.say : c.list === 'links' ? c.say[n === 1 ? 0 : 1] : window.OverviewUI.count(n, ...c.say)) }]));
+/* A sentence of the standard that names a prefix, with the prefix of this project. */
+const here = t => OWN.size ? t.replace(/\b[A-Z]{2,6}\b/g, p => OWN.get(p) ?? p) : t;
+/* Puts the standard back and lays what this project has differently on top. The same objects stay, because every page holds them. set: what settings.js read. */
+function adopt(set = {}) {
+  const turn = o => [new Map(Object.entries(o ?? {})), new Map(Object.entries(o ?? {}).map(x => x.reverse()))], put = (to, from) => { for (const k in to) delete to[k]; Object.assign(to, from); };
+  [OWN, BACK] = turn(set.prefixes); [NAMED, MEANT] = turn(set.labels); dressed = new WeakMap();
+  for (const [id, was] of Object.entries(STANDARD.kinds)) {
+    const k = ready(was), gone = new Set(set.forms?.[id]), { doc } = k;
+    put(KINDS[id], { ...k, prefix: own(k.prefix), ...(doc && { doc: { ...doc, ...(doc.prefix && { prefix: own(doc.prefix) }), ...(doc.number && { number: own(doc.number) }) } }), ...(k.fields && { fields: k.fields.filter(f => !gone.has(f)) }), ...(k.lead && { lead: k.lead.filter(l => !gone.has(l[0])) }) });
+  }
+  for (const [id, p] of Object.entries(STANDARD.pages)) put(PAGES[id], { ...KINDS[p.kind], ...p });
+  for (const [id, c] of Object.entries(STANDARD.checks)) Object.assign(CHECKS[id], { when: c.when, level: c.level, off: false, why: here(c.why), ...set.checks?.[id] });
+}
 const checksOf = does => Object.entries(does).map(([id, d]) => Object.assign(CHECKS[id], d));
 
-window.Chain = { CHECKS, checksOf, SCENARIO_KINDS, PAGES, srcOn, kindOn, wordsOf, sayStep, sayShort, CHAIN, KINDS, LINKS, ASKED, FROM, METHODS, OUTSIDE, LEVEL_DOC, fit, fromOf, linksOf, linkFor, isDrawn, isOff, DRAWN, DROPPED, oldLink, rank: k => CHAIN.indexOf(k) };
+window.Chain = { std, own, ownLabel, stdLabel, dress, adopt, CHECKS, checksOf, SCENARIO_KINDS, PAGES, srcOn, kindOn, wordsOf, sayStep, sayShort, CHAIN, KINDS, LINKS, ASKED, FROM, METHODS, OUTSIDE, LEVEL_DOC, fit, fromOf, linksOf, linkFor, isDrawn, isOff, DRAWN, DROPPED, oldLink, rank: k => CHAIN.indexOf(k) };
 })();

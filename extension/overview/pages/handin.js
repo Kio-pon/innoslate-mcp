@@ -35,7 +35,7 @@ function work(app) {
   const has = (kind, text) => L[kind].length ? [text ?? count(L[kind].length, KINDS[kind].one, KINDS[kind].many), kind] : null, jobs = g.coverage('functions', ['parts']), SEE = ['Open diagrams', 'diagrams'];
 
   /* ---------- which items belong to which deliverable, by their links and types ---------- */
-  const drawnPeople = L.parts.filter(labelled('Personnel', 'Organization')), notedPeople = L.notes.filter(e => /^(SH|SD|STK)(?![a-z])/i.test(e.number) || /stakeholder/i.test(g.docOf(e)?.name ?? ''));
+  const drawnPeople = L.parts.filter(labelled('Personnel', 'Organization')), notedPeople = L.notes.filter(e => /^(SH|SD|STK)(?![a-z])/i.test(window.Chain.std(e.number)) || /stakeholder/i.test(g.docOf(e)?.name ?? ''));
   const people = [...drawnPeople.map(e => ({ number: e.number, who: nameOf(e), what: about(e) })), ...(g.strict ? window.Stakeholders.all(g) : notedPeople.map(e => ({ number: e.number, who: nameOf(e), what: about(e) })))], peopleOn = g.strict ? 'people' : notedPeople.length ? 'notes' : 'parts';
   const outside = L.parts.filter(labelled(...OUTSIDE)), ours = g.leaves(L.parts).filter(e => !outside.includes(e));
   const steps = new Map(L.functions.map(e => [e, g.children(e).filter(is('functions'))])), split = L.functions.filter(e => steps.get(e).length), main = L.functions.filter(e => !g.parents(e).some(is('functions'))), drawn = e => 'LML_ACTION' in (e.diagrams ?? {});

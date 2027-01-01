@@ -56,11 +56,11 @@ function open(app, { files = [], on = null } = {}) {
     return s === 'study' && t && !/^choice of /i.test(t) ? `Choice of ${t[0].toLowerCase() + t.slice(1)}` : t;
   }
   function names() {
-    const taken = new Set(app.ctx.items.filter(e => e.classId === artifact).map(e => e.name.toLowerCase())), given = Draft.data().create.map(e => /^ART\.(\d+)$/.exec(e.number ?? '')?.[1]).filter(Boolean).map(Number);   // the graph only knows the numbers from before. It also knows those of files that are deleted by now
+    const taken = new Set(app.ctx.items.filter(e => e.classId === artifact).map(e => e.name.toLowerCase())), given = Draft.data().create.map(e => /^ART\.(\d+)$/.exec(window.Chain.std(e.number))?.[1]).filter(Boolean).map(Number);   // the graph only knows the numbers from before. It also knows those of files that are deleted by now
     let next = Math.max(app.ctx.g.count('ART'), 1 + Math.max(0, ...given));
     for (const r of rows) {
       const base = named(r); let name = base; for (let n = 2; taken.has(name.toLowerCase()); n++) name = isEvidence(r.sort) ? base.replace(/(?=_[\d-]*$)/, `_${n}`) : `${base} (${n})`;
-      taken.add(name.toLowerCase()); r.name = name; r.number = isCited(r.sort) ? `ART.${next++}` : '';
+      taken.add(name.toLowerCase()); r.name = name; r.number = isCited(r.sort) ? window.Chain.own(`ART.${next++}`) : '';
       r.result.textContent = lacks(r) ? '' : `Saved as ${[r.number, r.name].filter(Boolean).join(' ')}`;
     }
   }

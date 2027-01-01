@@ -1,7 +1,7 @@
 // Every item in the project, of any class, including the ones that belong to no stage.
 (() => {
 const { el, plainBtn, count, fmtNum, renderPaged } = window.OverviewUI;
-const { KINDS, rank } = window.Chain;
+const { KINDS, rank, ownLabel } = window.Chain;
 const { title, nameOf, textOf, mark, select, pageHead, byNumber, row, day } = window.Kit;
 
 function all(host, app) {
@@ -15,17 +15,17 @@ function all(host, app) {
 
   const kind = select([['all', `All types (${fmtNum(items.length)})`], ...kinds.map(k => [k, `${KINDS[k].title} (${fmtNum(g.lists[k].length)})`])], st.kind, { attrs: { 'aria-label': 'Type' } });
   const order = select([['number', 'By number'], ['changed', 'Recently updated']], st.order, { attrs: { 'aria-label': 'Sort order' } });
-  const people = [...new Set(items.map(e => e.modifiedBy).filter(Boolean))].sort(), labels = [...new Set(items.flatMap(g.labels))].sort();
+  const people = [...new Set(items.map(e => e.modifiedBy).filter(Boolean))].sort(), labels = [...new Set(items.flatMap(g.labels).map(ownLabel))].sort();
   if (!people.includes(st.who)) st.who = ''; if (!labels.includes(st.label)) st.label = '';
   const who = people.length > 1 ? select([['', 'Changed by anyone'], ...people.map(p => [p, `Changed by ${p}`])], st.who, { attrs: { 'aria-label': 'Changed by' } }) : null;
   const label = labels.length ? select([['', 'Any label'], ...labels.map(l => [l, l])], st.label, { attrs: { 'aria-label': 'Label' } }) : null;
   const search = el('input', { type: 'search', id: 'aq', value: st.query, placeholder: 'Number or word', attrs: { 'aria-label': 'Search all items' } }), say = el('p', { className: 'small quiet', attrs: { role: 'status' } }), list = el('div', { className: 'rows' });
   const draw = () => {
-    const words = st.query.toLowerCase().split(/\s+/).filter(Boolean), hit = (st.kind === 'all' ? [...items] : [...g.lists[st.kind]]).filter(e => (!st.who || e.modifiedBy === st.who) && (!st.label || g.labels(e).includes(st.label)) && words.every(w => (title(e) + ' ' + textOf(e)).toLowerCase().includes(w)));
+    const words = st.query.toLowerCase().split(/\s+/).filter(Boolean), hit = (st.kind === 'all' ? [...items] : [...g.lists[st.kind]]).filter(e => (!st.who || e.modifiedBy === st.who) && (!st.label || g.labels(e).map(ownLabel).includes(st.label)) && words.every(w => (title(e) + ' ' + textOf(e)).toLowerCase().includes(w)));
     hit.sort(st.order === 'changed' ? (a, b) => (b.modified ?? Infinity) - (a.modified ?? Infinity) || byNumber(a, b) : byNumber);
     say.textContent = count(hit.length, 'item');
     renderPaged(list, hit, el('p', { className: 'quiet', textContent: items.length ? 'Nothing matches those filters.' : 'Nothing in this project yet. Start with a user need.' }), e => {
-      const k = g.kind(e), text = textOf(e), made = S.className(e.classId), one = KINDS[k].one, labels = g.labels(e);
+      const k = g.kind(e), text = textOf(e), made = S.className(e.classId), one = KINDS[k].one, labels = g.labels(e).map(ownLabel);
       return row({ id: e.id, text: text === nameOf(e) ? '' : text,
         name: [window.Kit.icon(k), el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), mark(e)],
         side: [el('p', { className: 'small quiet', textContent: [k === 'other' ? made : one[0].toUpperCase() + one.slice(1), labels.filter(l => l.toLowerCase() !== one.toLowerCase()).join(', '), count(e.rels.length, 'link')].filter(Boolean).join(', ') }),

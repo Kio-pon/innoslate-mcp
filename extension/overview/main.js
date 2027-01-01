@@ -1,7 +1,7 @@
 // Opens the project, draws the list of pages and the bar with unsaved changes, and shows one page at a time.
 (() => {
 const { $, el, plainBtn, count, fmtNum } = window.OverviewUI;
-const { CHAIN, KINDS, sayStep, kindOn, wordsOf } = window.Chain;
+const { CHAIN, KINDS, sayStep, kindOn, wordsOf, std } = window.Chain;
 const VIEWS = window.Views = window.Views ?? {};
 
 let home = '', view = 'overview', params = {};
@@ -35,12 +35,12 @@ const app = {
   wrote(counted) { stale = true; if (counted) rebuild(); bar(); },
   /* doc is an id, 'new' for the usual document of that kind, or 'doc:SUBSYS' for one of its others. */
   newDoc(kind, doc = 'new') {
-    const K = KINDS[kind], D = K.doc, other = D.also?.find(([pre]) => doc === 'doc:' + pre), [pre, name] = other ?? [D.number ?? D.prefix ?? K.prefix, app.grouped(kind) ? D.plan : D.name];
+    const K = KINDS[kind], D = K.doc, other = D.also?.find(([pre]) => doc === 'doc:' + pre), [pre, name] = other ? [window.Chain.own(other[0]), other[1]] : [D.number ?? D.prefix ?? K.prefix, app.grouped(kind) ? D.plan : D.name];
     return { pre, name };
   },
   /* VR.2 is the number of one document, so a second one of its sort gets a number that says no level. more: numbers that are promised already. */
   newDocNumber(kind, doc, more = []) {
-    const { g } = app.ctx, D = KINDS[kind].doc, { pre } = app.newDoc(kind, doc), fixed = /^(.*)\.\d+$/.exec(pre), has = n => more.includes(n) || app.ctx.items.some(e => e.number === n);
+    const { g } = app.ctx, D = KINDS[kind].doc, { pre } = app.newDoc(kind, doc), fixed = /^(.*)\.\d+$/.exec(pre), has = n => more.includes(n) || app.ctx.items.some(e => std(e.number) === std(n));
     if (fixed && !has(pre)) return pre;
     const stem = fixed?.[1] ?? pre; let n = Math.max(g.count(stem), fixed ? 2 + (D.also?.length ?? 0) : 1);
     while (has(`${stem}.${n}`)) n++;
@@ -118,10 +118,10 @@ function countNumbers(items) {
 let stale = false;
 function rebuild() {
   stale = false;
-  const m = app.model; window.Report.settle(m); const items = Draft.apply(m.items);
-  window.Chain.fit(m.schema); countNumbers(m.items);
-  const whole = window.Graph.build(items, m.schema, null, spent, window.Rounds.earlier(app));
-  app.ctx = { base: m.items, items, S: m.schema, comments: m.comments, project: m.project, home, g: focused(whole, items, m.schema) };
+  const m = app.model; window.Report.settle(m); window.Settings.settle(m); const all = Draft.apply(m.items), items = window.Settings.take(all), S = window.Chain.dress(m.schema);
+  window.Chain.fit(S); countNumbers(m.items);
+  const whole = window.Graph.build(items, S, null, spent, window.Rounds.earlier(app));
+  app.ctx = { base: m.items, items, S, comments: m.comments, project: m.project, home, g: focused(whole, items, S) };
   app.has = window.Flow.counts(whole);   // of the whole project, also while only one document is shown
   window.Kit.use(app.ctx.g);
 }

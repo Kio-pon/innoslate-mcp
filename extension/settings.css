@@ -1,0 +1,11 @@
+/* The page Settings. */
+.set-rows { display: grid; grid-template-columns: minmax(160px, 260px) minmax(120px, 260px) minmax(0, 1fr) auto; column-gap: 20px; }
+.set-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 44px; padding-block: 4px; border-top: 1px solid var(--rule); }
+.set-row:first-child { border-top: 0; }
+.set-name { font-weight: 600; } .set-row p { margin: 0; } .set-now { overflow-wrap: anywhere; }
+.set-row input[type=text] { width: 100%; }
+.set-list { margin: 0; padding-inline-start: 20px; }
+@container panel (max-width: 720px) {
+  .set-rows { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .set-row { padding-block: 8px; gap: 4px 20px; } .set-row > p:empty, .set-row > span:empty { display: none; } .set-row > p { grid-column: 1; } .set-row > .plain { grid-column: 2; justify-self: start; }
+}

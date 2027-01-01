@@ -17,7 +17,7 @@ const OTHER = {
 const sortOf = (kind, of) => OTHER[of] ?? OTHER[`${kind} ${of}`];
 const isNew = v => v === 'new' || /^doc:/.test(v), key = t => t.trim().toLowerCase().replace(/\s+/g, ' ');
 const usual = (app, kind, of) => app.newDoc(kind, of).name;
-const like = (app, kind, of) => { const { pre } = app.newDoc(kind, of); return app.ctx.g.lists.documents.filter(d => /\d$/.test(pre) ? d.number === pre : new RegExp(`^${pre}(?![a-z])`, 'i').test(d.number)); };   // the documents of that sort that are here already
+const like = (app, kind, of) => { const { pre } = app.newDoc(kind, of); return app.ctx.g.lists.documents.filter(d => /\d$/.test(pre) ? window.Chain.std(d.number) === window.Chain.std(pre) : new RegExp(`^${window.Chain.std(pre)}(?![a-z])`, 'i').test(window.Chain.std(d.number))); };   // the documents of that sort that are here already
 const called = (app, name) => app.ctx.items.find(d => app.ctx.g.kind(d) === 'documents' && key(d.name) === key(name));
 /* A test and a validation are told apart by the name of the group or the suite they are in, so that name has to say it. */
 function misnamed(kind, name) {
@@ -78,7 +78,7 @@ function plan(app, kind, { doc = null, name = '', none = '', also = [], links = 
     /* The document for one row of a list, when what it comes from asks for another one than the rest: a check of a system requirement goes with the checks of system requirements. number: what a file calls the row. above: it comes from a row of its own kind. */
     fits(ends = [], { number: n = '', above = false } = {}) {
       if (picked || !window.Chain.LEVEL_DOC[kind]) return undefined;
-      const own = K.doc.also?.find(([pre]) => n.toUpperCase().startsWith(pre + '.')), of = own ? 'doc:' + own[0] : above ? 'doc:SUBSYS' : null; if (!of && !ends.length) return undefined;
+      const own = K.doc.also?.find(([pre]) => window.Chain.std(n).toUpperCase().startsWith(pre + '.')), of = own ? 'doc:' + own[0] : above ? 'doc:SUBSYS' : null; if (!of && !ends.length) return undefined;
       const have = of && docs.findLast(d => g.docLevel(d) === { 'doc:VR.2': 2 }[of] || g.docLevel(d) === 3 && of !== 'doc:VR.2'), at = String(of ? have?.id ?? of : into(app, kind, docs, ends.map(to => ({ to })))), k = isNew(at) ? planOf(at) : at;
       return k === main ? undefined : k;
     },
@@ -98,7 +98,7 @@ function plan(app, kind, { doc = null, name = '', none = '', also = [], links = 
     /* The document a number belongs to: UN.2 for UN.2.4, and the group TS.1.2 for TS.1.2.3. */
     owner(n) {
       if (!apart) return null;
-      const holds = x => x && n.toUpperCase().startsWith(x.toUpperCase() + '.'), other = grouped && !docs.some(d => holds(d.number)) && g.plan() && g.groups(g.plan()).find(d => holds(d.number)); if (other) docs.push(other);   // the number says it is one of the other sort
+      const holds = x => x && window.Chain.std(n).toUpperCase().startsWith(window.Chain.std(x).toUpperCase() + '.'), other = grouped && !docs.some(d => holds(d.number)) && g.plan() && g.groups(g.plan()).find(d => holds(d.number)); if (other) docs.push(other);   // the number says it is one of the other sort
       return [...docs.map(d => [String(d.id), d.number]), ...made.map(m => [m.key, number(m.key)])].filter(([, x]) => holds(x)).sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? null;
     },
     /* One that a file asks for and that is not there yet. */

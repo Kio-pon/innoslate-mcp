@@ -32,7 +32,7 @@ function qualityOf(S, e) {
 /* [{ id, name, doc, items, words, gate, quality: null | { pass, fail: [], none } }] */
 function lines(app) {
   const { g, S } = app.ctx, docs = g.lists.documents, held = new Map(); for (const e of g.items) { const d = g.docOf(e); if (d && d !== e && g.kind(e) !== 'headings') held.has(d) ? held.get(d).push(e) : held.set(d, [e]); }
-  const people = d => /^SD\b/i.test(d.number) || /stakeholders?\s*$/i.test(d.name) && !/require/i.test(d.name), out = [];
+  const people = d => /^SD\b/i.test(window.Chain.std(d.number)) || /stakeholders?\s*$/i.test(d.name) && !/require/i.test(d.name), out = [];
   for (const [id, name, gate, mine, one, many] of WANTED) {
     const level = id.startsWith('check') ? Number(id.at(-1)) : 0;
     const fits = docs.filter(d => {
@@ -41,7 +41,7 @@ function lines(app) {
       if (id === 'tests') return g.isSuite(d);
       if (people(d) || g.isSuite(d)) return false;
       if (items.some(e => mine(g, e))) return items.filter(e => mine(g, e)).length * 3 >= items.filter(e => g.kind(e) !== 'notes').length || level > 0;   // one stray item does not make it a document of this kind
-      return !items.length && (level ? /^VR\b/i.test(d.number) && (g.docLevel(d) || 1) === level : STARTS[id].test(d.number));
+      return !items.length && (level ? /^VR\b/i.test(window.Chain.std(d.number)) && (g.docLevel(d) || 1) === level : STARTS[id].test(window.Chain.std(d.number)));
     });
     for (const doc of fits.length ? fits.sort(byNumber) : [null]) {
       const rows = id === 'people' && doc && g.strict ? window.Stakeholders.read(doc.html)?.rows.length : 0, items = doc ? (held.get(doc) ?? []).filter(e => mine(g, e)) : [], checked = id.startsWith('req') ? g.leaves(items).map(e => [qualityOf(S, e), e]) : null, of = k => checked.filter(c => c[0] === k).map(c => c[1]);

@@ -3,7 +3,7 @@
 // They go by what an item is and not by its number, so a second user needs document is counted like the first.
 (() => {
 const { $, el, plainBtn, count, fmtNum, renderPaged } = window.OverviewUI;
-const { KINDS, checksOf } = window.Chain;
+const { KINDS, checksOf, std } = window.Chain;
 const { title, short, nameOf, textOf, pageHead, mark, select, icon, relId, byNumber } = window.Kit;
 
 /* The gates, as the tabs name them. 0: a link that should be there from the day the item was written. */
@@ -54,7 +54,7 @@ const RULES = checksOf({
   A5: { fix: edit('Met by'), find: x => x.level(3).filter(e => !x.carried(e)) },
   A15: { fix: edit('Used in'), find: x => x.level(1).filter(e => x.labelled(e, 'Functional Requirement') && !x.has(e, 'scenarios')) },
   A9: { fix: add('issues'), find: x => x.kinds(...WRITTEN).filter(e => x.tbd(e) && !x.direct(e, 'issues')) },
-  A16: { fix: edit('Number'), find: x => x.kinds(...WRITTEN).filter(e => !/^(SR|SYS|SUBSYS|VR)\.\d/i.test(e.number.trim())) },
+  A16: { fix: edit('Number'), find: x => x.kinds(...WRITTEN).filter(e => !/^(SR|SYS|SUBSYS|VR)\.\d/i.test(std(e.number.trim()))) },
   A2: { fix: edit('links'), find: x => x.kinds('checks').filter(e => !x.named(e, 'verifies', () => x.g.comesFrom(e).length || x.g.up(e).length)) },
   A3: { fix: edit('links'), find: x => x.leaf(x.kinds('tests', 'validation')).filter(e => !x.named(e, 'verifies', () => x.has(e, 'needs', ...WRITTEN))) },
   A10: { fix: edit('links'), find: x => x.ours.filter(e => x.chosen(e) ? !x.direct(e, ...LEVELS) : !x.subsystem(e) && x.leaf([e]).length && x.g.alone(e)) },

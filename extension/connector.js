@@ -624,6 +624,23 @@ async function giveLabels(p) {
   p.items = p.items.map(({ asks, ...i }) => asks ? { ...i, labelIds: [...i.labelIds, ...asks.map(name => p.s.label(name, i.classId))] } : i);
 }
 
+/* What this account may do in a project, as Innoslate lists it: rights()('write_schema') for the one that is open, rights()('write', id) for another. Asked once. */
+let granted = null;
+async function rights() {
+  granted ??= get(`${at.api.split('/o/')[0]}/user`).then(me => new Set(me.permissions ?? []), e => { granted = null; throw e; });
+  const all = await granted; return (what, pid = at.pid) => all.has(`organization:${at.org}:project:${pid}:${what}`);
+}
+/* Gives labels another name: [{ id, name }]. Gives back the names that did not get through. Only an account that may write the schema can do this. */
+async function renameLabels(list) {
+  if (!list.length) return [];
+  try {
+    const raw = await get(`${at.papi}/schema`), all = Array.isArray(raw.labels) ? raw.labels : Object.values(raw.labels ?? {}), labels = list.flatMap(({ id, name }) => all.filter(l => l.id === id).map(l => ({ ...l, name })));
+    const [r] = await send([{ method: 'POST', url: `${at.papi}/schema`, body: JSON.stringify({ classes: [], relations: [], labels, properties: [] }) }]);
+    if (r.status !== 200) return list.map(l => l.name);
+    await readLabels({}); return [];
+  } catch { return list.map(l => l.name); }
+}
+
 /* Whether an item already says all that a change of it says. */
 const says = (e, { html, attrs = {}, ...rest }) => (html === undefined || plain(e.html) === plain(html)) && Object.entries(attrs).every(([k, v]) => same(e.attrs[k], v)) && Object.entries(rest).every(([k, v]) => same(e[k], v));
 
@@ -668,6 +685,8 @@ window.connector = {
   says,
   stepsOf,
   saying,
+  renameLabels,
+  rights,
   shortName,
   toHtml: paragraphs,
   /* adds: the labels the save will make. */
