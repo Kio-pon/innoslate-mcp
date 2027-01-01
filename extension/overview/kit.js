@@ -675,7 +675,7 @@ async function save(app, done) {
 
 const andList = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
 
-const PAGE_ICON = { people: 'notes', vr1: 'checks', vr2: 'checks', vr3: 'checks', context: 'diagrams', high: 'functions', low: 'functions', subsystems: 'parts', components: 'parts', tech: 'measures', concept: 'decisions', sizing: 'studies', choosing: 'studies', map: 'diagrams', chain: 'story', spider: 'diagrams', changes: 'turn', report: 'file', welcome: 'overview', check: 'check-page', jira: 'link', comments: 'comment', review: 'eye', gaps: 'alert', docs: 'file' };
+const PAGE_ICON = { people: 'notes', vr1: 'checks', vr2: 'checks', vr3: 'checks', context: 'diagrams', high: 'functions', low: 'functions', subsystems: 'parts', components: 'parts', tech: 'measures', concept: 'decisions', sizing: 'studies', choosing: 'studies', map: 'diagrams', chain: 'story', spider: 'diagrams', changes: 'turn', report: 'file', welcome: 'overview', check: 'check-page', jira: 'link', comments: 'comment', review: 'eye', checker: 'check', projects: 'overview', gaps: 'alert', docs: 'file' };
 let pageIcon = '';
 function pageHead(name, what, ...actions) {
   return el('header', {}, el('div', {}, el('h1', { tabIndex: -1 }, pageIcon ? icon(pageIcon) : null, name), what ? el('p', { className: 'quiet lead', textContent: what }) : null), actions.some(Boolean) ? el('div', { className: 'head-acts' }, ...actions.filter(Boolean)) : null);

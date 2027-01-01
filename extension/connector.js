@@ -45,20 +45,20 @@ async function getMany(ids) {
   const rows = ids.length ? await send(ids.map(i => ({ url: `${at.api}/entities/${i}` }))) : [];
   return new Map(ids.map((id, n) => [id, one(rows[n])]).filter(([, e]) => e));
 }
-async function searchPage(query, offset) {
-  return get(`${at.api}/entities?projectId=${at.pid}&query=${encodeURIComponent(query)}&limit=500&offset=${offset}`);
+async function searchPage(query, offset, pid = at.pid) {
+  return get(`${at.api}/entities?projectId=${pid}&query=${encodeURIComponent(query)}&limit=500&offset=${offset}`);
 }
-async function finishSearch(query, firstPage, totalHint) {
+async function finishSearch(query, firstPage, totalHint, pid) {
   if (firstPage.length < 500) return firstPage;
   const out = firstPage.slice();
   if (Number.isFinite(totalHint) && totalHint > 500) {
     const offsets = [];
     for (let off = 500; off < totalHint; off += 500) offsets.push(off);
-    const pages = await Promise.all(offsets.map(off => searchPage(query, off)));
+    const pages = await Promise.all(offsets.map(off => searchPage(query, off, pid)));
     for (const p of pages) out.push(...p);
     if (!pages.length || pages.at(-1).length < 500) return out;
   }
-  for (let page; !page || page.length === 500;) out.push(...page = await searchPage(query, out.length));
+  for (let page; !page || page.length === 500;) out.push(...page = await searchPage(query, out.length, pid));
   return out;
 }
 
@@ -660,6 +660,22 @@ function roleIn(permissions, pid) {
   return may.has('write_schema') ? 'Owner' : may.has('write') ? 'Collaborator' : may.has('review') ? 'Reviewer' : may.has('read') ? 'Viewer' : '';
 }
 
+/* ---------- Innoslate's own checker ---------- */
+/* The severities Innoslate has until a project sets its own. A check in neither list is not run. */
+const nos = (name, ...ns) => ns.map(n => `${name}.${n}`);
+const SHIPPED = {
+  error: [...nos('Action', 3, 8, 17, 18), ...nos('Asset', 3, 8), ...nos('Conduit', 5), ...nos('IO', 1, 8, 10), ...nos('Requirement', 1, 8)],
+  warning: [...nos('Action', 1, 4, 6, 7, 9, 10, 11, 12, 13), ...nos('Asset', 1, 4, 6, 7, 9, 10, 11, 12, 13, 14, 15), ...nos('Conduit', 1, 2, 6, 7, 8, 9), ...nos('Global', 1, 2, 3, 4, 5, 6), ...nos('IO', 4, 5, 6, 7, 9), ...nos('Requirement', 2, 3, 4, 5, 6, 7, 9)],
+  ignore: [],
+};
+const CHECKED = ['Action', 'Asset', 'Conduit', 'Input/Output', 'Requirement', 'Artifact', 'Statement'];
+/* The items a finding is about, as they are now. A long list is read by class, which takes fewer requests. */
+async function foundIn(ids, pid) {
+  const got = new Map(); if (ids.length > 120) for (const list of await Promise.all(CHECKED.map(c => searchPage(classQuery(c), 0, pid).then(first => finishSearch(classQuery(c), first, null, pid)).catch(() => [])))) for (const e of list) got.set(e.id, e);
+  for (const [id, e] of await getMany(ids.filter(id => !got.has(id)))) got.set(id, e);
+  return got;
+}
+
 window.connector = {
   async address() {
     const href = new URLSearchParams(location.search).get('home') || await tell('where');
@@ -676,6 +692,17 @@ window.connector = {
       const named = u => roles?.find(r => r.id === u?.roleId)?.name ?? '';
       return { by: addressOf(me.email), listed: await isListed(me.email).catch(() => false), role: roleIn(me.permissions, at.pid) || named(users?.find(u => u.username === me.username)), team: !!users?.some(u => u.username !== me.username && named(u) === 'Collaborator') };
     } catch { return null; }
+  },
+  /* What the checker flags in a project, with the severities set there: { found: [{ no, level, id, number, name, related, info }], levelOf }. It runs on Innoslate's server and changes nothing. Left out, as in Innoslate: an item that is gone, and one somebody pressed Ignore on. */
+  async checker({ id = at.pid, preferences } = {}) {
+    const url = `${at.api}/p/${id}`, set = preferences ?? (await get(url)).preferences ?? {}, own = k => { const v = set[`INTELLIGENCE_${k}S_TO_CHECK`]; return Array.isArray(v) ? v : null; }, had = { error: own('ERROR'), warning: own('WARNING'), ignore: own('IGNORE') };
+    const level = new Map(Object.entries(SHIPPED).flatMap(([k, list]) => list.map(no => [no, k]))); for (const [k, list] of Object.entries(had)) if (list) { for (const [no, was] of level) if (was === k) level.delete(no); }
+    for (const [k, list] of Object.entries(had)) for (const no of list ?? []) level.set(no, k);
+    const of = k => [...level].filter(x => x[1] === k).map(x => x[0]), [r] = await tell({ requests: [{ method: 'POST', url: `${url}/intelligence`, body: JSON.stringify({ errorsToCheck: of('error'), warningsToCheck: of('warning'), ignoresToCheck: of('ignore') }) }] });
+    if (r.status === 401 || r.status === 403) throw problem("Your Innoslate account can't run the checker in this project.");
+    let issues = null; try { issues = JSON.parse(r.text).result.issues; } catch { /* not an answer */ } if (r.status !== 200 || !Array.isArray(issues)) throw problem("Innoslate's checker didn't answer. Try again.");
+    issues = issues.filter(x => ['error', 'warning'].includes(level.get(x.number))); const items = await foundIn([...new Set(issues.map(x => x.entityId))], id);
+    return { levelOf: no => level.get(no) ?? 'off', found: issues.flatMap(x => { const e = items.get(x.entityId); return e && e.metadata?.[`intelligence_ignore_${x.number}`] !== true ? [{ no: x.number, level: level.get(x.number), id: e.id, number: e.number ?? '', name: e.name ?? '', related: x.relatedEntityIds ?? [], info: typeof x.info === 'string' ? x.info : '' }] : []; }) };
   },
   project: async ({ fresh } = {}) => view(await current(fresh)),
   cachedView: () => (known?.home === at?.home ? view(known) : null),

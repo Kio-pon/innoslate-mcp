@@ -92,6 +92,10 @@ const ANSWERS = [
   ['GET', `${O}/entities`, q => search(q.get('query')).slice(+q.get('offset'), +q.get('offset') + +q.get('limit'))],
   ['POST', `${O}/entities`, (q, body) => save(body)],
   ['GET', `${O}/entities/([^/]+)`, (q, body, id) => S.items[id] ? [S.items[id]] : []],
+  ['POST', `${P}/intelligence`, (q, body) => {   // two of its checks are enough to practise with
+    const all = Object.values(S.items), run = [...body.errorsToCheck, ...body.warningsToCheck], name = e => schema.classes.find(c => c.id === e.classId)?.name, hits = { 'Global.6': all.filter(e => !e.rels?.length), 'Action.18': all.filter(e => name(e) === 'Action' && !e.rels?.some(r => ['Requirement'].includes(name(S.items[r.targetId] ?? {})))) };
+    return { filePath: '', result: { checksRan: run, classCountsById: {}, duration: 1, startDate: Date.now(), issues: Object.entries(hits).filter(([no]) => run.includes(no)).flatMap(([no, list]) => list.map(e => ({ id: `${no}@${e.id}`, number: no, entityId: e.id, relatedEntityIds: [] }))) } };
+  }],
   ['POST', `${O}/allocate_ids`, q => allocate(+q.get('count'))],
   ['POST', `${O}/comments`, (q, body) => body.map(comment)],
   ['PUT', `${O}/comments`, (q, body) => body.map(comment)],
