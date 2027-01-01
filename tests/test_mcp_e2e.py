@@ -129,7 +129,7 @@ async def test_full_workflow_over_stdio(fake, tmp_path, isolated_home):
                 lint = await c.call("innoslate_lint_requirements", {"items": [
                     {"number": "SR.7.1", "name": "Alerts", "text": "The system shall list every open alert."},
                     {"number": "SR.7.2", "name": "Phone", "text": "The system should send alerts to a phone quickly."}]})
-                assert lint["clean"] == ["SR.7.1"] and lint["errors"] >= 2
+                assert lint["clean"] == ["SR.7.1"] and lint["errors"] >= 1 and lint["warnings"] >= 1   # a "should" sentence states a goal, so it is a warning
 
                 plan = {"entities": [
                     {"key": "sr", "class": "Artifact", "number": "SR.7", "name": "MP. Stakeholder Requirements",
