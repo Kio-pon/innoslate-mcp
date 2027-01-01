@@ -66,7 +66,7 @@ window.Views = Object.assign(window.Views ?? {}, { docs(host, app) {
   const save = window.Office.menu(() => ({ name: 'Document check', project, sections: [{ title: 'Document check', head: HEAD, rows: all.map(x => [x.doc ? title(x.doc) : x.name, there(x)[1], passes(x)[1] + (x.quality?.fail.length ? `. Did not pass: ${x.quality.fail.map(short).join(', ')}` : ''), RIGHT[1]]) }] }));
   const cell = (label, ...kids) => el('td', { attrs: { 'data-label': label } }, ...kids.filter(Boolean));
   const row = x => el('tr', { attrs: { 'data-doc': x.id } },
-    el('th', { scope: 'row', dir: 'auto' }, x.doc ? el('button', { type: 'button', className: 'open', textContent: title(x.doc), onclick: () => app.edit(x.doc), attrs: { 'aria-label': `Open ${title(x.doc)}` } }) : el('span', { className: 'quiet', textContent: x.name }),
+    el('th', { scope: 'row', dir: 'auto' }, x.doc ? el('button', { type: 'button', className: 'open', textContent: title(x.doc), onclick: () => app.open(x.doc), attrs: { 'aria-label': `Open ${title(x.doc)}` } }) : el('span', { className: 'quiet', textContent: x.name }),
       x.doc && nameOf(x.doc) !== x.name ? el('p', { className: 'small quiet dc-as', textContent: x.name }) : null),   // one document can stand for two of the course's
     cell(HEAD[1], say(there(x))), cell(HEAD[2], say(passes(x)), x.quality ? refs(app, 'Did not pass:', x.quality.fail) : null), cell(HEAD[3], say(RIGHT)),
     el('td', { className: 'gp-act' }, x.doc && !window.Draft.isNew(x.doc.id) ? iconBtn('open', `Open ${title(x.doc)} in Innoslate`, () => app.openIn(x.doc), { tip: 'Open in Innoslate' }) : null));

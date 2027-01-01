@@ -485,11 +485,11 @@ function open(host, app, item, type) {
 
   /* ---------- the list next to it ---------- */
   let nth = 0;
-  const openItem = e => el('button', { type: 'button', className: 'open', id: 'dg-row-' + nth++, dir: 'auto', textContent: title(e), onclick: () => app.edit(e) });
+  const openItem = e => el('button', { type: 'button', className: 'open', id: 'dg-row-' + nth++, dir: 'auto', textContent: title(e), onclick: () => app.open(e) });
   const see = (e, label) => plainBtn(label, () => app.go('diagrams', { item: e.id }), `${label} ${title(e)}`);
   const row = (e, ...kids) => el('li', { attrs: { 'data-id': String(e.id) } }, openItem(e), ...kids.flat().filter(Boolean));
   /* Linked items by name: a bare number tells a first-time reader nothing. */
-  const linked = (word, list) => el('p', { className: 'small refs' }, el('span', { className: 'quiet', textContent: word + ' ' }), ...list.flatMap((e, i) => [i ? ', ' : null, el('button', { type: 'button', className: 'ref', dir: 'auto', textContent: wordsFor(e), onclick: () => app.edit(e) })]));
+  const linked = (word, list) => el('p', { className: 'small refs' }, el('span', { className: 'quiet', textContent: word + ' ' }), ...list.flatMap((e, i) => [i ? ', ' : null, el('button', { type: 'button', className: 'ref', dir: 'auto', textContent: wordsFor(e), onclick: () => app.open(e) })]));
   const warn = words => el('p', { className: 'small warn', textContent: words });
   const section = (name, rows, none, tag = 'ul') => el('section', {}, el('h2', { textContent: name }), rows.length ? el(tag, {}, ...rows) : el('p', { className: 'small quiet', textContent: none }));
   const placeOf = (d, l) => { const n = i => short(d.nodes[i].e), to = l.to.map(n).join(', '); return l.from == null ? `From outside to ${to}` : !to ? `From ${n(l.from)}, goes out` : way?.key === 'steps' || l.fwd !== l.back ? (l.fwd ? `From ${n(l.from)} to ${to}` : `From ${to} to ${n(l.from)}`) : `Between ${n(l.from)} and ${to}`; };
@@ -529,7 +529,7 @@ function open(host, app, item, type) {
   });
   const drop = () => { from = null; stage.classList.remove('dragging'); };
   stage.addEventListener('pointerup', drop); stage.addEventListener('pointercancel', drop);
-  stage.addEventListener('click', ev => { const id = ev.target.closest?.('.dg-hit')?.dataset.id, e = id && !moved && P.g.byId.get(idOf(id)); moved = false; if (e) app.edit(e); });
+  stage.addEventListener('click', ev => { const id = ev.target.closest?.('.dg-hit')?.dataset.id, e = id && !moved && P.g.byId.get(idOf(id)); moved = false; if (e) app.open(e); });
   stage.addEventListener('wheel', ev => { if (!ev.ctrlKey && !ev.metaKey) return; ev.preventDefault(); const o = stage.getBoundingClientRect(); by(Math.exp(-ev.deltaY * (ev.deltaMode ? .05 : .005)), ev.clientX - o.left, ev.clientY - o.top); }, { passive: false });
   stage.addEventListener('keydown', ev => { if (ev.ctrlKey || ev.metaKey || ev.altKey) return; const go = { '+': () => by(1.25), '=': () => by(1.25), '-': () => by(1 / 1.25), 0: fit }[ev.key]; if (go) { ev.preventDefault(); go(); } });
   stage.addEventListener('scroll', keepPlace, { passive: true });

@@ -27,7 +27,7 @@ Demo.guide({
   start: {},
   steps: [
     { do: 'click', at: '[data-page=parts]', say: 'Open All parts.' },
-    { do: 'click', at: { role: 'button', name: /^Edit C\.1 / }, call: 'the pencil', say: 'Open the part they go in.' },
+    { do: 'click', at: { role: 'button', nth: 0, name: /^Open C\.1 / }, call: 'C.1', say: 'Open the part they go in.' },
     { do: 'click', at: { role: 'button', name: 'Add chosen part' }, say: 'Start a new one.' },
     { do: 'type', at: { role: 'textbox', name: 'Name' }, text: 'Mounting screw', say: 'Name the part.' },
     { do: 'type', at: { role: 'textbox', name: 'How many' }, text: '4', say: 'Write how many there are in one sensor.' },
@@ -78,7 +78,7 @@ Demo.guide({
   start: {},
   steps: [
     { do: 'click', at: '[data-page=parts]', say: 'Open All parts.' },
-    { do: 'click', at: { role: 'button', name: /^Edit C\.1 / }, call: 'the pencil', say: 'Open the part.' },
+    { do: 'click', at: { role: 'button', nth: 0, name: /^Open C\.1 / }, call: 'C.1', say: 'Open the part.' },
     { do: 'click', at: { role: 'button', name: 'Add file' }, say: 'Add a design file.' },
     { do: 'click', at: { role: 'button', name: 'Add a web address instead' }, say: 'The code is on GitHub, so give its address. For a file on your computer, press Choose files.' },
     { do: 'type', at: { role: 'textbox', name: 'What is it?' }, text: 'firmware', say: 'Write what it is.' },

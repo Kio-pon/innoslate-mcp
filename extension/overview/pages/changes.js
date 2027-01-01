@@ -21,7 +21,7 @@ function difference(f) {
 function entry(app, x, tone, word) {
   const { e, kind } = x, there = app.ctx.g.byId.has(e.id), name = e.number || nameOf(e);
   const text = tone === 'changed' ? '' : window.Past.sayOf(e, kind);
-  return row({ id: e.id, name: [there ? el('button', { type: 'button', className: 'open', textContent: tone === 'changed' ? title(e) : name, dir: 'auto', onclick: () => app.edit(e) }) : el('b', { textContent: name }), el('span', { className: 'small quiet', textContent: window.Past.what(x) }), window.Kit.mark(e)],
+  return row({ id: e.id, name: [there ? el('button', { type: 'button', className: 'open', textContent: tone === 'changed' ? title(e) : name, dir: 'auto', onclick: () => app.open(e) }) : el('b', { textContent: name }), el('span', { className: 'small quiet', textContent: window.Past.what(x) }), window.Kit.mark(e)],
     text: text === name ? '' : text, main: x.diffs ? [el('ul', { className: 'ch-diffs of-diff' }, ...x.diffs.map(difference))] : [], side: x.from?.length ? [refs(app, 'Comes from', x.from)] : [] });
 }
 const GROUPS = [['added', 'New'], ['changed', 'Changed'], ['removed', 'Removed']];

@@ -78,7 +78,7 @@ function matrix(host, app, params) {
     for (let r = r0; r < r1; r++) {
       const e = rows[r], line = el('div', { className: 'mx-row' + (r === ar ? ' at' : ''), attrs: { role: 'row', 'aria-rowindex': r + 2 } });
       at(line, 0, HEAD + r * H);
-      line.append(el('button', { type: 'button', className: 'mx-side' + (looseRows.has(e) ? ' loose' : ''), tabIndex: -1, title: title(e), onclick: () => app.edit(e), attrs: { role: 'rowheader' } }, el('span', { className: 'num', textContent: e.number || '' }), el('span', { className: 'mx-name', dir: 'auto', textContent: ' ' + nameOf(e) })));
+      line.append(el('button', { type: 'button', className: 'mx-side' + (looseRows.has(e) ? ' loose' : ''), tabIndex: -1, title: title(e), onclick: () => app.open(e), attrs: { role: 'rowheader' } }, el('span', { className: 'num', textContent: e.number || '' }), el('span', { className: 'mx-name', dir: 'auto', textContent: ' ' + nameOf(e) })));
       const now = new Set(e.rels.map(l => l.targetId)), was = saved.get(e.id);
       for (let c = c0; c < c1; c++) {
         const t = cols[c], on = now.has(t.id), before = was?.has(t.id) ?? false;
@@ -88,7 +88,7 @@ function matrix(host, app, params) {
       out.push(line);
     }
     const head = el('div', { className: 'mx-head', attrs: { role: 'row', 'aria-rowindex': 1 } }, el('div', { className: 'mx-corner small quiet', textContent: `${R.title} (rows) vs. ${C.title.toLowerCase()} (columns)`, attrs: { role: 'columnheader' } }));
-    for (let c = c0; c < c1; c++) { const h = el('button', { type: 'button', tabIndex: -1, className: 'mx-top' + (c === ac ? ' at' : '') + (looseCols.has(cols[c]) ? ' loose' : ''), title: `${title(cols[c])}\n${textOf(cols[c])}`, onclick: () => app.edit(cols[c]), attrs: { role: 'columnheader', 'aria-colindex': c + 2 } }, el('span', { textContent: short(cols[c]) })); h.style.insetInlineStart = side + c * W + 'px'; head.append(h); }
+    for (let c = c0; c < c1; c++) { const h = el('button', { type: 'button', tabIndex: -1, className: 'mx-top' + (c === ac ? ' at' : '') + (looseCols.has(cols[c]) ? ' loose' : ''), title: `${title(cols[c])}\n${textOf(cols[c])}`, onclick: () => app.open(cols[c]), attrs: { role: 'columnheader', 'aria-colindex': c + 2 } }, el('span', { textContent: short(cols[c]) })); h.style.insetInlineStart = side + c * W + 'px'; head.append(h); }
     wide.replaceChildren(head, ...out);
     box.setAttribute('aria-activedescendant', `x${ar}-${ac}`);
   }

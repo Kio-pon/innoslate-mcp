@@ -225,7 +225,7 @@ function studyRow(app, e) {
   const { g } = app.ctx, s = decode(e.html), f = s ? null : glean(e.html), t = s && totals(s), key = String(e.id), look = () => app.go(from(app), { item: key });
   return itemRow({ id: key, name: [openBtn(app, e, look), mark(e)],
     acts: [plainBtn(s ? 'Edit comparison' : 'Edit text', s ? look : () => app.edit(e), `${s ? 'Edit comparison in' : 'Edit text of'} ${title(e)}`), s || f?.pictures ? null : plainBtn('Score it here', () => score(app, e, f), `Score the options of ${title(e)} here`), plainBtn('Add decision', () => decide(app, e, s), `Add decision for ${title(e)}`),
-      s ? plainBtn('Details', () => app.edit(e), `View details, links, and comments for ${title(e)}`) : null],
+      s ? plainBtn('Details', () => app.open(e), `View details, links, and comments for ${title(e)}`) : null],
     main: [...(s ? [s.question === e.name ? null : el('p', { className: 'row-text', dir: 'auto', textContent: s.question }), el('p', { className: 'status ' + (!t.complete ? 'warn' : t.leaders.length > 1 ? 'quiet' : 'good'), textContent: verdict(s, t) }),
       el('p', { className: 'small quiet', textContent: `${METHODS[s.method].name}, ${count(s.criteria.length, 'criterion', 'criteria')}. Options: ${s.options.map((_, i) => `${called(s, i)} (${t.each[i].done ? show(s, t.each[i]) : 'incomplete'})`).join(', ')}` })]
       : [f?.given ? el('p', { className: 'status good', textContent: leading(f) }) : null, f?.options.length ? el('p', { className: 'small quiet', textContent: `${f.criteria.length ? count(f.criteria.length, 'criterion', 'criteria') + '. ' : ''}Options: ${f.options.map((o, i) => f.given ? `${o} (${f.given[i]})` : o).join(', ')}` })

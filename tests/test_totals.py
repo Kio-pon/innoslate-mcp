@@ -292,8 +292,10 @@ async def test_the_cost_of_an_assembly_on_top_of_its_parts(pages):  # noqa: F811
     await k.press("Tab")
     await expect(cost).to_be_checked()
     await f.get_by_role("button", name="Open C.1 Arm").click()   # the number stays on top when the part gets another name
+    await f.locator("#item-edit").click()
     await f.locator("dialog[open]").get_by_label("Name", exact=True).fill("Boom")
     await f.get_by_role("button", name="Save to draft").click()
+    await f.locator("#item-back").click()
     await expect(cost).to_be_checked()
     await save(f)
     assert page.store.E[i["own"]]["name"] == "Added cost of Boom"
@@ -476,8 +478,10 @@ async def test_a_second_tab_and_a_part_with_two_weights(pages):  # noqa: F811
     await expect(f.get_by_role("textbox", name="Weight of C.1 Arm")).to_have_count(0)   # nobody can say which one a box would mean
     await expect(f.locator("#view")).to_contain_text("Not counted, because this part has 2 weights.")
     await f.get_by_role("button", name="Open Weight of it: 1 kg").click()
+    await f.locator("#item-edit").click()
     await f.locator("dialog[open]").get_by_label("Value", exact=True).fill("")
     await f.get_by_role("button", name="Save to draft").click()
+    await f.locator("#item-back").click()
     await expect(f.get_by_role("textbox", name="Weight of C.1 Arm")).to_have_value("2 kg")   # the empty one no longer counts
     base = f.get_by_role("textbox", name="Weight of C.2 Base")
     await base.focus()

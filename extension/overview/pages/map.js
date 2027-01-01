@@ -68,7 +68,7 @@ function boxes(app) {
 function missing(app, b) {
   const { g } = app.ctx, d = dialog('wide', `Missing: ${b.name}`), list = el('div', { className: 'pm-missing' });
   for (const x of window.Gaps.grouped(b.lack)) list.append(el('section', {}, el('h3', { textContent: window.Gaps.say(x, x.list.length) }), el('p', { className: 'quiet', textContent: x.rule.why }),
-    el('ul', { className: 'ck-items' }, ...x.list.slice(0, 50).map(({ e, rule }) => el('li', { className: 'ck-item', attrs: { 'data-id': String(e.id) } }, el('div', {}, el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => { d.close(); app.edit(e); } })),
+    el('ul', { className: 'ck-items' }, ...x.list.slice(0, 50).map(({ e, rule }) => el('li', { className: 'ck-item', attrs: { 'data-id': String(e.id) } }, el('div', {}, el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => { d.close(); app.open(e); } })),
       el('div', { className: 'ck-acts' }, el('button', { type: 'button', textContent: window.Gaps.buttonOf(rule, g, e), onclick: () => { d.close(); rule.fix(app, e); }, attrs: { 'aria-label': `${window.Gaps.buttonOf(rule, g, e)}: ${title(e)}` } }))))), x.list.length > 50 ? el('p', { className: 'small quiet', textContent: `${fmtNum(x.list.length - 50)} more on Missing links.` }) : null));
   d.append(el('h2', { textContent: b.name }), list, el('div', { className: 'acts' }, el('button', { type: 'button', textContent: 'Close', onclick: () => d.close() }))); d.showModal();
 }

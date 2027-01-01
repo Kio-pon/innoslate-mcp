@@ -5,7 +5,7 @@ Demo.guide({
   steps: [
     { do: 'click', at: { css: '[id^="rv-"]', name: 'Not looked at yet', nth: 0 }, say: 'Open the changes of a document. The newest is at the top.' },
     { do: 'click', at: { css: '.rv-changes button', name: 'UN.1.2 Weekly summary' }, say: 'Read what you want to check.' },
-    { do: 'click', at: { role: 'button', name: 'Close' }, say: 'Close it again.' },
+    { do: 'click', at: { role: 'button', name: 'Back to Review' }, say: 'Go back.' },
     { do: 'click', at: { css: '.rv-changes button', name: /^Mark / }, call: 'Mark as looked at', say: 'Finish the document.' },
   ],
   ends: 'Next time you only see what changed after today. Only this browser remembers it.',
@@ -30,7 +30,7 @@ Demo.guide({
   start: { as: 'instructor' },
   steps: [
     { do: 'click', at: { role: 'button', name: /^VR\.1\.2 / }, say: 'Open the item and look at the change.' },
-    { do: 'click', at: { role: 'button', name: 'Close' }, say: 'Close it again.' },
+    { do: 'click', at: { role: 'button', name: 'Back to Review' }, say: 'Go back.' },
     { do: 'click', at: { role: 'button', name: 'Resolve comment on VR.1.2' }, call: 'Resolve', say: 'It is good, so close the comment. If not, press Reply.' },
   ],
 });

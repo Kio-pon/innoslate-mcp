@@ -18,6 +18,11 @@ async def open_item(f, js, key):
     return f.locator("dialog.sheet[open]")
 
 
+async def open_page(js, f, key):
+    await js.evaluate("id => app.open(app.ctx.g.byId.get(id))", key)
+    return f.locator("#item-add")
+
+
 async def test_the_buttons_open_the_diagram(pages):  # noqa: F811
     def more(store):
         i = standard.clean(store)
@@ -27,12 +32,12 @@ async def test_the_buttons_open_the_diagram(pages):  # noqa: F811
     i = page.ids
     await js.evaluate(APP)
     await js.evaluate(WENT)
-    sheet = await open_item(f, js, i["lost"])
+    sheet = await open_page(js, f, i["lost"])
     await expect(sheet.get_by_role("button", name="Add part")).to_have_count(0)
-    await sheet.locator(".answers").get_by_role("button", name="Open action diagram").first.click()   # its performer is its lane, in the diagram of the step above it
-    sheet = await open_item(f, js, i["sc1"])
+    await sheet.get_by_role("button", name="Open action diagram").first.click()   # its performer is its lane, in the diagram of the step above it
+    sheet = await open_page(js, f, i["sc1"])
     await sheet.get_by_role("button", name="Open action diagram").click()                # a step is drawn inside its scenario, or added here
-    sheet = await open_item(f, js, i["ast"])
+    sheet = await open_page(js, f, i["ast"])
     await sheet.get_by_role("button", name="Open physical I/O diagram").click()          # a subsystem inside the system
     assert await js.evaluate("""id => { const x = Gaps.find(app).find(x => x.rule.id === 'C9' && x.e.id === id); x.rule.fix(app, x.e); return Gaps.buttonOf(x.rule, app.ctx.g, x.e); }""", i["lost"]) == "Open action diagram"
     assert await js.evaluate("() => went") == [f"diagrams/{x}" for x in (f"action/{i['st2']}", f"action/{i['sc1']}", f"physicalio/{i['ast']}", f"action/{i['st2']}")]
@@ -43,8 +48,8 @@ async def test_steps_and_subsystems_can_also_be_added_here(pages):  # noqa: F811
     page, f, js = await pages(standard.clean, "guide")
     await js.evaluate(APP)
     for key, button, add, name in (("sc1", "Add step", "Add function", "Wave the truck in"), ("ast", "Add subsystem", "Add subsystem", "Power supply")):
-        sheet = await open_item(f, js, page.ids[key])
-        await sheet.get_by_role("button", name=button, exact=True).click()
+        adds = await open_page(js, f, page.ids[key])
+        await adds.get_by_role("button", name=button, exact=True).click()
         sheet = f.locator("dialog.sheet[open]")
         await sheet.get_by_label("Name", exact=True).fill(name)
         await sheet.get_by_role("button", name=add, exact=True).click()
@@ -56,8 +61,8 @@ async def test_steps_and_subsystems_can_also_be_added_here(pages):  # noqa: F811
 async def test_a_chosen_part_still_has_a_form(pages):  # noqa: F811
     page, f, js = await pages(standard.clean, "guide")
     await js.evaluate(APP)
-    sheet = await open_item(f, js, page.ids["keep"])
-    await sheet.get_by_role("button", name="Add chosen part").click()
+    adds = await open_page(js, f, page.ids["keep"])
+    await adds.get_by_role("button", name="Add chosen part").click()
     sheet = f.locator("dialog.sheet[open]")
     await sheet.get_by_label("Name", exact=True).fill("Acme Mini PC")
     await sheet.get_by_role("button", name="Add part", exact=True).click()
@@ -94,8 +99,8 @@ async def test_an_older_project_keeps_its_buttons(pages):  # noqa: F811
     page, f, js = await pages(samples.chain, "guide")
     await js.evaluate(APP)
     key = await js.evaluate("() => app.ctx.g.lists.functions[0].id")
-    sheet = await open_item(f, js, key)
-    await expect(sheet.get_by_role("button", name="Add part", exact=True)).to_be_visible()
+    adds = await open_page(js, f, key)
+    await expect(adds.get_by_role("button", name="Add part", exact=True)).to_be_visible()
 
 
 @pytest.mark.parametrize("fill, offered", [(standard.clean, False), (samples.chain, True)], ids=["standard", "older"])

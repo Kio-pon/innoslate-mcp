@@ -37,16 +37,16 @@ async def test_subsystems_without_an_owner_are_listed(strict, ready):  # noqa: F
     await expect(part).to_contain_text("Crossing detection")
     await expect(part.get_by_role("button", name="Open components in Jira")).to_be_visible()
     await part.get_by_role("button", name="Open AST.1.1").click()
-    await expect(w.frame.locator("dialog.sheet[open]")).to_contain_text("The Jira component ast.1.1 Crossing detection has no lead, so nobody owns this subsystem.")
+    await expect(w.frame.locator("#view")).to_contain_text("The Jira component ast.1.1 Crossing detection has no lead, so nobody owns this subsystem.")
     await components(w, ("AST.1.1 Crossing detection", "acc-1"), ("AST.1.2 Record keeping", "acc-2"))
     assert await w.inner.evaluate(MISSING) == []
 
 
-async def test_the_form_of_a_subsystem_names_its_owner(strict, ready):  # noqa: F811
+async def test_the_page_of_a_subsystem_names_its_owner(strict, ready):  # noqa: F811
     w = ready
     await components(w, ("AST.1.2 Record keeping", "acc-2"))
-    await w.inner.evaluate("id => app.edit(app.ctx.g.byId.get(id))", w.ids["keep"])
-    await expect(w.frame.locator("dialog.sheet[open]")).to_contain_text("Owner: Second Member, lead of the Jira component AST.1.2 Record keeping.")
+    await w.inner.evaluate("id => app.open(app.ctx.g.byId.get(id))", w.ids["keep"])
+    await expect(w.frame.locator("#view")).to_contain_text("Owner: Second Member, lead of the Jira component AST.1.2 Record keeping.")
 
 
 async def test_nothing_is_said_when_jira_did_not_answer(strict, ready):  # noqa: F811
@@ -54,8 +54,9 @@ async def test_nothing_is_said_when_jira_did_not_answer(strict, ready):  # noqa:
     w.jira.inject(r"/components", status=403, body={})
     await components(w)
     assert await w.inner.evaluate(MISSING) == []
-    await w.inner.evaluate("id => app.edit(app.ctx.g.byId.get(id))", w.ids["keep"])
-    await expect(w.frame.locator("dialog.sheet[open]")).not_to_contain_text("component")
+    await w.inner.evaluate("id => app.open(app.ctx.g.byId.get(id))", w.ids["keep"])
+    await expect(w.frame.locator("#view h1")).to_contain_text("Record keeping")
+    await expect(w.frame.locator("#view")).not_to_contain_text("component")
 
 
 async def test_without_a_sign_in_nothing_is_said(pages):  # noqa: F811

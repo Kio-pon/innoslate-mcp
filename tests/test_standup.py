@@ -60,7 +60,7 @@ async def test_a_ticket_that_closed_without_an_answer(strict, ready):  # noqa: F
     box = w.frame.locator("#gp-standup")
     await expect(box).to_contain_text(f"{key} is closed, but ISS.8 is still open. What was the answer?")
     await box.get_by_role("button", name="Open ISS.8").click()
-    await expect(w.frame.locator("dialog.sheet[open]")).to_contain_text("closed in Jira but still open here")
+    await expect(w.frame.locator("#view")).to_contain_text("closed in Jira but still open here")
 
 
 async def test_an_older_project_is_left_as_it_was(pages):  # noqa: F811

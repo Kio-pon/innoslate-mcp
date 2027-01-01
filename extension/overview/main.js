@@ -13,9 +13,17 @@ const announce = msg => { $('ov-status').textContent = msg; };
 /* What every page gets. ctx: { base: items as saved, items: with the unsaved changes, g: graph, S: schema, comments, project } */
 const app = {
   ctx: null, state: {}, kit: window.Kit, announce,
-  go(to, p = {}) { view = to; params = p; const q = new URLSearchParams(location.search); for (const k of ['view', 'item', 'filter', 'type']) q.delete(k); if (to !== window.View.home()) q.set('view', to); for (const [k, v] of Object.entries(p)) if (v != null) q.set(k, v); history.pushState({ view, params }, '', `?${q}${location.hash}`); show(true); },
+  go(to, p = {}) {
+    if (app.ctx) history.replaceState({ ...history.state, view, params, spot: spot() }, '');
+    const from = { view, params }; view = to; params = p; const q = new URLSearchParams(location.search); for (const k of ['view', 'item', 'filter', 'type']) q.delete(k); if (to !== window.View.home()) q.set('view', to); for (const [k, v] of Object.entries(p)) if (v != null) q.set(k, v); history.pushState({ view, params, from }, '', `?${q}${location.hash}`); show(true);
+  },
   refresh() { rebuild(); show(false); },
   async reload(fresh) { const at = Date.now(); app.model = await connector.model({ fresh }); app.readAt = at; app.refresh(); },
+  /* Everything that names an item leads to its page. edit() opens the window in which it is changed. */
+  open(item, { focus } = {}) {
+    if (app.ctx.g.kind(item) === 'report') return window.Report.open(app, item);
+    app.go('item', { item: item.id }); if (focus === 'comments') { const box = $('item-comments'); box?.scrollIntoView({ block: 'start' }); box?.querySelector('textarea').focus({ preventScroll: true }); }
+  },
   edit(item, more) { if (app.ctx.g.kind(item) === 'report') return window.Report.open(app, item, more); window.Kit.form(app, { kind: app.ctx.g.kind(item), item, ...more }); },
   /* from: items the new one starts out linked to. page: a kind, or a page with documents of its own */
   create(page, from = [], preset, doc) {
@@ -139,7 +147,7 @@ function openStages(app) {
   return app.state.stages = new Set(Array.isArray(was) ? was : [now?.[0] ?? 4]);
 }
 function pages() {
-  const { g } = app.ctx, steps = new Map([...g.overall(), g.splits()].map(s => [s.kind, s])), F = window.Flow, list = app.pages(), here = F.homeOf(view);
+  const { g } = app.ctx, steps = new Map([...g.overall(), g.splits()].map(s => [s.kind, s])), F = window.Flow, list = app.pages(), here = F.homeOf(spotOf());
   const pick = app.pieces.length > 1 ? window.Kit.select([['', 'Whole project'], ...app.pieces.map(d => [d.id, window.Kit.title(d)])], app.focus?.id ?? '', { id: 'look', onchange: ev => app.look(ev.target.value) }) : null;
   const said = window.Comments.open(app), waits = id => id === 'comments' && said.n ? el('span', { className: `n${said.late ? ' bad' : ''}` }, String(said.n), el('span', { className: 'sr-only', textContent: ` open${said.late ? `, ${said.late} late` : ''}` })) : null;
   const boxes = new Map(); for (const b of window.ProcessMap.boxes(app)) { const was = boxes.get(b.page); boxes.set(b.page, was ? { ...was, n: Math.max(was.n, b.n), lack: [...was.lack, ...b.lack] } : b); }
@@ -195,19 +203,27 @@ function bar() {
 
 /* One page that cannot be drawn must not take the others with it. */
 const failed = e => el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h1', { textContent: "Couldn't open this page", tabIndex: -1 }), el('p', { textContent: connector.saying(e, "This page couldn't read something in the project. Your draft is still here and nothing changed in Innoslate. The other pages still work.") }), el('button', { type: 'button', className: 'main', textContent: 'Reload project', onclick: () => load(true) })));
-function show(entering) {
+/* Which line of the list a page belongs to. The page of an item belongs to the list that item is in. */
+const spotOf = () => { const e = view === 'item' && app.ctx.g.byId.get(idOf(Draft.real(params.item))); return e ? app.ctx.g.pageOf(e) : view; };
+/* How far a page was scrolled, and the box in it that scrolls by itself (a map or a matrix). */
+const spot = () => { const f = $('view').querySelector('.fill'); return [scrollY, f?.scrollTop ?? 0, f?.scrollLeft ?? 0]; };
+/* back: a page somebody came back to, { spot, item }. It stands where it was left, with the item they were reading in sight. */
+function show(entering, back) {
   if (stale) rebuild();
   if (!VIEWS[view]) { view = window.View.home(); params = {}; }   // an address of a page that is gone
   const page = view, main = $('view'), y = scrollY;
   if (page !== 'welcome') window.Welcome.end(app);
-  const at = window.Flow.stageOf(page); if (entering && at && !openStages(app).has(at)) keepStages(openStages(app).add(at));
+  const at = window.Flow.stageOf(spotOf()); if (entering && at && !openStages(app).has(at)) keepStages(openStages(app).add(at));
   pages(); bar();
-  window.Kit.on(page);
+  window.Kit.on(spotOf());
   const was = document.activeElement?.closest?.('#view'), title = was && document.activeElement.tagName === 'H1', keep = was ? document.activeElement.id : ''; main.replaceChildren(); main.dataset.view = page;
   try { VIEWS[page](main, app, params); } catch (e) { main.replaceChildren(failed(e)); }
   const t = tabs(); if (t) main.prepend(t);
   if (keep) $(keep)?.focus(); else if (title) main.querySelector('h1')?.focus({ preventScroll: true });
-  if (entering) { $('pages').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); scrollTo(0, 0); main.querySelector('h1')?.focus({ preventScroll: true }); } else scrollTo(0, y);
+  if (entering) { $('pages').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+    const n = back?.item != null ? window.Kit.reach(app, back.item) : null, f = back && main.querySelector('.fill'), [y, top, left] = back?.spot ?? [0, 0, 0];
+    scrollTo(0, y); if (f) f.scrollTo(left, top); ((n?.matches('button') ? n : n?.querySelector('button.open')) ?? main.querySelector('h1'))?.focus({ preventScroll: true });
+  } else scrollTo(0, y);
   window.Past.hold(app); window.Rounds.read(app);   // after the page is there, so a slow answer holds nobody up
 }
 
@@ -229,7 +245,7 @@ async function load(fresh) {
     rebuild();
     if (first) { await Promise.race([Promise.all([window.Jira.status(app).catch(() => {}), window.View.placed]), new Promise(r => setTimeout(r, 1500))]); if (!params.view) view = window.Welcome.due(app) ? 'welcome' : window.View.home(); }
     $('connect').hidden = true; $('work').hidden = $('menu').hidden = $('find').hidden = false;
-    if (first) $('find').append(window.Kit.picker({ label: 'Find anything in the project', hint: 'Find an item or a page', items: () => app.ctx.items, pages: findable, onPick: e => e.page ? app.go(e.page) : app.edit(e) }));
+    if (first) $('find').append(window.Kit.picker({ label: 'Find anything in the project', hint: 'Find an item or a page', items: () => app.ctx.items, pages: findable, onPick: e => e.page ? app.go(e.page) : app.open(e) }));
     show(first);
     window.View.start(app);
     if (fresh) announce('Project reloaded.');
@@ -245,7 +261,8 @@ $('skip').onclick = () => $('view').focus();
 $('retry').onclick = () => { $('retry').hidden = true; $('cmsg').className = ''; $('cmsg').textContent = 'Loading project...'; load(true); };
 /* The other tab wrote to the draft. Fewer changes than before means that it saved them, so what is new in the project is read too. */
 addEventListener('storage', () => { const n = Draft.size(); if (app.ctx && Draft.fresh()) Draft.size() < n ? app.reload().catch(app.refresh) : app.refresh(); });
-addEventListener('popstate', ev => { const q = new URLSearchParams(location.search); view = ev.state?.view ?? q.get('view') ?? window.View.home(); params = ev.state?.params ?? Object.fromEntries(q); if (app.ctx) show(true); });
+history.scrollRestoration = 'manual';   // show() does it, because a page is drawn anew each time
+addEventListener('popstate', ev => { const left = view === 'item' ? params.item : null, q = new URLSearchParams(location.search); view = ev.state?.view ?? q.get('view') ?? window.View.home(); params = ev.state?.params ?? Object.fromEntries(q); if (app.ctx) show(true, ev.state?.spot && { spot: ev.state.spot, item: left }); });
 addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); $('find').querySelector('input')?.focus(); } });
 load(false);
 })();

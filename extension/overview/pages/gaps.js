@@ -139,7 +139,7 @@ function standup(app, toTbd) {
   const idle = g.lists.risks.filter(e => g.isOpen(e) && !e.rels.some(r => r.relationId === x.rel['mitigated by'])).length, J = window.Jira, odd = J.stateOf(app).read ? J.judged(app).filter(r => r.now?.closed && r.open) : [];
   const last = g.shown.filter(e => e.modified && !e.draft && ON_PATH.has(g.kind(e))).sort((a, b) => b.modified - a.modified)[0];
   list.append(first, ...(idle ? [ask('warn', `${count(idle, 'open risk')} ${idle === 1 ? 'has' : 'have'} nothing that reduces ${idle === 1 ? 'it' : 'them'}.`, 'Show', () => { app.state.risks = { cell: '', at: '4-4', bare: true }; app.go('risks'); }, 'Show the risks that nothing reduces')] : []),
-    ...odd.slice(0, 3).map(r => ask('warn', `${r.now.key} is closed, but ${short(r.e)} is still open. What was the answer?`, 'Open it', () => app.edit(r.e), `Open ${title(r.e)}`)),
+    ...odd.slice(0, 3).map(r => ask('warn', `${r.now.key} is closed, but ${short(r.e)} is still open. What was the answer?`, 'Open it', () => app.open(r.e), `Open ${title(r.e)}`)),
     ...(last ? [ask('', `Changed last: ${title(last)}. Explain its chain.`, 'Show its story', () => app.go('story', { item: last.id }), `Show the story of ${title(last)}`)] : []));
   return el('section', { className: 'panel', id: 'gp-standup', attrs: { 'aria-labelledby': 'gp-st-h' } }, el('h2', { id: 'gp-st-h', textContent: 'At the standup' }), list);
 }
@@ -189,7 +189,7 @@ window.Views = Object.assign(window.Views ?? {}, { gaps(host, app, params) {
   }
   function group(x) {
     const open = st.open.has(x.key), box = el('ul', { className: 'ck-items' }), name = say(x, x.list.length);
-    const line = ({ e }) => el('li', { className: 'ck-item', attrs: { 'data-id': String(e.id), 'data-rule': x.rule.id } }, el('div', {}, el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }), mark(e)),
+    const line = ({ e }) => el('li', { className: 'ck-item', attrs: { 'data-id': String(e.id), 'data-rule': x.rule.id } }, el('div', {}, el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.open(e), attrs: { 'aria-label': `Open ${title(e)}` } }), mark(e)),
       el('div', { className: 'ck-acts' }, el('button', { type: 'button', id: `gp-fix-${x.rule.id}-${e.id}`, textContent: buttonOf(x.rule, g, e), onclick: () => x.rule.fix(app, e), attrs: { 'aria-label': `${buttonOf(x.rule, g, e)}: ${title(e)}` } })));
     if (open) renderPaged(box, x.list, null, line, { pageSize: 60, onAnnounce: app.announce }); else box.append(...x.list.slice(0, FEW).map(line));
     const more = x.list.length > FEW ? plainBtn(open ? 'Show fewer' : `Show all ${fmtNum(x.list.length)}`, () => { open ? st.open.delete(x.key) : st.open.add(x.key); draw(); }, `${open ? 'Show fewer' : 'Show all'}: ${name}`) : null; if (more) more.id = `gp-more-${x.key.replaceAll(' ', '-')}`;

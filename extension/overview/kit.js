@@ -83,11 +83,16 @@ function picker({ label, items, onPick, pages, hint = 'Type a number or word' })
   return el('div', { className: 'pick' }, input, list);
 }
 
-/* What was just added: clear of the draft bar, also when it is far down a long list, and tinted once so the eye finds it. again: the form is open for the next one, so nothing is tinted behind it. */
-function arrive(app, id, again) {
+/* The place of an item on the page, also when it is far down a long list. */
+function reach(app, id) {
   const view = $('view'), at = () => view.querySelector(`[data-id="${CSS.escape(id)}"]`); let n, more;
   while (!(n = at()) && (more = view.querySelector('.tbody > .more-row button'))) more.click();
   const st = app.state[view.dataset.view]; if (!n && st && view.querySelector('.lk-end')) { st.shown = 1e6; app.refresh(); n = at(); }   // beside each other, the cards further down are not drawn yet
+  return n;
+}
+/* What was just added: clear of the draft bar and tinted once so the eye finds it. again: the form is open for the next one, so nothing is tinted behind it. */
+function arrive(app, id, again) {
+  const n = reach(app, id);
   n?.scrollIntoView({ block: 'nearest' }); if (!again) n?.classList.add('arrived');
 }
 function dialog(className, label) {
@@ -162,6 +167,11 @@ const drawInside = (app, e) => window.Diagrams.drawItem(app, Draft.isNew(e.id) ?
 function addInside(app, e) {
   const { g, S } = app.ctx, kind = g.kind(e), inside = g.strict && kind === 'parts' && S.label(g.isSystem(e) ? 'Subsystem' : 'Selected Component', e.classId);
   return form(app, { kind: kind === 'scenarios' ? 'functions' : kind, links: [{ rel: S.relation(kind === 'system' ? 'traced from' : 'decomposes').id, to: e.id }], ...(inside && { preset: { labelIds: [inside], ...(g.isSystem(e) && { one: 'subsystem' }) } }) });
+}
+/* The buttons for something inside this item, on its page. */
+function growInside(app, e) {
+  const { g } = app.ctx, kind = g.kind(e); if (!INSIDE[kind] || g.strict && kind === 'requirements') return [];
+  return [el('button', { type: 'button', textContent: insideWord(g, e), onclick: () => addInside(app, e) }), ...(drawnIn(g, e) ? [el('button', { type: 'button', textContent: window.Diagrams.drawnWord(kind === 'parts' ? 'parts' : 'functions', ''), onclick: () => drawInside(app, e) })] : [])];
 }
 /* what: the line under the title, when the usual one does not say what this new item is for. */
 function form(app, { kind, item = null, links = [], preset = {}, focus, doc, what }) {
@@ -303,34 +313,15 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   asked(); if (item) about.textContent = [words().title, g.docOf(item) ? 'in ' + title(g.docOf(item)) : ''].filter(Boolean).join(', ');
   const fields = props.map(x => field(FIELD_WORDS[x.p.name] ?? x.p.name, x.input)), amounts = kind === 'parts' ? window.Amounts.fields(app, item) : null;
   drawLinks(); drawRest();
+  /* Three parts: what it says, what it is linked to, and the short fields. Side by side in a wide window, in this order in a narrow one. */
+  const block = (name, ...kids) => el('div', { className: `sheet-${name}` }, ...kids.filter(Boolean));
   body.append(
-    place && (place.docs.length > 1 || app.grouped(kind) || KINDS[kind].doc.also && !what || doc != null) ? el('div', { className: 'hm-pick' }, ...place.nodes) : '',
-    ...(K.nameExample ? [nameField, ...leads.map(l => l.node), asIs, textField] : who ? [el('div', { className: 'duo' }, field('Who is it? Their role', who), field('What can they do, in a few words?', can)), asIs, textField] : [asIs, textField, ...leads.map(l => l.node), nameField]).filter(Boolean),
-    linkBox,
-    ownedBy?.node ?? (item && ['risks', 'issues'].includes(kind) && g.isOpen(item) && (g.strict || window.Jira.ticketOf(item)) ? window.Jira.line(app, item) ?? el('p', { className: 'small warn', textContent: 'No Jira ticket yet, so nobody owns it.' }) : ''),
-    (item && window.Jira.subsystems(app).includes(item) && window.Jira.leadLine(app, item)) || '',
-    ...(type ? [field(K.labelTitle ?? 'Type', type)] : []),
-    ...fields, ...(amounts?.nodes ?? []),
-    el('details', {}, el('summary', { textContent: 'More' }), ...[place && !place.pick.closest('.hm-pick') ? el('div', { className: 'hm-pick' }, ...place.nodes) : null, field('Number', number, item && window.Naming.heldIn(item) ? `${window.Naming.heldIn(item)} holds this number. Keep it.` : ''), moveField, ...more.map(x => field(x.p.name, x.input)), labelBox, el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox), facts(app, item)].filter(Boolean)),
+    block('says', place && (place.docs.length > 1 || app.grouped(kind) || KINDS[kind].doc.also && !what || doc != null) ? el('div', { className: 'hm-pick' }, ...place.nodes) : null,
+      ...(K.nameExample ? [nameField, ...leads.map(l => l.node), asIs, textField] : who ? [el('div', { className: 'duo' }, field('Who is it? Their role', who), field('What can they do, in a few words?', can)), asIs, textField] : [asIs, textField, ...leads.map(l => l.node), nameField])),
+    block('links', el('h3', { textContent: 'Links' }), linkBox, el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox)),
+    block('fields', ownedBy?.node, el('div', { className: 'sheet-short' }, ...(type ? [field(K.labelTitle ?? 'Type', type)] : []), ...fields, ...(amounts?.nodes ?? [])),
+      el('details', {}, el('summary', { textContent: 'More' }), el('div', { className: 'sheet-short' }, ...[place && !place.pick.closest('.hm-pick') ? el('div', { className: 'hm-pick' }, ...place.nodes) : null, field('Number', number, item && window.Naming.heldIn(item) ? `${window.Naming.heldIn(item)} holds this number. Keep it.` : ''), moveField, ...more.map(x => field(x.p.name, x.input)), labelBox].filter(Boolean)))),
   );
-  const tries = item && window.Rounds.tries(app, item); if (tries) body.append(tries);
-  /* The files behind a test or a part, and the way to add one that is named and linked at once. */
-  if (item && ['tests', 'validation', 'parts'].includes(kind) && !g.isOutside(item) && !g.isGroup(item)) {
-    const files = window.Linked.sourcesOf(g, item, ['files']);
-    body.append(el('div', { className: 'answers' }, el('span', { className: 'flabel', textContent: kind === 'parts' ? 'Design files' : 'Evidence of the run' }), files.length ? refs(app, '', files) : el('p', { className: 'small quiet', textContent: 'None yet.' }), el('div', {}, el('button', { type: 'button', textContent: 'Add file', onclick: () => { if (dirty) keep(false); else d.close(); if (!d.open) app.create('files', [app.ctx.g.byId.get(Draft.real(item.id)) ?? item]); } }))));
-  }
-  /* What answers this item, and the ways to add the next one. */
-  if (item && (rank(kind) >= 0 || INSIDE[kind])) {
-    const next = window.Chain.CHAIN.filter(k => rank(k) > rank(kind) && window.Chain.linkFor(k, kind) && !window.Chain.isOff(g, k, kind)), then = fn => () => { if (dirty) keep(false); else d.close(); if (!d.open) fn(app.ctx.g.byId.get(Draft.real(item.id)) ?? item); };
-    const step = INSIDE[kind] && !(g.strict && kind === 'requirements') ? el('button', { type: 'button', textContent: insideWord(g, item), onclick: then(e => addInside(app, e)) }) : null, pen = step && drawnIn(g, item) ? el('button', { type: 'button', textContent: window.Diagrams.drawnWord(kind === 'parts' ? 'parts' : 'functions', ''), onclick: then(e => drawInside(app, e)) }) : null;
-    if (next.length || step) body.append(el('div', { className: 'answers' }, el('span', { className: 'flabel', textContent: 'Next stage' }), refs(app, '', [...(kind === 'system' ? g.down(item) : []), ...g.follows(item)]) ?? el('p', { className: 'small quiet', textContent: 'None yet.' }), el('div', {}, ...next.map(k => el('button', { type: 'button', textContent: window.Chain.isDrawn(g, k, kind) ? window.Diagrams.drawnWord(k, kind) : `Add ${KINDS[k].one}`, onclick: then(e => app.create(k, [e])) })), step, pen)));
-  }
-  /* A question, a risk or a decision starts from the item it is about, so the link is made with it. */
-  const raised = item ? ['issues', 'risks', 'decisions'].filter(k => window.Chain.linkFor(k, kind)) : [];
-  if (raised.length) body.append(el('div', { className: 'answers', id: 'about-it' }, el('span', { className: 'flabel', textContent: raised.length > 1 ? 'Questions, risks and decisions' : 'Decisions' }), refs(app, '', window.Linked.sourcesOf(g, item, raised)) ?? el('p', { className: 'small quiet', textContent: 'None yet.' }),
-    el('div', {}, ...raised.map(k => el('button', { type: 'button', textContent: `Add ${KINDS[k].one}`, onclick: () => { if (dirty) keep(false); else d.close(); if (!d.open) app.create(k, [app.ctx.g.byId.get(Draft.real(item.id)) ?? item]); } })))));
-  if (item && !Draft.isNew(item.id)) { const box = app.kit.commentsBox(app, item); body.append(box); if (focus === 'comments') requestAnimationFrame(() => { box.scrollIntoView({ block: 'start' }); box.querySelector('textarea').focus({ preventScroll: true }); }); }
-
   const discard = el('div', { className: 'discard', hidden: true }, el('span', { textContent: 'Drop these changes?' }), el('button', { type: 'button', textContent: 'Drop changes', onclick: () => d.close() }), plainBtn('Keep editing', () => { discard.hidden = true; }));
   const leave = () => { if (dirty) { discard.hidden = false; discard.querySelector('button').focus(); } else d.close(); };
   d.addEventListener('cancel', ev => { if (dirty) { ev.preventDefault(); leave(); } });
@@ -383,10 +374,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     body,
     el('div', { className: 'sheet-foot' }, err, discard,
       add,
-      isNew ? el('button', { type: 'button', textContent: 'Add and write another', onclick: () => keep(true) }) : null,
-      !isNew && window.Chain.rank(kind) >= 0 ? plainBtn('View story', () => { d.close(); app.go('story', { item: item.id }); }) : null,
-      !isNew && Draft.isNew(item.id) ? plainBtn('Remove', () => { Draft.drop(item.id); d.close(); app.refresh(); }) : null,
-      !isNew && !Draft.isNew(item.id) ? plainBtn('Open in Innoslate', () => app.openIn(item)) : null));
+      isNew ? el('button', { type: 'button', textContent: 'Add and write another', onclick: () => keep(true) }) : null));
   d.showModal();
   (focus === 'result' ? props.find(x => x.p.name === 'Actual Result')?.input : formatted ? null : K.nameExample ? name : text)?.focus();
   return d;
@@ -705,7 +693,7 @@ function row({ id, depth = 0, name, text, main = [], side = [], acts = [] }) {
 function refs(app, word, list, none) {
   if (!list.length) return none ? el('p', { className: 'small warn', textContent: none }) : null;
   const shown = list.slice(0, 6);
-  return el('p', { className: 'small refs' }, word ? el('span', { className: 'quiet', textContent: word + ' ' }) : null, ...shown.flatMap((e, i) => [i ? ', ' : null, el('button', { type: 'button', className: 'ref', title: textOf(e) || nameOf(e), textContent: short(e), onclick: () => app.edit(e) })]), list.length > 6 ? ` and ${list.length - 6} more` : null);
+  return el('p', { className: 'small refs' }, word ? el('span', { className: 'quiet', textContent: word + ' ' }) : null, ...shown.flatMap((e, i) => [i ? ', ' : null, el('button', { type: 'button', className: 'ref', title: textOf(e) || nameOf(e), textContent: short(e), onclick: () => app.open(e) })]), list.length > 6 ? ` and ${list.length - 6} more` : null);
 }
 
 /* A file made in the page. Excel runs a cell that starts with = + - or @ as a formula, so those get a quote in front. */
@@ -739,5 +727,5 @@ const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.butt
   if (top) b.classList.add('roomy'); else { b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); } b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { assume, typePick, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, recordThere, unasked, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
+window.Kit = { EDITABLE, growInside, reach, assume, typePick, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, recordThere, unasked, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
 })();

@@ -24,7 +24,7 @@ const DO = { A4: t => `Link a source to ${t}`, A1: (t, _, level) => `Link ${t} t
 function nextSteps(app, kind) {
   const { g } = app.ctx, out = [], seen = new Set(), steps = g.overall(), here = (...kinds) => !kind || kinds.includes(kind), failed = steps.filter(s => here(s.kind)).flatMap(s => s.failed), bad = failed[0];
   if (bad) out.push(failed.length > 1 ? { title: `${count(failed.length, 'test')} failed`, note: failed.slice(0, 3).map(title).join(', '), button: 'Show failed tests', go: () => app.go(g.kind(bad), { filter: 'failed' }) }
-    : { title: `${title(bad)} failed${g.inRound(bad)}`, note: g.result(bad).actual, button: 'Open test', go: () => app.edit(bad) });
+    : { title: `${title(bad)} failed${g.inRound(bad)}`, note: g.result(bad).actual, button: 'Open test', go: () => app.open(bad) });
   for (const e of failed) seen.add(e.id);
   if (!g.lists.needs.length && here('needs')) out.push({ title: 'Add first user need', note: 'Every requirement links back to a user need.', button: 'Add user need', go: () => app.create('needs') });
   const adds = x => typeof x.rule.fix.adds === 'function' ? x.rule.fix.adds(g, x.e) : x.rule.fix.adds, by = new Map(), at = k => { const i = ORDER.indexOf(k); return i < 0 ? ORDER.length : i; };
@@ -66,7 +66,7 @@ function recent(app) {
   const list = app.ctx.g.shown.filter(e => e.modified && !e.draft).sort((a, b) => b.modified - a.modified).slice(0, 3);
   if (!list.length) return null;
   return el('section', { className: 'panel', id: 'recent' }, el('div', { className: 'sechead' }, el('h2', { className: 'panel-head' }, window.Kit.icon('reload'), 'Changed last'), plainBtn('Show all', () => { app.state.all = { kind: 'all', query: '', order: 'changed', who: '', label: '' }; app.go('all'); }, 'Show all items, newest change first')),
-    el('div', { className: 'rows' }, ...list.map(e => itemRow({ name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.edit(e) })], main: [el('p', { className: 'small quiet', textContent: `${day(e.modified)}${e.modifiedBy ? `, by ${e.modifiedBy}` : ''}` })] }))));
+    el('div', { className: 'rows' }, ...list.map(e => itemRow({ name: [el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.open(e) })], main: [el('p', { className: 'small quiet', textContent: `${day(e.modified)}${e.modifiedBy ? `, by ${e.modifiedBy}` : ''}` })] }))));
 }
 
 function overview(host, app) {

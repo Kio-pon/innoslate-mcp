@@ -72,7 +72,7 @@ window.Views = Object.assign(window.Views ?? {}, { jira(host, app, { part } = {}
   function without() {
     const draft = window.Draft.data().create.filter(c => ['Risk', 'Issue'].some(n => app.ctx.S.classId(n) === c.classId)).length, note = draft ? quiet(`${count(draft, 'new one', 'new ones')} in your draft can get a ticket once ${draft === 1 ? 'it is' : 'they are'} saved.`) : null;
     if (!left.length) return rows.length ? panel('jira-none', el('h2', { id: 'jira-none-h', textContent: 'Without a ticket' }), el('p', { className: 'line good' }, icon('done'), el('span', { textContent: 'Every open question and risk has a ticket.' })), note) : null;
-    const line = e => el('li', {}, icon(app.ctx.g.kind(e)), el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.edit(e) }), plainBtn('Create ticket', () => J.attach(app, [e]), `Create Jira ticket for ${title(e)}`));
+    const line = e => el('li', {}, icon(app.ctx.g.kind(e)), el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.open(e) }), plainBtn('Create ticket', () => J.attach(app, [e]), `Create Jira ticket for ${title(e)}`));
     const list = el('ul', { className: 'list jira-left' }, ...left.slice(0, MOST).map(line));
     const more = left.length > MOST ? el('div', { className: 'line' }, plainBtn(`Show all ${fmtNum(left.length)}`, () => { list.append(...left.slice(MOST).map(line)); more.remove(); }), quiet(`Tickets are created up to ${MOST} at a time.`)) : null;
     return panel('jira-none', el('h2', { id: 'jira-none-h', textContent: `Without a ticket (${fmtNum(left.length)})` }), list, more, note);

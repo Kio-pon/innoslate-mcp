@@ -120,12 +120,31 @@ button.ref:hover { background: none; text-decoration: underline; text-underline-
 .pick-list li[aria-selected=true] { background: var(--hover); }
 @media (hover: hover) { .pick-list li[role=option]:hover { background: var(--hover); } }
 
+/* ---------- the page of an item ---------- */
+.item-back { justify-self: start; border-color: transparent; background: none; color: var(--quiet); padding-inline: 0 8px; margin-block: 12px calc(8px - var(--gap)); }
+[data-view=item] > header h1 { overflow-wrap: anywhere; min-width: 0; align-items: flex-start; }
+.item-cols, .item-cols > div { display: grid; gap: var(--gap); align-content: start; min-width: 0; }
+@container page (min-width: 940px) { .item-cols { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+@container page (max-width: 939px) { .item-cols > div { display: contents; } #item-comments { order: 1; } }   /* one under the other: the links before the comments */
+#view .item-cols .panel { margin: 0; display: grid; gap: 16px; align-content: start; } .item-cols .field > h3 { font-size: 1rem; margin: 0; }
+.item-fields { margin: 0; display: grid; gap: 14px 24px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); } .item-fields dt { font-weight: 600; } .item-fields dd { margin: 2px 0 0; overflow-wrap: anywhere; white-space: pre-line; max-width: 72ch; }
+.item-groups { display: grid; gap: 18px; } .item-group > h3 { font-size: 1rem; margin: 0; } .item-group .linked li { flex-wrap: nowrap; align-items: start; gap: 10px; } .item-group .linked .ic { width: 18px; height: 18px; margin-top: 5px; color: var(--quiet); }
+.item-group .linked li > :is(.ic, span) { flex: none; } .item-group .linked li > .open { flex: 1 1 0; min-width: 0; }
+.item-adds { display: flex; flex-wrap: wrap; gap: 8px; } .item-cols .facts { margin: 0; }
+
 /* ---------- item form ---------- */
-dialog.sheet { margin: 0 0 0 auto; width: min(clamp(660px, 40vw, 960px), 100%); height: 100dvh; max-height: none; max-width: none; border-radius: 0; padding: 0; }
+dialog.sheet { width: min(1120px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); padding: 0; }
 dialog.sheet[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
-.sheet-head { display: flex; justify-content: space-between; align-items: start; gap: 16px; padding: 20px 24px 14px; border-bottom: 1px solid var(--rule); }
-.sheet-head h2 { font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.sheet-body { overflow-y: auto; scroll-padding-block: 12px 28px; padding: 18px 24px 28px; display: grid; gap: 18px; align-content: start; }
+.sheet-head { display: flex; justify-content: space-between; align-items: start; gap: 16px; padding: 18px 24px 14px; border-bottom: 1px solid var(--rule); }
+.sheet-head h2 { font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; max-height: 30dvh; overflow-y: auto; }
+.sheet-body { container: sheet / inline-size; overflow-y: auto; scroll-padding-block: 12px 28px; padding: 18px 24px 28px; display: grid; gap: 20px 32px; align-content: start; }
+.sheet-body > div { display: grid; gap: 18px; align-content: start; min-width: 0; } .sheet-links h3 { font-size: 1.0625rem; margin: 0; }
+.sheet-short { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 16px; align-items: start; } .sheet-short:empty { display: none; }
+.sheet-short > :is(:has(textarea, fieldset, .hm-pick), fieldset, .hm-pick, p) { grid-column: 1 / -1; } .sheet-short .ticks { margin-top: 0; }
+@media (min-width: 860px) {
+  .sheet-body { grid-template: 'says links' auto 'fields links' minmax(min-content, 1fr) / minmax(0, 3fr) minmax(0, 2fr); }
+  .sheet-says { grid-area: says; } .sheet-fields { grid-area: fields; } .sheet-links { grid-area: links; border-inline-start: 1px solid var(--rule); padding-inline-start: 32px; }
+}
 .sheet-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 24px; border-top: 1px solid var(--rule); }
 .sheet-foot > p { flex: 1 0 100%; } .sheet-foot > p:empty { display: none; }
 .discard { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -167,12 +186,6 @@ dialog.several[open] { display: grid; grid-template-rows: auto auto minmax(0, 1f
 .several-list li { display: grid; grid-template-columns: minmax(4.5em, auto) minmax(0, 1fr); gap: 0 12px; padding: 7px 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
 .several-list li > .small { grid-column: 2; }
 .several-list:empty { display: none; }
-
-@media (prefers-reduced-motion: no-preference) {
-  dialog.sheet { transform: translateX(32px); }
-  dialog.sheet[open] { transform: none; transition-duration: .3s; }
-  @starting-style { dialog.sheet[open] { transform: translateX(32px); } }
-}
 
 /* ---------- narrow windows: the list of pages opens from a button ---------- */
 @media (min-width: 981px) { #menu { display: none; } #bar { inset-inline-start: var(--list); } }   /* the draft bar sits beside the list, so it never covers a page in it */

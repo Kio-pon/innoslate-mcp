@@ -99,16 +99,17 @@ async def test_twelve_rounds_are_folded(pages):  # noqa: F811
 async def test_a_test_says_what_happened_in_each_round(pages):  # noqa: F811
     page, frame, _ = await pages(lambda s: rounds(s, 2), "tests")
     await frame.locator(".rd").get_by_role("button", name="TC.2").click()
-    tries = frame.locator("dialog .rd-tries")
+    tries = frame.locator("#view .rd-tries")
     assert "Failed, then Passed. Not run since Round 2." in await tries.inner_text()
     first, second = [await words(li) for li in await tries.locator("li").all()]
     assert first.startswith("Round 1") and first.endswith("Failed The summary was 14 minutes short.") and second.endswith("Passed Differs by 20 seconds.")
+    await frame.locator("#item-edit").click()
     assert await frame.locator("dialog").get_by_label("Actual result").input_value() == ""   # what can be edited is the live plan, not the round
     await frame.locator("dialog").evaluate("d => d.close()")
     await go(frame, "validation")
     await frame.locator(f'[data-id="{page.ids["u1"]}"] button.open').first.click()
-    await frame.locator("dialog[open]").wait_for()
-    assert await frame.locator("dialog[open] .rd-tries").count() == 0
+    await frame.locator("#item-edit").wait_for()
+    assert await frame.locator("#view .rd-tries").count() == 0
 
 
 async def test_recording_starts_from_the_live_plan_and_shows_the_last_time(pages):  # noqa: F811
@@ -226,8 +227,8 @@ async def test_several_suites_same_names_and_tests_that_came_and_went(pages):  #
     assert await status(page, frame, "t2").inner_text() == f"Failed in Round 1 ({await inner.evaluate(f'() => Kit.day({AT})')})"   # two rounds of one suite with one name are told apart by their day
     assert await status(page, frame, "b1").inner_text() == "Blocked in Round 1"
     await frame.locator(f'[data-id="{page.ids["late"]}"] button.open').first.click()
-    await frame.locator("dialog .rd-tries").wait_for()
-    assert await frame.locator("dialog .rd-tries li").count() == 1   # it was not there in the first one
+    await frame.locator("#view .rd-tries").wait_for()
+    assert await frame.locator("#view .rd-tries li").count() == 1   # it was not there in the first one
 
 
 async def test_the_rounds_of_a_copied_project_say_nothing_about_this_one(pages):  # noqa: F811

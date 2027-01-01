@@ -11,7 +11,7 @@ const linked = (app, e, rel) => { const id = relId(app.ctx.S, rel); return [...n
 /* Those items by name. These lists are short, and a bare number tells a first-time reader nothing. */
 function linkLine(app, word, list, none) {
   if (!list.length) return none ? el('p', { className: 'small warn', textContent: none }) : null;
-  return el('p', { className: 'small refs' }, el('span', { className: 'quiet', textContent: word + ' ' }), ...list.slice(0, 6).flatMap((e, i) => [i ? ', ' : null, el('button', { type: 'button', className: 'ref', dir: 'auto', textContent: title(e), onclick: () => app.edit(e) })]), list.length > 6 ? ` and ${list.length - 6} more` : null);
+  return el('p', { className: 'small refs' }, el('span', { className: 'quiet', textContent: word + ' ' }), ...list.slice(0, 6).flatMap((e, i) => [i ? ', ' : null, el('button', { type: 'button', className: 'ref', dir: 'auto', textContent: title(e), onclick: () => app.open(e) })]), list.length > 6 ? ` and ${list.length - 6} more` : null);
 }
 /* The same line with a way to change it on the spot: tick the items, and the links go in the draft. */
 function linkEdit(app, e, word, rel, kinds, none, ask) {
@@ -25,7 +25,7 @@ function linkEdit(app, e, word, rel, kinds, none, ask) {
   line.classList.add('with-link'); line.append(b); return line;
 }
 const said = (tone, textContent) => el('span', { className: 'status ' + tone, textContent });
-const openBtn = (app, e, go = () => app.edit(e)) => el('button', { type: 'button', className: 'open', id: 'open-' + e.id, onclick: go, attrs: { 'aria-label': `Open ${title(e)}` } }, el('span', { className: 'num', textContent: e.number }), (e.number && nameOf(e) ? ' ' : '') + (nameOf(e) || (e.number ? '' : 'Untitled item')));
+const openBtn = (app, e, go = () => app.open(e)) => el('button', { type: 'button', className: 'open', id: 'open-' + e.id, onclick: go, attrs: { 'aria-label': `Open ${title(e)}` } }, el('span', { className: 'num', textContent: e.number }), (e.number && nameOf(e) ? ' ' : '') + (nameOf(e) || (e.number ? '' : 'Untitled item')));
 /* The id lets the page put the focus back here after the form closes and the list is drawn again. */
 const editBtn = (app, e, label = 'Edit') => Object.assign(plainBtn(label, () => app.edit(e), `${label.split(' ')[0]} ${title(e)}`), { id: 'edit-' + e.id });
 /* The text without the address of its Jira ticket, which has a line of its own. */

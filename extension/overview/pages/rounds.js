@@ -88,7 +88,7 @@ function sentence({ fixed, broke }, name) {
 }
 const MOST = 5;
 const named = one => list => { const few = list.length > MOST + 1 ? list.slice(0, MOST) : list, left = list.length - few.length; return few.flatMap((e, i) => [i ? (!left && i === few.length - 1 ? ' and ' : ', ') : '', one(e)]).concat(left ? ` and ${fmtNum(left)} more` : '').filter(Boolean); };
-const buttons = app => named(e => el('button', { type: 'button', className: 'ref', textContent: short(e), title: nameOf(e), onclick: () => app.edit(e) }));
+const buttons = app => named(e => el('button', { type: 'button', className: 'ref', textContent: short(e), title: nameOf(e), onclick: () => app.open(e) }));
 
 /* The result of a test, with the round it comes from when it was not run since. */
 const text = (g, e) => { const s = statusText(g.result(e).status); s.textContent += g.inRound(e); return s; };
