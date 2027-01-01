@@ -130,7 +130,7 @@ function composer(app, page, src, st) {
     const many = rows(), list = many.length > 1 ? many : name ? [{ name: name.value.trim() || many[0]?.name, words: name.value.trim() ? text.value.trim() : many[0]?.words ?? '' }] : many;
     if (!list.length || !(list[0].name || list[0].words)) return;
     clearTimeout(timer);
-    const made = window.Kit.addRows(app, { kind, doc: K.doc ? doc() : null, rows: list.map(r => ({ ...r, from: r.from ?? c.from })) });
+    const made = window.Kit.addRows(app, { kind, doc: K.doc ? doc() : null, type: c.type, rows: list.map(r => ({ ...r, from: r.from ?? c.from })) });
     if (K.doc && !c.doc) c.doc = made.doc; c.text = ''; c.name = '';
     c.loose = c.from.length ? '' : `Added ${list.length === 1 ? 'one' : fmtNum(list.length)}, but not linked to any ${KINDS[src].one} yet.`;
     app.refresh(); app.announce(c.loose || `Added ${list.length === 1 ? 'one' : fmtNum(list.length)}. Write the next one.`);
@@ -142,15 +142,16 @@ function composer(app, page, src, st) {
   const lines = () => from().map(x => short(x)).join(', ');
   /* With more than one document, the student sees where this one goes and can change it. */
   const place = docs.length > 1 ? select(docs.map(x => [x.id, title(x)]), doc(), { className: 'cp-doc', onchange: ev => { c.doc = docs.find(x => String(x.id) === ev.target.value).id; num.textContent = number(); look(); }, attrs: { 'aria-label': 'Document' } }) : null;
+  const type = window.Kit.typePick(K, c.type, v => { c.type = v; });
   queueMicrotask(look);
   return el('div', { className: 'it write', attrs: { 'data-line': '' } }, el('div', { className: 'it-top' }, num, el('span', { className: 'it-acts' }, iconBtn('close', 'Stop writing', close, { tip: 'Close' }))),
     ...[name, text].filter(Boolean), notes, c.loose && !c.from.length ? el('p', { className: 'line small warn' }, icon('alert'), el('span', { textContent: c.loose })) : '',
-    el('div', { className: 'it-foot' }, el('span', { className: 'line small' + (c.from.length ? '' : ' warn') }, icon('link'), el('span', { textContent: c.from.length ? `From ${lines()}` : `Pick the ${KINDS[src].one} this comes from` }), iconBtn('edit', 'Change where it comes from', () => choose(app, { name: 'Where does it come from?', kinds: fromOf(g, page), picked: c.from, onDone: (more, less) => { c.from = [...c.from.filter(id => !less.includes(id)), ...more]; app.refresh(); document.getElementById('cp-text')?.focus(); } }))), place, el('span', { className: 'small quiet hint', textContent: 'Press Enter to add it. Paste a list to add several.' }), add));
+    el('div', { className: 'it-foot' }, el('span', { className: 'line small' + (c.from.length ? '' : ' warn') }, icon('link'), el('span', { textContent: c.from.length ? `From ${lines()}` : `Pick the ${KINDS[src].one} this comes from` }), iconBtn('edit', 'Change where it comes from', () => choose(app, { name: 'Where does it come from?', kinds: fromOf(g, page), picked: c.from, onDone: (more, less) => { c.from = [...c.from.filter(id => !less.includes(id)), ...more]; app.refresh(); document.getElementById('cp-text')?.focus(); } }))), type, place, el('span', { className: 'small quiet hint', textContent: 'Press Enter to add it. Paste a list to add several.' }), add));
 }
 /* Start writing beside a source, or at the top of the page. There the source is known already when the project has only one. */
 function write(app, kind, id, st) {
   const { g } = app.ctx, all = fromOf(g, kind).flatMap(k => pool(g, kind, k));
-  st.compose = { ...(st.compose?.text ? { text: st.compose.text, name: st.compose.name } : {}), src: id, from: id != null ? [id] : all.length === 1 ? [all[0].id] : [], doc: wordsOf(kind).doc ? app.ctx.g.docsFor(kindOn(kind), false).find(d => String(d.id) === st.doc)?.id : undefined }; app.refresh(); const box = document.getElementById(named(kind) ? 'cp-name' : 'cp-text'); box?.focus({ preventScroll: true }); box?.closest('.it').scrollIntoView({ block: 'nearest' });
+  st.compose = { ...(st.compose?.text ? { text: st.compose.text, name: st.compose.name, type: st.compose.type } : {}), src: id, from: id != null ? [id] : all.length === 1 ? [all[0].id] : [], doc: wordsOf(kind).doc ? app.ctx.g.docsFor(kindOn(kind), false).find(d => String(d.id) === st.doc)?.id : undefined }; app.refresh(); const box = document.getElementById(named(kind) ? 'cp-name' : 'cp-text'); box?.focus({ preventScroll: true }); box?.closest('.it').scrollIntoView({ block: 'nearest' });
 }
 
 /* ---------- the page ---------- */

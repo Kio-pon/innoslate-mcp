@@ -156,6 +156,36 @@ async def test_it_has_one_of_three_types(pages):  # noqa: F811
     assert len(await pick_.evaluate(options)) == 7
 
 
+async def test_the_type_is_picked_where_it_is_written(pages):  # noqa: F811
+    """On a card, for a pasted list and on a row of a file, so nobody opens each one again."""
+    page, f, _ = await pages(standard.clean, "subsystem")
+    s, card, box, window = page.store, f.locator(".it.write"), f.locator("dialog.several[open]"), f.locator("dialog.of-upload[open]")
+    await f.locator(f".src-card[data-id='{page.ids['s2']}']").get_by_role("button", name="Add subsystem requirement for SYS.1.2").click()
+    await card.get_by_label("Type").select_option("Performance Requirement")
+    for words in ("The record keeping shall start in 3 s.", "The record keeping shall print a page in 5 s."):   # the choice stays for the next one
+        await f.locator("#cp-text").fill(words)
+        await card.get_by_role("button", name="Add", exact=True).click()
+    await f.get_by_role("button", name="Add several").click()
+    await expect(box).to_contain_text("A column with numbers such as SYS.1.1 says")
+    await box.get_by_label("Type").select_option("Interface Requirement")
+    await box.get_by_label("Subsystem requirements").fill("The record keeping shall read 12 V.")
+    await box.get_by_role("button", name="Add 1 subsystem requirement").click()
+    head = ["Number", "System requirement", "Comes from", "Type"]
+    await upload(f, "more.xlsx", excel([head, ["", "The record keeping shall keep 30 days.", "SYS.1.2", "Functional Requirement"], ["", "The record keeping shall have a cover.", "SYS.1.2", "Safety Requirement"], ["", "The record keeping shall beep.", "SYS.1.2", ""]]))
+    rows = window.locator(".of-body > .of-rows > li")
+    await expect(rows.nth(0).get_by_label("Type")).to_be_hidden()
+    await expect(rows.nth(1)).to_contain_text("functional, performance or interface, not safety requirement")
+    await expect(rows.nth(2)).to_contain_text("No type yet.")
+    for n in (1, 2):
+        await rows.nth(n).get_by_label("Type").select_option("Functional Requirement")
+        await expect(rows.nth(n)).not_to_contain_text("type yet")
+    await window.get_by_role("button", name="Add 3 to draft").click()
+    await save(f)
+    names, n = {x["id"]: x["name"] for x in s.schema["labels"]}, by_number(s)
+    got = [[names[x] for x in n[f"SUBSYS.1.{k}"]["labelIds"]] for k in range(5, 11)]
+    assert got == [["Performance Requirement"]] * 2 + [["Interface Requirement"]] + [["Functional Requirement"]] * 3
+
+
 async def test_links_lead_to_the_page_it_is_on(pages):  # noqa: F811
     page, f, js = await pages(standard.clean, "overview")
     i, head = page.ids, f.locator("#view h1")

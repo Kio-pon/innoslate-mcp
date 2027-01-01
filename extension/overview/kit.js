@@ -445,9 +445,11 @@ function numbersOf(app, kind, rows, doc, parent, place) {
   });
 }
 /* Put new items in the draft as one change: filed in their document, linked to what they come from. rows: { name, words, from: [ids], home } */
-function addRows(app, { kind, rows, doc = null, place = null, parent = null }) {
+/* The type of a subsystem requirement, picked where several are written. Empty: no type yet. */
+const typePick = (K, now, onchange) => K.level === 3 ? select([['', 'Pick a type'], ...K.labels.map(l => [l, l])], now ?? '', { className: 'cp-doc', onchange: ev => onchange(ev.target.value), attrs: { 'aria-label': 'Type' } }) : null;
+function addRows(app, { kind, rows, doc = null, place = null, parent = null, type = '' }) {
   if (Draft.fresh()) app.refresh(); rows = rows.map(r => ({ ...r, from: r.from?.map(Draft.real) }));   // another tab may have saved or added something while the window was open
-  const K = KINDS[kind], { g, S } = app.ctx, classId = S.classId(K.cls), labels = (K.newLabels ?? []).map(l => S.label(l, classId)).filter(Boolean);
+  const K = KINDS[kind], { g, S } = app.ctx, classId = S.classId(K.cls), labels = [...(K.newLabels ?? []), type].map(l => l && S.label(l, classId)).filter(Boolean);
   parent ??= g.ownStyle(kind) ? null : g.rootOf(kind) ?? null;   // scenarios go under the top-level action, parts inside the system
   if (K.doc && !parent) { place ??= window.Homes.plan(app, kind, { doc }); rows = rows.map(r => ({ ...r, home: r.home ?? place.fits(r.from) })); place.watch(() => rows.map(r => r.home).filter(Boolean)); }
   const n = numbersOf(app, kind, rows, undefined, parent, place), ids = []; let home = null;
@@ -472,6 +474,7 @@ function assume(app, label, text = '', at = null) {
 function several(app, page, parent = null, { doc = null, name: called, source, head, what } = {}) {
   const K = wordsOf(page), kind = kindOn(page), { g } = app.ctx, d = dialog('several', `Add several ${K.many}`), named = !!K.nameExample, FROM = parent ? [] : (window.Chain.fromOf(g, page) ?? []).filter(k => g.lists[k].length);
   const place = K.doc && !parent ? window.Homes.plan(app, kind, { doc: doc ?? docOn(app, page), name: called, source, onchange: () => draw() }) : null, homeOf = new Map();   // homeOf: the document somebody picked for a line, by its words. Empty: the one the others go in
+  let type = ''; const types = parent ? null : typePick(K, '', v => { type = v; });
   const sum = el('p', { className: 'small quiet' }), split = place?.button(() => { const n = numbers(); place.split(rows.map((r, i) => ({ home: r.home, key: keyOf(r), words: `${n[i]} ${named ? r.name : r.words}` })), l => { for (const x of l) homeOf.set(x.key, x.home ?? ''); draw(); }); });
   const text = area('', { rows: 8, placeholder: named ? `${K.nameExample}: ${K.example}` : K.example }), list = el('ol', { className: 'several-list' }), say = el('p', { className: 'small quiet', attrs: { role: 'status' } }), add = el('button', { type: 'button', className: 'main', textContent: 'Add to draft', disabled: true });
   const plain = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), have = new Set((parent ? g.children(parent) : g.lists[kind]).flatMap(e => [plain(named ? nameOf(e) : textOf(e)), plain(e.name)]).filter(Boolean)), keyOf = r => plain(named ? r.name : r.words);
@@ -494,10 +497,10 @@ function several(app, page, parent = null, { doc = null, name: called, source, h
     add.disabled = !rows.length; add.textContent = rows.length ? `Add ${count(rows.length, K.one, K.many)}` : 'Add to draft';
   }
   let timer; text.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 120); });
-  add.onclick = () => { clearTimeout(timer); draw(); if (!rows.length || place && !place.ask()) return; const { ids } = addRows(app, { kind, rows, place, parent }); d.close(); app.refresh(); arrive(app, ids[0]); app.announce(`Added ${count(rows.length, K.one, K.many)} to draft.`); };
+  add.onclick = () => { clearTimeout(timer); draw(); if (!rows.length || place && !place.ask()) return; const { ids } = addRows(app, { kind, rows, place, parent, type }); d.close(); app.refresh(); arrive(app, ids[0]); app.announce(`Added ${count(rows.length, K.one, K.many)} to draft.`); };
   d.append(el('h2', { dir: 'auto', textContent: head ?? (parent ? `Add several inside ${title(parent)}` : `Add several ${K.many}`) }),
-    el('p', { className: 'quiet', textContent: what ?? (named ? 'One per line: the name, a colon, then what it is. You can also paste columns from a spreadsheet.' : 'One per line, or paste columns from a spreadsheet.') + (FROM.length ? ` A column with numbers such as ${g.lists[FROM[0]].find(e => e.number)?.number ?? 'UN.1.1'} says where each one comes from.` : '') }),
-    el('div', { className: 'several-body' }, ...(forAll ? [el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Come from' }), forAll)] : []), ...(place ? [el('div', { className: 'hm-pick' }, ...place.nodes, el('div', { className: 'hm-split-at' }, split, sum))] : []), field(`${K.many[0].toUpperCase()}${K.many.slice(1)}`, text), say, list),
+    el('p', { className: 'quiet', textContent: what ?? (named ? 'One per line: the name, a colon, then what it is. You can also paste columns from a spreadsheet.' : 'One per line, or paste columns from a spreadsheet.') + (FROM.length ? ` A column with numbers such as ${g.on(FROM[0]).find(e => e.number)?.number ?? 'UN.1.1'} says where each one comes from.` : '') }),
+    el('div', { className: 'several-body' }, ...(forAll ? [el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Come from' }), forAll)] : []), ...(types ? [el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Type of all of them', attrs: { 'aria-hidden': 'true' } }), types)] : []), ...(place ? [el('div', { className: 'hm-pick' }, ...place.nodes, el('div', { className: 'hm-split-at' }, split, sum))] : []), field(`${K.many[0].toUpperCase()}${K.many.slice(1)}`, text), say, list),
     el('div', { className: 'acts' }, add, el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() })));
   draw(); d.showModal(); text.focus();
 }
@@ -690,5 +693,5 @@ const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.butt
   if (top) b.classList.add('roomy'); else { b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); } b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { assume, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
+window.Kit = { assume, typePick, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
 })();
