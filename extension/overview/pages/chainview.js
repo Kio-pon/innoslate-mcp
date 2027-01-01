@@ -76,7 +76,7 @@ window.Views.chain = (host, app, params) => {
   /* Read from the evidence down, and at each level the requirement first, then its proof and what meets it. */
   const ORDER = ['source', 'said', 'need', 'r1', 'v1', 'm1', 'r2', 'v2', 'm2', 'r3', 'v3', 'm3', 't0', 't1', 't2', 'design', 'doc', 'test', 'proof'];
   grid.append(svg, ...ORDER.map(id => list.find(b => b.id === id)).filter(Boolean).map(card));
-  host.append(pageHead('One chain', WHAT), el('div', { className: 'map-tools' }, el('div', { className: 'map-pick' }, pick), iconBtn('back', 'Previous chain', () => go(all[n - 1]), { className: 'box', disabled: n <= 0 }), iconBtn('next', 'Next chain', () => go(all[n + 1]), { className: 'box', disabled: n < 0 || n === all.length - 1 }), all.length > 1 ? el('button', { type: 'button', textContent: 'Pick at random', onclick: () => go(other()) }) : null,
+  host.append(pageHead('One chain', WHAT), el('div', { className: 'map-tools' }, el('div', { className: 'map-pick alone' }, pick), iconBtn('back', 'Previous chain', () => go(all[n - 1]), { className: 'box', disabled: n <= 0 }), iconBtn('next', 'Next chain', () => go(all[n + 1]), { className: 'box', disabled: n < 0 || n === all.length - 1 }), all.length > 1 ? el('button', { type: 'button', textContent: 'Pick at random', onclick: () => go(other()) }) : null,
     el('p', { className: lacks ? 'warn' : 'good', attrs: { role: 'status' }, textContent: lacks ? `${count(lacks, 'gap')} in this chain` : 'No gaps in this chain' })), grid);
 
   const part = (tag, at) => { const x = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(at)) x.setAttribute(k, v); return x; };

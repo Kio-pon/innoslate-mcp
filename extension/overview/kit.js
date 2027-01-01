@@ -154,14 +154,14 @@ function linkGroups(kind) {
 }
 /* What a new item inside this one is called on the button. */
 const INSIDE = { requirements: 'Add requirement under it', system: 'Add subsystem requirement', functions: 'Add step', scenarios: 'Add step', parts: 'Add part inside' };
-/* Steps, lane actions and subsystems are drawn on the diagram of what they are in, which also puts them there. A scenario and a chosen part have a form. */
+/* Steps, lane actions and subsystems can be drawn on the diagram of what they are in, which also puts them there. So its button stands beside the one that adds them here. */
 const drawnIn = (g, e) => g.strict && !g.isTop(e) && ['functions', 'scenarios', 'parts'].includes(g.kind(e)) && (g.kind(e) !== 'parts' || g.isSystem(e));
-const insideWord = (g, e) => drawnIn(g, e) ? window.Diagrams.drawnWord(g.kind(e) === 'parts' ? 'parts' : 'functions', '') : g.strict && g.kind(e) === 'parts' ? 'Add chosen part' : INSIDE[g.kind(e)];
+const insideWord = (g, e) => g.strict && g.kind(e) === 'parts' ? g.isSystem(e) ? 'Add subsystem' : 'Add chosen part' : INSIDE[g.kind(e)];
+const drawInside = (app, e) => window.Diagrams.drawItem(app, Draft.isNew(e.id) ? null : e, app.ctx.g.kind(e) === 'parts' ? 'physicalio' : 'action');
 /* A step of a scenario is an action like any other, not a scenario of its own. A requirement under a system requirement is one of a subsystem: it is traced from it and has a document of its own. */
 function addInside(app, e) {
-  const { g, S } = app.ctx, kind = g.kind(e), chosen = g.strict && kind === 'parts' && S.label('Selected Component', e.classId);
-  if (drawnIn(g, e)) return window.Diagrams.drawItem(app, Draft.isNew(e.id) ? null : e, kind === 'parts' ? 'physicalio' : 'action');
-  return form(app, { kind: kind === 'scenarios' ? 'functions' : kind, links: [{ rel: S.relation(kind === 'system' ? 'traced from' : 'decomposes').id, to: e.id }], ...(chosen && { preset: { labelIds: [chosen] } }) });
+  const { g, S } = app.ctx, kind = g.kind(e), inside = g.strict && kind === 'parts' && S.label(g.isSystem(e) ? 'Subsystem' : 'Selected Component', e.classId);
+  return form(app, { kind: kind === 'scenarios' ? 'functions' : kind, links: [{ rel: S.relation(kind === 'system' ? 'traced from' : 'decomposes').id, to: e.id }], ...(inside && { preset: { labelIds: [inside], ...(g.isSystem(e) && { one: 'subsystem' }) } }) });
 }
 /* what: the line under the title, when the usual one does not say what this new item is for. */
 function form(app, { kind, item = null, links = [], preset = {}, focus, doc, what }) {
@@ -322,8 +322,8 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   /* What answers this item, and the ways to add the next one. */
   if (item && (rank(kind) >= 0 || INSIDE[kind])) {
     const next = window.Chain.CHAIN.filter(k => rank(k) > rank(kind) && window.Chain.linkFor(k, kind) && !window.Chain.isOff(g, k, kind)), then = fn => () => { if (dirty) keep(false); else d.close(); if (!d.open) fn(app.ctx.g.byId.get(Draft.real(item.id)) ?? item); };
-    const step = INSIDE[kind] && !(g.strict && kind === 'requirements') ? el('button', { type: 'button', textContent: insideWord(g, item), onclick: then(e => addInside(app, e)) }) : null;
-    if (next.length || step) body.append(el('div', { className: 'answers' }, el('span', { className: 'flabel', textContent: 'Next stage' }), refs(app, '', [...(kind === 'system' ? g.down(item) : []), ...g.follows(item)]) ?? el('p', { className: 'small quiet', textContent: 'None yet.' }), el('div', {}, ...next.map(k => el('button', { type: 'button', textContent: window.Chain.isDrawn(g, k, kind) ? window.Diagrams.drawnWord(k, kind) : `Add ${KINDS[k].one}`, onclick: then(e => app.create(k, [e])) })), step)));
+    const step = INSIDE[kind] && !(g.strict && kind === 'requirements') ? el('button', { type: 'button', textContent: insideWord(g, item), onclick: then(e => addInside(app, e)) }) : null, pen = step && drawnIn(g, item) ? el('button', { type: 'button', textContent: window.Diagrams.drawnWord(kind === 'parts' ? 'parts' : 'functions', ''), onclick: then(e => drawInside(app, e)) }) : null;
+    if (next.length || step) body.append(el('div', { className: 'answers' }, el('span', { className: 'flabel', textContent: 'Next stage' }), refs(app, '', [...(kind === 'system' ? g.down(item) : []), ...g.follows(item)]) ?? el('p', { className: 'small quiet', textContent: 'None yet.' }), el('div', {}, ...next.map(k => el('button', { type: 'button', textContent: window.Chain.isDrawn(g, k, kind) ? window.Diagrams.drawnWord(k, kind) : `Add ${KINDS[k].one}`, onclick: then(e => app.create(k, [e])) })), step, pen)));
   }
   /* A question, a risk or a decision starts from the item it is about, so the link is made with it. */
   const raised = item ? ['issues', 'risks', 'decisions'].filter(k => window.Chain.linkFor(k, kind)) : [];

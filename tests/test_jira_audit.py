@@ -416,31 +416,20 @@ async def phase2_normal_and_edge():
             # Fill open question form
             dlg = frame.locator("dialog[open]")
             await dlg.locator("input[type=text]").first.fill("Need better battery test")
-            await dlg.get_by_role("button", name=re.compile("Add|Save")).first.click()
+            owner_opts = await dlg.get_by_label("Who will own it?").locator("option").all_text_contents()
+            await dlg.get_by_label("Who will own it?").select_option("acc-1")
+            await dlg.get_by_label("Resolve by").fill("2027-01-15")
+            await page.screenshot(path=str(SHOT_DIR / "3-ticket-window.png"))
+            record("6", "Screenshot 3: The form with its owner", "PASS", str(SHOT_DIR / "3-ticket-window.png"))
+            await dlg.get_by_role("button", name="Add open question", exact=True).click()
             await frame.locator("#save").click()
             await frame.get_by_role("button", name="Save to Innoslate").click()
-            await frame.get_by_role("heading", name="Saved", exact=True).wait_for()
-            offer_btn = frame.locator("dialog[open]").get_by_role("button", name=re.compile("Create.*Jira ticket", re.I))
-            await offer_btn.wait_for()
-            record("3.3", "Save window offers to create Jira ticket for newly added open question", "PASS", await offer_btn.inner_text())
-
-            # Click offer button -> ticket window opens
-            await offer_btn.click()
             tdlg = frame.locator("dialog[open]")
-            await tdlg.get_by_role("heading", name="Create a Jira ticket").wait_for()
-            await tdlg.get_by_label("Owner").wait_for()
-            # Check inactive & app users are filtered out
-            owner_opts = await tdlg.get_by_label("Owner").locator("option").all_text_contents()
+            await tdlg.get_by_text("CAP-1 is ready").wait_for()
+            record("3.3", "Saving an open question makes its Jira ticket", "PASS")
             record("3.3", "Owner list excludes inactive and app users", "PASS" if ("Left Team" not in owner_opts and "Automation Bot" not in owner_opts and "Test Student" in owner_opts) else "FAIL", str(owner_opts))
 
-            # Screenshot 3: Ticket window
-            await page.screenshot(path=str(SHOT_DIR / "3-ticket-window.png"))
-            record("6", "Screenshot 3: Ticket window", "PASS", str(SHOT_DIR / "3-ticket-window.png"))
-
             # Atlassian's own example for POST /rest/api/3/issue sends "assignee": {"id": ...}. An earlier version of this check asked for accountId, which was wrong.
-            await tdlg.get_by_label("Owner").select_option("acc-1")
-            await tdlg.get_by_label("Resolve by").fill("2027-01-15")
-            await tdlg.get_by_role("button", name="Create ticket").click()
             await tdlg.get_by_text("Everything is linked both ways.").wait_for()
             sent = [r for r in jira.store.requests if r["method"] == "POST" and r["path"].endswith("/issue")][-1]["body"]["fields"].get("assignee")
             record("3.4", "POST /issue sends the owner the way Atlassian documents it", "PASS" if sent == {"id": "acc-1"} else "FAIL", f"Sent fields.assignee={sent}")

@@ -245,7 +245,7 @@ button.card:active { transform: none; }
 @container panel (max-width: 700px) { .track { grid-template-columns: repeat(8, minmax(0, 1fr)); row-gap: 8px; } .track-need { grid-column: 1 / -1; } .track.heads { display: none; } }
 @media (max-width: 760px) {
   .canvas { gap: 48px; padding-inline: 16px; } .col { flex-basis: 200px; }
-  .map-tools { display: grid; grid-template-columns: 1fr auto auto; } .map-tools .map-pick { max-width: none; } .map-tools #to-stop { grid-column: 1 / -1; }
+  .map-tools { display: grid; grid-template-columns: 1fr auto auto; } .map-tools .map-pick { max-width: none; } .map-tools .map-pick.alone { grid-column: 1 / -1; } .map-tools #to-stop { grid-column: 1 / -1; }
   .map { mask-image: linear-gradient(90deg, #000 calc(100% - 36px), #0004); }
 }
 

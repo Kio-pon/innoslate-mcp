@@ -31,12 +31,26 @@ async def test_the_buttons_open_the_diagram(pages):  # noqa: F811
     await expect(sheet.get_by_role("button", name="Add part")).to_have_count(0)
     await sheet.locator(".answers").get_by_role("button", name="Open action diagram").first.click()   # its performer is its lane, in the diagram of the step above it
     sheet = await open_item(f, js, i["sc1"])
-    await sheet.get_by_role("button", name="Open action diagram").click()                # a step is drawn inside its scenario
+    await sheet.get_by_role("button", name="Open action diagram").click()                # a step is drawn inside its scenario, or added here
     sheet = await open_item(f, js, i["ast"])
     await sheet.get_by_role("button", name="Open physical I/O diagram").click()          # a subsystem inside the system
     assert await js.evaluate("""id => { const x = Gaps.find(app).find(x => x.rule.id === 'C9' && x.e.id === id); x.rule.fix(app, x.e); return Gaps.buttonOf(x.rule, app.ctx.g, x.e); }""", i["lost"]) == "Open action diagram"
     assert await js.evaluate("() => went") == [f"diagrams/{x}" for x in (f"action/{i['st2']}", f"action/{i['sc1']}", f"physicalio/{i['ast']}", f"action/{i['st2']}")]
     assert await js.evaluate("() => Draft.size()") == 0
+
+
+async def test_steps_and_subsystems_can_also_be_added_here(pages):  # noqa: F811
+    page, f, js = await pages(standard.clean, "guide")
+    await js.evaluate(APP)
+    for key, button, add, name in (("sc1", "Add step", "Add function", "Wave the truck in"), ("ast", "Add subsystem", "Add subsystem", "Power supply")):
+        sheet = await open_item(f, js, page.ids[key])
+        await sheet.get_by_role("button", name=button, exact=True).click()
+        sheet = f.locator("dialog.sheet[open]")
+        await sheet.get_by_label("Name", exact=True).fill(name)
+        await sheet.get_by_role("button", name=add, exact=True).click()
+    step, sub = await js.evaluate("() => Draft.data().create.map(c => { const g = app.ctx.g, e = g.byId.get(c.key); return [c.number, g.labels(e), g.parents(e).map(p => p.number)]; })")
+    assert step[2] == ["ACT.1.1"] and step[0].startswith("ACT.1.1.")
+    assert sub[1:] == [["Subsystem"], ["AST.1"]] and sub[0].startswith("AST.1.")
 
 
 async def test_a_chosen_part_still_has_a_form(pages):  # noqa: F811

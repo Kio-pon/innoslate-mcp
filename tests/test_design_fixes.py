@@ -354,7 +354,7 @@ async def test_6_a_context_diagram_is_not_a_part(pages):  # noqa: F811
         i["who"] = store.add("Asset", "EXT.1", "Supervisor", "Walks the floor.", links=[("decomposes", i["today"])])
         return i
     _, f, _ = await pages(fill, "parts")
-    await expect(f.locator("[data-page=parts] .n")).to_have_text("1")
+    await expect(f.locator(".filter-tabs button").first).to_have_text("All (1)")
     await expect(f.locator("#view")).not_to_contain_text("OCD.")
     await go(f, "gaps")
     for n in (2, 3, 4, 5):

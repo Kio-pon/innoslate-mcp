@@ -92,7 +92,7 @@ async function perform(step, n, each) {
 const picked = (step, n) => step.do === 'pick' && !!option(n, step.option)?.selected;
 /* The words beside the ring: what to do there. */
 function callOf(step, n, first) {
-  if (first) return 'Press "Pages"';
+  if (first) return n.matches('.stage') ? `Open "${clean(n.querySelector('b').textContent)}"` : 'Press "Pages"';
   if (picked(step, n)) return `"${clean(n.selectedOptions[0].text)}" is picked already`;
   const name = step.call ?? (typeof step.at.name === 'string' ? step.at.name : clean(n.getAttribute('aria-label') || n.querySelector('span')?.textContent || n.textContent)).slice(0, 80);
   return { click: /^the /.test(name) ? `Press ${name}` : `Press "${name}"`, type: `Type here:\n${step.text}`, pick: `Pick "${step.option instanceof RegExp ? clean(option(n, step.option)?.text) : step.option}"`, look: step.call ?? 'Look here' }[step.do];
@@ -138,7 +138,7 @@ const readFor = words => clamp(1600, words.split(/\s+/).length * 300, 7000);
 /* Does the step that is on, and the press that opens the list of pages before it on a small screen. */
 async function advance(me, each) {
   const step = me.guide.steps[me.n]; let r = await find(step);
-  if (r.first) { press(r.n); r = await find(step); }
+  for (let i = 0; r.first && i < 2; i++) { press(r.n); r = await find(step); }   // the list of pages, then a stage in it
   await perform(step, r.n, each); check(me); me.n++;
 }
 /* From the start of a guide to its step n, at once. */

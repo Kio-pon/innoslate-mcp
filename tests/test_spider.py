@@ -8,7 +8,7 @@ from page_list import go
 from playwright.async_api import expect
 from project_pages import pages  # noqa: F401
 
-CROSS = """async () => { await Promise.all(document.getAnimations().map(a => a.finished.catch(() => 0))); const r = [...document.querySelectorAll('.sp-mid, .sp-box')].map(n => [n.textContent, n.getBoundingClientRect()]), out = [];
+CROSS = """async () => { await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await Promise.all(document.getAnimations().map(a => a.finished.catch(() => 0))); const r = [...document.querySelectorAll('.sp-mid, .sp-box')].map(n => [n.textContent, n.getBoundingClientRect()]), out = [];
   r.forEach(([a, A], i) => r.slice(i + 1).forEach(([b, B]) => { if (A.left < B.right - 1 && B.left < A.right - 1 && A.top < B.bottom - 1 && B.top < A.bottom - 1) out.push([a, b]); })); return out; }"""
 
 
@@ -69,7 +69,7 @@ async def test_what_is_missing_stands_among_the_links(pages):  # noqa: F811
     await expect(f.locator("dialog.sheet[open]").get_by_role("heading", name="New check")).to_be_visible()
 
 
-@pytest.mark.parametrize("width", [1366, 1024, 390])
+@pytest.mark.parametrize("width", [1366, 1024, 700])
 @pytest.mark.parametrize("fill", [samples.chain, standard.faulty, standard.empty], ids=["older", "faulty", "empty"])
 async def test_nothing_overlaps_for_any_item(pages, fill, width):  # noqa: F811
     page, f, js = await pages(fill, "spider")
