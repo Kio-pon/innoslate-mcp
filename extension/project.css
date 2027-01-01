@@ -348,3 +348,4 @@ button.card:active { transform: none; }
 .gate { max-width: 34rem; margin: clamp(32px, 14vh, 140px) auto 0; padding: 0 24px 48px; display: grid; gap: 16px; } .gate[hidden] { display: none; } .gate h1 { text-wrap: balance; } .gate h1:focus { outline: none; }
 .gate .row-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; } .gate [role=status]:empty { display: none; }
 #given .row-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.sdg-list li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 14px 0; } .sdg-list li > .small { grid-column: 1; margin: 0; } .sdg-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 4px 16px; } .sdg-list textarea { width: 100%; }

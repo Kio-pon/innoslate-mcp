@@ -123,6 +123,28 @@ function stateOf(app, s) {
   return s.state === 'waiting' ? ['warn', 'Not linked yet'] : s.state === 'done' ? ['good', `Complete${['tests', 'validation'].includes(s.kind) ? window.Rounds.where(g, g.leaves(g.lists[s.kind])) : ''}`] : ['quiet', 'Not started'];
 }
 
+/* ---------- at the standup ---------- */
+/* The questions of every standup that the list below does not answer: how many TBDs and is that falling, which risks nobody acts on, which tickets closed without an answer here, and one chain to explain. */
+const WEEK = 7 * 86400000;
+function standup(app, toTbd) {
+  const { g, S } = app.ctx, x = look(g, S), tbd = (x, g) => x.kinds(...WRITTEN).filter(e => x.tbd(e) && !g.unfilled(e)).length, n = tbd(x, g), list = el('ul', { className: 'gp-asks' });
+  const ask = (tone, words, button, go, label) => el('li', {}, el('p', { className: tone, dir: 'auto', textContent: words }), button ? plainBtn(button, go, label) : null), were = n === 1 ? 'requirement or check says TBD.' : 'requirements and checks say TBD.';
+  const first = ask(n ? '' : 'good', n ? `${fmtNum(n)} ${were}` : 'No requirement or check says TBD.', n ? 'Show' : '', toTbd, 'Show what says TBD'), say = first.firstChild;
+  const ago = window.Past.then(app, window.Past.onDay(window.Past.isoDay(Date.now() - WEEK))), tell = was => {
+    if (!was.items.length) return;   // the project is younger than that
+    const old = window.Graph.build(was.items, S), m = tbd(look(old, S), old);
+    say.textContent += m === n ? n ? ' As many as a week ago.' : '' : ` A week ago it was ${fmtNum(m)}.`; if (m < n) say.className = 'warn'; else if (m > n) say.className = 'good';
+  };
+  ago.now ? tell(ago.now) : ago.soon.then(tell, () => { /* without the history there is only today's number */ });
+  const idle = g.lists.risks.filter(e => g.isOpen(e) && !e.rels.some(r => r.relationId === x.rel['mitigated by'])).length, J = window.Jira, odd = J.stateOf(app).read ? J.judged(app).filter(r => r.now?.closed && r.open) : [];
+  const last = g.shown.filter(e => e.modified && !e.draft && ON_PATH.has(g.kind(e))).sort((a, b) => b.modified - a.modified)[0];
+  list.append(first, ...(idle ? [ask('warn', `${count(idle, 'open risk')} ${idle === 1 ? 'has' : 'have'} nothing that reduces ${idle === 1 ? 'it' : 'them'}.`, 'Show', () => { app.state.risks = { cell: '', at: '4-4', bare: true }; app.go('risks'); }, 'Show the risks that nothing reduces')] : []),
+    ...odd.slice(0, 3).map(r => ask('warn', `${r.now.key} is closed, but ${short(r.e)} is still open. What was the answer?`, 'Open it', () => app.edit(r.e), `Open ${title(r.e)}`)),
+    ...(last ? [ask('', `Changed last: ${title(last)}. Explain its chain.`, 'Show its story', () => app.go('story', { item: last.id }), `Show the story of ${title(last)}`)] : []));
+  return el('section', { className: 'panel', id: 'gp-standup', attrs: { 'aria-labelledby': 'gp-st-h' } }, el('h2', { id: 'gp-st-h', textContent: 'At the standup' }), list);
+}
+const ON_PATH = new Set(window.Flow.PATH.map(p => p[0]));
+
 const kept = app => 'project-gaps:' + app.ctx.home, FEW = 4;
 window.Views = Object.assign(window.Views ?? {}, { gaps(host, app, params) {
   const { g, project } = app.ctx, st = app.state.gaps ??= { block: '', doc: 'all', query: '', open: new Set() };
@@ -155,6 +177,7 @@ window.Views = Object.assign(window.Views ?? {}, { gaps(host, app, params) {
         el('span', { className: 'gp-sum ' + (n ? 'warn' : 'good') }, ...(n ? [] : [icon('done')]), el('span', { textContent: n ? `${fmtNum(n)} of ${fmtNum(items.get(id))}` : 'Nothing missing' })),
         ...lines.slice(0, 3).map(x => el('span', { className: 'gp-line small', textContent: say(x, x.list.length, true) })), lines.length > 3 ? el('span', { className: 'gp-line small quiet', textContent: `and ${lines.length - 3} more` }) : null);
     }));
+    const standing = $('gp-standup'); if (g.strict && !st.due && !st.block) { if (!standing) blocks.before(standup(app, () => { st.due = 5; draw(true); list.querySelector('[data-rule=B12]')?.closest('section').scrollIntoView(); })); } else standing?.remove();
     const none = BLOCKS.filter(b => !items.get(b[0])).map(b => b[1].toLowerCase()), later = hits.filter(x => x.due > st.due && (!st.block || x.block === st.block)).length, name = st.block ? BLOCKS.find(b => b[0] === st.block)[1] : 'Everything', filtered = words().length || st.doc !== 'all';
     const parts = grouped(now);
     list.replaceChildren(el('div', { className: 'sechead' }, el('h2', { id: 'gp-h', tabIndex: -1, textContent: now.length ? `${name}: ${count(now.length, 'missing link')} ${dueWords(st.due)}` : name }), st.block ? plainBtn('Show every kind', () => { st.block = ''; draw(true); $('gp-h').focus({ preventScroll: true }); }) : null),

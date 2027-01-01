@@ -43,7 +43,25 @@ function read(g, S) {
   /* The steps of the system, each with the actions of every subsystem in it. */
   const steps = lanes.filter(l => !l.step && l.by.some(b => !outer(b))).map(({ e }) => { const own = lanes.filter(l => l.step === e), by = uniq(own.flatMap(l => l.by)).filter(sub).sort(byNumber); return { e, opened: own.length > 0, lanes: by.map(s => ({ s, n: own.filter(l => l.by.includes(s)).length })) }; }).sort((a, b) => byNumber(a.e, b.e));
   const idle = x.ours.filter(s => x.subsystem(s) && !lanes.some(l => l.by.includes(s))).sort(byNumber);
-  const r = { uncarried, boundary, shared, steps, idle, conns, flows: P.flows, whole };
+  /* Both ways of a step that was opened: what it sends and uses comes back on the actions inside it, and what they hand to the outside shows on the step. */
+  const levels = [], within = new Map(); for (const e of g.lists.functions) { const s = !g.isTop(e) && stepOf(e); if (s) within.set(s, (within.get(s) ?? new Set()).add(e)); }
+  const akin = new Map(P.flows.map(f => { const k = kin(f.e); return [f.e, P.flows.filter(y => k.has(y.e))]; }));
+  for (const s of steps) if (s.lanes.length) for (const f of P.flows) for (const [way, back] of [['from', 'to'], ['to', 'from']]) {
+    const inner = within.get(s.e), same = akin.get(f.e), on = f[way].includes(s.e), deep = list => list.some(y => y[way].some(a => inner.has(a)));
+    if (on && !deep(same)) levels.push({ e: f.e, step: s.e, way, down: true });
+    else if (deep([f]) && f[back].some(a => a !== s.e && !inner.has(a)) && !same.some(y => y[way].includes(s.e))) levels.push({ e: f.e, step: s.e, way, down: false });
+  }
+  /* Back from the physical I/O diagram: what a connection brings to a subsystem is sent or used by an action of that subsystem. Left alone while only a closed step of the system does so. */
+  const unused = [];
+  if (lanes.some(l => l.by.some(sub))) for (const c of conns) for (const f of c.carries) {
+    const by = uniq(akin.get(f.e).flatMap(y => doers([...y.from, ...y.to]))); if (!f.from.length || !f.to.length || !by.some(sub) && by.some(whole)) continue;
+    for (const s of c.at) if (sub(s) && !by.includes(s)) unused.push({ e: f.e, c: c.e, s });
+  }
+  /* A requirement written from a lane action is carried by the subsystem whose lane that is. */
+  const allocated = x.level(3).flatMap(e => { const to = x.ends(e).map(l => l[1]), subs = sidesOf(to.filter(t => g.kind(t) === 'parts')).filter(sub), off = subs.length ? to.filter(t => g.kind(t) === 'functions' && !x.block(t)).map(a => ({ a, by: doers([a]).filter(sub) })).filter(l => l.by.length && !l.by.some(b => subs.includes(b))) : []; return off.length ? [{ e, subs, off }] : []; });
+  const inSystem = e => { const seen = new Set([e]); for (const p of seen) { if (x.whole(p)) return true; g.parents(p).forEach(q => seen.add(q)); } return false; };
+  const adrift = g.lists.parts.some(whole) ? x.ours.filter(e => x.labelled(e, 'Subsystem') && !inSystem(e)) : [];
+  const r = { levels, unused, allocated, adrift, uncarried, boundary, shared, steps, idle, conns, flows: P.flows, whole };
   cache.set(g, r); return r;
 }
 
@@ -62,6 +80,14 @@ const FOUND = window.Kit.review.also([
     strict(r => merge(r.boundary.map(({ e, o, on }) => on === 'physical' ? [e, `Goes to or from ${call(o)} on the physical I/O diagram. Not on the context diagram.`, context] : [e, `Goes to or from ${call(o)} on the context diagram. No subsystem is connected to it.`, physical])))],
   ['shared-lane', 2, n => `${count(n, 'action is', 'actions are')} not in the lane of one subsystem`, 'Split an action that two subsystems share, until each part has one lane.', '', null,
     strict(r => r.shared.map(({ e, by }) => [e, `Done by ${andList(by.map(call))}.`, action(e)]))],
+  ['levels', 2, n => `${count(n, 'input or output is', 'inputs and outputs are')} on one action diagram and not on the one it opens into`, 'What goes into a step or comes out of it is the same on both diagrams.', '', null,
+    strict(r => { const m = new Map(); for (const l of r.levels) m.has(l.e) ? m.get(l.e).push(l) : m.set(l.e, [l]); return [...m].map(([e, all]) => [e, all.map(({ step, way, down }) => { const does = way === 'from' ? 'sends' : 'uses'; return down ? `${title(step)} ${does} it. No action inside that step does.` : `An action inside ${title(step)} ${does} it. The step itself does not.`; }).join(' '), all[0].down ? ['Open action diagram', app => open(app, all[0].step, 'action')] : action(all[0].step)]); })],
+  ['unused', 2, n => `${count(n, 'input or output reaches', 'inputs and outputs reach')} a subsystem that does nothing with ${n === 1 ? 'it' : 'them'}`, 'Draw the action that sends or uses it in the lane of that subsystem, or move it to the right connection.', '', null,
+    strict(r => merge(r.unused.map(({ e, c, s }) => [e, `${call(c)} brings it to ${call(s)}, and no action of ${call(s)} sends or uses it.`, physical])))],
+  ['allocated', 2, n => `${count(n, 'subsystem requirement names', 'subsystem requirements name')} one subsystem and the action of another`, 'The subsystem that does the action has to meet the requirement.', 'Change links', (app, e) => window.Kit.review.editAt(app, e, 'Met by'),
+    strict(r => r.allocated.map(({ e, subs, off }) => [e, `Given to ${andList(subs.map(call))}. ${off.map(({ a, by }) => `${title(a)} is done by ${andList(by.map(call))}.`).join(' ')}`]))],
+  ['adrift', 2, n => `${count(n, 'subsystem is', 'subsystems are')} not inside the system`, 'Draw it on the physical I/O diagram of the system, so it counts as a part of it.', '', null,
+    strict(r => r.adrift.map(e => [e, 'Nothing above it leads to the system.', physical]))],
   ['hollow', 2, n => `${count(n, 'connection leads', 'connections lead')} nowhere or ${n === 1 ? 'carries' : 'carry'} nothing`, 'Connect both ends, and put on it what passes through.', '', null,
     strict(r => r.conns.filter(c => c.e.rels.length).map(c => [c.e, [c.ends.length > 1 ? '' : c.ends.length ? `Only joined to ${call(c.ends[0])}.` : 'Joins nothing.', c.carries.length ? '' : 'Carries nothing.'].filter(Boolean).join(' '), c.at.some(r.whole) ? context : physical]).filter(x => x[1]))],
   ['stray', 2, n => `${count(n, 'input or output has', 'inputs and outputs have')} no action at one end`, 'Every input or output is sent by one action and used by another.', '', null,

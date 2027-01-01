@@ -1,6 +1,7 @@
 """What drawing makes in Innoslate is never entered by hand on a project that follows the standard: the buttons open the diagram, and the forms and files leave those links out."""
 from __future__ import annotations
 
+import pytest
 import samples
 import samples_standard as standard
 from playwright.async_api import expect
@@ -81,3 +82,14 @@ async def test_an_older_project_keeps_its_buttons(pages):  # noqa: F811
     key = await js.evaluate("() => app.ctx.g.lists.functions[0].id")
     sheet = await open_item(f, js, key)
     await expect(sheet.get_by_role("button", name="Add part", exact=True)).to_be_visible()
+
+
+@pytest.mark.parametrize("fill, offered", [(standard.clean, False), (samples.chain, True)], ids=["standard", "older"])
+async def test_only_links_on_the_chain_are_offered(pages, fill, offered):  # noqa: F811
+    """A requirement is proved by its check, and a check by a test. An older project keeps what it does."""
+    _, _, js = await pages(fill, "guide")
+    await js.evaluate(APP)
+    assert await js.evaluate("() => Chain.linksOf(app.ctx.g, 'tests').some(l => l[1] === 'system')") is offered
+    assert await js.evaluate("() => Chain.fromOf(app.ctx.g, 'tests').includes('requirements')") is offered
+    labels = await js.evaluate("() => { app.edit(app.ctx.g.leaves(app.ctx.g.lists.tests)[0]); const d = document.querySelector('dialog.sheet[open]'), all = [...d.querySelectorAll('.links .flabel')].map(x => x.textContent); d.close(); return all; }")
+    assert any(x.startswith("Covers") for x in labels) and any(x.startswith("Tests") for x in labels) is offered

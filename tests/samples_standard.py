@@ -26,6 +26,7 @@ def clean(store) -> dict:
     for n, words in enumerate(["If I have to stop, the truck waits.", "Nobody writes down what left at night."], 1):
         i[f"x{n}"] = a("Statement", f"EX.1.{n}", " ".join(words.split()[:4]), words, links=[("sourced by", i["ex"])])
     doc("un", "UN.1", "User Needs Document")
+    store.E[i["un"]]["description"] = "<table><thead><tr><th>SDG</th><th>How the project serves it</th><th>User needs</th></tr></thead><tbody><tr><td>9 Industry, innovation and infrastructure</td><td>A small firm knows what left.</td><td>UN.1.2</td></tr></tbody></table>"
     i["n1"] = a("Statement", "UN.1.1", "Loader: load without stopping", "The loader can walk through the door without stopping.", links=[("sourced by", i["un"]), ("traced from", i["x1"])])
     i["n2"] = a("Statement", "UN.1.2", "Clerk: see what left", "The clerk can see what left the building at night.", links=[("sourced by", i["un"]), ("traced from", i["x2"])])
 
