@@ -128,6 +128,12 @@ const FINDINGS = [
   ['reason', 3, n => have(n, 'decision', 'decisions', 'no reason'), 'A reviewer will ask why you picked it.', 'Add reason', edit('Why did you pick this?'),
     g => g.lists.decisions.filter(e => !said(g, e, 'Justification') && (g.strict || !textOf(e)))],
 
+  /* A number is given once. What the baselines hold is read by past.js. */
+  ['renumbered', 1, n => `${count(n, 'number')} changed after a baseline`, 'Every sentence that cites the old number is wrong now.', 'Put it back', null,
+    g => g.strict ? Naming.moved(g).changed.map(({ item: e, was, in: at }) => [e, `${was} in ${at}, ${e.number.trim() || 'no number'} now.`, g.items.some(x => x !== e && x.number.trim() === was) ? ['Edit', edit('Number')] : ['Put it back', app => { Draft.edit(e, { number: was }); app.refresh(); app.announce(`${was} again, in your draft.`); }]]) : []],
+  ['reused', 1, n => `${count(n, 'number')} used again after a baseline`, 'A reader of the approved document looks for the item that had it before.', 'Give a new number', null,
+    g => g.strict ? Naming.moved(g).again.map(({ item: e, other, in: at }) => [e, `In ${at}, ${e.number} is ${other.name ? `"${other.name}"` : 'another item'}.`, ['Give a new number', app => toDraft(app, Naming.changes(app.ctx.g, [{ item: e, number: Naming.free(app.ctx.g, e) }]))]]) : []],
+
   /* Numbers and names, from naming.js. Each line can carry the new number or name it suggests. */
   ...[
     ['twice', 'taken', n => `${count(n, 'item has', 'items have')} a number that is already taken`, 'Nobody can tell which one you mean. The older item keeps the number.'],
@@ -176,7 +182,7 @@ function backwards(g, S) {
 
 /* Everything found, worst first: [{ id, tier, name, why, button, fix, list: [[item, note, own button]] }]. Worked out once for each state of the project. */
 const cache = new WeakMap();
-const NUMBERS = new Set(['twice', 'shared', 'parent', 'odd', 'number']);
+const NUMBERS = new Set(['renumbered', 'reused', 'twice', 'shared', 'parent', 'odd', 'number']);
 function find(app) {
   const { g, S } = app.ctx, was = cache.get(g);
   if (was?.wording === wording.size) return was.all;

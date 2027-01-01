@@ -68,6 +68,22 @@ const then = (app, since) => once(app, 'then:' + since.id + since.date, async ()
   return { ...rebuild(app.model.items, rows, since.date, copies.flat()), date: since.date };
 });
 
+/* ---------- numbers a gate has approved ---------- */
+/* The number every item had in the newest baseline that holds it. Read after the page is drawn, once for each reading of the project. Baselines of a copied project name documents that are not here, and those are left out. */
+const shots = new Map(), shot = id => shots.get(id) ?? shots.set(id, connector.snapshot(id).catch(e => { shots.delete(id); throw e; })).get(id);
+let held = '';
+function hold(app) {
+  const x = once(app, 'approved', async () => {
+    const here = new Set(app.model.items.map(e => String(e.id))), list = (await connector.baselines()).filter(b => !window.Rounds.isRound(b) && here.has(String(b.key))).sort((a, b) => a.created - b.created), all = new Map();
+    for (const [b, items] of await Promise.all(list.map(async b => [b, await shot(b.id)]))) for (const e of items) if (e.number.trim()) all.set(e.id, { number: e.number.trim(), name: nameOf(e), in: b.name.trim() || 'A baseline' });
+    return all;
+  });
+  x.soon.then(all => {
+    const now = app.ctx.home + JSON.stringify([...all]); if (now === held) return;
+    const was = held; held = now; window.Naming.hold(all); app.recount(); if (all.size || was) window.Rounds.redraw(app);
+  }, () => { /* the milestones page says that the baselines are closed */ });
+}
+
 /* ---------- what is different ---------- */
 /* In the order of the course. A document is only the cover of its items, and a heading only their title, so neither is listed. */
 const ORDER = [...window.Flow.PATH.map(p => p[0]), ...Object.keys(KINDS)].filter((k, i, all) => all.indexOf(k) === i && !['documents', 'headings'].includes(k));
@@ -126,5 +142,5 @@ function sections(d, marks = true) {
     { title: 'Removed', head: ['Number', 'What it is', 'What it said'], rows: d.removed.map(x => [x.e.number, what(x), sayOf(x.e, x.kind)]) },
   ].filter(s => s.rows.length);
 }
-window.Past = { points, last, picked, onDay, isoDay, since, then, rebuild, compare, total, words, sections, handedIn, sayOf, what };
+window.Past = { hold, points, last, picked, onDay, isoDay, since, then, rebuild, compare, total, words, sections, handedIn, sayOf, what };
 })();

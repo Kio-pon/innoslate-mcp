@@ -95,6 +95,7 @@ function focused(g, items, schema) {
   const near = new Set(doc === REST ? docs.flatMap(d => [...g.around(d)]) : g.around(doc));
   return window.Graph.build(items, schema, new Set(items.filter(e => e.draft || near.has(e.id) === (doc !== REST)).map(e => e.id)), spent, window.Rounds.earlier(app));   // what is in draft always shows
 }
+app.recount = () => { counted = null; };
 app.look = id => { try { id ? localStorage.setItem(focusKey(), id) : localStorage.removeItem(focusKey()); } catch { /* it lasts as long as the page */ } app.refresh(); announce(app.focus ? `Showing ${window.Kit.title(app.focus)}.` : 'Showing the whole project.'); };
 
 /* A number is given once. The highest one under each stem is kept on this computer with the item that had it, so deleting that item in Innoslate does not free its number. */
@@ -105,6 +106,7 @@ function countNumbers(items) {
   const key = 'project-numbers:' + home, ids = new Set(items.map(e => e.id)), now = new Map(); let kept = null;
   for (const e of items) { const m = /^(.*\D)(\d+)$/.exec(e.number.trim()), stem = m?.[1].toUpperCase(), n = Number(m?.[2]); if (m && !(now.get(stem)?.[0] >= n)) now.set(stem, [n, e.id]); }
   try { kept = JSON.parse(localStorage.getItem(key)); } catch { /* private window, or not ours */ }
+  for (const no of window.Naming.given()) { const m = /^(.*\D)(\d+)$/.exec(no), stem = m?.[1].toUpperCase(), n = Number(m?.[2]); if (m && !(now.get(stem)?.[0] >= n)) now.set(stem, [n, 0]); }   // also what a baseline holds and nobody has any more
   if (Array.isArray(kept)) for (const [stem, n, id] of kept) if (typeof stem === 'string' && Number.isFinite(n) && !ids.has(id) && !(now.get(stem)?.[0] >= n)) now.set(stem, [n, id]);
   spent = new Map([...now].map(([stem, [n]]) => [stem, n]));
   try { localStorage.setItem(key, JSON.stringify([...now].map(([stem, x]) => [stem, ...x]))); } catch { /* it lasts as long as the page */ }
@@ -186,7 +188,7 @@ function show(entering) {
   const t = tabs(); if (t) main.prepend(t);
   if (keep) $(keep)?.focus(); else if (title) main.querySelector('h1')?.focus({ preventScroll: true });
   if (entering) { $('pages').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); scrollTo(0, 0); main.querySelector('h1')?.focus({ preventScroll: true }); } else scrollTo(0, y);
-  window.Rounds.read(app);   // after the page is there, so a slow answer holds nobody up
+  window.Past.hold(app); window.Rounds.read(app);   // after the page is there, so a slow answer holds nobody up
 }
 
 function connect(msg, cls = '') { $('work').hidden = $('menu').hidden = $('find').hidden = true; $('connect').hidden = false; $('cmsg').textContent = msg; $('cmsg').className = cls; $('retry').hidden = false; }

@@ -57,7 +57,7 @@ async def test_every_mistake_is_found_once(pages):  # noqa: F811
     await expect(f.locator("#ck-how")).to_contain_text("No method. Does not say what counts as a pass.")
     await expect(f.locator("#ck-copy")).to_contain_text("Same text as SR.1.2")
     await expect(f.locator("#ck-tbd")).to_contain_text("each alert for TBD days")
-    await expect(f.locator(".ck-clean summary")).to_have_text("37 other checks found nothing")
+    await expect(f.locator(".ck-clean summary")).to_have_text("39 other checks found nothing")
     # the same numbers as the pages of the stages
     for view, tab in (("needs", "No evidence (5)"), ("needs", "No stakeholder requirement (1)"), ("requirements", "No system requirement (1)"), ("system", "No function or part (3)"), ("functions", "No part (1)"), ("system", "Wording (1)")):
         await js.evaluate(OPEN, [view, {}])
