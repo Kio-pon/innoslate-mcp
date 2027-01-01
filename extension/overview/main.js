@@ -255,7 +255,7 @@ async function load(fresh) {
 /* The bars above and below grow with the text size. Everything that sticks to them follows. */
 new ResizeObserver(() => { document.documentElement.style.setProperty('--top', $('leave').offsetHeight + 'px'); }).observe($('leave'));
 new ResizeObserver(foot).observe($('bar'));
-$('back').onclick = () => connector.leave(null);
+$('back').onclick = () => connector.back();
 $('menu').onclick = () => menu(!$('pages').classList.contains('open'));
 $('skip').onclick = () => $('view').focus();
 $('retry').onclick = () => { $('retry').hidden = true; $('cmsg').className = ''; $('cmsg').textContent = 'Loading project...'; load(true); };

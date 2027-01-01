@@ -704,6 +704,22 @@ window.connector = {
     issues = issues.filter(x => ['error', 'warning'].includes(level.get(x.number))); const items = await foundIn([...new Set(issues.map(x => x.entityId))], id);
     return { levelOf: no => level.get(no) ?? 'off', found: issues.flatMap(x => { const e = items.get(x.entityId); return e && e.metadata?.[`intelligence_ignore_${x.number}`] !== true ? [{ no: x.number, level: level.get(x.number), id: e.id, number: e.number ?? '', name: e.name ?? '', related: x.relatedEntityIds ?? [], info: typeof x.info === 'string' ? x.info : '' }] : []; }) };
   },
+  /* Every project this account can open, from one request: { id, name, role, folder, modified, by, preferences }. Only the id and the name are sure to be there. */
+  async projects() {
+    const [list, [folders, me]] = await Promise.all([get(`${at.api}/p`), tell({ requests: [`${at.api}/folders`, `${at.api.split('/o/')[0]}/user`].map(url => ({ url })) }).then(rows => rows.map(r => { try { return r.status === 200 ? JSON.parse(r.text) : null; } catch { return null; } }))]);
+    const called = new Map((Array.isArray(folders) ? folders : []).map(f => [f.id, f.name])), person = u => typeof u === 'string' ? u : u?.username ?? '';
+    return list.map(p => ({ id: p.id, name: p.name || `Project ${p.id}`, role: roleIn(me?.permissions, p.id), folder: called.get(p.folder?.id ?? p.folder) ?? p.folder?.name ?? '', modified: p.modified, by: person(p.modifiedBy), preferences: p.preferences }));
+  },
+  /* The issues of a project with what settles them, and no more than that. An issue that is closed without a decision is still open on a project that follows the standard, and only its top action or the system itself tells that. */
+  async issuesOf(pid) {
+    const schema = schemaOf(await get(`${at.api}/p/${pid}/schema`)), all = name => searchPage(classQuery(name), 0, pid).then(first => finishSearch(classQuery(name), first, null, pid)), issues = await all('Issue'), settles = ['results in', 'resolved by'].map(n => { try { return schema.relation(n).id; } catch { return null; } });
+    const near = await getMany(issues.flatMap(e => (e.rels ?? []).filter(r => settles.includes(r.relationId)).map(r => r.targetId))), loose = issues.some(e => !(e.rels ?? []).some(r => settles.includes(r.relationId)) && Object.values(e.attrs ?? {}).some(v => ['Closed', 'Resolved', 'Declined', 'Duplicate'].includes(v))), frame = loose ? (await Promise.all([all('Action'), all('Asset')])).flat() : [];
+    return { schema, items: [...new Map([...issues, ...near.values(), ...frame].map(e => [e.id, slim(e)])).values()] };
+  },
+  /* Another project in the same tab, on a page of the dashboard. Innoslate underneath stays where it is until somebody goes back to it. */
+  openProject(pid, view) { flushSession(); const q = new URLSearchParams({ home: at.home.replace(/\d+$/, pid), view }); location.assign(`${location.pathname}?${q}${location.hash}`); },
+  /* Back to Innoslate. It is taken along when the dashboard went to another project. */
+  async back() { const now = await tell('where').catch(() => ''); return window.connector.leave(now && !`${now}/`.startsWith(at.home + '/') ? `${at.home}/dashboard` : null); },
   project: async ({ fresh } = {}) => view(await current(fresh)),
   cachedView: () => (known?.home === at?.home ? view(known) : null),
   /* Everything in the project: { project, items, comments, schema }. The same object is returned until something changes. */

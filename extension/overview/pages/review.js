@@ -33,7 +33,7 @@ const View = {
   start(app) { const was = View.get(); placing?.then(() => follow(was, app)); if (jira?.connected) window.Jira.who(app).catch(() => {}); },
   get: () => (here?.listed ? read(VIEW) !== 'student' : ['instructor', 'coach'].includes(decide(here))) ? 'instructor' : 'student',
   home: () => View.get() === 'instructor' ? 'review' : 'overview',
-  pages: () => View.get() === 'instructor' ? [['review', 'Review']] : [],
+  pages: () => View.get() === 'instructor' ? [['review', 'Review'], ['projects', 'All projects']] : [],
   what(app) {
     if (here?.listed) {
       const pick = select([['instructor', 'Coach view'], ['student', 'Student view']], View.get(), { id: 'view-as', onchange: () => { keep(VIEW, pick.value); app.go(View.home()); }, attrs: { 'aria-label': 'View' } });

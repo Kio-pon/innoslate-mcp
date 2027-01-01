@@ -173,6 +173,7 @@ class Store:
         self.refuse = ""   # a part of a path that this account may not read
         self.gets: list[str] = []
         self.roles = {1: "Owner", 2: "Collaborator", 3: "Reviewer", 4: "Viewer"}
+        self.projects: list[dict] = []   # more rows for the list of projects
         self.checker: dict | None = {}   # what Innoslate's checker finds. None: this account may not run it
         self.checker_asked: list[tuple] = []
         self.preferences: dict = {}   # the severities somebody set, as in INTELLIGENCE_ERRORS_TO_CHECK
@@ -634,6 +635,10 @@ def make_handler(store: Store):
             with store.lock:
                 if path == p:
                     return self._send(200, store.about(OTHER if self.other else PID))
+                if path == f"{o}/p":
+                    return self._send(200, [store.about(PID), store.about(OTHER), *store.projects])
+                if path == f"{o}/folders":
+                    return self._send(200, [{"id": 7, "name": "Class of 2027"}])
                 if path == f"{p}/schema":
                     return self._send(200, store.schema)
                 if path == f"{p}/entities/counts":

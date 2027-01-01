@@ -78,6 +78,8 @@ function comment(c) {
 const info = key => { const f = S.files[key]; return f && { key, name: f.name, mime: f.mime, size: f.size }; }, dataUrl = f => `data:${f.mime || 'application/octet-stream'};base64,${f.data}`;
 /* The addresses the pages ask for: [method, address, answer]. */
 const ANSWERS = [
+  ['GET', `${O}/p`, () => [{ id: pid, name: PRACTICE.name, modified: S.changes[0]?.date, modifiedBy: S.changes[0]?.username }]],
+  ['GET', `${O}/folders`, () => []],
   ['GET', P, () => ({ id: pid, name: PRACTICE.name, description: '' })],
   ['GET', `${P}/schema`, () => ({ ...schema, labels: [...schema.labels, ...S.labels] })],
   ['POST', `${P}/schema`, (q, body) => { S.labels.push(...body.labels); return {}; }],
