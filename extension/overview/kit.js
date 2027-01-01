@@ -191,7 +191,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   /* A new scenario goes under the top-level action and a new part inside the system, when the project has those. Both show as a link the student can take away. */
   const root = isNew && !under && !g.ownStyle(kind) ? g.rootOf(kind) : null, chosen = [...links.map(l => ({ ...l })), ...(root ? [{ rel: g.REL.parent, to: root.id, usual: true }] : [])], dropped = new Set(), linkBox = el('div', { className: 'links' });
   const existing = item ? item.rels.map(r => ({ rel: r.relationId, to: r.targetId, e: g.byId.get(r.targetId) })).filter(l => l.e) : [];
-  const byHand = rel => !(g.strict && window.Chain.DRAWN.has(rel)), groups = linkGroups(kind).map(x => ({ ...x, id: relId(S, x.rel) })).filter(x => x.id);
+  const byHand = rel => !(g.strict && window.Chain.DRAWN.has(rel)), groups = linkGroups(kind).map(x => ({ ...x, id: relId(S, x.rel) })).map(x => ({ ...x, kinds: x.kinds.filter(k => !window.Chain.isOff(g, kind, k, x.rel) || [...existing, ...links.map(l => ({ ...l, e: g.byId.get(l.to) }))].some(l => l.rel === x.id && g.kind(l.e) === k)) })).filter(x => x.id && x.kinds.length);
   const filed = new Set((kind === 'documents' ? [] : ['sourced by', 'references']).map(n => relId(S, n)));   // a document is sourced by a file, and that is worth seeing
   function drawLinks() {
     const row = (e, words, off) => el('li', {}, el('span', { dir: 'auto' }, el('b', { textContent: short(e) }), inShort(e) === short(e) ? '' : ' ' + inShort(e)), words ? el('span', { className: 'small quiet', textContent: words }) : null, off ? plainBtn('Remove', () => { off(); touched(); drawLinks(); }, `Remove link to ${short(e)}`) : null);
@@ -321,8 +321,8 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   }
   /* What answers this item, and the ways to add the next one. */
   if (item && (rank(kind) >= 0 || INSIDE[kind])) {
-    const next = window.Chain.CHAIN.filter(k => rank(k) > rank(kind) && window.Chain.linkFor(k, kind)), then = fn => () => { if (dirty) keep(false); else d.close(); if (!d.open) fn(app.ctx.g.byId.get(Draft.real(item.id)) ?? item); };
-    const step = INSIDE[kind] ? el('button', { type: 'button', textContent: insideWord(g, item), onclick: then(e => addInside(app, e)) }) : null;
+    const next = window.Chain.CHAIN.filter(k => rank(k) > rank(kind) && window.Chain.linkFor(k, kind) && !window.Chain.isOff(g, k, kind)), then = fn => () => { if (dirty) keep(false); else d.close(); if (!d.open) fn(app.ctx.g.byId.get(Draft.real(item.id)) ?? item); };
+    const step = INSIDE[kind] && !(g.strict && kind === 'requirements') ? el('button', { type: 'button', textContent: insideWord(g, item), onclick: then(e => addInside(app, e)) }) : null;
     if (next.length || step) body.append(el('div', { className: 'answers' }, el('span', { className: 'flabel', textContent: 'Next stage' }), refs(app, '', [...(kind === 'system' ? g.down(item) : []), ...g.follows(item)]) ?? el('p', { className: 'small quiet', textContent: 'None yet.' }), el('div', {}, ...next.map(k => el('button', { type: 'button', textContent: window.Chain.isDrawn(g, k, kind) ? window.Diagrams.drawnWord(k, kind) : `Add ${KINDS[k].one}`, onclick: then(e => app.create(k, [e])) })), step)));
   }
   /* A question, a risk or a decision starts from the item it is about, so the link is made with it. */
