@@ -27,7 +27,12 @@ async def test_upload_an_interview_asks_for_the_file(pages):  # noqa: F811
     async with page.expect_file_chooser() as c:
         await f.get_by_role("button", name="Upload an interview").click()
     await (await c.value).set_files({"name": "Interview nurse.txt", "mimeType": "text/plain", "buffer": b"We never know."})
+    box = f.locator("dialog.fl[open]")
+    await expect(box.get_by_label("What kind of file is it?")).to_have_value("INT")
+    await box.get_by_label("Who was interviewed?").fill("Night nurse")
+    await box.get_by_role("button", name="Upload file").click()
     await expect(f.locator("#view")).to_contain_text("1 file uploaded")
+    await expect(f.locator("#view")).to_contain_text("INT_Night_nurse_")
 
 
 async def test_the_keyboard_goes_on_from_the_page_after_a_window(pages):  # noqa: F811
