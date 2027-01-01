@@ -20,6 +20,7 @@ const app = {
   /* from: items the new one starts out linked to. page: a kind, or a page with documents of its own */
   create(page, from = [], preset, doc) {
     const { g, S } = app.ctx, links = [], kind = kindOn(page); if (kind === 'files' && !preset) return window.Files.open(app, { on: from[0] });
+    if (from.length && from.every(e => window.Chain.isDrawn(g, kind, g.kind(e)))) return window.Diagrams.drawFor(app, kind, from[0]);
     doc ??= window.Kit.docOn(app, page);
     if (kind === 'validation') from = [...new Set(from.flatMap(e => g.kind(e) === 'needs' ? g.checksOf(e) : [e]))];   // a need is validated through the checks of its requirements
     for (const e of from) { const l = window.Linked.tie(S, kind, g.kind(e)); if (l) links.push({ rel: l.rel, to: e.id }); }

@@ -90,7 +90,7 @@ function map(host, app, item) {
       cards.set(e.id, c); return c;
     };
     const what = x.kind === 'functions' ? 'function' : KINDS[x.kind].one;
-    const gap = e => { const c = el('div', { className: 'card gap', attrs: { 'data-gap': String(e.id) } }, el('span', { textContent: `${short(e)} has no ${what} yet` }), window.Kit.iconBtn('plus', `Add ${what} for ${short(e)}`, () => app.create(x.kind, [e]), { tip: `Add ${what}`, className: 'go small-btn' })); cards.set(`gap:${x.kind}:${e.id}`, c); return c; };
+    const gap = e => { const draw = window.Chain.isDrawn(g, x.kind, g.kind(e)), say = draw ? window.Diagrams.drawnWord(x.kind, g.kind(e)) : `Add ${what}`, c = el('div', { className: 'card gap', attrs: { 'data-gap': String(e.id) } }, el('span', { textContent: `${short(e)} has no ${what} yet` }), window.Kit.iconBtn(draw ? 'diagrams' : 'plus', `${say} for ${short(e)}`, () => app.create(x.kind, [e]), { tip: say, className: 'go small-btn' })); cards.set(`gap:${x.kind}:${e.id}`, c); return c; };
     return el('section', { className: 'col ' + x.state, attrs: { 'data-kind': x.kind, 'aria-label': KINDS[x.kind].title } },
       el('div', { className: 'col-head' }, el('button', { type: 'button', className: 'plain', textContent: KINDS[x.kind].title, onclick: () => app.go(x.kind) }), el('p', { className: 'small quiet', textContent: x.kind === 'needs' ? '' : x.state === 'waiting' ? 'Later stage' : sayShort(x), title: sayStep(x) })),
       ...x.missing.slice(0, 3).map(gap), x.missing.length > 3 ? el('p', { className: 'small warn', textContent: `${x.missing.length - 3} more missing.` }) : null,

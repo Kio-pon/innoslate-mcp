@@ -329,6 +329,13 @@ function loader() {
 /* Its editor opens under a thin bar with the words, and this page is read again on the way back. item: null for the list of diagrams there. */
 const draw = (app, item, screen, words) => app.under(item ? `diagrams/${screen}/${item.id}` : 'diagrams', words).catch(e => app.announce(connector.saying(e, "Innoslate didn't open its diagrams. Try again.")));
 const drawItem = (app, item, screen) => draw(app, item, screen, item ? `Draw ${title(item)}. Press "Save" there, then come back.` : 'Open a diagram, or choose "Create Diagram".');
+/* Where a link between an item of this kind and e is drawn: who does an action and what it hands over in the action diagram around it, a connection between the parts it joins. */
+const around = (g, e, kinds) => g.parents(e).find(p => kinds.includes(g.kind(p)) || g.isFrame(p)) ?? e;
+const drawnWord = (kind, from) => [kind, from].includes('functions') ? 'Open action diagram' : 'Open physical I/O diagram';
+function drawFor(app, kind, e) {
+  const { g } = app.ctx, act = drawnWord(kind, g.kind(e)) === 'Open action diagram', at = g.kind(e) === 'functions' ? around(g, e, ['functions', 'scenarios']) : act ? null : g.kind(e) === 'parts' ? around(g, e, ['parts']) : g.rootOf('parts');
+  return drawItem(app, at && !Draft.isNew(at.id) ? at : null, act ? 'action' : 'physicalio');
+}
 const CONTEXT = ['Context Diagram for As-is Architecture', 'Context Diagram for To-be Architecture'];   // the two the course asks for, with its own names
 const isDrawn = (g, e) => Object.keys(e.diagrams ?? {}).length > 0 || g.children(e).length > 0;
 /* The kinds of diagram the course asks for. next: the first item of the project that has none yet. how: what to press when Innoslate has nothing to open. */
@@ -349,7 +356,7 @@ function wanted(app) {
   if (steps.next && !g.lists.scenarios.some(e => !g.isTop(e) && isDrawn(g, e))) out.steps = { title: `Draw the steps of ${title(steps.next)}`, note: 'Who does what, in which order, and what can go another way.', button: 'Draw in Innoslate', go: () => begin(app, steps) };
   return out;
 }
-window.Diagrams = { wanted, project, drawItem };
+window.Diagrams = { wanted, project, drawItem, drawFor, drawnWord };
 
 /* ---------- the list of diagrams ---------- */
 const heading = item => item === 'functions' ? 'All functions, in number order' : item === 'parts' ? 'All parts and their connections' : title(item);

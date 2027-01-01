@@ -171,7 +171,7 @@ const thing = (app, e) => ({ id: e.id, label: title(e), url: app.address(e), tic
   item: now => ({ number: now.number, name: window.Kit.nameOf(now), text: wordsOf(now), url: app.address(now) }), write: url => writeAddress(app, e.id, url) });
 
 const STAYS = ' What you picked in this window stays.';   // said when the sign-in is over: signing in from here goes on where it stopped
-/* filled: { owner, due, first } when the person and the date were picked already, so it starts by itself. With wait, they are only filled in. */
+/* filled: { owner, due, first } when the person and the date were picked already, so it starts by itself. of: the same for each item, by its id. With wait, they are only filled in. */
 function attach(app, list_, filled) {
   const items = list_.map(x => x.item ? x : thing(app, x));
   const home = app.ctx.home, d = dialog('wide', 'Create Jira tickets'), head = el('h2', { textContent: items.length === 1 ? 'Create a Jira ticket' : `Create ${items.length} Jira tickets`, tabIndex: -1 });
@@ -192,7 +192,8 @@ function attach(app, list_, filled) {
       who.required = room.must.owner; due.required = room.must.due;
       const row = { x, who, due, join, note, asks, again, sure, made: !!was?.key, ticket: null, done: false };
       for (const i of [who, due, join, again]) i.addEventListener('input', check);
-      if (filled) { if (room.people.some(p => p.id === filled.owner)) who.value = filled.owner; due.value = filled.due ?? ''; }
+      const said = filled?.of?.get(x.id) ?? filled;
+      if (said) { if (room.people.some(p => p.id === said.owner)) who.value = said.owner; due.value = said.due ?? ''; join.value = said.join ?? ''; }
       return row;
     });
     check();
@@ -263,13 +264,42 @@ function attach(app, list_, filled) {
     else if (r.must.owner || r.must.due) { say.className = 'quiet'; say.textContent = `Each ticket is created in your name. This kind of ticket needs ${window.Kit.andList([r.must.owner && 'an owner', r.must.due && 'a date to resolve it by'].filter(Boolean))}, so fill that in first.`; }
     else { say.className = 'quiet'; say.textContent = 'Each ticket is created in your name. You can pick an owner later in Jira.'; }
     if (r.unread) say.textContent += " Jira didn't say who's on the team, so pick the owner there.";
-    if (filled?.wait) return; if (filled && !go.disabled) go.click(); else if (filled) say.textContent = `Your comment is in Innoslate, but it has no ticket yet. ${say.textContent}`;
+    if (filled?.wait) return; if (filled && !go.disabled) go.click(); else if (filled) say.textContent = `${filled.left ?? 'Your comment is in Innoslate, but it has no ticket yet. '}${say.textContent}`;
   }).catch(e => {
     say.className = 'bad'; say.textContent = connector.saying(e); if (!e.gone) return;
     const words = go.textContent; go.textContent = 'Sign in with Jira'; go.disabled = false;
     go.onclick = async () => { go.disabled = true; say.className = 'quiet'; say.textContent = 'Finish signing in to Jira in the window that opened.'; try { await signIn(app); go.textContent = words; go.onclick = start; open(); } catch (x) { say.className = 'bad'; say.textContent = connector.saying(x); go.disabled = false; } };
   });
   open();
+}
+
+/* Who owns a new question or risk, asked in the form that makes it. The ticket itself needs the item's address, so it is made by the save. was: what was picked before the draft was kept.
+   Without Jira the form works the same, and this says that the ticket is missing. */
+function owner(app, was = {}, onchange = () => {}) {
+  const node = el('div', { className: 'jira-owner', attrs: { 'aria-live': 'polite' } }), st = stateOf(app), quiet = (tone, textContent, ...more) => node.replaceChildren(el('p', { className: `small ${tone}` }, textContent, ...more));
+  let fields = null;
+  const draw = async () => {
+    quiet('quiet', 'Asking Jira who can own it...');
+    try {
+      const now = await status(app);
+      if (!now.ready || !now.connected || !now.use) {
+        if (!app.ctx.g.strict && !now.use) return node.replaceChildren();   // this project never used Jira
+        return quiet('warn', 'No owner yet: the Jira ticket is missing. ', now.ready && !now.connected ? plainBtn('Sign in to Jira', () => { quiet('quiet', 'Finish signing in to Jira in the window that opened.'); signIn(app).then(draw, e => quiet('bad', connector.saying(e))); }) : now.ready ? 'Pick a project on the Jira page, then make the ticket there.' : '');
+      }
+      const room = st.room && Date.now() - st.room.at < 300000 ? st.room : st.room = { at: Date.now(), ...await ask('form', { home: app.ctx.home }) };
+      const who = select([['', 'Pick later'], ...room.people.map(p => [p.id, p.name])], room.people.some(p => p.id === was.owner) ? was.owner : ''), due = el('input', { type: 'date', value: was.due ?? '' }), join = el('input', { type: 'text', autocomplete: 'off', placeholder: 'CAP-12, or its address', value: was.join ?? '' });
+      fields = { who, due, join }; for (const i of [who, due, join]) i.addEventListener('input', onchange);
+      node.replaceChildren(el('div', { className: 'jira-asks' }, ...[room.owner ? field('Who will own it?', who) : null, room.due ? field('Resolve by', due) : null, field('Or link an open ticket', join)].filter(Boolean)), el('p', { className: 'small quiet', textContent: 'Saving to Innoslate makes the Jira ticket too.' }));
+    } catch (e) { fields = null; quiet('warn', `No owner yet: the Jira ticket is missing. ${connector.saying(e)}`); }
+  };
+  draw();
+  return { node, read: () => fields ? { owner: fields.who.value, due: fields.due.value, join: fields.join.value.trim() } : Object.keys(was).length ? was : null };
+}
+/* Right after a save: the tickets of what was just made, with the owner and the day that were picked in the form. wanted: id -> { owner, due, join }. True when a window for them opened. */
+function follow(app, wanted) {
+  const mine = lacking(app).filter(e => wanted.has(e.id)); if (!mine.length) return false;
+  attach(app, mine, { of: wanted, first: 'Saved in Innoslate. Making the Jira tickets...', left: 'Saved in Innoslate, without a ticket yet. ' });
+  return true;
 }
 
 /* After a save: the open questions and risks that were just added can have their tickets straight away. */
@@ -284,5 +314,5 @@ async function offer(app, ids, beside) {
 /* The dashboard was opened: a sign-in that has not been used for a while is renewed before it ends. */
 ask('awake').catch(() => { /* the pages that show Jira say so themselves */ });
 
-window.Jira = { settle, ask, status, who, meet, signIn, signOut, row, panel, isMine, stateOf, ticketOf, addressOf, wordsOf, isOpen, lacking, load, line, attach, offer, statusOf, sprintOf, judged, isLate, daysTo, dayOf, farOf, namers, SHOWS };
+window.Jira = { settle, ask, status, who, meet, signIn, signOut, row, panel, isMine, stateOf, ticketOf, addressOf, wordsOf, isOpen, lacking, load, line, attach, owner, follow, offer, statusOf, sprintOf, judged, isLate, daysTo, dayOf, farOf, namers, SHOWS };
 })();

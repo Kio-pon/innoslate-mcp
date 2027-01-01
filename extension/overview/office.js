@@ -374,7 +374,7 @@ function sayLinks(c, sample) {
   return `${c.head}: write the number of ${an(orList(same))}${sample ? `, such as ${sample}` : ''}. Put a comma between two numbers.${rest.map(([k, l]) => ` The number of ${an(KINDS[k].one)} means "${l.word.toLowerCase()}".`).join('')}`;
 }
 async function template(kind, format, app) {
-  const { g, S, project } = app.ctx, K = KINDS[kind], cols = columnsOf(kind, S), links = cols.filter(c => c.role === 'link'), excel = format === 'xlsx', whole = g.items;
+  const { g, S, project } = app.ctx, K = KINDS[kind], cols = columnsOf(kind, S).flatMap(c => { if (c.role !== 'link' || !g.strict) return [c]; const to = new Map([...c.to].filter(([, l]) => !window.Chain.DRAWN.has(l.rel))), word = [...to.values()][0]?.word; return to.size ? [to.size === c.to.size ? c : { ...c, to, head: word === 'From' ? 'Comes from' : word }] : []; }), links = cols.filter(c => c.role === 'link'), excel = format === 'xlsx', whole = g.items;
   const sources = uniq(links.flatMap(c => [...c.to.keys()])).map(k => [k, whole.filter(e => g.kind(e) === k && e.number).sort(Kit.byNumber)]).filter(([, l]) => l.length);
   const sampleFor = c => { const k = [...c.to.keys()][0]; return sources.find(s => s[0] === k)?.[1][0].number ?? `${KINDS[k].prefix}.${KINDS[k].doc && !KINDS[k].doc.prefix ? '1.' : ''}1`; };
   const guide = [K.what, 'One per row, and add rows if you need more. The Example row is skipped.', 'Leave Number empty to get the next free number.', ...links.map(c => sayLinks(c, sampleFor(c))),
@@ -668,7 +668,9 @@ function settle(app, kind, rows, place) {
     if (fit.length > 1) return { bad: `${t} could be ${orList(fit.slice(0, 3).map(short))}. Write the whole number.` };
     return { bad: hits.length ? `${short(hits[0])} is ${an(KINDS[g.kind(hits[0])].one)}. ${upper(an(K.one))} doesn't link to one of those.` : `${t} isn't in this project.` };
   };
-  for (const r of rows) r.links = links.flatMap(col => (col.key === 'from' ? r.from : r.also[col.key] ?? []).map(t => ({ t, col: col.key, ...find(t, col, r) })));
+  /* What a diagram says is not written from a file either. A copy that comes back names it again, and that is no fault. */
+  const hands = (r, l) => l.bad || !g.strict || !window.Chain.DRAWN.has(l.rel) || r.was && l.e && r.was.rels.some(x => x.targetId === l.e.id) ? l : { bad: `${l.t} is left out. Draw it in Innoslate: that makes the link.` };
+  for (const r of rows) r.links = links.flatMap(col => (col.key === 'from' ? r.from : r.also[col.key] ?? []).map(t => ({ t, col: col.key, ...hands(r, { t, ...find(t, col, r) }) })));
   // numbers: what the file says when it is free, otherwise the next free one
   const taken = new Set(byKey.keys()), written = g.items.map(e => e.number), take = n => { taken.add(keyOf(n)); written.push(n); return n; };
   const after = stem => `${stem}.${Math.max(g.count(stem), 1 + Math.max(0, ...written.filter(n => n.startsWith(stem + '.') && /^\d+$/.test(n.slice(stem.length + 1))).map(n => Number(n.slice(stem.length + 1)))))}`;
