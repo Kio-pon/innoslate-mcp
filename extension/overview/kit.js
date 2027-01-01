@@ -308,6 +308,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     ...(K.nameExample ? [nameField, ...leads.map(l => l.node), asIs, textField] : who ? [el('div', { className: 'duo' }, field('Who is it? Their role', who), field('What can they do, in a few words?', can)), asIs, textField] : [asIs, textField, ...leads.map(l => l.node), nameField]).filter(Boolean),
     linkBox,
     ownedBy?.node ?? (item && ['risks', 'issues'].includes(kind) && g.isOpen(item) && (g.strict || window.Jira.ticketOf(item)) ? window.Jira.line(app, item) ?? el('p', { className: 'small warn', textContent: 'No Jira ticket yet, so nobody owns it.' }) : ''),
+    (item && window.Jira.subsystems(app).includes(item) && window.Jira.leadLine(app, item)) || '',
     ...(type ? [field(K.labelTitle ?? 'Type', type)] : []),
     ...fields, ...(amounts?.nodes ?? []),
     el('details', {}, el('summary', { textContent: 'More' }), ...[place && !place.pick.closest('.hm-pick') ? el('div', { className: 'hm-pick' }, ...place.nodes) : null, field('Number', number, item && window.Naming.heldIn(item) ? `${window.Naming.heldIn(item)} holds this number. Keep it.` : ''), moveField, ...more.map(x => field(x.p.name, x.input)), labelBox, el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox), facts(app, item)].filter(Boolean)),

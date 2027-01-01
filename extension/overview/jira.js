@@ -55,7 +55,7 @@ async function signOut(app) { await ask('disconnect'); forget(app); window.View.
 async function signIn(app) { await ask('connect'); await window.View.check(); stateOf(app).asking = null; await who(app).catch(() => {}); return status(app); }
 /* Every page that shows a ticket adds where it finds them: a list of items of the project that name one. */
 const namers = [app => HELD.flatMap(k => app.ctx.g.lists[k]).map(ticketOf), app => app.ctx.comments.map(window.Comments.ticketOf)];
-const SHOWS = ['risks', 'jira', 'comments', 'overview', 'review', 'welcome'];
+const SHOWS = ['risks', 'gaps', 'jira', 'comments', 'overview', 'review', 'welcome'];
 /* Reads the tickets the project names, at most once a minute, then draws the page again. */
 async function load(app, now = false) {
   const st = stateOf(app);
@@ -67,15 +67,30 @@ async function load(app, now = false) {
     const { connected, use } = await status(app); news = !!use;
     if (connected && use) {
       const host = new URL(use.site.url).host, keys = [...new Set(namers.flatMap(f => f(app)).filter(t => t?.host === host).map(t => t.key))];
-      const [tickets] = await Promise.all([keys.length ? ask('tickets', { home: app.ctx.home, keys }) : {}, who(app).catch(e => { if (e.gone) throw e; })]);
+      const [tickets, , parts] = await Promise.all([keys.length ? ask('tickets', { home: app.ctx.home, keys }) : {}, who(app).catch(e => { if (e.gone) throw e; }), subsystems(app).length ? ask('components', { home: app.ctx.home }).catch(e => { if (e.gone) throw e; return null; }) : null]);
       if (over()) return;
-      st.tickets = tickets; st.read = since; st.asked = new Set(keys);
+      st.tickets = tickets; st.parts = parts; st.read = since; st.asked = new Set(keys);
     }
     st.error = '';
   } catch (e) { if (over()) return; news = true; st.error = connector.saying(e, "Couldn't read the Jira tickets."); if (e.gone) st.status = await ask('status', { home: app.ctx.home }).then(s => ({ ...s, connected: false }), () => st.status && { ...st.status, connected: false }); }
   finally { st.busy = false; st.at = Date.now(); }
   const view = $('view')?.dataset.view;
   if (SHOWS.includes(view) && (news || ['jira', 'welcome'].includes(view))) app.refresh();   // without Jira there is nothing new to draw
+}
+
+/* ---------- who owns a subsystem ---------- */
+/* The lead of the Jira component that carries its number, such as "AST.1.2 Power". */
+const subsystems = app => { const { g, S } = app.ctx; if (!g.strict) return []; const x = window.Gaps.look(g, S); return x.ours.filter(e => saved(e) && e.number.trim() && x.subsystem(e)); };
+/* undefined: Jira did not say. null: there is none. */
+function componentOf(app, e) {
+  const { parts } = stateOf(app), no = e.number.trim().toUpperCase(); if (!parts) return undefined;
+  return parts.find(c => { const name = c.name.trim().toUpperCase(); return name.startsWith(no) && !/^\.?\d/.test(name.slice(no.length)); }) ?? null;
+}
+const componentsAt = app => { const { site, project } = stateOf(app).status.use; return `${site.url}/projects/${project.key}?selectedItem=com.atlassian.jira.jira-projects-plugin:components-page`; };
+const openComponents = app => window.open(componentsAt(app), '_blank', 'noopener');
+function leadLine(app, e) {
+  const c = componentOf(app, e); if (c === undefined) return null;
+  return el('p', { className: 'small' + (c?.lead ? '' : ' warn') }, c?.lead ? `Owner: ${c.lead}, lead of the Jira component ${c.name}. ` : c ? `The Jira component ${c.name} has no lead, so nobody owns this subsystem. ` : `No Jira component is called "${title(e)}", so nobody owns this subsystem. `, c?.lead ? null : el('a', { href: componentsAt(app), target: '_blank', rel: 'noopener', textContent: 'Open components in Jira' }));
 }
 
 /* ---------- dates ---------- */
@@ -314,5 +329,5 @@ async function offer(app, ids, beside) {
 /* The dashboard was opened: a sign-in that has not been used for a while is renewed before it ends. */
 ask('awake').catch(() => { /* the pages that show Jira say so themselves */ });
 
-window.Jira = { settle, ask, status, who, meet, signIn, signOut, row, panel, isMine, stateOf, ticketOf, addressOf, wordsOf, isOpen, lacking, load, line, attach, owner, follow, offer, statusOf, sprintOf, judged, isLate, daysTo, dayOf, farOf, namers, SHOWS };
+window.Jira = { subsystems, componentOf, openComponents, leadLine, settle, ask, status, who, meet, signIn, signOut, row, panel, isMine, stateOf, ticketOf, addressOf, wordsOf, isOpen, lacking, load, line, attach, owner, follow, offer, statusOf, sprintOf, judged, isLate, daysTo, dayOf, farOf, namers, SHOWS };
 })();
