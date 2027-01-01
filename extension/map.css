@@ -50,3 +50,8 @@
 .sp-way { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0 0 10px; } .sp-way .plain { min-height: 24px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp.wide { position: relative; margin-top: 8px; } .sp.wide > svg { display: block; position: absolute; inset: 0; pointer-events: none; } .sp.wide > svg line { stroke: var(--rule); stroke-width: 1.5; } .sp.wide > svg .from { stroke: var(--thread); stroke-width: 2; } .sp.wide > svg .lack { stroke: var(--warn); stroke-dasharray: 4 4; }
 .sp.wide .sp-mid { position: absolute; z-index: 2; top: 50%; left: 50%; width: 260px; translate: -50% -50%; } .sp.wide ul { display: block; margin: 0; } .sp.wide li { position: absolute; z-index: 1; top: 50%; left: 50%; width: 220px; }
+/* ---------- phases after Gate 4 ---------- */
+.ph-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 24px; } .ph-head > div { flex: 1 1 300px; min-width: 0; }
+.ph-levels { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 0; } .ph-levels dt { color: var(--quiet); } .ph-levels dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+[id^="ph-"] > .plain { justify-self: start; align-self: flex-start; }
+.ph-again { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .ph-again li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }

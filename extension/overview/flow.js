@@ -20,7 +20,7 @@ const STAGES = [
   [1, 'Requirements', 2, [['Requirements', ['people', 'notes', 'needs', 'requirements', 'vr1']], ['Synthesis', ['context']], ['Functional analysis', ['scenarios', 'high']]]],
   [2, 'System concept', 3, [['Requirements', ['system', 'vr2']], ['Synthesis', ['concept']]]],
   [3, 'Initial architecture', 4, [['Requirements', ['subsystem', 'vr3']], ['Synthesis', ['subsystems', 'sizing', 'tech', 'choosing', 'components']], ['Functional analysis', ['low']]]],
-  [4, 'Build and test', 0, [['', ['tests', 'validation']]]],
+  [4, 'Build and test', 0, [['', ['phases', 'tests', 'validation']]]],
 ];
 /* Trade studies by what they were for. Their pages are in studies.js. */
 const STUDIES = { concept: 'System concept', sizing: 'Studies for technical requirements', choosing: 'Studies for components' };
@@ -49,11 +49,11 @@ const TABS = {
 };
 const homeOf = page => Object.keys(TABS).find(k => TABS[k].some(t => t[0] === page)) ?? page;
 /* What the search finds pages by, besides their name. */
-const ALSO = { spider: 'links relationships neighbours network graph web traceability', map: 'process stages lanes gates systems engineering', amounts: 'weight mass cost price budget money total kg bill of materials bom', overview: 'overview start next', changes: 'new since last milestone baseline difference history removed', handin: 'gate milestone deliverables submit', report: 'story narrative write text overview document thesis', gaps: 'orphans filter not linked', docs: 'document check quality', check: 'mistakes errors review', matrix: 'traceability table', story: 'trace chain', measures: 'progress coverage numbers', all: 'filter search list', documents: 'upload download export pdf word excel', studies: 'pugh decisions', risks: 'issues tbd open questions', checks: 'verification requirements', subsystem: 'subsys ssr', guide: 'how it works welcome', screens: 'baseline', flows: 'interfaces signals data', connections: 'interfaces cables', diagrams: 'action physical context draw simulate simulation simulator duration time run', notes: 'interview stakeholders evidence' };
+const ALSO = { phases: 'after gate 4 final architecture development integration verification validation leave regression run again test plan', spider: 'links relationships neighbours network graph web traceability', map: 'process stages lanes gates systems engineering', amounts: 'weight mass cost price budget money total kg bill of materials bom', overview: 'overview start next', changes: 'new since last milestone baseline difference history removed', handin: 'gate milestone deliverables submit', report: 'story narrative write text overview document thesis', gaps: 'orphans filter not linked', docs: 'document check quality', check: 'mistakes errors review', matrix: 'traceability table', story: 'trace chain', measures: 'progress coverage numbers', all: 'filter search list', documents: 'upload download export pdf word excel', studies: 'pugh decisions', risks: 'issues tbd open questions', checks: 'verification requirements', subsystem: 'subsys ssr', guide: 'how it works welcome', screens: 'baseline', flows: 'interfaces signals data', connections: 'interfaces cables', diagrams: 'action physical context draw simulate simulation simulator duration time run', notes: 'interview stakeholders evidence' };
 
 /* n: how many items of each kind the whole project has. The template's own ACT.1 and AST.1 are not counted: they are there before anybody has done anything. */
 function counts(g) { return Object.fromEntries(Object.entries(g.lists).map(([k, list]) => [k, list.filter(e => !g.isTop(e) && !g.isSystem(e)).length])); }
-const titleOf = id => STUDIES[id] ?? wordsOf(id).nav ?? wordsOf(id).title;
+const titleOf = id => id === 'phases' ? 'Phases' : STUDIES[id] ?? wordsOf(id).nav ?? wordsOf(id).title;
 /* -> [{ name, pages: [{ id, title }] }]. Every page is open from the first day: the lanes of a stage are worked together, and a team goes back. Home says what to do next. */
 function list() {
   const page = (id, title) => ({ id, title });
