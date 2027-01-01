@@ -118,7 +118,7 @@ async def as_new(w):
 async def test_the_first_visit(world):  # noqa: F811
     """What is where, then the Jira project. Once."""
     w = world
-    w.jira.email = "name@habib.edu.pk"
+    w.store.email = "name@habib.edu.pk"
     f = await as_new(w)
     await expect(f.get_by_role("heading", name="Welcome", level=1)).to_be_visible()
     assert await f.locator("#view .main").count() == 1
