@@ -182,6 +182,39 @@ function create(app, { kind: first, of = 'new', then } = {}) {
   show(); d.showModal(); (first ? name : what).focus();
 }
 
+/* ---------- what every project starts with ---------- */
+/* The empty documents, the two context diagrams, the action everything happens in and the two types, as far as this project lacks them. An older project, made in another way, is left as it is. -> [{ what, words, add }] */
+const SET = [['notes', 'doc:SD'], ['needs', 'new'], ['requirements', 'new'], ['system', 'new'], ['system', 'doc:SUBSYS'], ['checks', 'new'], ['checks', 'doc:VR.2'], ['checks', 'doc:VR.3'], ['tests', 'new']], TYPES = [['Scenario', 'Action'], ['Selected Component', 'Asset']];
+function lacking(app) {
+  const { g, S } = app.ctx, { std, own, ownLabel } = window.Chain, { Draft } = window; if (!g.strict) return [];
+  const has = re => app.ctx.items.some(e => re.test(std(e.number).trim())), put = (cls, number, name) => Draft.add({ classId: S.classId(cls), number, name });
+  const docs = SET.filter(([kind, of]) => kind === 'tests' ? app.grouped(kind) && !g.plan() : !like(app, kind, of).length && !called(app, usual(app, kind, of))).map(([kind, of]) => ({ what: 'doc', words: `${app.newDocNumber(kind, of)} ${usual(app, kind, of)}`, add: () => app.ensureDoc(kind, of) }));
+  const frames = window.Diagrams.CONTEXT.map((name, i) => [own(`OCD.${i + 1}`), name, new RegExp(`^OCD\\.${i + 1}$`, 'i')]).filter(f => !has(f[2])).map(([number, name]) => ({ what: 'frame', words: `${number} ${name}`, add: () => put('Asset', number, name) }));
+  const top = has(/^ACT\.\d+$/i) ? [] : [{ what: 'top', words: own('ACT.1'), add: name => put('Action', own('ACT.1'), name) }];
+  const types = TYPES.map(([name, cls]) => [ownLabel(name), S.classId(cls), cls, name]).filter(([name, id, , was]) => S.label(was, id) == null && !Draft.data().label.some(l => l.name === name && l.classId === id)).map(([name, id, cls]) => ({ what: 'type', words: `The type "${name}" for ${cls} items`, add: () => Draft.label(name, id) }));
+  return [...docs, ...frames, ...top, ...types];
+}
+/* One line with what is missing and the button that adds it all, or null when nothing is. */
+function startLine(app) {
+  const l = lacking(app), n = what => l.filter(x => x.what === what).length; if (!l.length) return null;
+  const said = [n('doc') && count(n('doc'), 'document'), n('frame') && count(n('frame'), 'context diagram'), n('top') && window.Chain.own('ACT.1'), n('type') && count(n('type'), 'type')].filter(Boolean);
+  return el('div', { id: 'set-up' }, el('p', { className: 'small', textContent: `Every project starts with these, and this one doesn't have them yet: ${window.Kit.andList(said)}.` }), wordBtn('plus', 'Set up project', () => setUp(app), { id: 'set-up-open' }));
+}
+/* All of it in one press. Only the name of the action is the team's to choose. */
+function setUp(app) {
+  const l = lacking(app), top = l.find(x => x.what === 'top'), d = dialog('hm-new', 'Set up project'), err = el('p', { className: 'bad', attrs: { role: 'alert' } }), name = el('input', { type: 'text', dir: 'auto', maxLength: 200, placeholder: 'Example: Run the loading bay', oninput: () => { err.textContent = ''; } });
+  const add = () => {
+    if (top && !name.value.trim()) { err.textContent = `Name ${top.words} first.`; return name.focus(); }
+    window.Draft.batch(() => l.forEach(x => x.add(name.value.trim())));
+    d.close(); app.refresh(); app.announce(`Added ${l.length} to draft.`);
+  };
+  name.onkeydown = ev => { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); add(); } };
+  d.append(el('h2', { textContent: 'Set up project' }), el('p', { className: 'quiet', textContent: 'The documents start empty. You draw the context diagrams in Innoslate.' }), top ? el('div', { className: 'hm-form' }, field(`Name of ${top.words}`, name), el('p', { className: 'small quiet', textContent: 'The whole job of your system, as a verb and its object. Your scenarios go inside it.' })) : '', err,
+    el('ul', { id: 'set-up-list' }, ...l.filter(x => x !== top).map(x => el('li', { dir: 'auto', textContent: x.words }))),
+    el('div', { className: 'acts' }, el('button', { type: 'button', className: 'main', textContent: 'Add to draft', onclick: add }), el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() })));
+  d.showModal(); if (top) name.focus();
+}
+
 /* ---------- from a file to what it says ---------- */
 /* The documents with sentences taken from a file. Older projects used "related to" for the same thing. */
 const extracts = (g, file) => g.lists.documents.filter(d => d.rels.some(r => r.targetId === file.id));
@@ -196,5 +229,5 @@ function outcome(g, file) {
   return { docs, said, needs: g.items.filter(e => g.kind(e) === 'needs' && e.rels.some(r => ids.has(r.targetId))).sort(window.Graph.byNumber) };
 }
 
-window.Homes = { plan, make, create, kindOf, writeDown, outcome };
+window.Homes = { lacking, startLine, plan, make, create, kindOf, writeDown, outcome };
 })();

@@ -28,6 +28,7 @@ function documents(host, app) {
         acts: [g.strict && window.Sdg.homes(app).includes(d) ? plainBtn('SDG mapping', () => window.Sdg.open(app, d), `SDG mapping in ${title(d)}`) : null, m.length ? copyOf(d) : null, K ? window.Kit.iconBtn('plus', `Add ${sub(d, holds)}${K.one} to ${title(d)}`, () => app.create(holds, [], undefined, d.id), { tip: `Add ${sub(d, holds)}${K.one}`, className: m.length || listed ? '' : 'go', attrs: { 'data-first': '' } }) : null, listed ? plainBtn('Show list', () => app.go('people'), `Show the list in ${title(d)}`) : kind && window.Views[kind] ? plainBtn('Show items', () => { app.state[kind] = { filter: 'all', query: '', doc: String(d.id) }; app.go(kind); }, `Show items in ${title(d)}`) : null, window.Draft.isNew(d.id) ? null : plainBtn('Open in Innoslate', () => app.openIn(d), `Open ${title(d)} in Innoslate`)] });
     }))
     : el('p', { className: 'quiet', textContent: 'No documents yet. Your first user need or requirement makes one for you, or press New document.' }),
+    window.Homes.startLine(app),
     g.lists.documents.length ? el('p', { className: 'small quiet', textContent: 'For ReqIF exports and baselines, open a document in Innoslate and look under Reports and More.' }) : null);
 
   /* files */

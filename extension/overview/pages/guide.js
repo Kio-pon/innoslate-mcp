@@ -33,7 +33,7 @@ function guide(host, app) {
 /* What the overview shows while the project has nothing in it. */
 guide.first = app => [
   el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { textContent: 'This project is empty. Start with one user need.' }), el('p', { className: 'quiet lead', textContent: 'Needs come from what people said or did. Upload an interview first if you have one, or write the need now and link its source later.' }))),
-    el('div', { className: 'welcome-acts' }, el('button', { type: 'button', className: 'main', id: 'start', textContent: 'Add first user need', onclick: () => app.create('needs') }), el('button', { type: 'button', textContent: 'Upload Word or Excel', onclick: () => window.Office.upload(app, 'needs') }), el('button', { type: 'button', textContent: 'Upload an interview', onclick: () => { app.go('documents'); document.getElementById('pick-file').click(); } }))),
+    el('div', { className: 'welcome-acts' }, el('button', { type: 'button', className: 'main', id: 'start', textContent: 'Add first user need', onclick: () => app.create('needs') }), el('button', { type: 'button', textContent: 'Upload Word or Excel', onclick: () => window.Office.upload(app, 'needs') }), el('button', { type: 'button', textContent: 'Upload an interview', onclick: () => { app.go('documents'); document.getElementById('pick-file').click(); } })), window.Homes.startLine(app)),
   el('section', { className: 'panel' }, el('h2', { textContent: 'One example from start to finish' }), path(app)),
   know(),
 ];

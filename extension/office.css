@@ -28,6 +28,7 @@ dialog.of-upload > h2 { overflow-wrap: anywhere; }
 @media (max-width: 760px) { .of-rows > li { grid-template-columns: 28px minmax(0, 1fr); } .of-rows > li > .of-tick { grid-row: 1; } .of-rows > li > :nth-child(n + 3) { grid-column: 2; } }
 
 /* ---------- the document new items go in ---------- */
+#set-up { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; } #set-up p { margin: 0; flex: 0 1 auto; } #set-up-list { list-style: none; margin: 0; padding: 0; columns: 2 260px; column-gap: 32px; } #set-up-list li { padding: 1px 0; break-inside: avoid; }
 .hm-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; align-items: start; } .hm-pick > :first-child:has(+ [hidden]) { grid-column: 1 / -1; }   /* no name to ask for: the list gets the whole row */
 .hm-split-at { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; } .hm-split-at > p { flex: 1 1 240px; min-width: 0; } .hm-split-at > button { min-height: 38px; padding: 6px 12px; } .hm-split-at:not(:has(> :not([hidden]):not(:empty))) { display: none; }
 input[aria-invalid=true] { border-color: var(--bad); }

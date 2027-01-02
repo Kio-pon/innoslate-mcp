@@ -538,10 +538,10 @@ async function commit(p) {
 
 /* ---------- any change to any item, for the project pages ----------
    changes: { create: [{ key, classId, number, name, html, labelIds, asks, attrs }], update: [{ id, version, set: { number, name, html, labelIds, attrs } }],
-              link: [[from, relationId, to]], unlink: [[from, relationId, to]], later: like create }   from and to are ids, or keys of items being created
+              link: [[from, relationId, to]], unlink: [[from, relationId, to]], label: [{ name, classId }], later: like create }   from and to are ids, or keys of items being created
    later: new items that stay in the draft. They are not saved, only their numbers are looked at. */
 let behind = null;   // what the page last read, and what the project is now
-async function planChanges({ create = [], update = [], link = [], unlink = [], later = [] }) {
+async function planChanges({ create = [], update = [], link = [], unlink = [], label = [], later = [] }) {
   const last = known, project = await current(), s = schemaOf(project.schema), byId = new Map(project.items.map(e => [e.id, e])), wrong = [];
   const labelOk = (id, classId) => s.labels(classId).includes(s.labelNames.get(id));
   const checkAttrs = (attrs, title) => {
@@ -587,7 +587,7 @@ async function planChanges({ create = [], update = [], link = [], unlink = [], l
   });
   const unlinks = unlink.filter(([a, rel, b]) => byId.has(a) && byId.has(b) && has(a, rel, b));
   if (wrong.length) throw problem(wrong[0], { details: wrong });
-  if (!items.length && !updates.length && !links.length && !unlinks.length) throw problem('No changes to save.');
+  if (!items.length && !updates.length && !links.length && !unlinks.length && !label.length) throw problem('No changes to save.');
   /* Somebody saved since the page last read the project. A number they took is not used twice: the page gets the next free ones and shows a new preview. It keeps being said until the page has read the project again. */
   if (last && last !== project) behind = { before: last, now: project }; else if (behind?.now !== project) behind = null;
   const both = takenSince(behind?.before ?? project, project, [...[...create, ...later].filter(c => !c.fixed).map(c => [c.key, text(c.number), c.waited]), ...updates.map(u => [u.id, u.set.number])].filter(w => w[1]));
@@ -595,12 +595,12 @@ async function planChanges({ create = [], update = [], link = [], unlink = [], l
     const { taken, moved } = both, now = moved.map(m => m[2]);
     throw problem(`${taken.slice(0, 2).map(tookIt).join(' and ')}${taken.length > 2 ? `, and ${taken.length - 2} more numbers are taken too` : ''}.${!now.length ? '' : now.length === 1 ? ` Yours is ${now[0]} now.` : ` Your ${now.length} items now have the numbers ${now[0]} to ${now.at(-1)}.`} Nothing is saved yet.`, { stale: true, renumber: moved.map(m => [m[0], m[2]]) });
   }
-  return { s, items, updates, links, unlinks, token: JSON.stringify([at.pid, items, updates, links, unlinks]) };
+  return { s, items, updates, links, unlinks, label, token: JSON.stringify([at.pid, items, updates, links, unlinks, label]) };
 }
 
 /* ---------- a label the project does not have yet ----------
-   A new item asks for it by name (asks). Innoslate offers an Artifact label as a document type when its name ends in " Document". */
-const lacking = p => [...new Map(p.items.flatMap(i => (i.asks ?? []).map(name => [`${i.classId} ${name}`, { name, classId: i.classId }]))).values()].filter(a => p.s.label(a.name, a.classId) == null);
+   A new item asks for it by name (asks), or the project gets it for later (label). Innoslate offers an Artifact label as a document type when its name ends in " Document". */
+const lacking = p => [...new Map([...p.items.flatMap(i => (i.asks ?? []).map(name => ({ name, classId: i.classId }))), ...p.label].map(a => [`${a.classId} ${a.name}`, a])).values()].filter(a => p.s.label(a.name, a.classId) == null);
 /* A new label is no change of an item, so the list of changes does not tell of it. known stays the same object: its items are not read again here. */
 async function readLabels(p) { const schema = await get(`${at.papi}/schema`); p.s = schemaOf(schema); if (known) { known.schema = schema; remember(known); } }
 /* Gives every item the labels it asks for, and makes the missing ones. Called before the items are saved, so a refusal leaves nothing half done. */
@@ -610,7 +610,7 @@ async function giveLabels(p) {
     const names = left.map(a => `"${a.name}"`).join(' and '), safe = 'Nothing was saved and your draft is still here.';
     const post = async (url, body) => {
       let r; try { [r] = await send([{ method: 'POST', url, ...(body && { body: JSON.stringify(body) }) }]); }
-      catch (e) { throw e.reconnect ? e : problem(`This project has no ${names} type yet, and your Innoslate account isn't allowed to add it. Ask the project owner to add it in Innoslate: Schema Editor, Labels, New Label, class Artifact. ${safe}`, { refused: left }); }   // without reconnect it is a 403
+      catch (e) { throw e.reconnect ? e : problem(`This project has no ${names} type yet, and your Innoslate account isn't allowed to add it. Ask the project owner to add it in Innoslate: Schema Editor, Labels, New Label, class ${[...new Set(left.map(a => p.s.className(a.classId)))].join(' or ')}. ${safe}`, { refused: left }); }   // without reconnect it is a 403
       if (r.status !== 200) throw problem(`${r.status ? `Innoslate couldn't add the ${names} type (error ${r.status}).` : "Innoslate didn't answer."} ${safe} Try again.`);
       return r;
     };
@@ -791,6 +791,7 @@ window.connector = {
     const p = await planChanges(c);
     if (token !== p.token) throw problem('Something changed since this preview loaded. Check the updated preview, then save.', { stale: true });
     await giveLabels(p);
+    if (!p.items.length && !p.updates.length && !p.links.length && !p.unlinks.length) { sending({}); return { ok: true, problems: [], items: [] }; }
     const { problems, back } = await commit({ ...p, sending });
     return { ok: !problems.length, problems, items: [...back.values()].map(slim) };
   },

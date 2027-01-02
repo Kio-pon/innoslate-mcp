@@ -1,11 +1,11 @@
 // Everything the student has changed but not saved. Pages show the project with these changes on top; nothing here reaches Innoslate until the save.
 (() => {
-const EMPTY = { create: [], update: [], link: [], unlink: [], seq: 0, sent: {} };   // sent: temporary id -> the id it has in Innoslate, if the last save arrived
+const EMPTY = { create: [], update: [], link: [], unlink: [], label: [], seq: 0, sent: {} };   // label: types the project gets that no item in the draft wears. sent: temporary id -> the id it has in Innoslate, if the last save arrived
 let made = {};   // temporary id -> { id, version } of what this browser saved. A window that was open in another tab meanwhile still has the temporary one
 let d = structuredClone(EMPTY), past = [], place = '', lost = 0, kept = null, unkept = false;   // kept: what this browser has stored, as far as this page knows. unkept: it would not take the last change
 
 const isNew = id => typeof id === 'string';
-const size = (x = d) => x.create.length + x.update.length + x.link.filter(l => !l.quiet).length + x.unlink.length;
+const size = (x = d) => x.create.length + x.update.length + x.link.filter(l => !l.quiet).length + x.unlink.length + x.label.length;
 function store() {
   const now = size() ? JSON.stringify(d) : null;
   try { now ? localStorage.setItem(place, now) : localStorage.removeItem(place); kept = now; unkept = false; } catch { unkept = !!now; }   // full, or a private window: the draft lives as long as the page, and the bar says so
@@ -15,7 +15,7 @@ const end = v => typeof v === 'string' || Number.isFinite(v), ends = l => end(l?
 const FITS = {
   create: c => typeof c?.key === 'string' && Number.isFinite(c.classId) && ['number', 'name', 'html'].every(k => typeof c[k] === 'string') && Array.isArray(c.labelIds) && (c.asks === undefined || Array.isArray(c.asks) && c.asks.every(n => typeof n === 'string')) && object(c.attrs) && (c.ticket === undefined || object(c.ticket)),
   update: u => Number.isFinite(u?.id) && object(u.set) && (!('attrs' in u.set) || object(u.set.attrs)) && (!('labelIds' in u.set) || Array.isArray(u.set.labelIds)),
-  link: ends, unlink: ends,
+  link: ends, unlink: ends, label: l => typeof l?.name === 'string' && Number.isFinite(l.classId),
 };
 const last = () => Math.max(0, ...Object.keys(made).map(k => Number(k.split(':')[1]) || 0));   // no key is used twice, also when the draft was empty in between
 /* The id an item has now. */
@@ -73,7 +73,7 @@ const Draft = {
       const id = ids[c.key], e = byId.get(id), set = Object.fromEntries(['number', 'name', 'html', 'attrs', ...(c.asks ? [] : ['labelIds'])].filter(k => !e || !says(e, { [k]: c[k] })).map(k => [k, c[k]]));
       return Object.keys(set).length ? [{ id, version: e?.version, set }] : [];
     });
-    const next = { create: d.create.filter(c => !(c.key in ids)).map(c => all ? { ...c, waited: true } : c), update: [...d.update.filter(u => !(u.sent && (all || byId.has(u.id) && says(byId.get(u.id), u.set)))), ...since], link: d.link.map(moved).filter(l => !out(l, tied(l))), unlink: d.unlink.map(moved).filter(l => !out(l, !tied(l))) };
+    const next = { create: d.create.filter(c => !(c.key in ids)).map(c => all ? { ...c, waited: true } : c), update: [...d.update.filter(u => !(u.sent && (all || byId.has(u.id) && says(byId.get(u.id), u.set)))), ...since], link: d.link.map(moved).filter(l => !out(l, tied(l))), unlink: d.unlink.map(moved).filter(l => !out(l, !tied(l))), label: d.label.filter(l => !l.sent || !all) };
     const done = all || !Object.keys(d.sent).length && !Object.keys(FITS).some(k => next[k].some(x => x.sent));
     if (done) {
       Object.assign(made, Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, { id, version: byId.get(id)?.version }])));
@@ -90,8 +90,8 @@ const Draft = {
     for (let n = 0; n !== waits.size;) { n = waits.size; for (const [e, , to] of kept) if (isNew(e) && waits.has(to)) waits.add(e); }
     /* An item that moves into something that waits stays where it is until then, or it would be in no document at all. */
     const stays = (e, rel) => kept.some(k => k[0] === e && k[1] === rel && waits.has(k[2])), held = l => waits.has(l.a) || waits.has(l.b), split = (list, wait) => [list.filter(x => !wait(x)), list.filter(wait)];
-    const create = split(d.create, c => waits.has(c.key)), link = split(d.link, held), unlink = split(d.unlink, l => held(l) || stays(l.a, l.rel) || stays(l.b, l.back));
-    return { now: { create: create[0], update: d.update, link: link[0], unlink: unlink[0] }, later: { create: create[1], update: [], link: link[1], unlink: unlink[1] } };
+    const label = split(d.label, l => refused.some(r => r.name === l.name && r.classId === l.classId)), create = split(d.create, c => waits.has(c.key)), link = split(d.link, held), unlink = split(d.unlink, l => held(l) || stays(l.a, l.rel) || stays(l.b, l.back));
+    return { now: { create: create[0], update: d.update, link: link[0], unlink: unlink[0], label: label[0] }, later: { create: create[1], update: [], link: link[1], unlink: unlink[1], label: label[1] } };
   },
   /* Several changes that belong together, undone in one step. step: false for what the dashboard puts right by itself, which is no step of the student. */
   batch(fn, step = true) {
@@ -105,6 +105,7 @@ const Draft = {
     change(() => { d.seq = Math.max(d.seq, Number(key.slice(4))); d.create.push({ labelIds: [], attrs: {}, html: '', ...item, key }); });
     return key;
   },
+  label(name, classId) { change(() => { if (!d.label.some(l => l.name === name && l.classId === classId)) d.label.push({ name, classId }); }); },
   edit(item, set) {
     change(() => {
       const id = real(item.id), version = id === item.id ? item.version : made[item.id].version, c = d.create.find(c => c.key === id);
@@ -138,7 +139,7 @@ const Draft = {
     d.link = d.link.filter(l => there(l.a) && there(l.b)); d.unlink = d.unlink.filter(l => there(l.a) && there(l.b));
     store();
   },
-  forSave: ({ now, later } = { now: d }) => ({ create: now.create, update: now.update, link: now.link.map(l => l.of ? [l.a, l.rel, l.b, l.of] : [l.a, l.rel, l.b]), unlink: now.unlink.map(l => [l.a, l.rel, l.b]), later: later?.create }),
+  forSave: ({ now, later } = { now: d }) => ({ create: now.create, update: now.update, link: now.link.map(l => l.of ? [l.a, l.rel, l.b, l.of] : [l.a, l.rel, l.b]), unlink: now.unlink.map(l => [l.a, l.rel, l.b]), label: now.label.map(({ name, classId }) => ({ name, classId })), later: later?.create }),
   /* The project as it will be after the save. */
   apply(items) {
     if (!size()) return items;

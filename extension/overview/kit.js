@@ -635,6 +635,7 @@ function changesList(app, d) {
   const names = ids => ids.map(l => S.labelNames.get(l)).join(', ') || 'none';
   const set = window.Settings.waiting(app); if (set.length) rows.push(el('li', {}, el('span', { className: 'num', textContent: 'Settings' }), el('div', {}, ...set.map(t => el('p', { dir: 'auto', textContent: t })))));
   for (const c of d.create) { const e = get(c.key); if (e) row('Add', e, textOf(e) !== e.name ? textOf(e) : '', ...Object.entries(c.attrs).map(([k, v]) => `${S.propertyName(k)}: ${S.propertyById(Number(k))?.type === 'FILE' ? 'attached' : say(v)}`)); }
+  for (const l of d.label) rows.push(el('li', {}, el('span', { className: 'num', textContent: 'Add' }), el('p', { textContent: `The type "${l.name}" for ${S.className(l.classId)} items` })));
   for (const u of d.update) {
     const o = old.get(u.id); if (!o || window.Settings.is(o)) continue;
     row('Edit', o, ...['number', 'name'].filter(k => k in u.set).map(k => `${k === 'name' ? 'Name' : 'Number'}: "${o[k]}" to "${u.set[k]}"`), 'html' in u.set ? `Text: "${textOf(o)}" to "${connector.plain(u.set.html)}"` : '', u.set.labelIds ? `Labels: ${names(o.labelIds)} to ${names(u.set.labelIds)}` : '', ...Object.entries(u.set.attrs ?? {}).map(([k, v]) => `${S.propertyName(k)}: "${say(o.attrs[k])}" to "${say(v)}"`));

@@ -369,7 +369,7 @@ function wanted(app) {
   if (steps.next && !g.lists.scenarios.some(e => !g.isTop(e) && isDrawn(g, e))) out.steps = { title: `Draw the steps of ${title(steps.next)}`, note: 'Who does what, in which order, and what can go another way.', button: 'Draw in Innoslate', go: () => begin(app, steps) };
   return out;
 }
-window.Diagrams = { wanted, contexts, contextToDraw, project, drawItem, drawFor, drawnWord };
+window.Diagrams = { CONTEXT, wanted, contexts, contextToDraw, project, drawItem, drawFor, drawnWord };
 
 /* ---------- the list of diagrams ---------- */
 const heading = item => item === 'functions' ? 'All functions, in number order' : item === 'parts' ? 'All parts and their connections' : title(item);
