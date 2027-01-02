@@ -39,7 +39,7 @@ async def test_rows_are_kept_in_the_document(pages):  # noqa: F811
     await add(f, "Night <supervisor>", "Decides what happens.")
     await add(f, "Cleaner")
     await expect(f.locator("#sh-list tbody tr")).to_have_count(2)
-    await expect(f.locator("[data-page=people] .n")).to_have_text("3")   # the loader is drawn as a part
+    await expect(f.locator("[data-page=people] .n")).to_have_text("2")   # the loader is drawn as a part, and that is no entry on the list
     d = await add(f, "cleaner")
     await expect(d).to_contain_text("Cleaner is on the list already.")
     await d.get_by_role("button", name="Cancel").click()
@@ -126,7 +126,7 @@ async def test_old_items_move_into_the_table(pages):  # noqa: F811
     await expect(f.locator("#sh-list tbody tr")).to_have_count(2)
     await expect(f.locator("#sh-out")).to_have_count(0)
     await expect(f.locator("#sh-old")).to_contain_text("First link UN.1.1 to a note instead.")
-    await expect(f.locator("[data-page=people] .n")).to_have_text("3")   # nobody is counted twice
+    await expect(f.locator("[data-page=people] .n")).to_have_text("2")   # nobody is counted twice
     await save(f)
     text = page.store.E[page.ids["sd"]]["description"]
     assert "<td>Night supervisor</td><td>Decides what happens.</td>" in text and "<td>Cleaner</td><td></td>" in text
@@ -164,7 +164,7 @@ async def test_other_pages_count_the_rows(pages):  # noqa: F811
     await expect(f.get_by_role("button", name="Show the list in SD.1")).to_be_visible()
     await go(f, "handin")
     await f.locator("#gate-2").click()
-    await expect(f.locator("#view")).to_contain_text("2 stakeholders")
+    await expect(f.locator("#view")).to_contain_text("1 stakeholder")
 
 
 async def test_an_older_project_keeps_its_items(pages):  # noqa: F811

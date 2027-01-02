@@ -12,11 +12,13 @@ const linkedBy = (app, e, { rel, kinds }) => { const { g, S } = app.ctx, id = re
 /* Kinds that sit beside a stage. Notes and scenarios have a line of their own in the list, the others are a tab of that stage (flow.js). */
 const BESIDE = { needs: 'notes', requirements: 'scenarios', functions: 'flows', parts: 'connections' };
 const isSub = page => kindOn(page) === 'system' && wordsOf(page).level === 3, nextOf = page => 'next' in wordsOf(page) ? wordsOf(page).next : NEXT[kindOn(page)];
+/* On the standard a system requirement is met by a subsystem. Functions meet the requirements below it. */
+const byPart = (g, page) => g.strict && page === 'system', toPart = (app, e) => window.Kit.review.editAt(app, e, 'Met by');
 const isTest = kind => kind === 'tests' || kind === 'validation';
 const VIEW = 'stage-view', viewed = () => { try { return localStorage.getItem(VIEW); } catch { return null; } };
 
 /* What the items here come from: what the student picked, or the usual one. A choice made while the project was empty does not stick once there is something to come from. */
-const sourceOf = (app, page, st) => st.src && (st.srcPicked || app.ctx.g.lists[st.src].length) ? st.src : window.Linked.usual(app, page);
+const sourceOf = (app, page, st) => st.src && (st.srcPicked || app.ctx.g.lists[st.src].length) ? st.src : app.ctx.g.strict && page === 'functions' ? 'scenarios' : window.Linked.usual(app, page);   // on the standard a function is a step of a scenario
 /* What is wrong with an item: its number and name first, then its wording. One line, and the rest on request. */
 function problems(app, e, wording) {
   if (app.ctx.g.unfilled(e)) return el('ul', { className: 'issues' }, el('li', { className: 'line bad' }, icon('alert'), el('span', { textContent: 'Nobody has filled this in yet. Innoslate wrote the sentence, but the real value is still missing.' })));
@@ -44,11 +46,11 @@ function afterRun(app, e) {
 function about(app, page, e, wording) {
   const kind = kindOn(page), sub = isSub(page), more = sub ? shared(app, e) : null;
   const { g } = app.ctx, next = nextOf(page), saved = !window.Draft.isNew(e.id), leaf = g.leaves([e]).length > 0, side = rank(kind) < 0;
-  const missing = !sub && next && leaf && !g.reaches(e, g.NEXT[kind] ?? [next]), unchecked = leaf && ['requirements', 'system'].includes(kind) && !g.reaches(e, g.CHECKED), unproven = leaf && kind === 'needs' && !g.reaches(e, ['validation']);
+  const missing = !sub && next && leaf && (byPart(g, page) ? !g.carriers(e).length : !g.reaches(e, g.NEXT[kind] ?? [next])), unchecked = leaf && ['requirements', 'system'].includes(kind) && !g.reaches(e, g.CHECKED), unproven = leaf && kind === 'needs' && !g.reaches(e, ['validation']);
   const none = kind === 'system' ? 'function or part' : next && KINDS[next].one, after = [...(kind === 'system' ? g.down(e).filter(x => g.pageOf(x) === 'subsystem') : []), ...g.follows(e).filter(x => !sub || !['functions', 'parts'].includes(g.kind(x)))], make = k => { const draw = window.Chain.isDrawn(g, k, kind), say = draw ? window.Diagrams.drawnWord(k, kind) : `Add ${KINDS[k].one}`; return iconBtn(draw ? 'diagrams' : 'plus', `${say} for ${short(e)}`, () => app.create(k, [e]), { tip: say, className: 'go small-btn' }); };
   /* Orange once the project has any of that kind. Before that it is work for later, not a mistake. */
   const gap = (words, k) => el('span', { className: `line small ${g.lists[k].length ? 'warn' : 'quiet'}` }, el('span', { textContent: words }), make(k));
-  const to = [refs(app, '', after), missing ? gap(`No ${none}`, next) : null, unchecked ? gap('No check', 'checks') : null, !missing && !unchecked && unproven ? gap('No validation', 'validation') : null].filter(Boolean);
+  const to = [refs(app, '', after), missing ? byPart(g, page) ? el('span', { className: `line small ${g.on('subsystems').length ? 'warn' : 'quiet'}` }, el('span', { textContent: 'No subsystem' }), iconBtn('link', `Link ${short(e)} to the subsystem that meets it`, () => toPart(app, e), { tip: 'Link it', className: 'go small-btn' })) : gap(`No ${none}`, next) : null, unchecked ? gap('No check', 'checks') : null, !missing && !unchecked && unproven ? gap('No validation', 'validation') : null].filter(Boolean);
   return {
     status: isTest(kind) && leaf ? window.Rounds.text(g, e) : more?.type ? el('span', { className: 'small quiet', textContent: more.type }) : null, facts: more?.lines ?? (isTest(kind) && leaf && g.strict ? afterRun(app, e) : []), notes: problems(app, e, wording), to,
     next: to.length ? el('div', { className: 'it-foot' }, el('span', { className: 'line lead-to' }, icon('next'), el('span', { className: 'sr-only', textContent: 'Leads to ' })), ...to) : null,
@@ -103,10 +105,11 @@ function nextHere(app, kind, other) {
   const { g } = app.ctx, blank = g.on(kind).find(g.unfilled), s = [...g.overall(), g.splits()].find(x => x.kind === kind), lacks = s?.missing[0], path = window.Flow.PATH.map(p => p[0]);
   const K = wordsOf(kind), add = (t, ...on) => ({ title: t, button: `Add ${K.one}`, go: () => app.create(kind, on) });
   /* A page of one box of the process map asks the map what is missing in it. */
-  const owed = (g.strict || PAGES[kind] && !s) ? window.ProcessMap.of(app, kind)?.lack[0] : null, mend = owed && { title: `${short(owed.e)} ${owed.rule.name(1)}`, button: window.Gaps.buttonOf(owed.rule, g, owed.e), go: () => owed.rule.fix(app, owed.e) };
+  const box = g.strict || PAGES[kind] && !s ? window.ProcessMap.of(app, kind) : null, owed = box?.lack[0], mend = owed && { title: `${short(owed.e)} ${owed.rule.name(1)}`, button: window.Gaps.buttonOf(owed.rule, g, owed.e), go: () => owed.rule.fix(app, owed.e) };
   /* With nothing to link to yet, that comes first. */
   const from = PAGES[kind] && !g.on(kind).length ? window.Chain.fromOf(g, kind)?.map(k => window.Chain.srcOn(kind, k)) : null, before = from?.length && !from.some(k => g.on(k).length) ? { title: `Add a ${wordsOf(from[0]).one} first`, button: `Go to ${wordsOf(from[0]).many}`, go: () => app.go(from[0]) } : null;
-  const step = before ?? (s?.failed.length ? null : other) ?? mend ?? window.NextSteps(app, kind)[0] ?? (!(kind === 'people' ? window.Stakeholders.all(g) : g.on(kind)).length ? add(`Add first ${K.one}`) : blank ? { title: `Fill in ${title(blank)}`, button: 'Fill it in', go: () => app.edit(blank) } : lacks ? add(`Add a ${K.one} for ${title(lacks)}`, lacks) : null);
+  const step = before ?? (s?.failed.length ? null : other) ?? mend ?? box?.owes ?? window.NextSteps(app, kind)[0] ?? (!(kind === 'people' ? window.Stakeholders.all(g) : g.on(kind)).length ? add(`Add first ${K.one}`) : blank ? { title: `Fill in ${title(blank)}`, button: 'Fill it in', go: () => app.edit(blank) } : !lacks ? null : !window.Chain.isOff(g, kindOn(kind), g.kind(lacks), undefined, lacks) ? add(`Add a ${K.one} for ${title(lacks)}`, lacks)
+    : g.levelOf(lacks) === 1 ? { title: `Add a system requirement for ${title(lacks)}`, button: 'Add system requirement', go: () => app.create('system', [lacks]) } : { title: `Link ${title(lacks)} to the subsystem that meets it`, button: 'Link it', go: () => toPart(app, lacks) });
   if (!step && s?.open.length) return el('p', { className: 'next-here quiet', id: 'next-here', textContent: 'Reading results' });   // the rounds are not read yet
   const order = window.Flow.ORDER.includes(kind) ? window.Flow.ORDER : path, after = order[order.indexOf(window.Flow.homeOf(kind)) + 1], way = step ?? (after ? { button: wordsOf(after)?.title ?? window.Flow.titleOf(after), go: () => app.go(after) } : { button: 'What to hand in', go: () => app.go('handin') });
   return el('p', { className: 'next-here', id: 'next-here' }, el('span', { dir: 'auto' }, el('b', { textContent: step ? 'Next here: ' : g.strict ? 'Nothing due now. ' : 'Nothing missing here. ' }), step ? `${step.title.replace(/\.$/, '')}.` : 'Next:'), ' ', el('button', { type: 'button', className: 'plain', textContent: way.button, onclick: way.go }));
@@ -128,11 +131,11 @@ function stage(page) {
     const { g } = app.ctx, K = wordsOf(page), all = g.on(page), st = app.state[page] ??= { filter: 'all', query: '', doc: 'all' }, from = fromOf(g, page) ?? [];
     if (page === 'people' && g.strict) return window.Stakeholders.view(host, app, { next: nextHere(app, page), beside: besides(app, page) });
     if (params.filter) { st.filter = params.filter; delete params.filter; }
-    const up = own1 ? from.map(k => srcOn(page, k)) : sub ? from : before(kind), next = nextOf(page), src = from.length ? st.src = sourceOf(app, page, st) : null, both = src && from.some(k => g.lists[k].length);
+    const up = own1 ? from.map(k => srcOn(page, k)) : sub ? from : g.strict && page === 'functions' ? ['scenarios'] : before(kind), next = nextOf(page), src = from.length ? st.src = sourceOf(app, page, st) : null, both = src && from.some(k => g.lists[k].length);
     /* Work that was never linked would only show as a page of empty places, so it opens as a list and says so. */
     const joined = both && all.some(e => window.Linked.sourcesOf(g, e, from).length), apart = both && all.length > 20 && !joined;
     const view = both ? st.view ?? (apart ? 'list' : viewed() ?? 'linked') : 'list', turn = v => { st.view = v; st.shown = 0; try { localStorage.setItem(VIEW, v); } catch { /* it lasts as long as the page */ } app.refresh(); document.getElementById(`view-${v}`)?.focus(); };
-    const open = e => sub ? !!lacks(app, 'A5', e) : g.leaves([e]).length && !g.reaches(e, g.NEXT[kind] ?? []);
+    const open = e => sub ? !!lacks(app, 'A5', e) : byPart(g, page) ? g.leaves([e]).length && !g.carriers(e).length : g.leaves([e]).length && !g.reaches(e, g.NEXT[kind] ?? []);
     const leaf = e => g.leaves([e]).length > 0, shows = e => leaf(e) ? g.result(e).status : '';   // a test that only holds others has no result of its own
     const by = window.Kit.relId(app.ctx.S, 'sourced by'), sourced = e => e.rels.some(r => r.relationId === by && g.kind(g.byId.get(r.targetId) ?? {}) === 'files');
     /* The groups of the test plan are its phases. */
@@ -141,7 +144,7 @@ function stage(page) {
       ...(from.length ? [['alone', 'Not linked', e => rank(kind) < 0 ? !window.Linked.sourcesOf(g, e, from).length : g.alone(e)]] : []),
       ...(all.some(g.unfilled) ? [['blank', 'Never filled in', g.unfilled]] : []),
       ...(kind === 'needs' ? [['loose', 'No evidence', e => g.leaves([e]).length && !g.grounded(e)]] : []),
-      ...(next ? [['open', sub ? 'No subsystem' : kind === 'system' ? 'No function or part' : `No ${KINDS[next].one}`, open]] : []),
+      ...(next ? [['open', sub || byPart(g, page) ? 'No subsystem' : kind === 'system' ? 'No function or part' : `No ${KINDS[next].one}`, open]] : []),
       ...(kind === 'requirements' || kind === 'system' ? [['unchecked', 'No check', e => g.leaves([e]).length && !g.reaches(e, g.CHECKED)]] : []),
       ...(sub ? [['type', 'No type', e => !typed(g, e)], ['number', 'Number with no source', e => !!lacks(app, 'B10', e)]] : []),
       ...(isTest(kind) ? [['waiting', 'Not run', e => shows(e) === 'Not Run'], ['held', 'Blocked or in progress', e => !['Passed', 'Failed', 'Not Run', ''].includes(shows(e))], ['failed', 'Failed', e => shows(e) === 'Failed'], ['passed', 'Passed', e => shows(e) === 'Passed'], ['again', 'Not run since the last round', e => leaf(e) && !!g.result(e).round],

@@ -26,16 +26,16 @@ function guess(f, on, g) {
   return hit?.[1] ?? { image: 'IMG', video: 'VID', audio: 'AUD' }[f.type?.split('/')[0]] ?? (/\.(txt|md|vtt|srt)$/.test(n) ? 'INT' : 'REF');
 }
 
-/* on: the test, part or other item the files belong to. Without files the window asks for one, or for a web address. */
-function open(app, { files = [], on = null } = {}) {
+/* on: the test, part or other item the files belong to. as: { sort, name }, when it is known what the file is. Without files the window asks for one, or for a web address. */
+function open(app, { files = [], on = null, as = null } = {}) {
   const { g, S } = app.ctx, artifact = S.classId('Artifact'), fileProp = S.property('File', artifact), rows = [], d = dialog('several fl', on ? `Add file for ${title(on)}` : 'Add files');
   const pick = el('input', { type: 'file', multiple: true, hidden: true, onchange: () => { for (const f of pick.files) put(f); pick.value = ''; draw(); } }), body = el('div', { className: 'several-body' }), err = el('p', { className: 'bad', attrs: { role: 'alert' } }), say = el('p', { className: 'small quiet', attrs: { role: 'status' } });
   const go = el('button', { type: 'button', className: 'main', onclick: () => send() }), runs = [...g.lists.tests, ...g.lists.validation].filter(e => !g.isGroup(e)), parts = g.lists.parts.filter(e => !g.isOutside(e));
   const sorts = Object.keys(SORTS).filter(s => (s !== 'run' || runs.length) && (s !== 'design' || parts.length));
 
   function put(f) {
-    const own = f && OWN.exec(bare(f.name)), sort = guess(f, on, g), text = (value, example) => el('input', { type: 'text', dir: 'auto', maxLength: 160, value, placeholder: example ? `Example: ${example}` : '' }), date = el('input', { type: 'date', max: iso(Date.now()), value: own?.[3] ?? iso(f?.lastModified ?? Date.now()) });
-    const what = select(sorts.map(s => [s, SORTS[s][0]]), sort), about = text(f && !(on && sort === 'run') ? (own ? own[2].replace(/_/g, ' ') : plain(f.name)) : ''), address = f ? null : text('', 'https://github.com/team/firmware'), version = text('', '3');
+    const own = f && OWN.exec(bare(f.name)), sort = as?.sort ?? guess(f, on, g), text = (value, example) => el('input', { type: 'text', dir: 'auto', maxLength: 160, value, placeholder: example ? `Example: ${example}` : '' }), date = el('input', { type: 'date', max: iso(Date.now()), value: own?.[3] ?? iso(f?.lastModified ?? Date.now()) });
+    const what = select(sorts.map(s => [s, SORTS[s][0]]), sort), about = text(as?.name ?? (f && !(on && sort === 'run') ? (own ? own[2].replace(/_/g, ' ') : plain(f.name)) : '')), address = f ? null : text('', 'https://github.com/team/firmware'), version = text('', '3');
     const test = select(runs.map(e => [e.id, title(e)]), runs.includes(on) ? on.id : runs[0]?.id), part = select(parts.map(e => [e.id, title(e)]), parts.includes(on) ? on.id : (parts.find(e => !g.isSystem(e)) ?? parts[0])?.id), result = el('p', { className: 'small quiet fl-name' }), asks = el('div', { className: 'jira-asks' });
     const r = { f, get sort() { return what.value; }, about, date, version, address, test, part, result };
     const show = () => {

@@ -60,8 +60,9 @@ window.Views.item = (host, app, params) => {
 
   /* ---------- what starts from it. The link is made with the new item ---------- */
   const kind = g.kind(e), plain = k => el('button', { type: 'button', textContent: window.Chain.isDrawn(g, k, kind) ? window.Diagrams.drawnWord(k, kind) : `Add ${KINDS[k].one}`, onclick: () => app.create(k, [e]) });
-  const next = rank(kind) >= 0 ? CHAIN.filter(k => rank(k) > rank(kind) && window.Chain.linkFor(k, kind) && !window.Chain.isOff(g, k, kind)) : [], raised = ['issues', 'risks', 'decisions'].filter(k => window.Chain.linkFor(k, kind));
-  const files = ['tests', 'validation', 'parts'].includes(kind) && !g.isOutside(e) && !g.isGroup(e), adds = [...next.map(plain), ...growInside(app, e), ...(files ? [el('button', { type: 'button', textContent: 'Add file', onclick: () => app.create('files', [e]) })] : []), ...raised.map(plain)];
+  const next = rank(kind) >= 0 ? CHAIN.filter(k => rank(k) > rank(kind) && window.Chain.linkFor(k, kind) && !window.Chain.isOff(g, k, kind, undefined, e)) : [], raised = ['issues', 'risks', 'decisions'].filter(k => window.Chain.linkFor(k, kind));
+  const holds = !g.strict || kind !== 'parts' || g.isSystem(e) || window.Gaps.look(g, S).subsystem(e);   // a chosen part sits in a subsystem, never in another chosen part or in something outside
+  const files = ['tests', 'validation', 'parts'].includes(kind) && !g.isOutside(e) && !g.isGroup(e), adds = [...next.map(plain), ...(holds ? growInside(app, e) : []), ...(files ? [el('button', { type: 'button', textContent: 'Add file', onclick: () => app.create('files', [e]) })] : []), ...raised.map(plain)];
   const grow = adds.length ? box(el('h2', { textContent: 'Add to it' }), el('div', { className: 'item-adds' }, ...adds)) : null; if (grow) grow.id = 'item-add';
 
   const talk = isNew ? null : box(commentsBox(app, e)); if (talk) talk.id = 'item-comments';

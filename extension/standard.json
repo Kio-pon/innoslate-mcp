@@ -413,7 +413,7 @@
   "off": [
     "tests system verifies",
     "tests requirements verifies",
-    "functions requirements satisfies",
+    "functions requirements satisfies", "functions level2 satisfies",
     "requirements requirements decomposes",
     "system system decomposes"
   ],

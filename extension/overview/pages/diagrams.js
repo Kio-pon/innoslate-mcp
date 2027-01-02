@@ -338,25 +338,38 @@ function drawFor(app, kind, e) {
 }
 const CONTEXT = ['Context Diagram for As-is Architecture', 'Context Diagram for To-be Architecture'];   // the two the course asks for, with its own names
 const isDrawn = (g, e) => Object.keys(e.diagrams ?? {}).length > 0 || g.children(e).length > 0;
+const framesOf = g => g.items.filter(g.isFrame).sort(byNumber);
+/* The context diagrams that are drawn. An older project can have one under the name of a part. */
+const contexts = g => g.items.filter(e => (g.isFrame(e) || !g.strict && g.kind(e) === 'parts' && /\bcontext\b/i.test(e.name)) && isDrawn(g, e));
+const create = type => `Choose "Create Diagram", then ${type}.`;
+function contextKind(g) {
+  const frames = framesOf(g);
+  return { name: 'Context diagram', what: 'The system, the people and things around it, and what passes between them.', screen: 'physicalio', next: frames.find(e => !Draft.isNew(e.id) && !isDrawn(g, e)), how: `${create('Physical I/O Diagram')}${CONTEXT[frames.length] ? ` Number OCD.${g.count('OCD')}, name "${CONTEXT[frames.length]}".` : ''}` };
+}
+/* The next context diagram to draw, or null once both are there. */
+function contextToDraw(app) {
+  const { g } = app.ctx, begun = contexts(g); if (begun.length > 1 || begun.length && !g.isFrame(begun[0])) return null;
+  return { title: begun.length ? 'Draw the context diagram with your system in it' : 'Draw the context diagram as things are today', note: begun.length ? 'The same people and things, with your system added, and what passes between them.' : 'The people and things around the problem, and what passes between them, before your system exists.', button: 'Draw in Innoslate', go: () => begin(app, contextKind(g)) };
+}
 /* The kinds of diagram the course asks for. next: the first item of the project that has none yet. how: what to press when Innoslate has nothing to open. */
 function kinds(app) {
-  const { g } = app.ctx, saved = e => !Draft.isNew(e.id), frames = g.items.filter(g.isFrame).sort(byNumber), mine = g.lists.parts.filter(e => !g.isFrame(e) && !g.isOutside(e)), make = type => `Choose "Create Diagram", then ${type}.`, steps = g.strict && mine.length > 1 ? window.Joins.read(g, app.ctx.S).steps.filter(s => saved(s.e)) : [];
+  const { g } = app.ctx, saved = e => !Draft.isNew(e.id), mine = g.lists.parts.filter(e => !g.isFrame(e) && !g.isOutside(e)), steps = g.strict && mine.length > 1 ? window.Joins.read(g, app.ctx.S).steps.filter(s => saved(s.e)) : [];
   return [
-    { name: 'Context diagram', what: 'The system, the people and things around it, and what passes between them.', screen: 'physicalio', next: frames.find(e => saved(e) && !isDrawn(g, e)), how: `${make('Physical I/O Diagram')}${CONTEXT[frames.length] ? ` Number OCD.${g.count('OCD')}, name "${CONTEXT[frames.length]}".` : ''}` },
-    { name: 'Action diagram', what: 'What happens in a scenario, step by step, and what passes from one step to the next.', screen: 'action', next: g.lists.scenarios.find(e => saved(e) && !g.isTop(e) && !isDrawn(g, e)), how: make('Action Diagram') },
-    { name: 'Physical I/O diagram', what: 'The parts inside the system or a subsystem, and what passes between them.', screen: 'physicalio', next: mine.find(e => saved(e) && !e.diagrams?.LML_PHYSICAL_INPUT_OUTPUT_DIAGRAM), how: make('Physical I/O Diagram') },
-    ...(steps.length ? [{ name: 'Low-level action diagram', what: 'What each subsystem does inside one step, with a lane for each.', screen: 'action', next: steps.find(s => !s.opened && saved(s.e))?.e ?? steps[0].e, how: make('Action Diagram') }] : []),
+    contextKind(g),
+    { name: 'Action diagram', what: 'What happens in a scenario, step by step, and what passes from one step to the next.', screen: 'action', next: g.lists.scenarios.find(e => saved(e) && !g.isTop(e) && !isDrawn(g, e)), how: create('Action Diagram') },
+    { name: 'Physical I/O diagram', what: 'The parts inside the system or a subsystem, and what passes between them.', screen: 'physicalio', next: mine.find(e => saved(e) && !e.diagrams?.LML_PHYSICAL_INPUT_OUTPUT_DIAGRAM), how: create('Physical I/O Diagram') },
+    ...(steps.length ? [{ name: 'Low-level action diagram', what: 'What each subsystem does inside one step, with a lane for each.', screen: 'action', next: steps.find(s => !s.opened && saved(s.e))?.e ?? steps[0].e, how: create('Action Diagram') }] : []),
   ];
 }
 const begin = (app, k) => k.next ? drawItem(app, k.next, k.screen) : draw(app, null, '', k.how);
 /* The diagram the course asks for next, for Home: the two context diagrams, then the first scenario. A scenario may stay without one, so the others are not asked for. */
 function wanted(app) {
-  const { g } = app.ctx, [context, steps] = kinds(app), out = {}, begun = g.items.filter(e => (g.isFrame(e) || g.kind(e) === 'parts' && /\bcontext\b/i.test(e.name)) && isDrawn(g, e));
-  if (!begun.length || begun.length === 1 && g.isFrame(begun[0])) out.context = { title: begun.length ? 'Draw the context diagram with your system in it' : 'Draw the context diagram as things are today', note: begun.length ? 'The same people and things, with your system added, and what passes between them.' : 'The people and things around the problem, and what passes between them, before your system exists.', button: 'Draw in Innoslate', go: () => begin(app, context) };
+  const { g } = app.ctx, steps = kinds(app)[1], out = {}, context = contextToDraw(app);
+  if (context) out.context = context;
   if (steps.next && !g.lists.scenarios.some(e => !g.isTop(e) && isDrawn(g, e))) out.steps = { title: `Draw the steps of ${title(steps.next)}`, note: 'Who does what, in which order, and what can go another way.', button: 'Draw in Innoslate', go: () => begin(app, steps) };
   return out;
 }
-window.Diagrams = { wanted, project, drawItem, drawFor, drawnWord };
+window.Diagrams = { wanted, contexts, contextToDraw, project, drawItem, drawFor, drawnWord };
 
 /* ---------- the list of diagrams ---------- */
 const heading = item => item === 'functions' ? 'All functions, in number order' : item === 'parts' ? 'All parts and their connections' : title(item);

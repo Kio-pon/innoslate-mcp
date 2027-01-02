@@ -100,7 +100,11 @@ async def test_a_second_address_waits_for_the_first(pages):  # noqa: F811
 
 
 async def test_extracts_say_who_and_how_and_the_need_is_named_after_them(pages):  # noqa: F811
-    page, f, js = await pages(standard.clean, "documents")
+    def nobody_listed(store):   # with a list of stakeholders the form offers the list instead
+        i = standard.clean(store)
+        store.E[i["sd"]]["description"] = ""
+        return i
+    page, f, js = await pages(nobody_listed, "documents")
     await f.locator("#pick-file").set_input_files([f_("INT_Night_guard_2026-02-01.txt")])
     await f.locator("dialog.fl[open]").get_by_role("button", name="Upload file").click()
     await f.get_by_role("button", name="Write down what ART.5 INT_Night_guard_2026-02-01 says").first.click()

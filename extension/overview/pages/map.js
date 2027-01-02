@@ -17,23 +17,33 @@ const ARROWS = [
 const PAGE = { sources: 'notes', sr: 'requirements', sys: 'system', ts1: 'concept', pio: 'subsystems', ts2: 'sizing', ts3: 'choosing', chosen: 'components', sub: 'subsystem' };
 /* What a study was for: what it, or the decision it led to, is linked to. The same reading as on What to hand in. */
 function studiesFor(g, S) {
+  if (g.strict) return byStandard(g, S);
   const x = window.Gaps.look(g, S), L = g.lists.studies, aim = s => uniq([s, ...window.Kit.review.decisionsOf(g, s)].flatMap(e => e.rels.map(r => g.byId.get(r.targetId)).filter(Boolean)));
   const choosing = L.filter(s => aim(s).some(x.chosen)), sizing = L.filter(s => !choosing.includes(s) && aim(s).some(e => g.pageOf(e) === 'subsystem'));
   return { concept: L.filter(s => !choosing.includes(s) && !sizing.includes(s)), sizing, choosing };
 }
+/* On a project that follows the standard only the links it knows count. What stands behind a number of a subsystem requirement: a study, a report or a standard. A component was chosen when the decision is about a selected component or names one.
+   A system requirement is sourced by the concept study too, so that link says nothing. What is left goes by its name: "Choice of system concept". */
+function byStandard(g, S) {
+  const x = window.Gaps.look(g, S), { studies, files } = g.lists, parts = x.ours.filter(x.chosen), ends = e => x.ends(e).map(([, t]) => t), names = d => parts.some(p => p.name.trim() && `${d.name} ${window.Kit.textOf(d)}`.toLowerCase().includes(p.name.trim().toLowerCase()));
+  const sizing = [...studies, ...files.filter(e => x.labelled(e, 'Report', 'Standard'))].filter(s => ends(s).some(e => g.pageOf(e) === 'subsystem')), choosing = studies.filter(s => { const made = window.Kit.review.decisionsOf(g, s); return [s, ...made].some(e => ends(e).some(x.chosen)) || made.some(names); });
+  const rest = studies.filter(s => !sizing.includes(s) && !choosing.includes(s)), named = rest.filter(s => /\bconcepts?\b/i.test(s.name));
+  return { concept: named.length ? named : rest, sizing, choosing: [...choosing, ...(named.length ? rest.filter(s => !named.includes(s)) : [])].sort(window.Graph.byNumber) };
+}
 /* One page can be two boxes, such as the study for a concept and the concept. -> { n, lack, draw } */
-function of(app, page) { const l = boxes(app).filter(b => b.page === page); return l.length ? { stage: l[0].stage, n: Math.max(...l.map(b => b.n)), lack: l.flatMap(b => b.lack), draw: l.find(b => b.draw)?.draw } : null; }
+function of(app, page) { const l = boxes(app).filter(b => b.page === page); return l.length ? { stage: l[0].stage, n: Math.max(...l.map(b => b.n)), lack: l.flatMap(b => b.lack), draw: l.find(b => b.draw)?.draw, owes: l.find(b => b.owes)?.owes } : null; }
 
-/* The boxes: { id, page, stage, lane, name, sub, n, words, lack, go, draw }. draw: its diagram. lack: what is missing, as the page Missing links finds it. */
+/* The boxes: { id, page, stage, lane, name, sub, n, words, lack, go, draw }. draw: its diagram. lack: what is missing, as the page Missing links finds it. owes: the context diagram to draw next, and how many are left. */
 function boxes(app) {
   const { g, S } = app.ctx, x = window.Gaps.look(g, S), L = g.lists, all = window.Gaps.find(app), R = window.Kit.review, has = (e, l) => g.labels(e).includes(l);
   const level = n => g.leaves([...L.requirements, ...L.system].filter(e => g.levelOf(e) === n)), numeric = e => g.levelOf(e) === 3 && has(e, 'Performance Requirement');
   const ids = l => { const s = new Set(l); return e => s.has(e); }, kind = e => g.kind(e), lvl = e => ['requirements', 'system'].includes(kind(e)) ? g.levelOf(e) : 0;
   const asks = new Map(); const of = (rules, keep = () => true) => { for (const r of rules) asks.set(r, [...(asks.get(r) ?? []), keep]); return all.filter(f => rules.includes(f.rule.id) && keep(f.e)); };
-  const checks = n => g.on(`vr${n}`), people = [...window.Stakeholders.all(g), ...L.parts.filter(e => has(e, 'Personnel') || has(e, 'Organization'))];
+  const checks = n => g.on(`vr${n}`), people = [...window.Stakeholders.all(g), ...(g.strict ? [] : L.parts.filter(e => has(e, 'Personnel') || has(e, 'Organization')))];
   const sourced = relId(S, 'sourced by'), notes = L.documents.filter(d => has(d, 'Notes Document') && !/^(SD|STK|SH)\b/i.test(window.Chain.std(d.number))), sources = uniq(notes.flatMap(d => d.rels.filter(r => r.relationId === sourced).map(r => g.byId.get(r.targetId)).filter(Boolean)));
   const { concept, sizing: forNumbers, choosing: forParts } = studiesFor(g, S);
   const made = uniq(concept.flatMap(s => R.decisionsOf(g, s))), subs = x.ours.filter(x.subsystem), chosen = x.ours.filter(x.chosen), around = L.connections.filter(g.crosses), within = L.connections.filter(e => !g.crosses(e));
+  const drawn = window.Diagrams.contexts(g), next = g.strict && window.Diagrams.contextToDraw(app);
   const high = g.on('high'), low = g.on('low');
   const frames = g.items.filter(g.isFrame), page = (id, p) => () => app.go(id, p), frame = frames.find(f => g.children(f).some(g.isSystem)) ?? frames.at(-1), whole = g.rootOf('parts');
   const box = (id, stage, lane, name, sub, list, words, lack, go, draw) => ({ id, page: PAGE[id] ?? id, draw, stage, lane, name, sub, n: list.length, words: count(list.length, ...words), lack, go });
@@ -44,7 +54,7 @@ function boxes(app) {
     box('needs', 1, 0, 'User Needs', '', g.leaves(L.needs), ['need', 'needs'], of(['A4', 'A13'], e => kind(e) === 'needs'), page('needs')),
     box('sr', 1, 0, 'Stakeholder Requirements', '', level(1), ['requirement', 'requirements'], [...of(['B1']), ...of(['A1', 'A15', 'A9', 'A16', 'A13'], e => lvl(e) === 1)], page('requirements')),
     plan(1, 'vr1', 'stakeholder'),
-    box('context', 1, 1, 'Context Diagram', '', around, ['connection', 'connections'], of(['B6'], g.crosses).filter(f => f.due <= 2), page('context'), page('diagrams', frame ? { item: frame.id } : {})),
+    { ...box('context', 1, 1, 'Context Diagram', '', g.strict ? drawn : around, g.strict ? ['diagram', 'diagrams'] : ['connection', 'connections'], of(['B6'], g.crosses).filter(f => f.due <= 2), page('context'), page('diagrams', frame ? { item: frame.id } : {})), owes: next ? { ...next, left: 2 - drawn.length } : null },
     box('scenarios', 1, 2, 'Scenarios', '', L.scenarios.filter(e => !g.parents(e).some(p => kind(p) === 'scenarios')), ['scenario', 'scenarios'], of(['B3', 'A13'], e => kind(e) === 'scenarios'), page('scenarios')),
     box('high', 1, 2, 'High-Level Action Diagram', '', high, ['step', 'steps'], of(['A13'], e => high.includes(e)), page('high')),
 
@@ -54,9 +64,9 @@ function boxes(app) {
     box('concept', 2, 1, 'System Concept', '', made, ['decision', 'decisions'], of(['B7'], ids(concept)), page('concept')),
 
     box('pio', 3, 1, 'Physical I/O Diagram of Subsystem Decomposition', '', subs, ['subsystem', 'subsystems'], [...of(['B8', 'M7']), ...of(['B6'], e => !g.crosses(e)), ...of(['A13'], e => subs.includes(e) || within.includes(e))], page('subsystems'), page('diagrams', whole ? { item: whole.id, type: 'LML_PHYSICAL_INPUT_OUTPUT_DIAGRAM' } : {})),
-    { ...box('ts2', 3, 1, 'Trade Study', 'to derive technical requirements', forNumbers, ['study', 'studies'], of(['B7', 'A13'], ids(forNumbers)), page('sizing')), choice: true },
+    { ...box('ts2', 3, 1, 'Trade Study', 'to derive technical requirements', forNumbers, g.strict ? ['document', 'documents'] : ['study', 'studies'], of(['B7', 'A13'], ids(forNumbers)), page('sizing')), choice: true },
     box('tech', 3, 1, 'Technical Requirements on the Physical I/O Diagram', '', level(3).filter(numeric), ['requirement', 'requirements'], of(['B10', 'A9', 'B12'], numeric).filter(f => f.due <= 4), page('tech')),
-    { ...box('ts3', 3, 1, 'Trade Study', 'for component selection', forParts, ['study', 'studies'], of(['B7', 'A13'], ids(forParts)), page('choosing')), choice: true },
+    { ...box('ts3', 3, 1, 'Trade Study', 'for component selection', forParts, ['study', 'studies'], of(['B7', 'A13'], ids(forParts.filter(s => !forNumbers.includes(s)))), page('choosing')), choice: true },
     box('chosen', 3, 1, 'Physical I/O Diagram with Selected Components', '', chosen, ['part', 'parts'], [...of(['M12', 'A10', 'A14']), ...of(['A13'], ids(chosen))], page('components')),
     box('sub', 3, 0, 'Subsystem Requirements', '', level(3), ['requirement', 'requirements'], [...of(['B9', 'A5', 'M9', 'M15']), ...of(['A1', 'A16', 'A13'], e => lvl(e) === 3), ...of(['B10', 'A9'], e => lvl(e) === 3 && !numeric(e))], page('subsystem')),
     plan(3, 'vr3', 'subsystem'),
@@ -78,15 +88,15 @@ window.Views.map = (host, app) => {
   svg.setAttribute('aria-hidden', 'true');
   const node = b => {
     const lack = b.lack.length ? el('button', { type: 'button', className: 'pm-lack', textContent: `${fmtNum(b.lack.length)} missing`, onclick: () => missing(app, b), attrs: { 'aria-label': `${fmtNum(b.lack.length)} missing: ${b.name}${b.sub ? ' ' + b.sub : ''}` } }) : null;
-    const words = [el('button', { type: 'button', className: 'pm-name', onclick: b.go }, el('span', { textContent: b.name }), b.sub ? el('span', { className: 'pm-sub', textContent: ' ' + b.sub }) : null), el('p', { className: 'pm-state' }, el('span', { className: 'quiet', textContent: b.n ? b.words : 'None yet' }), lack)];
+    const words = [el('button', { type: 'button', className: 'pm-name', onclick: b.go }, el('span', { textContent: b.name }), b.sub ? el('span', { className: 'pm-sub', textContent: ' ' + b.sub }) : null), el('p', { className: 'pm-state' }, el('span', { className: 'quiet', textContent: b.n ? b.words : 'None yet' }), lack, b.owes ? el('button', { type: 'button', className: 'pm-lack', textContent: `${b.owes.left} to draw`, onclick: b.owes.go, attrs: { 'aria-label': `${b.owes.left} to draw: ${b.name}` } }) : null)];
     const shape = b.choice ? el('span', { className: 'pm-dia', attrs: { 'aria-hidden': 'true' } }) : null, n = el('li', { className: b.choice ? 'pm-choice' : 'pm-box' + (b.n ? '' : ' none'), attrs: { 'data-box': b.id } }, shape, el('div', { className: 'pm-words' }, ...words));
     nodes.set(b.id, shape ?? n); return n;
   };
   const due = gate => window.Gaps.find(app).filter(f => f.due <= gate).length;
   grid.append(...LANES.map((_, i) => el('div', { className: 'pm-lane', attrs: { 'data-lane': String(i), 'aria-hidden': 'true' } })), svg, ...STAGES.map(([n, name, gate]) => {
-    const late = due(gate);
+    const late = due(gate), owes = list.find(b => b.stage === n && b.owes)?.owes;
     return el('section', { className: 'pm-stage', attrs: { 'data-stage': String(n), 'aria-label': `Stage ${n}, ${name}` } },
-      el('header', {}, el('h2', { textContent: `Stage ${n}` }), el('p', { className: 'small quiet', textContent: `${name}, Gate ${gate}` }), late ? el('button', { type: 'button', className: 'plain small', textContent: `${fmtNum(late)} missing by then`, onclick: () => { const st = app.state.gaps ??= { block: '', doc: 'all', query: '', open: new Set() }; st.due = gate; st.block = ''; app.go('gaps'); } }) : el('p', { className: 'small good', textContent: 'Nothing missing' })),
+      el('header', {}, el('h2', { textContent: `Stage ${n}` }), el('p', { className: 'small quiet', textContent: `${name}, Gate ${gate}` }), late ? el('button', { type: 'button', className: 'plain small', textContent: `${fmtNum(late)} missing by then`, onclick: () => { const st = app.state.gaps ??= { block: '', doc: 'all', query: '', open: new Set() }; st.due = gate; st.block = ''; app.go('gaps'); } }) : owes ? null : el('p', { className: 'small good', textContent: 'Nothing missing' }), owes ? el('button', { type: 'button', className: 'plain small', textContent: `${count(owes.left, 'context diagram')} to draw`, onclick: owes.go }) : null),
       ...LANES.map((lane, i) => { const mine = list.filter(b => b.stage === n && b.lane === i); return mine.length ? el('div', { className: 'pm-cell', attrs: { 'data-lane': String(i) } }, el('h3', { textContent: lane }), el('ul', {}, ...mine.map(node))) : null; }).filter(Boolean));
   }));
   host.append(pageHead('Process map', 'What each stage asks for, and how it leads to the next. Press a box to work on it.'), el('div', { className: 'pm-pan', tabIndex: 0, attrs: { role: 'group', 'aria-label': 'Process map' } }, grid));

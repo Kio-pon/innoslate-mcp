@@ -50,6 +50,9 @@ def project() -> dict:
     i["person"] = a("Asset", "EXT.1", "Supervisor", "Confirms the alert.", ["Personnel"])
     for n, name, who, takes in [(1, "Notice the stop", "p1", 2), (2, "Send the alert", "p2", 3), (3, "Confirm the alert", "person", None)]:
         a("Action", f"ACT.1.1.{n}", name, attrs=takes and {"Duration": {"value": takes, "units": "SECONDS"}}, links=[("decomposes", i["scene"]), ("performed by", i[who])])
+    named = {x["name"]: x["id"] for x in s.schema["labels"]}
+    for k in ("p1", "p2"):   # a chosen part goes in a subsystem
+        s.E[i[k]]["labelIds"].append(named["Subsystem"])
     i["cell"] = a("Asset", "C.1.1", "Battery", "Runs the sensor.", links=[("decomposes", i["p1"])])
     a("Characteristic", "", "Weight of Battery", attrs={"Value": "0.4", "Units": "kg"}, links=[("specifies", i["cell"])])
     a("Cost", "", "Cost of Battery", attrs={"Amount": 1200, "Units": "Rs"}, links=[("incurred by", i["cell"])])

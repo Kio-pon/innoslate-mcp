@@ -1,13 +1,13 @@
-// One chain: a single requirement in the standard's own picture. Up is why it exists, left is how it is proven, right is what must meet it.
+// One chain: a single requirement, or a user need, in the standard's own picture. Up is why it exists, left is how it is proven, right is what must meet it.
 (() => {
 const { el, count } = window.OverviewUI;
-const { title, short, nameOf, textOf, pageHead, select, relId, mark, iconBtn, byNumber } = window.Kit;
+const { title, short, nameOf, textOf, pageHead, select, relId, mark, iconBtn, byNumber, day } = window.Kit;
 const SVG = 'http://www.w3.org/2000/svg', uniq = l => [...new Set(l)].sort(byNumber), REQS = ['requirements', 'system'];
 const NAME = { 1: 'Stakeholder requirement', 2: 'System requirement', 3: 'Subsystem requirement' }, PAGE = { 1: 'requirements', 2: 'system', 3: 'subsystem' };
 /* What meets a subsystem requirement besides its subsystem goes by its type: [type, box, kind]. */
 const MET = [['Functional Requirement', 'Lane action', 'functions'], ['Interface Requirement', 'Conduit', 'connections'], ['Performance Requirement', 'Selected component', 'parts']];
 
-const isReq = g => e => REQS.includes(g.kind(e)), above = (g, e) => uniq([...g.comesFrom(e), ...g.up(e)]);
+const isReq = g => e => REQS.includes(g.kind(e)), above = (g, e) => uniq([...g.comesFrom(e), ...g.up(e)]), below = (g, e) => uniq([...g.follows(e), ...g.down(e)].filter(isReq(g)));
 /* A chain ends at a requirement nothing further is traced from. */
 function ends(g) { const all = g.leaves([...g.lists.requirements, ...g.lists.system]), up = new Set(all.flatMap(e => above(g, e))); return all.filter(e => !up.has(e)).sort(byNumber); }
 
@@ -15,9 +15,10 @@ function ends(g) { const all = g.leaves([...g.lists.requirements, ...g.lists.sys
 function chain(app, e) {
   const { g, S } = app.ctx, edit = window.Kit.review.editAt, add = (kind, from, page = kind) => () => app.create(page, from);
   const to = (list, name, ...kinds) => uniq(list.flatMap(x => x.rels.filter(r => r.relationId === relId(S, name)).map(r => g.byId.get(r.targetId))).filter(t => t && kinds.includes(g.kind(t))));
-  const line = new Set([e]); for (const x of line) above(g, x).filter(isReq(g)).forEach(y => line.add(y));
-  const at = n => uniq([...line].filter(x => g.levelOf(x) === n)), last = g.levelOf(e), typed = (l, t) => l.some(x => g.labels(x).includes(t)), first = [1, 2, 3].map(at).find(l => l.length);
-  const needs = uniq([...line].flatMap(x => above(g, x)).filter(x => g.kind(x) === 'needs')), said = uniq(needs.flatMap(n => window.Linked.sourcesOf(g, n, ['notes', 'files']))), notes = said.filter(x => g.kind(x) === 'notes');
+  /* Everything it comes from and, on the standard, everything that comes from it, but not what else those come from or lead to. */
+  const walk = next => { const out = new Set([e]); for (const x of out) next(x).forEach(y => out.add(y)); return out; }, over = walk(x => above(g, x).filter(isReq(g))), under = g.strict ? walk(x => below(g, x)) : new Set([e]), line = new Set([...over, ...under].filter(isReq(g)));
+  const at = n => uniq([...line].filter(x => g.levelOf(x) === n)), last = Math.max(...[...line].map(g.levelOf), 0), typed = (l, t) => l.some(x => g.labels(x).includes(t)), first = [1, 2, 3].map(at).find(l => l.length) ?? [];
+  const needs = isReq(g)(e) ? uniq([...over].flatMap(x => above(g, x)).filter(x => g.kind(x) === 'needs')) : [e], said = uniq(needs.flatMap(n => window.Linked.sourcesOf(g, n, ['notes', 'files']))), notes = said.filter(x => g.kind(x) === 'notes');
   const source = uniq([...said.filter(x => g.kind(x) === 'files'), ...notes.flatMap(x => [x, g.docOf(x)].filter(Boolean).flatMap(d => window.Linked.sourcesOf(g, d, ['files'])))]);
   const out = [], box = (id, name, col, row, items, lack, more) => out.push({ id, name, at: [col, row], items, lack: lack || null, ...more });
 
@@ -26,8 +27,8 @@ function chain(app, e) {
   box('need', 'User need', 2, 2, needs, needs.length ? null : [`${short(first[0])} comes from no user need`, 'Link it', () => edit(app, first[0], 'links')]);
   const checksOf = l => uniq(l.flatMap(x => g.follows(x, 'checks'))), all = [];
   for (const n of [1, 2, 3]) {
-    const here = at(n), lower = at(n + 1)[0], upper = at(n - 1)[0], row = n + 2;
-    box('r' + n, NAME[n], 2, row, here, here.length ? null : n > last ? [`${upper ? short(upper) : short(e)} has no ${NAME[n].toLowerCase()} yet`, 'Add one', add('system', [upper ?? e], PAGE[n])] : [`${short(lower ?? e)} skips this level`, 'Link it', () => edit(app, lower ?? e, 'links')]);
+    const here = at(n), lower = at(n + 1)[0], upper = at(n - 1)[0], row = n + 2, idle = here.length ? at(n - 1).find(x => under.has(x) && !below(g, x).length) : null, none = x => [`${short(x)} has no ${NAME[n].toLowerCase()} yet`, 'Add one', add('system', [x], PAGE[n])];
+    box('r' + n, NAME[n], 2, row, here, idle ? none(idle) : here.length || n > 1 && !line.size ? null : n > last ? none(upper ?? e) : [`${short(lower ?? e)} skips this level`, 'Link it', () => edit(app, lower ?? e, 'links')]);
     const checks = checksOf(here), bare = here.find(x => !checksOf([x]).length); all.push(...checks);
     box('v' + n, 'Verification requirement', 1, row, checks, bare && [`${short(bare)} has no check`, 'Add check', add('checks', [bare])], { sub: 'VR.' + n });
     if (n === 1) { const use = uniq([...to(here, 'satisfied by', 'scenarios'), ...here.flatMap(x => g.follows(x, 'scenarios'))]); box('m1', 'Scenario', 3, row, use, here.length && !use.length && typed(here, 'Functional Requirement') ? [`${short(here[0])} is used in no scenario`, 'Link it', () => edit(app, here[0], 'Used in')] : null); }
@@ -57,15 +58,19 @@ const arrowsOf = list => { const has = id => list.some(b => b.id === id); return
 ].filter(a => has(a[0]) && has(a[1])); };
 
 window.Views.chain = (host, app, params) => {
-  const { g } = app.ctx, all = ends(g), st = app.state.chain ??= {}, WHAT = 'Up is why a requirement exists, left is how it is proven, right is what must meet it.';
+  const { g } = app.ctx, { needs, requirements, system } = g.lists, lists = g.strict ? [['User needs', needs], ...[1, 2, 3].map(n => [window.Chain.wordsOf(PAGE[n]).title, g.on(PAGE[n])])].map(([name, l]) => [name, g.leaves(l)]).filter(x => x[1].length) : [['', ends(g)]], all = lists.flatMap(x => x[1]), st = app.state.chain ??= {}, WHAT = 'Up is why a requirement exists, left is how it is proven, right is what must meet it.';
   if (!all.length) return void host.append(pageHead('One chain', WHAT), el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { textContent: 'No requirements yet' }), window.Kit.wordBtn('plus', 'Add stakeholder requirement', () => app.create('requirements')))));
-  const asked = params.item != null ? g.byId.get(/^new:/.test(params.item) ? params.item : Number(params.item)) : null; if (asked && REQS.includes(g.kind(asked))) st.id = asked.id;
-  const e = [...g.lists.requirements, ...g.lists.system].find(x => x.id === st.id) ?? all[0], list = chain(app, e), lacks = list.filter(b => b.lack).length, n = all.indexOf(e), go = x => app.go('chain', { item: x.id });
-  const choices = all.includes(e) ? all : [e, ...all], pick = select(choices.map(x => [x.id, title(x)]), e.id, { onchange: () => go(choices[pick.selectedIndex]), attrs: { 'aria-label': 'Requirement' } });
+  /* The item the button named, or else the one that was open on the tab before. */
+  const find = id => id == null ? null : g.byId.get(/^new:/.test(id) ? id : Number(id)), was = g.strict && history.state?.from, asked = find(params.item) ?? find(was?.view === 'spider' ? app.state.spider?.id : was?.params?.item), every = [...(g.strict ? needs : []), ...requirements, ...system]; if (every.includes(asked)) st.id = asked.id;
+  const e = every.find(x => x.id === st.id) ?? ends(g)[0] ?? all[0], list = chain(app, e), lacks = list.filter(b => b.lack).length, n = all.indexOf(e), go = x => app.go('chain', { item: x.id });
+  const choices = all.includes(e) ? all : [e, ...all], pick = select([], '', { onchange: () => go(choices[pick.selectedIndex]), attrs: { 'aria-label': g.strict ? 'Requirement or user need' : 'Requirement' } }), option = x => new Option(title(x), x.id);
+  pick.append(...(all.includes(e) ? [] : [option(e)]), ...lists.flatMap(([label, l]) => label ? [el('optgroup', { label }, ...l.map(option))] : l.map(option))); pick.value = String(e.id);
   const other = () => { const rest = all.filter(x => x !== e); return rest[Math.floor(Math.random() * rest.length)]; };
   const grid = el('div', { className: 'ch' }), svg = document.createElementNS(SVG, 'svg'), nodes = new Map(); svg.setAttribute('aria-hidden', 'true'); const arrows = arrowsOf(list);
-  const item = (b, x) => el('li', {}, el('button', { type: 'button', className: 'open', dir: 'auto', title: textOf(x), onclick: () => app.open(x), attrs: { 'data-id': String(x.id), ...(x === e ? { 'aria-current': 'true' } : {}) } }, short(x) === nameOf(x) ? nameOf(x) : `${x.number ? x.number + ' ' : ''}${nameOf(x)}`), b.state ? window.Rounds.text(g, x) : null, mark(x));
+  const item = (b, x) => el('li', {}, el('button', { type: 'button', className: 'open', dir: 'auto', title: textOf(x), onclick: () => app.open(x), attrs: { 'data-id': String(x.id), ...(x === e ? { 'aria-current': 'true' } : {}) } }, short(x) === nameOf(x) ? nameOf(x) : `${x.number ? x.number + ' ' : ''}${nameOf(x)}`), b.state ? window.Rounds.text(g, x) : null, mark(x),
+    g.strict && x.modified && !window.Draft.isNew(x.id) ? el('span', { className: 'small quiet ch-last', title: 'Last changed', textContent: `${day(x.modified)}${x.modifiedBy ? `, ${x.modifiedBy}` : ''}` }) : null);
   const card = b => {
+    if (b.items.includes(e)) b.items = [e, ...b.items.filter(x => x !== e)];   // what the chain is about stands first
     const into = arrows.find(a => a[1] === b.id), FEW = 4, more = b.items.length - FEW, ul = el('ul', {}, ...b.items.slice(0, FEW).map(x => item(b, x)));
     const rest = more > 0 ? el('button', { type: 'button', className: 'plain small', textContent: `${more} more`, onclick: () => { ul.append(...b.items.slice(FEW).map(x => item(b, x))); rest.remove(); } }) : null;
     const c = el('section', { className: 'ch-box' + (b.lack && !b.items.length ? ' none' : ''), attrs: { 'data-box': b.id } }, el('h2', {}, b.name, b.sub ? el('span', { className: 'quiet', textContent: ' ' + b.sub }) : null),
