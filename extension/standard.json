@@ -767,7 +767,7 @@
       "why": "People look for SR.1.2.1 under SR.1.2.", "button": "Edit"
     },
     "odd": {
-      "list": "review", "level": 1.5, "say": ["number looks different from the ones around it", "numbers look different from the ones around them"],
+      "list": "review", "level": 1.5, "say": ["number does not follow the pattern", "numbers do not follow the pattern"],
       "why": "One pattern makes an item easy to find in a report.", "button": "Edit"
     },
     "number": {

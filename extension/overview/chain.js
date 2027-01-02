@@ -68,7 +68,7 @@ const STEP_WORDS = {
   validation: ['user need was', 'user needs were', 'validated with users'],
 };
 function sayStep({ kind, have, want }) {
-  const [one, many, rest] = STEP_WORDS[kind];
+  const [one, many, rest] = kind === 'functions' && window.Kit?.now()?.strict ? ['system requirement has', 'system requirements have', 'a subsystem'] : STEP_WORDS[kind];
   if (kind === 'needs') return want ? `${want} ${want === 1 ? one : many} ${rest}` : 'No user needs yet';
   return want ? `${have} of ${want} ${want === 1 ? one : many} ${rest}` : 'Waiting for the previous stage';
 }

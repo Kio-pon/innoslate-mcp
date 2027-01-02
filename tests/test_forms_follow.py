@@ -83,3 +83,23 @@ async def test_a_chosen_part_is_numbered_inside_its_subsystem(pages):  # noqa: F
     parent = (await within.locator("option:checked").inner_text()).split()[0]
     num = await f.locator(".it.write .num").inner_text()
     assert num.startswith(parent + ".") and num.count(".") == parent.count(".") + 1, (parent, num)
+
+
+async def test_a_need_that_reads_like_a_requirement(pages):  # noqa: F811
+    page, f, js = await pages(standard.clean, "guide")
+    await js.evaluate(APP)
+    await js.evaluate("() => app.edit(app.ctx.g.items.find(e => e.number === 'UN.1.1'))")
+    d = f.locator("dialog[open]")
+    for words, says in (("The clerk must know within 5 minutes.", 'Says "must"'), ("The clerk can carry 20 kg.", 'Says "20"')):
+        await d.locator(".main-text").fill(words)
+        await expect(d.locator(".issues")).to_contain_text(says)
+    await d.locator(".main-text").fill("The clerk can know who came in.")
+    await expect(d.locator(".issues li")).to_have_count(0)
+
+
+async def test_a_risk_has_a_story(pages):  # noqa: F811
+    page, f, js = await pages(standard.clean, "guide")
+    await js.evaluate(APP)
+    await js.evaluate("() => app.open(app.ctx.g.lists.risks[0])")
+    await f.locator("#view button", has_text="Story").first.click()
+    await expect(f.locator("#view h1")).to_contain_text("Story")

@@ -126,6 +126,7 @@ function composer(app, page, src, st) {
       if (!notes.isConnected) return;
       if (ready && many.length < 2) {
         out.push(...(window.Naming?.forNew?.(g, { kind, number: number(), name: name?.value ?? '', text: text.value, docId: K.doc ? doc() : undefined }) ?? []).map(f => [f.level === 'bad', f.say]));
+        const binds = kind === 'needs' && !name?.value.trim() && window.Kit.review.needSays(text.value); if (binds) out.push([false, binds]);
         if (K.wording && text.value.trim()) { const { rows: r } = await connector.check({ rows: [{ text: text.value, rationale: '1', need: '1' }] }); out.push(...window.Kit.faults(r[0]).map(f => [true, f.text])); }
       }
       notes.replaceChildren(...out.slice(0, 4).map(([bad, words]) => el('li', { className: 'line ' + (bad ? 'bad' : 'warn') }, icon('alert'), el('span', { textContent: words }))));

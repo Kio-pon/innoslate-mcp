@@ -270,13 +270,14 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   const sizing = () => { const on = words() !== K && labelsNow().includes(S.label('Performance Requirement', classId)); for (const x of sized) x.node.hidden = !on || !x.input.value && new RegExp(x.word, 'i').test(why.input.value); };
   async function checkWording() {
     await null; sizing();   // the type is made further down
-    if (!K.wording || !text.value.trim()) return notes.replaceChildren();
+    if (!K.wording || !text.value.trim()) { const binds = kind === 'needs' && window.Kit.review.needSays(text.value); return notes.replaceChildren(...(binds ? [el('li', { className: 'warn', textContent: `Check: ${binds}` })] : [])); }
     const { rows } = await connector.check({ rows: [{ text: text.value, rationale: reason(), need: '1' }] });
     const bare = labelsNow().some(l => l === S.label('Performance Requirement', classId)) && !/\d|\btbd\b/i.test(text.value) ? [{ level: 'warning', text: 'a technical requirement has a number with its unit, or TBD' }] : [];
     if (words() !== K && labelsNow().includes(S.label('Performance Requirement', classId)) && !(/worst/i.test(reason()) && /margin/i.test(reason()))) bare.push({ level: 'warning', text: 'say which worst case the number is for, and the margin' });
     if (g.strict && !reason() && !rows[0].some(f => /^Say under "Why/.test(f.text)) && /(?<![\w.-])\d/.test(text.value)) bare.push({ level: 'warning', text: 'say under "Why?" where the number comes from, or write TBD' });
     /* "The factory will provide power" states a fact, and nobody can be held to it. */
     const fact = isNew && /\bwill\b/i.test(text.value) && !/\b(shall|must|should)\b/i.test(text.value) ? el('li', {}, el('button', { type: 'button', textContent: 'File it as an assumption', onclick: () => { dirty = false; d.close(); assume(app, 'Assumption', text.value.trim(), place?.main); } })) : null;
+    const low = item && g.strict && text.value.trim() === begun.rest.trim() && window.Kit.review.underBar(g, S, item); if (low) bare.push({ level: 'warning', text: low });
     notes.replaceChildren(...[...bare, ...rows[0].filter(f => missing.hidden || !/^TBD has no/.test(f.text))].map(f => el('li', { className: f.level === 'error' ? 'bad' : 'warn', textContent: (f.level === 'error' ? 'Fix: ' : 'Check: ') + f.text })), ...(fact ? [fact] : []));
   }
   text.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(checkWording, 300); if (!nameTouched) name.placeholder = usualName(); });

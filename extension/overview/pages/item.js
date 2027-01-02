@@ -29,13 +29,14 @@ window.Views.item = (host, app, params) => {
   /* ---------- what it is ---------- */
   const isNew = Draft.isNew(e.id), doc = g.docOf(e), go = x => app.open(x), is = g.labels(e).join(', '), open = (x, words = title(x)) => el('button', { type: 'button', className: 'open', dir: 'auto', textContent: words, title: textOf(x), onclick: () => go(x), attrs: { 'aria-label': `Open ${title(x)}` } });
   const what = el('p', { className: 'quiet lead' }, window.Chain.wordsOf(home).one.replace(/^./, c => c.toUpperCase()), is ? `, ${is}` : '', doc && doc !== e ? ', in ' : '', doc && doc !== e ? el('button', { type: 'button', className: 'ref', dir: 'auto', textContent: title(doc), onclick: () => go(doc) }) : '', e.draft ? ' ' : '', mark(e) ?? '');
-  const head = pageHead(title(e), '', isNew ? plainBtn('Remove from draft', () => window.Kit.sure(`Remove ${title(e)} from your draft?`, 'It is not saved in Innoslate yet.', 'Remove from draft', () => { Draft.drop(e.id); app.wrote(true); from ? history.back() : app.go(to.view); })) : wordBtn('open', 'Open in Innoslate', () => app.openIn(e)), rank(g.kind(e)) >= 0 ? wordBtn('story', 'Story', () => app.go('story', { item: e.id }), { attrs: { 'aria-label': `View story of ${title(e)}` } }) : null, wordBtn('edit', 'Edit', () => app.edit(e), { className: 'main', id: 'item-edit' }));
+  const head = pageHead(title(e), '', isNew ? plainBtn('Remove from draft', () => window.Kit.sure(`Remove ${title(e)} from your draft?`, 'It is not saved in Innoslate yet.', 'Remove from draft', () => { Draft.drop(e.id); app.wrote(true); from ? history.back() : app.go(to.view); })) : wordBtn('open', 'Open in Innoslate', () => app.openIn(e)), rank(g.kind(e)) >= 0 || g.strict && !isNew && window.Story.storiesOf(g, e).ends.length ? wordBtn('story', 'Story', () => app.go('story', { item: e.id }), { attrs: { 'aria-label': `View story of ${title(e)}` } }) : null, wordBtn('edit', 'Edit', () => app.edit(e), { className: 'main', id: 'item-edit' }));
   head.querySelector('h1').dir = 'auto'; head.firstChild.append(what);
 
   /* ---------- what is missing ---------- */
   const say = (rule, n = 1) => rule.name(n).replace(/^./, c => c.toUpperCase());
   const line = (words, note, button, fix, id) => el('li', { className: 'ck-item', attrs: { 'data-rule': id } }, el('div', {}, el('p', { textContent: words }), note ? el('p', { className: 'small quiet', dir: 'auto', textContent: note }) : null), el('div', { className: 'ck-acts' }, el('button', { type: 'button', textContent: button, onclick: fix })));
-  const owed = window.Gaps.find(app).filter(f => f.e === e).map(({ rule }) => line(say(rule), rule.why, window.Gaps.buttonOf(rule, g, e), () => rule.fix(app, e), rule.id));
+  const owed = window.Gaps.find(app).filter(f => f.e === e).map(({ rule }) => line(say(rule), rule.why, window.Gaps.buttonOf(rule, g, e), () => rule.fix(app, e), rule.id)), low = g.strict && window.Kit.review.underBar(g, S, e);
+  if (low) owed.push(line(low, '', 'Edit', () => app.edit(e), 'quality'));
   const lacks = owed.length ? el('section', { className: 'panel', id: 'item-missing' }, el('h2', {}, icon('alert'), 'Missing'), el('ul', { className: 'ck-items' }, ...owed)) : null;
 
   /* ---------- what it says ---------- */
