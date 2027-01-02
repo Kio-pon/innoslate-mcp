@@ -40,17 +40,19 @@ const PARTS = {
   checks: (key, v) => !Object.hasOwn(STANDARD.checks, key) ? 'There is no such check.' : wrongCheck(key, v) && `It ${wrongCheck(key, v)}.`,
   own: (key, v) => /^\w{1,16}$/.test(key) ? window.Shapes.wrong(v) : 'Its name in the document can only have letters and digits.',
 };
-/* { set, faults } of the text of the document. */
+/* A value that is what the standard says anyway is no difference. */
+const standard = (part, key, v) => part === 'checks' ? Object.entries(v).every(([k, x]) => STANDARD.checks[key][k] === x) : part !== 'own' && v === key;
+/* { set, faults, left, unread } of the text of the document or of a file. left: the places of what can't be used. unread: none of it can be read. */
 function read(text) {
-  if (!text) return { set: {}, faults: [] };
-  const from = text.indexOf('{'), to = text.lastIndexOf('}'), set = {}, faults = []; let raw;
+  if (!text) return { set: {}, faults: [], left: [] };
+  const from = text.indexOf('{'), to = text.lastIndexOf('}'), set = {}, faults = [], left = []; let raw;
   try { raw = JSON.parse(text.slice(from, to + 1)); } catch { /* somebody wrote in it */ }
-  if (!object(raw)) return { set, faults: ["The settings document can't be read, so the standard holds. Saving here writes it again."] };
+  if (!object(raw)) return { set, left, unread: true, faults: ["The settings document can't be read, so the standard holds. Saving here writes it again."] };
   for (const [part, all] of Object.entries(raw)) {
     if (!Object.hasOwn(PARTS, part) || !object(all)) { faults.push(`"${part}" is no part of the settings.`); continue; }
-    for (const [key, v] of Object.entries(all)) { const bad = PARTS[part](key, v, all); if (bad) faults.push(`${part}, ${key}: ${bad}`); else if (!same(v, { prefixes: key, labels: key }[part])) (set[part] ??= {})[key] = v; }
+    for (const [key, v] of Object.entries(all)) { const bad = PARTS[part](key, v, all); if (bad) { left.push(`${part} ${key}`); faults.push(part === 'own' && typeof v?.say === 'string' && v.say.trim() ? `Own check "${v.say.slice(0, 120)}": ${bad}` : `${part}, ${key}: ${bad}`); } else if (!standard(part, key, v)) (set[part] ??= {})[key] = v; }
   }
-  return { set, faults };
+  return { set, faults, left };
 }
 const textOf = e => e ? connector.plain(e.html) : '', write = set => connector.toHtml(`${INTRO}\n${JSON.stringify(set)}`);
 
@@ -94,9 +96,9 @@ function put(app, set) {
   });
   app.refresh();
 }
-/* One value, or back to the standard without one. */
-function changeAll(app, list) { const all = flat(state.set); for (const [part, key, v] of list) v === undefined ? all.delete(`${part} ${key}`) : all.set(`${part} ${key}`, v); put(app, unflat(all)); }
-const change = (app, part, key, v) => changeAll(app, [[part, key, v]]);
+/* The settings with other values at some places: [[place, value]]. Without a value it is the standard again. */
+const withAll = list => { const all = flat(state.set); for (const [at, v] of list) v === undefined ? all.delete(at) : all.set(at, v); return unflat(all); };
+const changeAll = (app, list) => put(app, withAll(list)), change = (app, part, key, v) => changeAll(app, [[`${part} ${key}`, v]]);
 
 /* ---------- in words ---------- */
 const nameOfCheck = c => { const t = c.name(2), x = c.list === 'links' ? `${c.about ?? c.noun?.[1] ?? window.Chain.wordsOf(c.row.of[0]).many} ${t}` : t.replace(/^2 /, ''); return x[0].toUpperCase() + x.slice(1); };
@@ -143,5 +145,5 @@ async function give(pid, { doc, schema, set, next, owner }) {
   return owner ? connector.renameLabels(renamesIn(schema, set.labels ?? {}), pid) : [];
 }
 
-window.Settings = { sameNames, NAME, there, give, LEVELS, WHEN, is, without, take, settle, read, write, put, change, changeAll, changed, say, waiting, rename, renamesIn, namesBefore, lines, sayLine, nameOfCheck, wrongPrefix, wrongLabel, join, now: () => state, find };
+window.Settings = { sameNames, NAME, there, give, LEVELS, WHEN, is, without, take, settle, read, write, put, change, changeAll, withAll, changed, say, waiting, rename, renamesIn, namesBefore, lines, sayLine, nameOfCheck, wrongPrefix, wrongLabel, join, now: () => state, find };
 })();

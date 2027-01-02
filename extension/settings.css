@@ -24,3 +24,5 @@
 @container panel (max-width: 720px) { .set-checks { grid-template-columns: minmax(0, 1fr) minmax(0, 170px); } }
 .set-pick { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; } .set-pick input { flex: none; width: 17px; height: 17px; accent-color: var(--thread); } .set-others { display: grid; gap: 16px; justify-items: start; } .set-others > ul { width: 100%; }
 .set-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } #own-add, #set-late { justify-self: start; }
+/* What a loaded file changes. */
+.set-more { padding-inline-start: 25px; } .set-more:empty { display: none; } #set-look-say:empty { display: none; } [data-at] .set-pick > span { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }

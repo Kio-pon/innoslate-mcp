@@ -42,9 +42,9 @@ function forms(app, edit) {
     if (!edit) return el('p', { className: on ? '' : 'quiet', textContent: on ? name : `${name}: not asked` });
     return el('label', {}, el('input', { type: 'checkbox', id: `set-f-${k}-${l.replace(/\W+/g, '-')}`, checked: on, onchange: ev => {
       const now = ev.target.checked ? gone(k).filter(x => x !== l) : [...gone(k), l];
-      Settings.changeAll(app, kinds.map(x => ['forms', x, now.length ? now : undefined])); app.announce(`${name}: ${ev.target.checked ? 'asked' : 'not asked'}. In your draft.`);
+      Settings.changeAll(app, kinds.map(x => [`forms ${x}`, now.length ? now : undefined])); app.announce(`${name}: ${ev.target.checked ? 'asked' : 'not asked'}. In your draft.`);
     } }), name);
-  })), edit && gone(k).length ? plainBtn('Back to the standard', () => Settings.changeAll(app, kinds.map(x => ['forms', x, undefined])), `Back to the standard: ${wordsOf(k).many}`) : null);
+  })), edit && gone(k).length ? plainBtn('Back to the standard', () => Settings.changeAll(app, kinds.map(x => [`forms ${x}`])), `Back to the standard: ${wordsOf(k).many}`) : null);
   return [section('set-f-h', 'Forms', 'What the form of each kind asks. A line that is off is not asked, and no check misses it. What is written there already stays.', el('div', { className: 'set-forms' }, ...FORMS.filter(k => Settings.lines(k).length).map(k => block(k, k === 'requirements' ? ['requirements', 'system'] : [k]))))];
 }
 
@@ -70,8 +70,8 @@ function found(app, c) {
   const list = Shapes.look(c, x);
   return el('div', { className: 'set-found' }, say(list.length, list.length ? `Finds ${count(list.length, 'item')} in this project.` : 'Finds nothing in this project.'), list.length ? el('ul', { className: 'set-list' }, ...list.slice(0, LISTED).map(e => el('li', {}, el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }))), list.length > LISTED ? el('li', { className: 'quiet', textContent: `and ${list.length - LISTED} more` }) : null) : null);
 }
-/* The form of one check. It lives on the page, because what it finds is shown while it is being made. */
-function ownForm(app, st) {
+/* The form of one check. It lives on the page, because what it finds is shown while it is being made. done(id, check): where it goes. back: what has the focus afterwards. */
+function ownForm(app, st, { done = (id, c) => { Settings.change(app, 'own', id, c); app.announce('In your draft.'); }, back = 'own-add' } = {}) {
   const c = st.own, box = el('form', { className: 'set-own', noValidate: true }), say = el('p', { className: 'small bad', id: 'own-say', attrs: { role: 'alert' } }), out = el('div', {}), K = () => KINDS[window.Chain.kindOn(c.of)];
   const { g } = app.ctx, docs = g.lists.documents.map(d => [std(d.number).trim() || d.name.trim(), title(d)]), tell = () => { say.textContent = ''; const bad = Shapes.wrong({ ...c, say: c.say || 'x' }); out.replaceChildren(...(bad ? [] : [found(app, c)])); };
   const first = { no: 'files', empty: 'Text', words: [], many: 'files', fewer: 1, more: 1 };
@@ -88,10 +88,10 @@ function ownForm(app, st) {
     const words = el('input', { type: 'text', id: 'own-words', dir: 'auto', value: c.say, maxLength: 120, placeholder: counts ? 'Example: ask the people who will use it' : 'Example: no photo of it', attrs: { 'aria-describedby': 'own-say' }, oninput: () => { c.say = words.value; say.textContent = ''; } });
     const level = select(Settings.LEVELS, c.level, { id: 'own-level', onchange: () => { c.level = Number(level.value); } });
     box.replaceChildren(el('div', { className: 'set-fields' }, field('About', of), label ? field('With label', label) : null, field('Wrong when', how), field({ words: 'Words, with commas', empty: 'Field', fewer: 'Number', more: 'Number' }[s] ?? 'Kind', what), place ? field('Counted in', place) : null, field('What the page says', words), field('Due', when), field('How serious', level)), out, say,
-      el('div', { className: 'set-acts' }, el('button', { type: 'submit', className: 'main', textContent: st.id ? 'Change check' : 'Add check' }), plainBtn('Cancel', () => { st.own = null; app.refresh(); document.getElementById('own-add')?.focus(); })));
+      el('div', { className: 'set-acts' }, el('button', { type: 'submit', className: 'main', textContent: st.id ? 'Change check' : 'Add check' }), plainBtn('Cancel', () => { st.own = null; app.refresh(); document.getElementById(back)?.focus(); })));
     tell();
   }
-  box.onsubmit = ev => { ev.preventDefault(); const done = { ...c, say: c.say.trim() }, bad = Shapes.wrong(done); if (bad) { say.textContent = bad; document.getElementById(done.say ? 'own-what' : 'own-words').focus(); return; } const id = st.id || 'c' + Date.now().toString(36); st.own = null; Settings.change(app, 'own', id, done); app.announce('In your draft.'); document.getElementById('own-add')?.focus(); };
+  box.onsubmit = ev => { ev.preventDefault(); const made = { ...c, say: c.say.trim() }, bad = Shapes.wrong(made); if (bad) { say.textContent = bad; document.getElementById(made.say ? 'own-what' : 'own-words').focus(); return; } const id = st.id || 'c' + Date.now().toString(36); st.own = null; done(id, made); document.getElementById(back)?.focus(); };
   draw(); return box;
 }
 function ownChecks(app, edit) {
@@ -102,17 +102,52 @@ function ownChecks(app, edit) {
 }
 
 /* ---------- as a file, and in other projects ---------- */
+/* What a check of the standard finds now. One that is off is looked for as well, because the file may turn it on. */
+function findsNow(app, id) {
+  const { g, S } = app.ctx, c = CHECKS[id], links = c.list === 'links', x = window.Gaps.look(g, S);
+  if (!c.off) return links ? window.Gaps.find(app).filter(f => f.rule === c).length : window.Kit.review.find(app).find(f => f.id === id).list.length;
+  return (c.row ? Shapes.find(c.row, x, links ? c.older : undefined) : links ? c.find?.(x, app) : c.look(g, S))?.filter(e => !g.unfilled(Array.isArray(e) ? e[0] : e)).length;
+}
+/* A file that was loaded, before any of it counts: st.look = { name, lines: [{ at, was, now, on }], faults, kept }. Every line is ticked, except what this project has and the file has not: a file with one new check in it would take the others away. */
+async function load(app, st, file) {
+  const read = Settings.read(await file.text()), mine = Settings.now().set, owner = renames ?? await connector.rights().then(may => may('write_schema'), () => false);
+  if (read.unread) return tell('bad', `${file.name} holds no settings. Pick a file that was saved here.`);
+  const set = owner ? read.set : Settings.sameNames(read.set, mine), kept = !owner && Settings.changed(Settings.sameNames(read.set, mine), read.set).some(([, , now]) => now !== undefined);
+  const lines = Settings.changed(mine, set).filter(([at]) => !read.left.includes(at)).map(([at, was, now]) => ({ at, was, now, on: now !== undefined }));
+  if (!lines.length && !read.faults.length && !kept) return tell('', 'These are the settings this project has.');
+  st.look = { name: file.name, lines, faults: read.faults, kept }; app.refresh(); document.getElementById('set-look-h')?.focus();
+}
+function tell(tone, words) { document.getElementById('set-file-say')?.replaceChildren(el('p', { className: tone, textContent: words })); }
+function looked(app, st) {
+  const { look } = st, say = el('p', { className: 'bad', id: 'set-look-say', attrs: { role: 'alert' } }), go = el('button', { type: 'button', className: 'main', id: 'set-use', onclick: use });
+  const leave = () => { st.look = st.own = null; app.refresh(); };
+  const ticked = () => look.lines.filter(l => l.on), named = () => { const n = ticked().length; go.textContent = n ? `Put ${n} in draft` : 'Put in draft'; go.disabled = !n || !!st.own; say.textContent = ''; };
+  /* One line left out can make another one wrong: a prefix that only gets free with it. */
+  function use() {
+    const set = Settings.withAll(ticked().map(l => [l.at, l.now])), { faults } = Settings.read(JSON.stringify(set)); if (faults.length) { say.textContent = faults.join(' '); return; }
+    const n = ticked().length; leave(); Settings.put(app, set); tell('', `${count(n, 'setting')} in your draft.`); document.getElementById('set-load')?.focus();
+  }
+  const line = (l, i) => {
+    const c = l.now ?? l.was, own = l.at.startsWith('own '), id = 'set-l-' + i, key = l.at.slice(l.at.indexOf(' ') + 1);
+    if (st.own && st.id === l.at) return el('li', {}, ownForm(app, st, { back: id + '-edit', done: (_, made) => { l.now = made; l.on = true; app.refresh(); } }));
+    const n = l.at.startsWith('checks ') ? findsNow(app, key) : undefined;
+    return el('li', { attrs: { 'data-at': l.at } }, el('div', {}, el('label', { className: 'set-pick' }, el('input', { type: 'checkbox', id, checked: l.on, onchange: ev => { l.on = ev.target.checked; named(); } }), el('span', { dir: 'auto', textContent: own ? c.say : Settings.say([l.at, l.was, l.now]) })),
+      el('div', { className: 'set-more' }, own ? el('p', { className: 'quiet', dir: 'auto', textContent: sayRule(c) }) : null, own && l.was && l.now ? el('p', { className: 'quiet', dir: 'auto', textContent: `Now in this project: ${l.was.say}. ${sayRule(l.was)}` }) : null, own ? found(app, c) : n === undefined ? null : el('p', { className: n ? 'warn' : 'good', textContent: n ? `Finds ${count(n, 'item')} in this project.` : 'Finds nothing in this project.' }))),
+      own && l.now && !st.own ? el('div', { className: 'set-acts' }, Object.assign(plainBtn('Edit', () => { st.id = l.at; st.own = structuredClone(c); app.refresh(); document.getElementById('own-of')?.focus(); }, `Edit check: ${c.say}`), { id: id + '-edit' })) : null);
+  };
+  const part = (name, what, is) => { const l = look.lines.map((x, i) => [x, i]).filter(([x]) => is(x)); return l.length ? [el('div', {}, el('h3', { textContent: name }), what ? el('p', { className: 'quiet', textContent: what }) : null), el('ul', { className: 'set-owns' }, ...l.map(x => line(...x)))] : []; };
+  const box = section('set-look-h', `What is in ${look.name}`, look.lines.some(l => l.now !== undefined) ? "Untick what you don't want." : 'Nothing new that can be used.',
+    look.kept ? el('p', { className: 'warn', textContent: 'Prefixes and labels stay as they are. Only an owner of the project can change them.' }) : null,
+    look.faults.length ? el('div', {}, el('h3', { textContent: "Can't be used" }), el('ul', { className: 'set-list warn', id: 'set-look-faults' }, ...look.faults.map(t => el('li', { dir: 'auto', textContent: t })))) : null,
+    ...part('New', '', l => l.was === undefined), ...part('Changed', '', l => l.was !== undefined && l.now !== undefined), ...part('Not in the file', 'This project has them. Tick what should be removed.', l => l.now === undefined),
+    say, el('div', { className: 'set-acts' }, go, plainBtn('Cancel', () => { leave(); document.getElementById('set-load')?.focus(); })));
+  named(); box.querySelector('h2').tabIndex = -1; return box;
+}
 let list = null;   // the other projects: [{ id, name, on, now, bad, done }]. Kept while the page is open
 function share(app) {
-  const waits = Settings.waiting(app).length, say = el('div', { attrs: { role: 'status' } });
-  const pick = el('input', { type: 'file', accept: '.json', hidden: true, id: 'set-file', attrs: { 'aria-label': 'Settings file' }, onchange: async () => {
-    const file = pick.files[0]; if (!file) return; let { set, faults } = Settings.read(await file.text()); pick.value = '';
-    if (!Object.keys(set).length && faults.length) return say.replaceChildren(el('p', { className: 'bad', textContent: `${file.name} holds no settings. Pick a file that was saved here.` }));
-    const mine = Settings.now().set, owner = renames ?? await connector.rights().then(may => may('write_schema'), () => false), kept = !owner && JSON.stringify(Settings.sameNames(set, mine)) !== JSON.stringify(Settings.sameNames(set, set)); if (!owner) set = Settings.sameNames(set, mine);
-    Settings.put(app, set); const now = document.getElementById('set-file-say'), n = Settings.waiting(app).length;
-    now?.replaceChildren(el('p', { textContent: n ? `${count(n, 'setting')} in your draft.` : 'These are the settings this project has.' }), kept ? el('p', { className: 'warn', textContent: 'Prefixes and labels stay as they are. Only an owner of the project can change them.' }) : '', faults.length ? el('ul', { className: 'set-list warn' }, ...faults.map(t => el('li', { textContent: `Left out: ${t}` }))) : null);
-  } }); say.id = 'set-file-say';
-  const file = section('set-d-h', 'As a file', 'Loading a file replaces the settings of this project.', el('div', { className: 'set-acts' }, el('button', { type: 'button', textContent: 'Save as file', onclick: () => window.Kit.download(`Silsila settings of ${app.ctx.project}.json`, JSON.stringify(Settings.now().set, null, 2), 'application/json') }), el('button', { type: 'button', textContent: 'Load file', onclick: () => pick.click() }), pick), say);
+  const st = app.state.settings; if (st.look) return [looked(app, st)];
+  const waits = Settings.waiting(app).length, pick = el('input', { type: 'file', accept: '.json', hidden: true, id: 'set-file', attrs: { 'aria-label': 'Settings file' }, onchange: async () => { const file = pick.files[0]; pick.value = ''; if (file) await load(app, st, file); } });
+  const file = section('set-d-h', 'As a file', 'You pick what to use after the file is loaded.', el('div', { className: 'set-acts' }, el('button', { type: 'button', textContent: 'Save as file', onclick: () => window.Kit.download(`Silsila settings of ${app.ctx.project}.json`, JSON.stringify(Settings.now().set, null, 2), 'application/json') }), el('button', { type: 'button', id: 'set-load', textContent: 'Load file', onclick: () => pick.click() }), pick), el('div', { id: 'set-file-say', attrs: { role: 'status' } }));
   const box = el('div', { className: 'set-others' }), names = () => list.filter(p => p.on && p.now?.lines.length);
   const again = id => { draw(); document.getElementById(id)?.focus(); };
   async function look(p) { p.now = p.bad = null; p.done = ''; again('set-o-' + p.id); try { p.now = await Settings.there(p.id); } catch (e) { p.bad = connector.saying(e); } again('set-o-' + p.id); }
@@ -152,7 +187,7 @@ window.Views = Object.assign(window.Views ?? {}, { settings(host, app, params) {
   askRights(app);
   const st = app.state.settings ??= { part: 'names', own: null, id: '' }; if (PARTS.some(p => p[0] === params.filter)) { st.part = params.filter; delete params.filter; }
   const edit = coach(); if (!edit) { st.own = null; if (st.part === 'share') st.part = 'names'; }
-  const tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Parts of the settings' } }, ...PARTS.filter(p => edit || p[0] !== 'share').map(([id, name]) => el('button', { type: 'button', id: 'set-to-' + id, textContent: name, onclick: () => { st.part = id; st.own = null; app.refresh(); }, attrs: { 'aria-pressed': String(st.part === id) } })));
+  const tabs = el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Parts of the settings' } }, ...PARTS.filter(p => edit || p[0] !== 'share').map(([id, name]) => el('button', { type: 'button', id: 'set-to-' + id, textContent: name, onclick: () => { st.part = id; st.own = st.look = null; app.refresh(); }, attrs: { 'aria-pressed': String(st.part === id) } })));
   host.append(...head(app), el('div', { className: 'bar' }, tabs), ...PARTS.find(p => p[0] === st.part)[2](app, edit));
 } });
 })();
