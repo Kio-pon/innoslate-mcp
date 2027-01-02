@@ -36,7 +36,9 @@ function judge(app, c) {
   if (!here) return is(4, 'quiet', 'Its ticket is on another Jira site.');
   if (!st.asked.has(t.key)) return is(4);
   if (!now) return is(2, 'warn', "Its ticket wasn't found in Jira, or is hidden from your account.");
-  if (now.closed) return is(1, 'good', 'Done in Jira. Somebody has to check it and resolve it here.', { check: true });
+  /* A ticket can be closed without anything being changed. */
+  const same = e && !e.draft && e.modified && c.date && e.modified < c.date;
+  if (now.closed) return is(1, same ? 'warn' : 'good', same ? `Done in Jira, but ${short(e)} has not changed since this comment. Check it, then resolve it here.` : 'Done in Jira. Somebody has to check it and resolve it here.', { check: true });
   /* Somebody moved the date in Jira. Whoever has no Jira still reads the old one, until somebody presses the button. */
   const old = until === (now.due || null) ? '' : !until ? "This date isn't in the comment, so people without Jira can't see it." : now.due ? `The comment still says ${J.dayOf(until)}. Jira has the newer date.` : `Jira has no date any more. The comment still says ${J.dayOf(until)}.`;
   return J.isLate(now) ? is(0, 'bad', '', { late: true, old }) : is(3, 'quiet', '', { old });
