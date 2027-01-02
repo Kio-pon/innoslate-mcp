@@ -131,14 +131,16 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   for (const e of items) if (!only || only.has(e.id)) lists[kindOf.get(e.id)].push(e);
   for (const k in lists) lists[k].sort(byNumber);
 
-  /* A link between two stages, whatever its name. The item in the later stage is the one that follows. */
+  /* A link between two stages. The item in the later stage is the one that follows. On the standard only the link it names for the two counts, read from either end. An older project counts any. */
+  const NAMED = new Map(); for (const [from, to, rel] of strict ? [...window.Chain.LINKS, ...window.Chain.ASKED] : []) { const r = id(rel); if (r != null) for (const [k, x] of [[`${from} ${to}`, r], [`${to} ${from}`, S.back(r)]]) NAMED.set(k, (NAMED.get(k) ?? new Set()).add(x)); }
+  const counts = (e, t, r, free = false) => { const l = strict && NAMED.get(`${kindOf.get(e.id)} ${kindOf.get(t.id)}`); return l ? l.has(r.relationId) : free || !strict; };   // free: two kinds the standard names no link for
   const before = new Map(), after = new Map(), push = (m, k, v) => { const l = m.get(k); if (!l) m.set(k, [v]); else if (!l.includes(v)) l.push(v); };
   for (const e of items) {
     const a = rank(kindOf.get(e.id));
     if (a < 0) continue;
     for (const r of e.rels) {
       const t = byId.get(r.targetId), b = t ? rank(kindOf.get(t.id)) : -1;
-      if (b < 0 || b === a) continue;
+      if (b < 0 || b === a || !counts(e, t, r)) continue;
       if (b > a) { push(after, e.id, t); push(before, t.id, e); } else { push(before, e.id, t); push(after, t.id, e); }
     }
   }
@@ -180,7 +182,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   };
   const pageFor = (kind, list) => kind === 'system' && list.length && list.every(e => pageOf(e) === 'subsystem') ? 'subsystem' : kind === 'notes' && list.length && list.every(person) ? 'people' : kind;
   /* The parts that meet a requirement, linked to it or to a function of it. split: a subsystem has its share of a system requirement. */
-  const partsOf = e => e.rels.map(r => byId.get(r.targetId)).filter(t => t && kindOf.get(t.id) === 'parts'), carriers = e => [...new Set([...partsOf(e), ...follows(e, 'functions').flatMap(partsOf)])].sort(byNumber);
+  const partsOf = e => e.rels.map(r => [r, byId.get(r.targetId)]).filter(([r, t]) => t && kindOf.get(t.id) === 'parts' && counts(e, t, r, true)).map(x => x[1]), carriers = e => [...new Set([...partsOf(e), ...follows(e, 'functions').flatMap(partsOf)])].sort(byNumber);
   const split = e => e.rels.some(r => { const t = byId.get(r.targetId); return t && levelOf(t) === 3; });
   /* The level a document is for, by its name or its number. 0: it takes any. */
   const docLevel = d => /sub-?systems?\b/i.test(d.name) || SUB.test(no(d)) ? 3 : /stakeholder/i.test(d.name) ? 1 : /\bsystem\b/i.test(d.name) ? 2 : /^VR\.[23]$/i.test(no(d)) ? Number(d.number.at(-1)) : 0;
@@ -318,7 +320,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
     return rows;
   }
 
-  return { strict, namesPeople, sources, given, byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, pageOf, pageFor, on, carriers, split, splits, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
+  return { strict, counts, namesPeople, sources, given, byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, pageOf, pageFor, on, carriers, split, splits, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
 }
 
 window.Graph = { build, byNumber, numCmp, PASSED, FAILED };

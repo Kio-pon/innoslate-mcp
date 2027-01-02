@@ -24,7 +24,7 @@ const blockOf = (g, e) => LEVELS.includes(g.kind(e)) ? 'level' + g.levelOf(e) : 
 
 /* What the rules ask of an item. */
 function look(g, S) {
-  const rel = Object.fromEntries(['caused by', 'result of', 'mitigated by', 'traced from', 'verifies'].map(n => [n, relId(S, n)])), ends = e => e.rels.map(r => [r.relationId, g.byId.get(r.targetId)]).filter(x => x[1]);
+  const rel = Object.fromEntries(['caused by', 'result of', 'mitigated by', 'traced from', 'verifies'].map(n => [n, relId(S, n)])), ends = e => e.rels.map(r => [r.relationId, g.byId.get(r.targetId), r]).filter(([, t, r]) => t && g.counts(e, t, r, true));
   const kinds = (...k) => k.flatMap(x => g.lists[x]), direct = (e, ...k) => ends(e).some(([, t]) => k.includes(g.kind(t)));
   /* An item with what it is a part of and the parts it has, on the same level: what one of them is linked to counts for all. */
   const kin = e => { if (g.strict) return [e]; const out = new Set([e]), k = g.kind(e), walk = (x, next) => next(x).forEach(y => { if (g.kind(y) === k && !out.has(y)) { out.add(y); walk(y, next); } }); walk(e, g.parents); walk(e, g.children); return [...out]; };
