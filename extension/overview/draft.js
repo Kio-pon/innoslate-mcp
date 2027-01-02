@@ -129,6 +129,14 @@ const Draft = {
     const same = l => (l.a === from && l.rel === rel && l.b === to) || (l.a === to && l.rel === back && l.b === from);
     change(() => { from = real(from); to = real(to); const n = d.link.length; d.link = d.link.filter(l => !same(l)); if (d.link.length === n && !d.unlink.some(same)) d.unlink.push({ a: from, rel, b: to, back }); });
   },
+  /* A new item of this draft turned out to be in the project already: what hangs on it hangs on that one now. html: the text it gets, when it changes. */
+  join(key, item, html) {
+    change(() => {
+      const c = d.create.find(c => c.key === key); if (!c) return;
+      d.create = d.create.filter(x => x !== c); for (const l of [...d.link, ...d.unlink]) { if (l.a === key) l.a = item.id; if (l.b === key) l.b = item.id; }
+      if (html != null) d.update.push({ id: item.id, version: item.version, set: { html } });
+    });
+  },
   drop(key) { change(() => { d.create = d.create.filter(c => c.key !== key); d.link = d.link.filter(l => l.a !== key && l.b !== key); }); },
   data: () => d,
   /* After somebody else changed an item: keep what the student typed, on top of the new version. */

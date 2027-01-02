@@ -689,6 +689,11 @@ async function save(app, done) {
       then.hidden = !adds.length; then.textContent = adds.length ? `This project has no ${andList(adds.map(n => `"${n}"`))} type yet. Saving adds it for the whole team.` : '';
     }
     catch (e) {
+      if (e.join) {   // the same document was made by somebody else meanwhile, so mine goes into theirs
+        await app.reload(true); Draft.rebase(app.ctx.base);
+        const into = e.join.map(([key, id]) => [Draft.data().create.find(c => c.key === key), app.ctx.base.find(x => x.id === id)]).filter(([c, x]) => c && x), blank = t => !String(t ?? '').trim();
+        if (into.length) { Draft.batch(() => { for (const [c, x] of into) Draft.join(c.key, x, blank(c.html) || c.html === x.html ? null : blank(x.html) ? c.html : app.ctx.g.namesPeople(x) && window.Stakeholders.both(x.html, c.html) || x.html + c.html); }); late = `${into[0][1].modifiedBy || 'Somebody'} made ${andList(into.slice(0, 3).map(([, x]) => title(x)))}${into.length > 3 ? ` and ${into.length - 3} more` : ''} meanwhile, so yours ${into.length === 1 ? 'goes' : 'go'} into ${into.length === 1 ? 'that one' : 'those'}. `; app.refresh(); return show(); }
+      }
       if (e.stale && !show.again) { show.again = true; await app.reload(true); Draft.rebase(app.ctx.base); if (e.renumber?.length) Draft.batch(() => { for (const [id, number] of e.renumber) Draft.edit({ id }, { number }); }); app.refresh(); await show(); if (window.Report.held(app)) return; say.className = 'warn'; say.textContent = e.renumber ? e.message : 'Somebody edited this project while you were working. Your draft now includes their changes. Check the list again, then save.'; return; }
       say.className = 'bad'; say.textContent = e.details?.length ? 'Fix before saving:' : connector.saying(e); bad.replaceChildren(...(e.details ?? []).map(t => el('li', { textContent: t })));
     }

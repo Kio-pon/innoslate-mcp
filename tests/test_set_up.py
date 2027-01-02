@@ -7,6 +7,7 @@ import samples_standard as standard
 from page_list import go
 from playwright.async_api import expect
 from project_pages import pages  # noqa: F401
+from test_project_naming import teammate
 
 DOCS = ["SD.1 List of Stakeholders", "UN.1 User Needs Document", "SR.1 Stakeholder Requirements Document", "SYS.1 System Requirements Document", "SUBSYS.1 Subsystem Requirements Document",
         "VR.1 Stakeholder Verification Requirements", "VR.2 System Verification Requirements", "VR.3 Subsystem Verification Requirements", "TS.1 Test Plan"]
@@ -103,3 +104,48 @@ async def test_an_older_project_is_left_alone(pages):  # noqa: F811
     _, f, _ = await pages(samples.chain, "documents")
     await expect(f.get_by_role("button", name="New document")).to_be_visible()
     await expect(f.locator("#set-up")).to_have_count(0)
+
+
+def coach_sets_up(store, text=""):
+    """Somebody else saves the set-up while this page is open: an empty list of stakeholders and an empty document for the needs."""
+    return [teammate(store, "Artifact", "SD.1", "List of Stakeholders", text), teammate(store, "Artifact", "UN.1", "User Needs Document")]
+
+
+async def two_at_once(pages, text=""):
+    page, f, js = await pages(bare, "people")
+    await f.get_by_role("button", name="Add first stakeholder").click()
+    await f.get_by_label("Who is it?").fill("Night nurse")
+    await f.get_by_role("dialog").get_by_role("button", name="Add stakeholder").click()
+    sd, _ = coach_sets_up(page.store, text)
+    await f.get_by_role("button", name="Preview and save").click()
+    await expect(f.get_by_role("dialog")).to_contain_text("teammate made SD.1 List of Stakeholders meanwhile, so yours goes into that one. 1 change ready to save.")
+    await f.get_by_role("button", name="Save to Innoslate").click()
+    await expect(f.get_by_role("heading", name="Saved")).to_be_visible()
+    lists = [e for e in page.store.E.values() if e["number"].startswith("SD.")]
+    assert [e["id"] for e in lists] == [sd], "one list, not a second one under the next number"
+    return lists[0]["description"]
+
+
+async def test_a_list_started_while_the_coach_sets_the_project_up(pages):  # noqa: F811
+    assert "Night nurse" in await two_at_once(pages)
+
+
+async def test_two_lists_at_once_become_one(pages):  # noqa: F811
+    was = "<table><thead><tr><th>Stakeholder</th><th>What they have to do with the project</th></tr></thead><tbody><tr><td>Store officer</td><td>Pays.</td></tr></tbody></table>"
+    html = await two_at_once(pages, was)
+    assert html.index("Store officer") < html.index("Night nurse") and html.count("<table") == 1
+
+
+async def test_a_need_goes_into_the_document_somebody_just_made(pages):  # noqa: F811
+    page, f, _ = await pages(bare, "needs")
+    await f.get_by_role("button", name="Add several").click()
+    await f.get_by_role("dialog").locator("textarea").first.fill("The nurse needs to know when the fridge gets warm.")
+    await f.get_by_role("dialog").locator(".acts .main").click()
+    _, un = coach_sets_up(page.store)
+    await f.get_by_role("button", name="Preview and save").click()
+    await expect(f.get_by_role("dialog")).to_contain_text("teammate made UN.1 User Needs Document meanwhile, so yours goes into that one.")
+    await f.get_by_role("button", name="Save to Innoslate").click()
+    await expect(f.get_by_role("heading", name="Saved")).to_be_visible()
+    docs = [e for e in page.store.E.values() if e["name"] == "User Needs Document"]
+    need = next(e for e in page.store.E.values() if e["number"] == "UN.1.1")
+    assert [e["id"] for e in docs] == [un] and any(r["targetId"] == un for r in need["rels"]), "the need hangs in the document that was there first"

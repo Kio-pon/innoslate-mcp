@@ -590,6 +590,10 @@ async function planChanges({ create = [], update = [], link = [], unlink = [], l
   if (!items.length && !updates.length && !links.length && !unlinks.length && !label.length) throw problem('No changes to save.');
   /* Somebody saved since the page last read the project. A number they took is not used twice: the page gets the next free ones and shows a new preview. It keeps being said until the page has read the project again. */
   if (last && last !== project) behind = { before: last, now: project }; else if (behind?.now !== project) behind = null;
+  /* Two people started the same document at the same time, like when one sets the project up and another has an empty page open. It is one document, so nobody gets a second one under the next number. */
+  const knew = new Set((behind?.before ?? project).items.map(e => e.id)), alike = (c, e) => !knew.has(e.id) && e.classId === c.classId && e.number === text(c.number) && e.name.trim().toLowerCase() === text(c.name).toLowerCase() && (s.className(c.classId) === 'Artifact' || (e.html ?? '') === (c.html ?? ''));
+  const join = create.flatMap(c => { const e = !c.fixed && project.items.find(e => alike(c, e)); return e ? [[c.key, e.id]] : []; });
+  if (join.length) { const e = byId.get(join[0][1]); throw problem(`${e.modifiedBy || 'Somebody'} made ${e.number} ${e.name}${join.length > 1 ? ` and ${join.length - 1} more of yours` : ''} while you were working. Nothing is saved yet.`, { stale: true, join }); }
   const both = takenSince(behind?.before ?? project, project, [...[...create, ...later].filter(c => !c.fixed).map(c => [c.key, text(c.number), c.waited]), ...updates.map(u => [u.id, u.set.number])].filter(w => w[1]));
   if (both) {
     const { taken, moved } = both, now = moved.map(m => m[2]);

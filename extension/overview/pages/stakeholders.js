@@ -50,6 +50,11 @@ function put(app, home, rows) {
   if (home) window.Draft.edit(home, { html: write(home.html, rows) });
   else window.Homes.make(app, 'notes', { number: app.newDocNumber('notes', 'doc:SD'), name: app.newDoc('notes', 'doc:SD').name, html: write('', rows) });
 }
+/* Two people wrote a list at the same time: theirs, then the roles of mine they do not have. null: a table with columns of its own. */
+function both(theirs, mine) {
+  const a = read(theirs), b = read(mine); if (a?.own || b?.own) return null;
+  const has = new Set((a?.rows ?? []).map(r => key(r.who))); return write(theirs, [...a?.rows ?? [], ...(b?.rows ?? []).filter(r => !has.has(key(r.who)))]);
+}
 /* One more role, from the form of a user need. takes: whether the list can be written here. */
 const takes = g => g.strict && !at(g).stuck, add = (app, who) => { const { home, rows } = at(app.ctx.g); put(app, home, [...rows, { who, what: '', kind: '' }]); };
 function keep(app, home, rows, say, also) {
@@ -122,5 +127,5 @@ function view(host, app, { next, beside }) {
     ...own.map(d => el('p', { className: 'small quiet' }, `The table in ${short(d)} has its own columns. `, plainBtn('Change it in Innoslate', () => app.openIn(d))))));
   host.append(...older(app), ...[beside].filter(Boolean));
 }
-window.Stakeholders = { takes, add, HEAD, CATEGORIES, read, write, listed, all, form, several, view };
+window.Stakeholders = { takes, add, both, HEAD, CATEGORIES, read, write, listed, all, form, several, view };
 })();
