@@ -99,7 +99,7 @@ async def test_a_prefix_is_changed_for_everybody_and_nothing_gets_a_new_number(p
     # a teammate who only reads
     await f.locator("#view-as").select_option("student")
     await go(f, "settings")
-    assert await f.locator("#view input, #view .plain").count() == 0
+    assert await f.locator("#view input, #view :is(.plain, .does)").count() == 0
     await expect(f.locator("[data-key=SR] .set-now")).to_have_text("REQ")
 
 
@@ -192,7 +192,7 @@ async def test_a_check_gets_another_gate_or_severity_or_goes_off(pages):  # noqa
     await save(f)
     assert written(document(page.store)[0]) == {"checks": {"A15": {"when": 3}, "B7": {"off": True}, "harm": {"level": 1}, "assumed": {"off": True}}}
     for name in ("A15", "B7", "harm", "assumed"):
-        await f.locator(f"[data-check={name}] .plain").click()
+        await f.locator(f"[data-check={name}] .does").click()
     assert json.loads(await js.evaluate(FOUND)) == before
 
 
