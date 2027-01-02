@@ -22,9 +22,10 @@ const STARTS = { needs: /^UN\b/i, req1: /^SR\b/i, req2: /^SYS\b/i, req3: /^(SUBS
 
 /* What Innoslate's quality check left on a requirement. 78 is the most a computer can give: the last two ticks are for a person. */
 const BAR = 77.5;
+const scoreOf = (S, e) => { const id = Object.keys(e.attrs).find(id => S.propertyById(id)?.type === 'QUALITY_SCORE' && e.attrs[id] != null); return id == null ? null : Number(e.attrs[id]); };
 function qualityOf(S, e) {
-  let score = null; const ticks = [];
-  for (const [id, v] of Object.entries(e.attrs)) { const p = S.propertyById(id); if (p?.type === 'QUALITY_SCORE' && v != null) score = Number(v); else if (p?.type === 'QUALITY' && v) ticks.push([v.value, (v.suggestions ?? []).some(s => /human/i.test(s))]); }
+  const score = scoreOf(S, e), ticks = [];
+  for (const [id, v] of Object.entries(e.attrs)) { const p = S.propertyById(id); if (p?.type === 'QUALITY' && v) ticks.push([v.value, (v.suggestions ?? []).some(s => /human/i.test(s))]); }
   if (score == null && !ticks.length) return 'none';
   return (score != null ? score >= BAR : ticks.every(([ok, person]) => ok || person)) ? 'pass' : 'fail';
 }
@@ -76,5 +77,5 @@ window.Views = Object.assign(window.Views ?? {}, { docs(host, app) {
       el('p', { className: 'quiet ck-why', textContent: "To run Innoslate's quality check, open a document there, press More, then Quality Check. Only a person can say if a document is right, and there's no place to write that down yet." })),
     el('table', { className: 'gp-docs' }, el('thead', {}, el('tr', {}, ...HEAD.map(h => el('th', { scope: 'col', textContent: h })), el('td'))), el('tbody', {}, ...all.map(row)))));
 } });
-window.Docs = { lines, there, passes };
+window.Docs = { BAR, scoreOf, lines, there, passes };
 })();

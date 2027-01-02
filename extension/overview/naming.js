@@ -54,11 +54,13 @@ const fromFile = name => name.replace(FILE, '').replace(/[_\s]+/g, ' ').trim();
 /* A name made of the first words of the text, when there are enough of them to say something. */
 const fromText = text => text.trim().split(/\s+/).length > 1 ? upper(connector.shortName(text.split('\n')[0])) : '';
 
+/* The word or the number that makes a need read like a requirement, or nothing. */
+const bindsIn = text => /\b(?:must|shall|should)\b/i.exec(text)?.[0].toLowerCase() ?? /(?<![\p{L}\p{N}_-])\d[\d.,:]*(?![\p{L}\p{N}_]*-\p{L})(?:\s?%)?/u.exec(text)?.[0].replace(/[.,:]+$/, '');
 /* What is wrong with a name on its own. most: how the rest of the project names this kind of item. */
 function nameFaults(kind, name, text, most) {
   const own = name.trim(), named = !!KINDS[kind].nameExample, words = own.split(/\s+/), out = [], say = (code, level, say, why, fix) => out.push({ code, level, say, why, ...(fix && fix !== own ? { fix: { name: fix } } : {}) });
   /* A need says what a person can do. What binds, and how much, comes with the requirement. */
-  if (kind === 'needs') { const binds = /\b(?:must|shall|should)\b/i.exec(text)?.[0].toLowerCase() ?? /(?<![\p{L}\p{N}_-])\d[\d.,:]*(?![\p{L}\p{N}_]*-\p{L})(?:\s?%)?/u.exec(text)?.[0].replace(/[.,:]+$/, ''); if (binds) say('binds', 'warn', `Says "${binds}"`, 'Say what the person can do. What the system shall do, and how much, goes in the requirement.'); }
+  if (kind === 'needs') { const binds = bindsIn(text); if (binds) say('binds', 'warn', `Says "${binds}"`, 'Say what the person can do. What the system shall do, and how much, goes in the requirement.'); }
   if (!own) { if (named ? !['connections', 'flows'].includes(kind) : !text.trim()) say('noname', 'warn', 'No name', 'Diagrams and tables show it as a blank.', fromText(text)); return out; }
   if (LEFTOVER.test(own)) { say('leftover', 'warn', `"${own}" is a placeholder name`, 'It tells the reader nothing.', text.trim() !== own ? fromText(text) : ''); return out; }
   if (kind === 'files' || kind === 'documents') {
@@ -222,13 +224,30 @@ function repeats(st, put) {
   }
 }
 
+/* The table of numbers of the standard: the form of each, and how its numbers start. Under a heading a requirement sits deeper. Only a project on the standard is held to it. */
+const TABLE = { needs: [/^UN\.1(\.\d+)+$/, 'UN.1.'], requirements: [/^SR\.1(\.\d+)+$/, 'SR.1.'], system: [/^(SYS|SUBSYS)\.1(\.\d+)+$/, 'SYS.1.'], checks: [/^VR\.[123](\.\d+)+$/, 'VR.1.'], scenarios: [/^ACT\.1(\.\d+)+$/, 'ACT.1.'], functions: [/^ACT\.1(\.\d+)*$/, 'ACT.1.1.'], parts: [/^AST\.1(\.\d+)*$/, 'AST.1.'],
+  tests: [/^TS\.1(\.\d+)+$/, 'TS.1.1.'], validation: [/^TS\.1(\.\d+)+$/, 'TS.1.2.'], risks: [/^RSK\.\d+$/, 'RSK.'], issues: [/^ISS\.\d+$/, 'ISS.'], decisions: [/^DEC\.\d+$/, 'DEC.'] }, EXTERNAL = [/^EXT\.\d+$/, 'EXT.'];
+/* Outside the system: it says so, or a context diagram is all it is on. */
+const external = (g, e) => g.isOutside(e) || !g.isSystem(e) && g.parents(e).length > 0 && g.parents(e).every(g.isFrame);
+const tableOf = (g, kind, e) => !g.strict || e && g.isFrame(e) ? null : kind === 'parts' && e && external(g, e) ? EXTERNAL : TABLE[kind];
+const offTable = (g, kind, number, e) => { const t = tableOf(g, kind, e); return !!t && !t[0].test(std(number.trim())); };
+/* How the numbers of the standard start where this item is. */
+function startOf(g, kind, doc, e) {
+  const level = kind === 'system' && e ? g.levelOf(e) : kind === 'checks' ? g.docLevel(doc ?? { name: '' }) || Math.max(0, ...(e ? g.comesFrom(e) : []).map(g.levelOf)) : 0;
+  return kind === 'checks' && level ? `VR.${level}.` : level === 3 ? 'SUBSYS.1.' : tableOf(g, kind, e)[1];
+}
+/* A heading is a statement in the document of the requirements. */
+const headingOf = (g, e) => g.strict && e && g.is(e, 'Requirement') ? e.rels.filter(r => r.relationId === g.REL.parent).map(r => g.byId.get(r.targetId)).find(p => p && !g.is(p, 'Requirement') && !offTable(g, g.kind(e), `${p.number}.1`, e) && keyOf(p.number) !== keyOf(g.docOf(p)?.number ?? '')) : null;
+
 /* The next number nobody uses, in the way the neighbours are numbered. e: the item it is for, which takes what is inside it along.
    A number with letters is free when nobody in the project has it. "1.4" starts again in every document and breakdown, so it only has to be free there. */
 function free(st, kind, doc, parent, e, code = '') {
   const { g } = st, own = kind === 'documents' ? null : st.pattern.get(groupOf(st, kind, doc, parent)), up = parent && parse(parent.number), old = e && st.read.get(e.id), usual = parse(g.nextNumber(kind, null) || KINDS[kind].prefix + '.1');
-  const kept = !code && own?.tally.get(old?.base)?.length > 1 && old.base, base = kept || code !== 'parent' && own?.base || (up && (st.nested[kind] || !old) ? std(parent.number.trim()).replace(/\.$/, '') + '.' : doc && !suite(kind) && parse(doc.number)?.head ? std(doc.number) + '.' : old && !doc ? old.base : usual?.base ?? '');
-  const at = parse(base + '1')?.head ? '' : ' ' + (e ? placeOf(g, e) : doc ? doc.id : parent ? placeOf(g, parent) : kind), pad = kept ? /^0/.test(old.steps.at(-1)) ? old.steps.at(-1).length : 0 : own?.pad ?? 0, say = n => base + String(n).padStart(pad, '0');
-  const used = s => st.promised.has(keyOf(s) + at) || !at && heldNumbers.has(keyOf(s)) && heldNumbers.get(keyOf(s)) !== e?.id || (st.used.get(keyOf(s)) ?? []).some(o => !at || at === ' ' + placeOf(g, o));
+  const kept = !code && own?.tally.get(old?.base)?.length > 1 && old.base, heading = headingOf(g, e), outside = kind === 'parts' && e && tableOf(g, kind, e) === EXTERNAL;
+  let base = heading ? std(heading.number.trim()).replace(/\.$/, '') + '.' : outside ? 'EXT.' : kept || code !== 'parent' && own?.base || (up && (st.nested[kind] || !old) ? std(parent.number.trim()).replace(/\.$/, '') + '.' : doc && !suite(kind) && parse(doc.number)?.head ? std(doc.number) + '.' : old && !doc ? old.base : usual?.base ?? '');
+  if (code === 'odd' && offTable(g, kind, base + '1', e)) base = startOf(g, kind, doc, e);
+  const at = parse(base + '1')?.head ? '' : ' ' + (e ? placeOf(g, e) : doc ? doc.id : parent ? placeOf(g, parent) : kind), pad = heading || outside ? 0 : kept ? /^0/.test(old.steps.at(-1)) ? old.steps.at(-1).length : 0 : own?.pad ?? 0, say = n => base + String(n).padStart(pad, '0');
+  const used = s => st.promised.has(keyOf(s) + at) || !at && heldNumbers.has(keyOf(s)) && heldNumbers.get(keyOf(s)) !== e?.id || (st.used.get(keyOf(s)) ?? []).some(o => !(o === e && code === 'odd') && (!at || at === ' ' + placeOf(g, o)));
   const taken = n => { const s = say(n); return used(s) || !!e && within(g, e, s).some(c => used(c.to)); };
   const wanted = code && old && Number(old.steps.at(-1));
   const given = /[.\-_ ]$/.test(base) && !at ? g.count(base.slice(0, -1), base.at(-1)) - 1 : 0;   // the number of a deleted item is not given again
@@ -241,13 +260,15 @@ function free(st, kind, doc, parent, e, code = '') {
 /* What is wrong with a number, given where the item is. */
 function numberFaults(st, x) {
   const { kind, doc, parent } = x, own = x.number.trim(), p = parse(own), group = st.pattern.get(groupOf(st, kind, doc, parent)), P = group?.base ? parse(group.base + '1') : null, e = st.g.byId.get(x.id);
-  const loose = KINDS[kind].inside && !parent && !st.g.ownStyle(kind);   // the number of a step comes from its scenario, so there is none to suggest yet
+  const { g } = st, unplaced = g.strict && kind === 'parts' && e && !parent && !external(g, e) && !g.isSystem(e) && !g.labels(e).some(l => ['System', 'Subsystem'].includes(l));   // nothing says whether it is outside the system, or which subsystem it is in
+  const loose = unplaced || KINDS[kind].inside && !parent && !g.ownStyle(kind);   // the number of a step comes from its scenario, so there is none to suggest yet
   const say = (code, say, why) => [{ code, level: 'warn', say, why, ...(loose ? {} : { fix: { number: free(st, kind, doc, parent, e, code) } }) }];
   if (kind === 'documents' || kind === 'headings') return [];
   /* A file has a number once the model cites it. A design file and the evidence of a run go by the number of the part or test, the proposal by its name. */
   if (!own && kind === 'files' && !(e?.rels ?? []).some(r => { const t = st.g.byId.get(r.targetId); return t && !['tests', 'validation', 'parts', 'files'].includes(st.g.kind(t)); })) return [];
   if (!own) return NEEDED.includes(kind) || st.g.strict && OWED.includes(kind) && (parent || !['functions', 'scenarios'].includes(kind)) || group?.numbered && !/\b(diagram|lanes?)\b/i.test(x.name) ? say('missing', 'No number', 'Reviewers point at items by number, and so do your tables.') : [];
   if (doc && keyOf(own) === keyOf(doc.number)) return [];
+  if (offTable(g, kind, own, e)) { const start = ours(startOf(g, kind, doc, e)); return say('odd', `Numbers here are ${start}1, ${start}2 and so on`, 'Searches in Innoslate go by the number, so they miss this one.'); }
   const up = parent && parse(parent.number);
   if (up?.head && p && alike(p, up) && st.nested[kind]) return under(p, up) ? [] : say('parent', `Inside ${parent.number}, but numbered differently`, `Others here do, like ${parent.number}.1.`);
   if (!P?.head || p && (p.base === group.base || under(p, P) || p.steps.length > P.steps.length && under(p, { ...P, steps: P.steps.slice(0, -1) }))) return [];
@@ -372,5 +393,5 @@ function forNew(g, { kind, number = '', name = '', text = '', docId, parentId, e
   return out;
 }
 const NONE = [];
-return { hold, holding, heldIn: e => holding(e) ? held.get(e.id).in : '', given: () => [...held.values()].map(h => h.number), moved, free: (g, e) => { const st = study(g), n = free(st, g.kind(e), homeOf(g, e), parentOf(g, e), e, 'again'); st.promised.clear(); return n; }, study, of: (g, e) => study(g).found.get(e.id) ?? NONE, forNew, renumber, changes, order, places, mentions };
+return { hold, holding, heldIn: e => holding(e) ? held.get(e.id).in : '', given: () => [...held.values()].map(h => h.number), moved, offTable, bindsIn, free: (g, e) => { const st = study(g), n = free(st, g.kind(e), homeOf(g, e), parentOf(g, e), e, 'again'); st.promised.clear(); return n; }, study, of: (g, e) => study(g).found.get(e.id) ?? NONE, forNew, renumber, changes, order, places, mentions };
 })();

@@ -35,8 +35,8 @@ function look(g, S) {
   const linkedTo = (e, n) => ends(e).some(([, t]) => LEVELS.includes(g.kind(t)) && g.levelOf(t) === n);
   const carried = e => g.carriers(e).length > 0;
   const open = e => g.isOpen(e) && !window.Draft.isNew(e.id) && !/atlassian\.net/i.test(e.html);
-  /* An OR, SYNC or LOOP block is an action in Innoslate too. It is named after the question it asks, and nobody performs it. */
-  const block = e => /\?\s*$/.test(e.name) || /^(or|and|sync|loop)\b/i.test(e.name.trim());
+  /* An OR, SYNC or LOOP block is an action in Innoslate too, and nobody performs it. Innoslate says which one it is. One typed in by hand is known by its name: the question it asks. */
+  const block = e => !!e.controlType || /\?\s*$/.test(e.name) || /^(or|and|sync|loop)\b/i.test(e.name.trim());
   /* On the standard the link has to have the right name. In an older project any link to an earlier stage will do. */
   const named = (e, name, older) => g.strict ? e.rels.some(r => r.relationId === rel[name]) : older();
   /* What a subsystem does: the actions in its lane. */
@@ -54,7 +54,7 @@ const RULES = checksOf({
   A5: { fix: edit('Met by'), find: x => x.level(3).filter(e => !x.carried(e)) },
   A15: { fix: edit('Used in') },
   A9: { fix: add('issues') },
-  A16: { fix: edit('Number'), find: x => x.kinds(...WRITTEN).filter(e => !/^(SR|SYS|SUBSYS|VR)\.\d/i.test(std(e.number.trim()))) },
+  A16: { fix: edit('Number'), find: x => x.kinds(...WRITTEN).filter(e => x.g.strict ? window.Naming.offTable(x.g, x.g.kind(e), e.number, e) && !(e.number.trim() && e.number.trim() === x.g.docOf(e)?.number.trim()) : !/^(SR|SYS|SUBSYS|VR)\.\d/i.test(std(e.number.trim()))) },
   A2: { fix: edit('links'), older: (x, e) => x.g.comesFrom(e).length || x.g.up(e).length },
   A3: { fix: edit('links'), older: (x, e) => x.has(e, 'needs', ...WRITTEN) },
   A10: { fix: edit('links'), find: x => x.ours.filter(e => x.chosen(e) ? !x.direct(e, ...LEVELS) : !x.subsystem(e) && x.leaf([e]).length && x.g.alone(e)) },
