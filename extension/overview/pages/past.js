@@ -91,14 +91,14 @@ const TITLED = new Set(['studies', 'files']);   // their text is a table or a re
 const flat = t => String(t ?? '').replace(/\s+/g, ' ').trim();
 const sayOf = (e, kind) => TITLED.has(kind) || !textOf(e) ? nameOf(e) : (KINDS[kind].nameExample || ownName(e)) && textOf(e) !== nameOf(e) ? `${nameOf(e)}. ${textOf(e)}` : textOf(e);
 
-/* { added, changed, removed }, each a list of { e, kind, was, diffs: [{ what, was, now, unkept }] }. unkept: Innoslate does not say what it was. */
+/* { added, changed, removed }, each a list of { e, kind, one, was, diffs: [{ what, was, now, unkept }] }. unkept: Innoslate does not say what it was. */
 function compare(app, was) {
   const { S } = app.ctx, g = window.Graph.build(app.ctx.items, S, null, undefined, window.Rounds.earlier(app)), old = window.Graph.build(was.items, S, null, undefined, window.Rounds.asOf(was.date)), links = window.Office.linkReader({ ctx: { g, S } }), oldLinks = window.Office.linkReader({ ctx: { g: old, S } });
   const out = { added: [], changed: [], removed: [] }, place = x => ORDER.indexOf(x.kind), sorted = l => l.sort((a, b) => place(a) - place(b) || byNumber(a.e, b.e)), linked = kind => window.Office.TEMPLATES.includes(kind) ? window.Office.linkColumns(kind) : [];
   const labels = (x, e) => x.labels(e).map(window.Chain.ownLabel).sort().join(', '), field = (x, e, n) => flat(window.Office.valueText(x.attr(e, n)));
   for (const e of app.ctx.items) {
     const kind = g.kind(e), b = old.byId.get(e.id); if (!ORDER.includes(kind)) continue;
-    if (!b) { out.added.push({ e, kind, from: linked(kind).slice(0, 1).flatMap(c => links(kind)(e, c.key).map(x => x.item)) }); continue; }
+    if (!b) { out.added.push({ e, kind, one: g.callOf(e), from: linked(kind).slice(0, 1).flatMap(c => links(kind)(e, c.key).map(x => x.item)) }); continue; }
     if (b === e) continue;
     const diffs = [], add = (what, was, now) => { if (was !== now) diffs.push({ what, was, now }); };
     add('Number', b.number.trim(), e.number.trim());
@@ -117,9 +117,9 @@ function compare(app, was) {
     for (const n of [...(KINDS[kind].fields ?? []), ...(KINDS[kind].unasked ?? [])]) if (!test || !['Status', 'Actual Result'].includes(n)) add(FIELD_WORDS[n] ?? n, field(old, b, n), field(g, e, n));
     if (kind === 'files' && g.attr(e, 'File') !== old.attr(b, 'File')) diffs.push({ what: 'File', unkept: true, now: 'Another file was uploaded.' });
     if (was.drawn.has(e.id)) diffs.push({ what: 'Diagram', unkept: true, now: 'Redrawn. Compare it in Innoslate.' });
-    if (diffs.length) out.changed.push({ e, kind, was: b, diffs });
+    if (diffs.length) out.changed.push({ e, kind, one: g.callOf(e), was: b, diffs });
   }
-  for (const b of was.items) if (!g.byId.has(b.id) && ORDER.includes(old.kind(b))) out.removed.push({ e: b, kind: old.kind(b) });
+  for (const b of was.items) if (!g.byId.has(b.id) && ORDER.includes(old.kind(b))) out.removed.push({ e: b, kind: old.kind(b), one: old.callOf(b) });
   Object.values(out).forEach(sorted);
   return out;
 }
@@ -132,7 +132,7 @@ const total = d => d.added.length + d.changed.length + d.removed.length;
 const words = d => total(d) ? window.Kit.andList([[d.added, 'new'], [d.changed, 'changed'], [d.removed, 'removed']].filter(([l]) => l.length).map(([l, w]) => `${window.OverviewUI.fmtNum(l.length)} ${w}`)) : 'nothing changed';
 
 /* ---------- as tables, for a file ---------- */
-const upper = s => s[0].toUpperCase() + s.slice(1), what = x => upper(KINDS[x.kind].one);
+const upper = s => s[0].toUpperCase() + s.slice(1), what = x => upper(x.one);
 /* marks: words that went are struck out and new ones are bold. A list for Excel has plain cells. */
 function sections(d, marks = true) {
   const cells = (was, now) => !marks || !was || !now ? [was || 'Nothing', now || 'Nothing'] : [window.Office.wordsGone(was, now).map(r => ({ t: r.t, s: r.out })), window.Office.wordsGone(now, was).map(r => ({ t: r.t, b: r.out }))];

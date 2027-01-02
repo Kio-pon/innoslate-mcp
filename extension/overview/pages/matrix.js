@@ -1,7 +1,7 @@
 // Traceability matrix: two stages against each other. A dot is a link; pressing a square adds or removes it in the draft.
 (() => {
 const { el, count, fmtNum } = window.OverviewUI;
-const { KINDS, linkFor, oldLink } = window.Chain;
+const { KINDS, linkFor, oldLink, wordsOf } = window.Chain;
 const { title, short, nameOf, textOf, select, pageHead, relId } = window.Kit;
 
 /* Rows come from the later stage, so each row reads "this comes from that". */
@@ -15,7 +15,9 @@ const FIVE = [
   ['checks', 'tests', { id: 'M14', R: words('Checks', 'check', 'checks'), C: words('Tests', 'test', 'tests'), rows: x => x.leaf(x.kinds('checks')), cols: x => x.leaf(x.kinds('tests', 'validation')) }],
   ['system', 'functions', { id: 'M15', R: words('Functional subsystem requirements', 'functional requirement', 'functional requirements'), C: words('Subsystem actions', 'subsystem action', 'subsystem actions'), rows: x => x.level(3).filter(e => x.labelled(e, 'Functional Requirement')), cols: x => x.lanes() }],
 ];
-const SAYS = { M14: ['verified by', 'is proved by'] }, nameOfPair = ([r, c, m]) => m ? `${m.id} ${m.R.title} vs. ${m.C.title.toLowerCase()}` : `${KINDS[r].title} vs. ${KINDS[c].title.toLowerCase()}`;
+const SAYS = { M14: ['verified by', 'is proved by'] }, nameOfPair = ([r, c, m], g) => m ? `${m.id} ${m.R.title} vs. ${m.C.title.toLowerCase()}` : `${KINDS[r].title} vs. ${across(g, r, c).title.toLowerCase()}`;
+/* On the standard a function meets a subsystem requirement, never a system requirement. */
+const onlySub = (g, r, c) => g.strict && r === 'functions' && c === 'system', across = (g, r, c) => onlySub(g, r, c) ? wordsOf('subsystem') : KINDS[c];
 /* A project that validates its needs directly, as older ones do, keeps that matrix too. */
 const pairsOf = g => [...PAIRS, ...FIVE, ...(g.lists.validation.some(v => g.lists.needs.some(n => between(v, n).length)) ? [['validation', 'needs']] : [])];
 const NARROW = 40, WIDE = 88, H = 40, HEAD = 112;   // width of a column at least and at most, height of a row and of the heading strip
@@ -26,8 +28,8 @@ const between = (row, col) => row.rels.filter(r => r.targetId === col.id).map(r 
 function matrix(host, app, params) {
   const { g, S, base } = app.ctx, pairs = pairsOf(g), st = app.state.matrix ??= { pair: 0, show: 'all', rowDoc: 'all', colDoc: 'all', query: '', x: 0, y: 0, at: [0, 0] };
   if (params.filter) { const i = pairs.findIndex(p => (p[2]?.id ?? p.join('-')) === params.filter); if (i >= 0) Object.assign(st, { pair: i, show: 'all', rowDoc: 'all', colDoc: 'all', query: '', x: 0, y: 0, at: [0, 0] }); delete params.filter; }
-  const [rk, ck, five] = pairs[st.pair] ??= PAIRS[st.pair = 0], R = five?.R ?? KINDS[rk], C = five?.C ?? KINDS[ck], [relName, reads] = five ? SAYS[five.id] ?? ['satisfied by', 'is met by'] : (linkFor(rk, ck) ?? oldLink(rk, ck)).slice(2), rel = relId(S, relName);
-  const x = five && window.Gaps.look(g, S), allRows = five ? five.rows(x) : g.lists[rk], allCols = five ? five.cols(x) : g.lists[ck], saved = new Map(base.map(e => [e.id, new Set(e.rels.map(r => r.targetId))]));
+  const [rk, ck, five] = pairs[st.pair] ??= PAIRS[st.pair = 0], R = five?.R ?? KINDS[rk], C = five?.C ?? across(g, rk, ck), [relName, reads] = five ? SAYS[five.id] ?? ['satisfied by', 'is met by'] : (linkFor(rk, ck) ?? oldLink(rk, ck)).slice(2), rel = relId(S, relName);
+  const x = five && window.Gaps.look(g, S), allRows = five ? five.rows(x) : g.lists[rk], allCols = five ? five.cols(x) : onlySub(g, rk, ck) ? g.on('subsystem') : g.lists[ck], saved = new Map(base.map(e => [e.id, new Set(e.rels.map(r => r.targetId))]));
 
   /* The standard has the allocation filled in in Innoslate. Both ways are kept: there, or a square here. Both make the same link. */
   const there = five?.id === 'M7' && g.strict, fill = () => app.under('matrices/traceability', 'Open the matrix of system requirements against subsystems and mark who carries what. Save, then come back.').catch(e => app.announce(connector.saying(e, "Innoslate didn't open its matrices. Try again.")));
@@ -35,7 +37,7 @@ function matrix(host, app, params) {
     allRows.length && allCols.length ? window.Office.menu(copy) : null,
     there ? window.Kit.wordBtn('open', 'Fill in Innoslate', fill, { id: 'fill' }) : window.Kit.iconBtn('open', 'Open the matrices in Innoslate', () => app.screen('matrices/traceability'), { className: 'box' })));
 
-  const pick = select([], '', { id: 'pair', attrs: { 'aria-label': 'Matrix pair' } }), group = (label, some) => el('optgroup', { label }, ...pairs.flatMap((p, i) => !!p[2] === some ? [new Option(nameOfPair(p), i)] : []));
+  const pick = select([], '', { id: 'pair', attrs: { 'aria-label': 'Matrix pair' } }), group = (label, some) => el('optgroup', { label }, ...pairs.flatMap((p, i) => !!p[2] === some ? [new Option(nameOfPair(p, g), i)] : []));
   pick.append(group('From the standard', true), group('Other pairs', false)); pick.value = String(st.pair);
   pick.onchange = () => { Object.assign(st, { pair: Number(pick.value), show: 'all', rowDoc: 'all', colDoc: 'all', query: '', x: 0, y: 0, at: [0, 0] }); app.refresh(); };
   const top = el('div', { className: 'bar' }, el('div', { className: 'map-pick' }, pick)), panel = host;

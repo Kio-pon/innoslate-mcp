@@ -4,19 +4,22 @@ const { el, plainBtn, count, fmtNum } = window.OverviewUI;
 const { KINDS, wordsOf } = window.Chain;
 const { title, textOf, mark, pageHead, refs, csv, download } = window.Kit;
 
-/* [page, what has to follow it, sentence, filter on that stage's page, matrix that shows it] */
+/* How the validations of a user need went. */
+const ran = (g, n) => [n, ...g.checksOf(n)].flatMap(x => g.follows(x, 'validation')).map(v => g.result(v).status);
+/* [page, what has to follow it, sentence, filter on that stage's page, matrix that shows it, what is different on a project that follows the standard] */
 const STEPS = [
   ['needs', ['requirements'], 'have a stakeholder requirement', 'open', 'requirements-needs'],
   ['requirements', ['system'], 'have a system requirement', 'open', 'system-requirements'],
-  ['system', ['functions', 'parts'], 'have a function or part', 'open', 'functions-system'],
+  ['system', ['functions', 'parts'], 'have a function or part', 'open', 'functions-system', { by: g => e => g.carriers(e).length, words: 'belong to a subsystem', pair: 'M7' }],
   ['functions', ['parts'], 'have a part', 'open', 'parts-functions'],
   ['subsystem', g => e => g.carriers(e).length, 'belong to a subsystem', 'open', 'parts-system'],
   ['requirements', ['checks', 'tests'], 'have a check', 'unchecked', 'checks-requirements'],
   ['system', ['checks', 'tests'], 'have a check', 'unchecked', 'checks-system'],
   ['subsystem', ['checks', 'tests'], 'have a check', 'unchecked', 'checks-system'],
-  ['checks', ['tests'], 'have a test', 'open', 'tests-checks'],
-  ['needs', ['validation'], 'were validated with users', null, 'validation-needs'],
+  ['checks', ['tests'], 'have a test', 'open', 'tests-checks', { by: ['tests', 'validation'], words: 'have a test or validation', pair: 'M14' }],
+  ['needs', ['validation'], 'were validated with users', null, 'validation-needs', { by: g => n => ran(g, n).includes('Passed') && !ran(g, n).includes('Failed'), pair: 'validation-checks' }],
 ];
+const stepsOf = g => STEPS.map(([kind, by, words, filter, pair, std]) => { const s = { by, words, pair, ...(g.strict && std) }; return [kind, s.by, s.words, filter, s.pair]; });
 
 const num = v => window.Totals.number(/^\s*[\u2212-]?[\d.,]+/.exec(String(v ?? ''))?.[0].replace(/[.,]$/, ''));
 /* Where a tracked number stands. Lower is better for a weight or a cost, and when the goal is below the limit. */
@@ -39,7 +42,7 @@ function results(g, kind) {
 }
 
 function measures(host, app) {
-  const { g } = app.ctx, rows = STEPS.map(s => ({ s, ...g.coverage(s[0], typeof s[1] === 'function' ? s[1](g) : s[1]) }));
+  const { g } = app.ctx, rows = stepsOf(g).map(s => ({ s, ...g.coverage(s[0], typeof s[1] === 'function' ? s[1](g) : s[1]) }));
   host.append(pageHead('In numbers', '',
     window.Office.menu(copy)));
 

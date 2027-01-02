@@ -25,7 +25,7 @@ function all(host, app) {
     hit.sort(st.order === 'changed' ? (a, b) => (b.modified ?? Infinity) - (a.modified ?? Infinity) || byNumber(a, b) : byNumber);
     say.textContent = count(hit.length, 'item');
     renderPaged(list, hit, el('p', { className: 'quiet', textContent: items.length ? 'Nothing matches those filters.' : 'Nothing in this project yet. Start with a user need.' }), e => {
-      const k = g.kind(e), text = textOf(e), made = S.className(e.classId), one = KINDS[k].one, labels = g.labels(e).map(ownLabel);
+      const k = g.kind(e), text = textOf(e), made = S.className(e.classId), one = g.callOf(e), labels = g.labels(e).map(ownLabel);
       return row({ id: e.id, text: text === nameOf(e) ? '' : text,
         name: [window.Kit.icon(k), el('button', { type: 'button', className: 'open', dir: 'auto', textContent: title(e), onclick: () => app.open(e), attrs: { 'aria-label': `Open ${title(e)}` } }), mark(e)],
         side: [el('p', { className: 'small quiet', textContent: [k === 'other' ? made : one[0].toUpperCase() + one.slice(1), labels.filter(l => l.toLowerCase() !== one.toLowerCase()).join(', '), count(e.rels.length, 'link')].filter(Boolean).join(', ') }),

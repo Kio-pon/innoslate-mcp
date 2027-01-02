@@ -39,7 +39,8 @@ const DRAWN = new Set(STANDARD.drawn);
 const isDrawn = (g, a, b) => !!g.strict && DRAWN.has((linkFor(a, b) ?? linkFor(b, a))?.[2]);
 /* Links that are not on the standard's chain: a requirement is proved by its check and not by a test, a step meets no stakeholder requirement, and no requirement is a part of another. They are read, and no longer offered. */
 const OFF = new Set(STANDARD.off);
-const isOff = (g, a, b, rel = linkFor(a, b)?.[2]) => !!g.strict && OFF.has(`${a} ${b} ${rel}`);
+/* e: the item of the second kind, when it is known. A link can be off for one level only: a function meets a subsystem requirement, and a system requirement is met by subsystems. */
+const isOff = (g, a, b, rel = linkFor(a, b)?.[2], e = null) => !!g.strict && (OFF.has(`${a} ${b} ${rel}`) || !!e && OFF.has(`${a} level${g.levelOf(e)} ${rel}`));
 /* Names the standard replaced with one of its seven. */
 const DROPPED = new Set(STANDARD.dropped);
 const linkFor = (from, to) => [...LINKS, ...ASKED].find(l => l[0] === from && l[1] === to);
