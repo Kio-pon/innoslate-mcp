@@ -103,11 +103,13 @@ function nextHere(app, kind, other) {
   const { g } = app.ctx, blank = g.on(kind).find(g.unfilled), s = [...g.overall(), g.splits()].find(x => x.kind === kind), lacks = s?.missing[0], path = window.Flow.PATH.map(p => p[0]);
   const K = wordsOf(kind), add = (t, ...on) => ({ title: t, button: `Add ${K.one}`, go: () => app.create(kind, on) });
   /* A page of one box of the process map asks the map what is missing in it. */
-  const owed = PAGES[kind] && !s ? window.ProcessMap.of(app, kind)?.lack[0] : null, mend = owed && { title: `${short(owed.e)} ${owed.rule.name(1)}`, button: window.Gaps.buttonOf(owed.rule, g, owed.e), go: () => owed.rule.fix(app, owed.e) };
-  const step = (s?.failed.length ? null : other) ?? mend ?? window.NextSteps(app, kind)[0] ?? (!(kind === 'people' ? window.Stakeholders.all(g) : g.on(kind)).length ? add(`Add first ${K.one}`) : blank ? { title: `Fill in ${title(blank)}`, button: 'Fill it in', go: () => app.edit(blank) } : lacks ? add(`Add a ${K.one} for ${title(lacks)}`, lacks) : null);
+  const owed = (g.strict || PAGES[kind] && !s) ? window.ProcessMap.of(app, kind)?.lack[0] : null, mend = owed && { title: `${short(owed.e)} ${owed.rule.name(1)}`, button: window.Gaps.buttonOf(owed.rule, g, owed.e), go: () => owed.rule.fix(app, owed.e) };
+  /* With nothing to link to yet, that comes first. */
+  const from = PAGES[kind] && !g.on(kind).length ? window.Chain.fromOf(g, kind)?.map(k => window.Chain.srcOn(kind, k)) : null, before = from?.length && !from.some(k => g.on(k).length) ? { title: `Add a ${wordsOf(from[0]).one} first`, button: `Go to ${wordsOf(from[0]).many}`, go: () => app.go(from[0]) } : null;
+  const step = before ?? (s?.failed.length ? null : other) ?? mend ?? window.NextSteps(app, kind)[0] ?? (!(kind === 'people' ? window.Stakeholders.all(g) : g.on(kind)).length ? add(`Add first ${K.one}`) : blank ? { title: `Fill in ${title(blank)}`, button: 'Fill it in', go: () => app.edit(blank) } : lacks ? add(`Add a ${K.one} for ${title(lacks)}`, lacks) : null);
   if (!step && s?.open.length) return el('p', { className: 'next-here quiet', id: 'next-here', textContent: 'Reading results' });   // the rounds are not read yet
   const order = window.Flow.ORDER.includes(kind) ? window.Flow.ORDER : path, after = order[order.indexOf(window.Flow.homeOf(kind)) + 1], way = step ?? (after ? { button: wordsOf(after)?.title ?? window.Flow.titleOf(after), go: () => app.go(after) } : { button: 'What to hand in', go: () => app.go('handin') });
-  return el('p', { className: 'next-here', id: 'next-here' }, el('span', { dir: 'auto' }, el('b', { textContent: step ? 'Next here: ' : 'Nothing missing here. ' }), step ? `${step.title.replace(/\.$/, '')}.` : 'Next:'), ' ', el('button', { type: 'button', className: 'plain', textContent: way.button, onclick: way.go }));
+  return el('p', { className: 'next-here', id: 'next-here' }, el('span', { dir: 'auto' }, el('b', { textContent: step ? 'Next here: ' : g.strict ? 'Nothing due now. ' : 'Nothing missing here. ' }), step ? `${step.title.replace(/\.$/, '')}.` : 'Next:'), ' ', el('button', { type: 'button', className: 'plain', textContent: way.button, onclick: way.go }));
 }
 
 /* What belongs on a page but is another kind: the connections of a context diagram, and the stakeholders that are drawn as parts. */

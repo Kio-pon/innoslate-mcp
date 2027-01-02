@@ -61,7 +61,7 @@ button.skip-link:not(:focus-visible) { min-height: 0; }
 @media (hover: hover) { #pages button:hover { background: var(--hover); } }
 #pages button:active { transform: none; }
 #pages button[aria-current] { background: var(--press); } #pages button[aria-current] > .ic { color: var(--ink); }
-#pages .n { color: var(--quiet); font-weight: 400; font-variant-numeric: tabular-nums; }
+#pages .n { color: var(--quiet); font-weight: 400; font-variant-numeric: tabular-nums; } #pages .stage .n { color: var(--warn); }
 /* The thread joins the stages from one icon to the next. */
 .thread li + li::before { content: ''; position: absolute; z-index: 1; inset-inline-start: 19px; top: -7px; height: 14px; width: 2px; background: var(--rule); pointer-events: none; }
 .thread li.done + li::before { background: var(--thread); }

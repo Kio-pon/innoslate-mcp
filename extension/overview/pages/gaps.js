@@ -166,7 +166,7 @@ window.Views = Object.assign(window.Views ?? {}, { gaps(host, app, params) {
       const mine = due.filter(x => x.block === id), lines = grouped(mine), n = new Set(mine.map(x => x.e.id)).size;
       return el('button', { type: 'button', id: 'gp-' + id, className: 'gp-block' + (n ? '' : ' clean'), onclick: () => { st.block = st.block === id ? '' : id; draw(true); if (st.block && $('gp-h').getBoundingClientRect().top > innerHeight * .7) app.jumpTo('gp-h'); }, attrs: { 'aria-pressed': String(st.block === id) } },
         el('span', { className: 'gp-name' }, icon(pic), el('span', { textContent: name })),
-        el('span', { className: 'gp-sum ' + (n ? 'warn' : 'good') }, ...(n ? [] : [icon('done')]), el('span', { textContent: n ? `${fmtNum(n)} of ${fmtNum(items.get(id))}` : 'Nothing missing' })),
+        el('span', { className: 'gp-sum ' + (n ? 'warn' : 'good') }, ...(n ? [] : [icon('done')]), el('span', { textContent: n ? `${fmtNum(n)} of ${fmtNum(items.get(id))}` : st.due ? 'Nothing missing' : 'Nothing due now' })),
         ...lines.slice(0, 3).map(x => el('span', { className: 'gp-line small', textContent: say(x, x.list.length, true) })), lines.length > 3 ? el('span', { className: 'gp-line small quiet', textContent: `and ${lines.length - 3} more` }) : null);
     }));
     const standing = $('gp-standup'); if (g.strict && !st.due && !st.block) { if (!standing) blocks.before(standup(app, () => { st.due = 5; draw(true); list.querySelector('[data-rule=B12]')?.closest('section').scrollIntoView(); })); } else standing?.remove();

@@ -132,3 +132,38 @@ async def test_a_connection_says_where_its_ends_are_drawn(pages):  # noqa: F811
     d = f.locator("dialog.sheet[open]")
     await expect(d).to_contain_text("The two things it joins are drawn in Innoslate. Save it first, then put it on the diagram.")
     await expect(d).not_to_contain_text("Wi-Fi")
+
+
+def one(store):
+    i = standard.empty(store)
+    a = store.add
+    sr = a("Artifact", "SR.1", "Stakeholder Requirements Document", labels=["Requirements Document"])
+    a("Requirement", "SYS.1.1", "Warn within 2 s", "The system shall warn within 2 s.", links=[("sourced by", a("Artifact", "SYS.1", "System Requirements Document", labels=["Requirements Document"]))])
+    vr = a("Artifact", "VR.1", "Verification Requirements", labels=["Requirements Document"])
+    i["r"] = [a("Requirement", f"SR.1.{n}", f"Warn {n}", "The system shall warn.", links=[("sourced by", sr)]) for n in (1, 2)]
+    a("Verification Requirement" if "Verification Requirement" in store.class_id else "Requirement", "VR.1.1", "See the warning", "Watch it. Pass if it warns.", ["Verification Requirement"], links=[("sourced by", vr), ("verifies", i["r"][0])])
+    return i
+
+
+async def test_a_check_goes_in_the_same_document_from_everywhere(pages):  # noqa: F811
+    """An older project keeps its checks in one document that names no level."""
+    page, f, js = await pages(one, "vr1")
+    await js.evaluate(APP)
+    await go(f, "vr1")
+    await f.get_by_role("button", name="Add check", exact=True).first.click()
+    await f.locator("#cp-text").fill("Stop it. Pass if it warns.")
+    await f.get_by_role("button", name="Add", exact=True).click()
+    assert await js.evaluate("() => Draft.data().create.map(c => c.number)") == ["VR.1.2"]
+
+
+async def test_the_pages_agree_on_what_is_missing(pages):  # noqa: F811
+    page, f, js = await pages(one, "components")
+    await js.evaluate(APP)
+    await go(f, "components")
+    await expect(f.locator("#next-here")).to_contain_text("Add a technical requirement first")
+    await go(f, "vr3")
+    await expect(f.locator("#next-here")).to_contain_text("Add a subsystem requirement first")
+    for n in await js.evaluate("() => Flow.STAGES.flatMap(s => ProcessMap.boxes(app).filter(b => b.stage === s[0] && b.lack.length).map(b => b.page))"):
+        await go(f, n)
+        if await f.locator("#next-here").count():
+            await expect(f.locator("#next-here")).not_to_contain_text("Nothing")
