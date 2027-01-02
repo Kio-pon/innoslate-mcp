@@ -300,7 +300,9 @@ async def test_an_own_check_counts_in_the_whole_project(pages):  # noqa: F811
 async def test_an_own_check_nobody_can_use_is_left_out(pages):  # noqa: F811
     ok = {"of": "parts", "empty": "Text", "say": "no words", "level": 2}
     page, f, js = await pages(holding({"own": {"a": ok, "b": {**ok, "say": "b", "of": "cars"}, "c": {**ok, "say": "c", "no": "risks"}, "d": {**ok, "say": "d", "level": 9}, "e": {**ok, "say": "e", "run": "alert(1)"}, "f": {**ok, "say": "f", "when": 1}, "g": {**ok, "say": "g", "in": "UN.1"}, "h": {"of": "parts", "more": 1.5, "say": "h", "level": 2}, "i": 3}}), "settings")
-    assert await f.locator("#set-faults li").all_inner_texts() == ['Own check "b": Pick what it is about.', 'Own check "c": Pick what is wrong with an item.', 'Own check "d": Pick how serious it is.', 'Own check "e": "run" is no part of a check.', 'Own check "f": Pick when it is due.', 'Own check "g": "in" is no part of a check.', 'Own check "h": Write a whole number from 0 to 9999.', "own, i: This is no check."]
+    assert await f.locator("#set-faults li").all_inner_texts() == [
+        'Own check "b": "of" is "cars". Pick what it is about.', 'Own check "c": Keep only one of "no" and "empty".', 'Own check "d": "level" is 9. Pick how serious it is.', 'Own check "e": "run" is no part of a check.',
+        'Own check "f": "when" is 1. Pick when it is due.', 'Own check "g": "in" is no part of a check that does not count.', 'Own check "h": "more" is 1.5. Write a whole number from 0 to 9999.', "own, i: This is no check."]
 
 
 async def test_the_settings_go_into_a_file_and_come_back(pages, tmp_path):  # noqa: F811
@@ -313,9 +315,10 @@ async def test_the_settings_go_into_a_file_and_come_back(pages, tmp_path):  # no
     d = await got.value
     assert d.suggested_filename == "Silsila settings of Dashboard Mini Project.json"
     kept = json.loads(Path(await d.path()).read_text(encoding="utf-8"))
-    assert kept == written(document(page.store)[0])
+    guide = kept.pop("guide")
+    assert kept == written(document(page.store)[0]), "beside the guide, the file holds the settings"
     file = tmp_path / "mine.json"
-    for text, said in (("no settings", "mine.json holds no settings. Pick a file that was saved here."), (json.dumps(kept), "These are the settings this project has.")):
+    for text, said in (("no settings", "mine.json can't be read as settings. It needs the whole JSON of a file that was saved here."), (json.dumps({"guide": guide, **kept}), "These are the settings this project has.")):
         file.write_text(text, encoding="utf-8")
         await f.locator("#set-file").set_input_files(file)
         await expect(f.locator("#set-file-say p")).to_have_text(said)
@@ -347,7 +350,7 @@ async def test_a_loaded_file_is_looked_at_before_it_counts(pages, tmp_path):  # 
     await load({"own": {"a": {**ok, "level": 1}, "n": {"of": "needs", "fewer": 1, "say": "write one", "level": 1}, "left": {**ok, "say": "not this"}, "bad": {**ok, "say": "bad one", "level": 9}}, "checks": {"source": {"level": 3}, "wording": {"level": FILE["checks"]["wording"]["level"]}}, "prefixes": {"SR": "CHOICE", "DEC": "PICK"}})
     row = lambda at: f.locator(f"[data-at='{at}']")  # noqa: E731
     assert await f.locator("section:has(#set-look-h) h3").all_text_contents() == ["Can't be used", "New", "Changed", "Not in the file"]
-    await expect(f.locator("#set-look-faults")).to_contain_text('Own check "bad one": Pick how serious it is.')
+    await expect(f.locator("#set-look-faults")).to_contain_text('Own check "bad one": "level" is 9. Pick how serious it is.')
     await expect(row("own n")).to_contain_text("Fewer than 1 user need. Must fix.")
     await expect(row("own n")).to_contain_text("Finds nothing: ")
     await expect(row("own a")).to_contain_text("Parts: says nothing under text. Must fix.")
@@ -394,6 +397,37 @@ async def test_every_check_a_file_changes_says_what_it_finds(pages, tmp_path):  
     await expect(rows).to_have_count(len(FILE["checks"]))
     silent = [t for t in await rows.all_text_contents() if "in this project." not in t]
     assert len(silent) <= 1, silent   # "linked to nothing" hangs on what the other searches found
+
+
+async def test_the_guide_in_the_file_only_says_what_can_be_used(pages):  # noqa: F811
+    page, f, js = await pages(holding({"labels": {"Functional Requirement": "What it does"}}), "settings")
+    await js.evaluate(APP)
+    guide = json.loads(await js.evaluate("() => Settings.file(app)"))["guide"]
+    assert guide["kinds"]["requirements"]["label"]["Functional Requirement"] == "What it does" and guide["documents"]["UN.1"] == "User Needs Document"
+    checks = [*guide["examples"].values()]
+    assert len(checks) == 2
+    for of, kind in guide["kinds"].items():
+        checks += [{"of": of, "empty": e, "say": "x", "level": 1} for e in kind["empty"]] + [{"of": of, "label": n, "more": 2, "in": "UN.1", "say": "x", "level": 1} for n in kind.get("label", {})]
+    checks += [{"of": "parts", s: to, "say": "x", "level": 2, "when": 5} for to in guide["links"] for s in ("no", "many")] + [{"of": "parts", "words": ["maybe"], "say": "x", "level": 2}]
+    assert set().union(*checks) == set(guide["fields"]), "every field is told, and no other"
+    assert await js.evaluate("l => l.map(c => Shapes.wrong(c)).filter(Boolean)", checks) == []
+    assert set(guide["others"]["names"]) == set(FILE["checks"])
+
+
+async def test_an_answer_of_an_ai_is_read_with_the_words_around_it(pages):  # noqa: F811
+    page, f, js = await pages(holding({}), "settings")
+    ok = {"of": "needs", "fewer": 1, "say": "write one {or two}", "level": 1}
+    good = json.dumps({"guide": {"examples": {"x": 1}}, "own": {"a": ok}}, indent=2)
+    read = lambda text: js.evaluate("t => { const { set, faults, unread } = Settings.read(t); return [set, faults, !!unread]; }", text)  # noqa: E731
+    for text in (good, f"Here is the {{new}} file, with {{\"fewer\": 1}}:\n```json\n{good}\n```\nIt uses {{}} braces.", f"```\n{good}\n```"):
+        assert await read(text) == [{"own": {"a": ok}}, [], False]
+    assert (await read(good[:-20]))[2] and (await read(good.replace('"level": 1', '"level": 1,')))[2], "broken settings are not read in part"
+    wrong = {"own": {"a": {**ok, "levle": 1}, "b": {"of": "need", "fewer": 1, "say": "b", "level": 1}, "c": {"of": "parts", "say": "c", "level": 1}, "d": {"of": "parts", "no": "files", "say": "d"}, "e-1": ok}, "check": {}, "forms": []}
+    assert (await read(json.dumps(wrong)))[1] == [
+        'Own check "write one {or two}": "levle" is no part of a check.', 'Own check "b": "of" is "need". Pick what it is about. Did you mean "needs"?', 'Own check "c": It needs one of "no", "empty", "words", "many", "fewer" and "more".',
+        'Own check "d": "level" is missing. Pick how serious it is.', 'Own check "write one {or two}": Its short name can only have letters and digits, 16 at most.', '"check" is no part of the settings. Did you mean "checks"?', '"forms" has to be written as { "name": ... }.']
+    misspelt = {k: v for k, v in ok.items() if k != "level"} | {"levle": 1}
+    assert (await read(json.dumps({"own": {"a": misspelt}})))[1] == ['Own check "write one {or two}": "levle" is no part of a check. Did you mean "level"?']
 
 
 async def test_a_file_changes_no_prefix_for_somebody_who_is_no_owner(pages, tmp_path):  # noqa: F811

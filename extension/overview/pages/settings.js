@@ -111,7 +111,7 @@ function findsNow(app, id) {
 /* A file that was loaded, before any of it counts: st.look = { name, lines: [{ at, was, now, on }], faults, kept }. Every line is ticked, except what this project has and the file has not: a file with one new check in it would take the others away. */
 async function load(app, st, file) {
   const read = Settings.read(await file.text()), mine = Settings.now().set, owner = renames ?? await connector.rights().then(may => may('write_schema'), () => false);
-  if (read.unread) return tell('bad', `${file.name} holds no settings. Pick a file that was saved here.`);
+  if (read.unread) return tell('bad', `${file.name} can't be read as settings. It needs the whole JSON of a file that was saved here.`);
   const set = owner ? read.set : Settings.sameNames(read.set, mine), kept = !owner && Settings.changed(Settings.sameNames(read.set, mine), read.set).some(([, , now]) => now !== undefined);
   const lines = Settings.changed(mine, set).filter(([at]) => !read.left.includes(at)).map(([at, was, now]) => ({ at, was, now, on: now !== undefined }));
   if (!lines.length && !read.faults.length && !kept) return tell('', 'These are the settings this project has.');
@@ -146,8 +146,8 @@ function looked(app, st) {
 let list = null;   // the other projects: [{ id, name, on, now, bad, done }]. Kept while the page is open
 function share(app) {
   const st = app.state.settings; if (st.look) return [looked(app, st)];
-  const waits = Settings.waiting(app).length, pick = el('input', { type: 'file', accept: '.json', hidden: true, id: 'set-file', attrs: { 'aria-label': 'Settings file' }, onchange: async () => { const file = pick.files[0]; pick.value = ''; if (file) await load(app, st, file); } });
-  const file = section('set-d-h', 'As a file', 'You pick what to use after the file is loaded.', el('div', { className: 'set-acts' }, el('button', { type: 'button', textContent: 'Save as file', onclick: () => window.Kit.download(`Silsila settings of ${app.ctx.project}.json`, JSON.stringify(Settings.now().set, null, 2), 'application/json') }), el('button', { type: 'button', id: 'set-load', textContent: 'Load file', onclick: () => pick.click() }), pick), el('div', { id: 'set-file-say', attrs: { role: 'status' } }));
+  const waits = Settings.waiting(app).length, pick = el('input', { type: 'file', accept: '.json,.txt,.md', hidden: true, id: 'set-file', attrs: { 'aria-label': 'Settings file' }, onchange: async () => { const file = pick.files[0]; pick.value = ''; if (file) await load(app, st, file); } });
+  const file = section('set-d-h', 'As a file', 'You can give the file to an AI, say which check you want, and load what it gives back.', el('div', { className: 'set-acts' }, el('button', { type: 'button', textContent: 'Save as file', onclick: () => window.Kit.download(`Silsila settings of ${app.ctx.project}.json`, Settings.file(app), 'application/json') }), el('button', { type: 'button', id: 'set-load', textContent: 'Load file', onclick: () => pick.click() }), pick), el('div', { id: 'set-file-say', attrs: { role: 'status' } }));
   const box = el('div', { className: 'set-others' }), names = () => list.filter(p => p.on && p.now?.lines.length);
   const again = id => { draw(); document.getElementById(id)?.focus(); };
   async function look(p) { p.now = p.bad = null; p.done = ''; again('set-o-' + p.id); try { p.now = await Settings.there(p.id); } catch (e) { p.bad = connector.saying(e); } again('set-o-' + p.id); }
