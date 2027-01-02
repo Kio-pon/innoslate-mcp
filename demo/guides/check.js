@@ -60,6 +60,6 @@ Demo.guide({
     { do: 'click', at: '[data-page=check]', say: 'Open Check the project.' },
     { do: 'click', at: '[data-tab=checker]', say: "Open Innoslate's checker." },
     { do: 'click', at: '#ic-set summary', say: 'See which settings the standard would change.' },
-    { do: 'look', at: '#ic-set', call: 'Change these in Innoslate', say: 'Each line has the setting of this project and the one the standard recommends.' },
+    { do: 'look', at: '#ic-set tbody tr:first-child', call: 'Change these in Innoslate', say: 'Each line has the setting of this project and the one the standard recommends.' },
   ],
 });
