@@ -59,7 +59,7 @@ async def test_three_chains_at_random(pages):  # noqa: F811
     rows, seen = f.locator("button.track"), set()
     for _ in range(6):
         await expect(rows).to_have_count(3)
-        seen |= {await rows.nth(n).get_attribute("data-need") for n in range(3)}
+        seen |= {await rows.nth(n).get_attribute("data-item") for n in range(3)}
         await f.get_by_role("button", name="3 others at random").click()
     assert len(seen) > 3
     await go(f, "needs")

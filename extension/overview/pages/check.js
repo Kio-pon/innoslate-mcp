@@ -88,7 +88,7 @@ const FINDINGS = checksOf({
     look: missing('needs', ['requirements'], ['requirements']) },
   target: { fix: add('system'),
     look: missing('requirements', ['system'], ['system']) },
-  doer: { fix: add('functions'),
+  doer: { fix: add('functions'), name: n => `${count(n, 'system requirement has', 'system requirements have')} no ${window.Kit.now()?.strict ? 'subsystem' : 'function or part'}`,
     look: g => ['system', 'subsystem'].flatMap(k => missing(k, ['functions', 'parts'], ['functions', 'parts'])(g)).map(e => [e, '', g.strict ? ['Pick a subsystem', edit('Met by')] : null]) },
   part: { fix: add('parts'),
     look: g => missing('functions', ['parts'], ['parts'])(g).map(e => [e, '', g.strict ? ['Open action diagram', add('parts')] : null]) },
@@ -158,6 +158,11 @@ function around(t) {
   return `${from ? '...' : ''}${t.slice(from, to).replace(/\s+/g, ' ')}${to < t.length ? '...' : ''}`;
 }
 const decisionsOf = (g, study) => g.lists.decisions.filter(d => [[d, study], [study, d]].some(([a, b]) => a.rels.some(r => r.targetId === b.id)));
+
+/* For the form of a need: what its sentence has that belongs in a requirement, in words, or ''. */
+function needSays(text) { const binds = window.Naming.bindsIn(text); return binds ? `Says "${binds}". Say what the person can do. What the system shall do, and how much, goes in the requirement.` : ''; }
+/* For the form and the page of a requirement: what Innoslate's quality check gave it when that is under 78, in words, or ''. It is not for checks. */
+function underBar(g, S, e) { const score = worded(g).includes(e) ? window.Docs.scoreOf(S, e) : null; return score != null && score < window.Docs.BAR ? `Innoslate's quality check gave it ${Math.round(score)}. It should be 78 or more.` : ''; }
 
 /* A requirement that "verifies" its own check. "Traced" links are left alone, because courses use them in both directions. */
 function backwards(g, S) {
@@ -313,5 +318,5 @@ window.Views.check = (host, app, params) => {
     st.last = '';
   });
 };
-window.Kit.review = { also, editAt, source, around, find, methodOf, passOf, riskOf, decisionsOf, said };
+window.Kit.review = { also, needSays, underBar, editAt, source, around, find, methodOf, passOf, riskOf, decisionsOf, said };
 })();

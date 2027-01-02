@@ -54,11 +54,13 @@ const fromFile = name => name.replace(FILE, '').replace(/[_\s]+/g, ' ').trim();
 /* A name made of the first words of the text, when there are enough of them to say something. */
 const fromText = text => text.trim().split(/\s+/).length > 1 ? upper(connector.shortName(text.split('\n')[0])) : '';
 
+/* The word or the number that makes a need read like a requirement, or nothing. */
+const bindsIn = text => /\b(?:must|shall|should)\b/i.exec(text)?.[0].toLowerCase() ?? /(?<![\p{L}\p{N}_-])\d[\d.,:]*(?![\p{L}\p{N}_]*-\p{L})(?:\s?%)?/u.exec(text)?.[0].replace(/[.,:]+$/, '');
 /* What is wrong with a name on its own. most: how the rest of the project names this kind of item. */
 function nameFaults(kind, name, text, most) {
   const own = name.trim(), named = !!KINDS[kind].nameExample, words = own.split(/\s+/), out = [], say = (code, level, say, why, fix) => out.push({ code, level, say, why, ...(fix && fix !== own ? { fix: { name: fix } } : {}) });
   /* A need says what a person can do. What binds, and how much, comes with the requirement. */
-  if (kind === 'needs') { const binds = /\b(?:must|shall|should)\b/i.exec(text)?.[0].toLowerCase() ?? /(?<![\p{L}\p{N}_-])\d[\d.,:]*(?![\p{L}\p{N}_]*-\p{L})(?:\s?%)?/u.exec(text)?.[0].replace(/[.,:]+$/, ''); if (binds) say('binds', 'warn', `Says "${binds}"`, 'Say what the person can do. What the system shall do, and how much, goes in the requirement.'); }
+  if (kind === 'needs') { const binds = bindsIn(text); if (binds) say('binds', 'warn', `Says "${binds}"`, 'Say what the person can do. What the system shall do, and how much, goes in the requirement.'); }
   if (!own) { if (named ? !['connections', 'flows'].includes(kind) : !text.trim()) say('noname', 'warn', 'No name', 'Diagrams and tables show it as a blank.', fromText(text)); return out; }
   if (LEFTOVER.test(own)) { say('leftover', 'warn', `"${own}" is a placeholder name`, 'It tells the reader nothing.', text.trim() !== own ? fromText(text) : ''); return out; }
   if (kind === 'files' || kind === 'documents') {
@@ -391,5 +393,5 @@ function forNew(g, { kind, number = '', name = '', text = '', docId, parentId, e
   return out;
 }
 const NONE = [];
-return { hold, holding, heldIn: e => holding(e) ? held.get(e.id).in : '', given: () => [...held.values()].map(h => h.number), moved, offTable, free: (g, e) => { const st = study(g), n = free(st, g.kind(e), homeOf(g, e), parentOf(g, e), e, 'again'); st.promised.clear(); return n; }, study, of: (g, e) => study(g).found.get(e.id) ?? NONE, forNew, renumber, changes, order, places, mentions };
+return { hold, holding, heldIn: e => holding(e) ? held.get(e.id).in : '', given: () => [...held.values()].map(h => h.number), moved, offTable, bindsIn, free: (g, e) => { const st = study(g), n = free(st, g.kind(e), homeOf(g, e), parentOf(g, e), e, 'again'); st.promised.clear(); return n; }, study, of: (g, e) => study(g).found.get(e.id) ?? NONE, forNew, renumber, changes, order, places, mentions };
 })();
