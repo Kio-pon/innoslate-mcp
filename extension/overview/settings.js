@@ -33,24 +33,39 @@ function wrongCheck(id, c) {
   }
   return '';
 }
-const PARTS = {
+const GUIDE = 'guide', PARTS = {
   prefixes: (key, v, all) => !Object.hasOwn(STANDARD.prefixes, key) ? 'The standard has no such prefix.' : wrongPrefix(key, v, all),
   labels: (key, v, all) => !Object.hasOwn(STANDARD.labels, key) ? 'The standard has no such label.' : wrongLabel(key, v, all),
   forms: (key, v) => !Array.isArray(v) || !lines(key).length ? 'There is no such form.' : v.some(l => !lines(key).includes(l)) ? `It does not ask for ${v.filter(l => !lines(key).includes(l)).map(l => JSON.stringify(l)).join(', ')}.` : '',
-  checks: (key, v) => !Object.hasOwn(STANDARD.checks, key) ? 'There is no such check.' : wrongCheck(key, v) && `It ${wrongCheck(key, v)}.`,
-  own: (key, v) => /^\w{1,16}$/.test(key) ? window.Shapes.wrong(v) : 'Its name in the document can only have letters and digits.',
+  checks: (key, v) => !Object.hasOwn(STANDARD.checks, key) ? 'There is no such check.' + window.Shapes.meant(key, Object.keys(STANDARD.checks)) : wrongCheck(key, v) && `It ${wrongCheck(key, v)}.`,
+  own: (key, v) => /^\w{1,16}$/.test(key) ? window.Shapes.wrong(v, true) : 'Its short name can only have letters and digits, 16 at most.',
 };
-/* { set, faults } of the text of the document. */
-function read(text) {
-  if (!text) return { set: {}, faults: [] };
-  const from = text.indexOf('{'), to = text.lastIndexOf('}'), set = {}, faults = []; let raw;
-  try { raw = JSON.parse(text.slice(from, to + 1)); } catch { /* somebody wrote in it */ }
-  if (!object(raw)) return { set, faults: ["The settings document can't be read, so the standard holds. Saving here writes it again."] };
-  for (const [part, all] of Object.entries(raw)) {
-    if (!Object.hasOwn(PARTS, part) || !object(all)) { faults.push(`"${part}" is no part of the settings.`); continue; }
-    for (const [key, v] of Object.entries(all)) { const bad = PARTS[part](key, v, all); if (bad) faults.push(`${part}, ${key}: ${bad}`); else if (!same(v, { prefixes: key, labels: key }[part])) (set[part] ??= {})[key] = v; }
+/* The settings in a text. An answer of an AI often has words or a code fence around them, and those words can have brackets too. */
+function jsonIn(text) {
+  const open = /\{\s*["}]/g, ours = [GUIDE, ...Object.keys(PARTS)]; let other = null;
+  for (let m; (m = open.exec(text));) {
+    let to = m.index, deep = 0, quoted = false, found = null;
+    for (; to < text.length; to++) { const c = text[to]; if (quoted) { if (c === '\\') to++; else if (c === '"') quoted = false; } else if (c === '"') quoted = true; else if (c === '{') deep++; else if (c === '}' && !--deep) break; }
+    const part = text.slice(m.index, to + 1); try { found = JSON.parse(part); } catch { /* an example in a sentence, or broken settings */ }
+    if (found ? ours.some(k => Object.hasOwn(found, k)) : ours.some(k => part.includes(`"${k}"`))) return found;
+    other ??= found; open.lastIndex = to + 1;
   }
-  return { set, faults };
+  return other;
+}
+/* A value that is what the standard says anyway is no difference. */
+const standard = (part, key, v) => part === 'checks' ? Object.entries(v).every(([k, x]) => STANDARD.checks[key][k] === x) : part !== 'own' && v === key;
+/* { set, faults, left, unread } of the text of the document or of a file. left: the places of what can't be used. unread: none of it can be read. */
+function read(text) {
+  if (!text) return { set: {}, faults: [], left: [] };
+  const raw = jsonIn(text), set = {}, faults = [], left = [];
+  if (!raw) return { set, left, unread: true, faults: ["The settings document can't be read, so the standard holds. Saving here writes it again."] };
+  for (const [part, all] of Object.entries(raw)) {
+    if (part === GUIDE) continue;
+    if (!Object.hasOwn(PARTS, part)) { faults.push(`"${part}" is no part of the settings.${window.Shapes.meant(part, Object.keys(PARTS).filter(p => !(p in raw)))}`); continue; }
+    if (!object(all)) { faults.push(`"${part}" has to be written as { "name": ... }.`); continue; }
+    for (const [key, v] of Object.entries(all)) { const bad = PARTS[part](key, v, all); if (bad) { left.push(`${part} ${key}`); faults.push(part === 'own' && typeof v?.say === 'string' && v.say.trim() ? `Own check "${v.say.slice(0, 120)}": ${bad}` : `${part}, ${key}: ${bad}`); } else if (!standard(part, key, v)) (set[part] ??= {})[key] = v; }
+  }
+  return { set, faults, left };
 }
 const textOf = e => e ? connector.plain(e.html) : '', write = set => connector.toHtml(`${INTRO}\n${JSON.stringify(set)}`);
 
@@ -99,9 +114,9 @@ function put(app, set) {
   });
   app.refresh();
 }
-/* One value, or back to the standard without one. */
-function changeAll(app, list) { const all = flat(state.set); for (const [part, key, v] of list) v === undefined ? all.delete(`${part} ${key}`) : all.set(`${part} ${key}`, v); put(app, unflat(all)); }
-const change = (app, part, key, v) => changeAll(app, [[part, key, v]]);
+/* The settings with other values at some places: [[place, value]]. Without a value it is the standard again. */
+const withAll = list => { const all = flat(state.set); for (const [at, v] of list) v === undefined ? all.delete(at) : all.set(at, v); return unflat(all); };
+const changeAll = (app, list) => put(app, withAll(list)), change = (app, part, key, v) => changeAll(app, [[`${part} ${key}`, v]]);
 
 /* ---------- in words ---------- */
 const nameOfCheck = c => { const t = c.name(2), x = c.list === 'links' ? `${c.about ?? c.noun?.[1] ?? window.Chain.wordsOf(c.row.of[0]).many} ${t}` : t.replace(/^2 /, ''); return x[0].toUpperCase() + x.slice(1); };
@@ -118,6 +133,31 @@ function say([at, was, now]) {
 }
 /* What the draft does to the settings, one line for each value. */
 function waiting(app) { const [saved] = find(app.ctx.base); return window.Draft.data().create.some(is) || saved && window.Draft.data().update.some(u => u.id === saved.id) ? changed(read(textOf(saved)).set, state.set).map(say) : []; }
+
+/* ---------- as a file ---------- */
+/* What somebody else, or an AI, needs to know to write a check into the file. It stands in the file beside the settings, and reading leaves it out. */
+function guide(app) {
+  const { Shapes } = window, { kindOn, ownLabel, std } = window.Chain, words = list => Object.fromEntries(list), numbers = list => list.map(x => x.join(' ')).join(', '), documents = app.ctx.g.lists.documents.filter(d => d.number.trim());
+  return {
+    how: 'These are the settings of one project. Everything outside "guide" counts. Change only what was asked and keep the rest. A new check goes into "own", under a short name of letters and digits. Answer with the whole file as JSON.',
+    fields: {
+      of: 'What the check is about: a word of "kinds".',
+      label: 'Optional. Only items with this label: a word under "label" of that kind, left of the colon. Right of it is its name in this project.',
+      no: 'Wrong when an item has no link to: a word of "links".', empty: 'Wrong when an item says nothing under: one of "empty" of that kind.', words: 'Wrong when an item says one of these words: a list.', many: 'Wrong when an item is linked to more than one: a word of "links".',
+      fewer: 'Wrong when there are fewer than this number.', more: 'Wrong when there are more than this number.', in: 'Optional, only with "fewer" or "more": count in one document, a word of "documents". Without it the whole project counts.',
+      say: 'What the page says about it, in 120 characters or less. It stands after the name of the items and a colon.', level: `How serious, as a number: ${numbers(LEVELS)}.`, when: `Optional. When it is due, as a number: ${numbers(WHEN)}.`,
+    },
+    rule: 'A check has "of", "say", "level" and exactly one of "no", "empty", "words", "many", "fewer" and "more". When what was asked does not fit this, say so and change nothing.',
+    examples: { photo: { of: 'parts', no: 'files', say: 'no photo of it', level: 3 }, oneneed: { of: 'needs', fewer: 1, say: 'write at least one', level: 1, when: 2 } },
+    kinds: words(Shapes.ABOUT.map(([id, , many]) => [id, { means: many, ...(Shapes.labelsOf(id).length && { label: words(Shapes.labelsOf(id).map(l => [l, ownLabel(l)])) }), empty: Shapes.fieldsOf(id) }])),
+    links: words(Shapes.TO.map(([id, , many]) => [id, many])), documents: words(documents.map(d => [std(d.number).trim(), d.name.trim()])),
+    others: {
+      prefixes: 'The prefix in the standard, and the one of this project in 1 to 8 capital letters.', labels: 'The label in the standard, and its name in this project.', forms: 'What the form of a kind does not ask: a list.',
+      checks: 'A check of the standard, by its short name: { "off": true }, or another "level" or "when", whichever stands beside it here.', names: words(Object.values(CHECKS).map(c => [c.id, `${nameOfCheck(c)}. ${c.list === 'links' ? 'when' : c.level === 1.5 ? 'off' : 'level'}`])),
+    },
+  };
+}
+const file = app => JSON.stringify({ [GUIDE]: guide(app), ...state.set }, null, 2);
 
 /* ---------- labels in Innoslate ---------- */
 /* The labels that have another name in this Innoslate project than the settings want: [{ id, name, was: its name now }]. was: the names of the settings before. A label the project does not have is not made. */
@@ -148,5 +188,5 @@ async function give(pid, { doc, schema, set, next, owner }) {
   return owner ? connector.renameLabels(renamesIn(schema, set.labels ?? {}), pid) : [];
 }
 
-window.Settings = { during, sameNames, NAME, there, give, LEVELS, WHEN, is, without, take, settle, read, write, put, change, changeAll, changed, say, waiting, rename, renamesIn, namesBefore, lines, sayLine, nameOfCheck, wrongPrefix, wrongLabel, join, now: () => state, find };
+window.Settings = { during, file, sameNames, NAME, there, give, LEVELS, WHEN, is, without, take, settle, read, write, put, change, changeAll, withAll, changed, say, waiting, rename, renamesIn, namesBefore, lines, sayLine, nameOfCheck, wrongPrefix, wrongLabel, join, now: () => state, find };
 })();

@@ -8,6 +8,7 @@ import re
 import samples
 from playwright.async_api import expect
 from page_list import go
+from test_standard import APP
 from project_pages import pages, save  # noqa: F401
 
 FITS = "document.documentElement.scrollWidth <= innerWidth"
@@ -114,15 +115,53 @@ async def test_leave_a_finding_and_open_a_long_one(pages):  # noqa: F811
     await expect(f.locator("#ck-source li")).to_have_count(5)
     await expect(f.locator("#ck-source-h")).to_be_focused()
     await f.get_by_role("button", name="Leave UN.1.2").click()
+    sheet = f.locator("dialog[open]")
+    await sheet.get_by_role("button", name="Leave it").click()
+    await expect(sheet.get_by_role("alert")).to_have_text("Write why it can stay.")
+    await sheet.get_by_role("button", name="Cancel").click()
+    await expect(f.locator("#ck-source h3")).to_have_text("5 user needs have no source")
+    await f.get_by_role("button", name="Leave UN.1.2").click()
+    await sheet.get_by_label("Why it can stay").fill("The sponsor wrote it in the brief.")
+    await sheet.get_by_role("button", name="Leave it").click()
     await expect(f.locator("#ck-source h3")).to_have_text("4 user needs have no source")
     await expect(f.locator("#ck-source-h")).to_be_focused()
     # still so after the page is opened again, and only for that finding
     await page.goto(page.url)
     _, f, js = await pages.again("check")
     await expect(f.locator("#ck-source h3")).to_have_text("4 user needs have no source")
-    await expect(f.locator("#view")).to_contain_text("You left 1 finding as it is.")
-    await f.get_by_role("button", name="Show again").click()
+    left = f.locator("#ck-left")
+    await expect(left.locator("summary")).to_have_text("You left 1 Must fix as it is")
+    await left.locator("summary").click()
+    await expect(left.locator("li")).to_contain_text("Why: The sponsor wrote it in the brief.")
+    await left.get_by_role("button", name="Show again: UN.1.2").click()
+    await expect(left).to_have_count(0)
     await expect(f.locator("#ck-source h3")).to_have_text("5 user needs have no source")
+
+
+async def test_a_must_fix_that_was_left_never_counts_as_nothing_found(pages):  # noqa: F811
+    page, f, js = await pages(messy, "check")
+    clean = await f.locator(".ck-clean summary").inner_text()
+    # every finding is left, in the way it was kept before a reason was asked. One has a reason
+    keys = "() => Kit.review.find(app).flatMap(x => x.list.map(([e]) => [x.level, `${x.id}:${e.id}`]))"
+    await js.evaluate(APP)
+    keys = await js.evaluate(keys)
+    must = [k for level, k in keys if level == 1]
+    assert must and len(must) < len(keys)
+    await js.evaluate("([home, l]) => localStorage.setItem('project-left:' + home, JSON.stringify(l))", [await js.evaluate("() => app.ctx.home"), [k if i else [k, "Agreed with the sponsor."] for i, (_, k) in enumerate(sorted(keys, key=lambda x: x[1] != must[0]))]])
+    await go(f, "check")
+    await expect(f.locator("#ck-left summary")).to_have_text(f"You left {len(must)} Must fix as they are")
+    await expect(f.get_by_role("heading", name="Nothing else to fix now")).to_be_visible()
+    assert await f.get_by_role("heading", name="No problems found").count() == 0
+    await f.locator("#ck-left summary").click()
+    assert await f.locator("#ck-left li").count() == len(must)
+    assert await f.locator("#ck-left li", has_text="No reason written.").count() == len(must) - 1
+    await expect(f.locator("#ck-left li", has_text="Why: Agreed with the sponsor.")).to_have_count(1)
+    rows = await rows_of(page, f.get_by_role("button", name=re.compile("^Download")))
+    assert ["Must fix, left as it is"] in rows and sum("Agreed with the sponsor." in r for r in rows) == 1, "the copy says what was left, and why"
+    # the others come back together, and the Must fix stay left
+    await f.get_by_role("button", name="Show again", exact=True).last.click()
+    await expect(f.locator("#ck-left summary")).to_have_text(f"You left {len(must)} Must fix as they are")
+    await expect(f.locator(".ck-clean summary")).to_have_text(clean)
 
 
 async def test_nothing_to_find(pages):  # noqa: F811

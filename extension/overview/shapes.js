@@ -25,26 +25,64 @@ function find(row, x, older) {
 /* What they can be about, and what those can be linked to: [id, one, many]. */
 const ABOUT = ['needs', 'requirements', 'system', 'subsystem', 'checks', 'tests', 'validation', 'scenarios', 'functions', 'parts', 'connections', 'flows', 'notes', 'studies', 'decisions', 'risks', 'issues', 'measures'].map(k => { const w = window.Chain.wordsOf(k); return [k, w.one, w.many]; });
 const TO = [...ABOUT.map(a => [({ requirements: 'level1', system: 'level2', subsystem: 'level3' })[a[0]] ?? a[0], a[1], a[2]]), ['files', KINDS.files.one, KINDS.files.many]];
+/* What can be wrong, in words. The first four look at each item. The last two count: fewer or more items than a number, in the whole project or in one document (in: its number or its name). */
+const SAID = { no: 'has no link to', empty: 'says nothing under', words: 'says one of these words', many: 'is linked to more than one', fewer: 'fewer than', more: 'more than' }, COUNTS = ['fewer', 'more'], MOST = 9999;
+const shapeOf = c => Object.keys(SAID).find(s => s in c), counts = c => COUNTS.includes(shapeOf(c));
 const fieldsOf = of => { const K = KINDS[window.Chain.kindOn(of)]; return ['Name', ...(K.bare ? [] : ['Number']), 'Text', ...(K.lead ?? []).map(l => l[0]), ...(K.fields ?? [])]; };
-/* What is wrong with a check somebody made, or ''. */
-function wrong(c) {
-  if (!c || typeof c !== 'object' || Array.isArray(c)) return 'This is no check.';
-  const shapes = Object.keys(SHAPES).filter(s => s in c), odd = Object.keys(c).find(k => !['of', 'label', 'say', 'level', ...shapes].includes(k)), to = t => TO.some(x => x[0] === t);
-  if (odd) return `"${odd}" is no part of a check.`;
-  if (!ABOUT.some(a => a[0] === c.of)) return 'Pick what it is about.';
-  if (c.label !== undefined && !(KINDS[window.Chain.kindOn(c.of)].labels ?? []).includes(c.label)) return 'Pick one of the labels of that kind.';
-  if (shapes.length !== 1) return 'Pick what is wrong with an item.';
-  const [s] = shapes, v = c[s];
-  if (s === 'empty' ? !fieldsOf(c.of).includes(v) : s === 'words' ? !Array.isArray(v) || !v.length || v.length > 20 || v.some(w => typeof w !== 'string' || !w.trim() || w.length > 60) : !to(v)) return { empty: 'Pick a field.', words: 'Write at least one word.', no: 'Pick what it should be linked to.', many: 'Pick what it is linked to.' }[s];
-  if (typeof c.say !== 'string' || !c.say.trim() || c.say.length > 120) return 'Write what the page says about it, in 120 characters or less.';
-  return [1, 2, 3].includes(c.level) ? '' : 'Pick how serious it is.';
+/* The word of a list somebody most likely meant, as a question, or ''. One letter in three may be wrong, left out or too many, or all of them in another order. */
+function meant(word, list) {
+  const letters = w => [...w.toLowerCase()].sort().join('');
+  const far = (a, b) => { let row = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1])); row = next; } return row.at(-1); };
+  const near = typeof word === 'string' && word.length < 60 ? list.map(w => [letters(w) === letters(word) ? 1 : far(word.toLowerCase(), w.toLowerCase()), w]).filter(([n, w]) => n <= w.length / 3).sort((a, b) => a[0] - b[0])[0] : null;
+  return near ? ` Did you mean "${near[1]}"?` : '';
 }
-const noun = (c, n) => `${c.label ? `${window.Chain.ownLabel(c.label)} ` : ''}${ABOUT.find(a => a[0] === c.of)[n === 1 ? 1 : 2]}`;
-/* The items an own check finds, and the check as the page Check the project shows it. */
+const labelsOf = of => KINDS[window.Chain.kindOn(of)].labels ?? [];
+/* What is wrong with a check somebody made: [field, words, what it can be], or nothing. when: the gate it is due at, as for the searches of the standard. Without one it is asked from the first day. */
+function fault(c) {
+  const shapes = Object.keys(SAID).filter(s => Object.hasOwn(c, s)), [s] = shapes, v = c[s], fields = ['of', 'label', ...Object.keys(SAID), 'in', 'say', 'level', 'when'], to = TO.map(t => t[0]);
+  const odd = Object.keys(c).find(k => !fields.includes(k) || k === 'in' && !COUNTS.includes(s)); if (odd) return ['', `"${odd}" is no part of ${odd === 'in' ? 'a check that does not count' : 'a check'}.${meant(odd, fields.filter(f => !(f in c)))}`];
+  if (!ABOUT.some(a => a[0] === c.of)) return ['of', 'Pick what it is about.', ABOUT.map(a => a[0])];
+  if (c.label !== undefined && !labelsOf(c.of).includes(c.label)) return ['label', 'Pick one of the labels of that kind.', labelsOf(c.of)];
+  if (shapes.length !== 1) return ['', shapes.length ? `Keep only one of ${window.Kit.andList(shapes.map(x => `"${x}"`))}.` : `It needs one of ${window.Kit.andList(Object.keys(SAID).map(x => `"${x}"`))}.`];
+  if (COUNTS.includes(s) ? !Number.isInteger(v) || v < (s === 'fewer' ? 1 : 0) || v > MOST : s === 'empty' ? !fieldsOf(c.of).includes(v) : s === 'words' ? !Array.isArray(v) || !v.length || v.length > 20 || v.some(w => typeof w !== 'string' || !w.trim() || w.length > 60) : !to.includes(v)) return [s, { empty: 'Pick a field.', words: 'Write at least one word.', no: 'Pick what it should be linked to.', many: 'Pick what it is linked to.', fewer: `Write a whole number from 1 to ${MOST}.`, more: `Write a whole number from 0 to ${MOST}.` }[s], { empty: fieldsOf(c.of), no: to, many: to }[s]];
+  if (c.in !== undefined && (typeof c.in !== 'string' || !c.in.trim() || c.in.length > 200)) return ['in', 'Pick a document.'];
+  if (typeof c.say !== 'string' || !c.say.trim() || c.say.length > 120) return ['say', 'Write what the page says about it, in 120 characters or less.'];
+  if (c.when !== undefined && !window.Settings.WHEN.some(w => w[0] === c.when)) return ['when', 'Pick when it is due.'];
+  return [1, 2, 3].includes(c.level) ? null : ['level', 'Pick how serious it is.'];
+}
+/* The same in words, or ''. In a file nobody sees a form, so it names the field and what stands in it. */
+function wrong(c, inFile) {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return 'This is no check.';
+  const [at, words, can = []] = fault(c) ?? ['', '']; if (!words || !at || !inFile) return words;
+  const is = JSON.stringify(c[at]) ?? '';
+  return !Object.hasOwn(c, at) ? `"${at}" is missing. ${words}` : `"${at}" is ${is.length > 80 ? `${is.slice(0, 76)}...` : is}. ${words}${meant(c[at], can)}`;
+}
+const upper = t => t[0].toUpperCase() + t.slice(1), noun = (c, n) => `${c.label ? `${window.Chain.ownLabel(c.label)} ` : ''}${ABOUT.find(a => a[0] === c.of)[n === 1 ? 1 : 2]}`;
+/* A check as a sentence, without what the page says about it. */
+function rule(c) {
+  const s = shapeOf(c), v = c[s];
+  if (counts(c)) return `${upper(SAID[s])} ${window.OverviewUI.fmtNum(v)} ${noun(c, v)}${c.in ? ` in ${window.Chain.own(c.in)}` : ''}`;
+  return `${upper(noun(c, 2))}: ${SAID[s]} ${s === 'words' ? v.join(', ') : s === 'empty' ? window.Settings.sayLine('', v).toLowerCase() : TO.find(t => t[0] === v)[1]}`;
+}
+/* The items an own check finds. */
 const look = (c, x) => find({ of: [c.of], label: c.label, ...(c.no && { no: [c.no] }), ...(c.empty && { empty: c.empty }), ...(c.words && { words: c.words }), ...(c.many && { many: c.many }) }, x).filter(e => !x.g.isTop(e) && !x.g.unfilled(e));
-const own = (id, c) => ({ id: 'own-' + id, level: c.level, name: n => `${window.OverviewUI.fmtNum(n)} ${noun(c, n)}: ${c.say}`, why: 'A check of this project, next to those of the standard.', button: 'Edit', fix: (app, e) => app.edit(e), look: (g, S) => look(c, window.Gaps.look(g, S)) });
+/* The document a check counts in. */
+function docOf(g, name) { const { std } = window.Chain, same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase(), docs = g.items.filter(e => g.kind(e) === 'documents'); return docs.find(d => same(std(d.number), std(name))) ?? docs.find(d => same(d.name, name)) ?? null; }
+/* How many there are, as the page of that kind counts them: { n, hit, doc, gone }. gone: the project has no such document. While only another part of the project is shown, nothing can be said about a document. */
+function tally(c, x) {
+  const { g } = x, doc = c.in ? docOf(g, c.in) : null, away = doc && !g.shown.includes(doc);
+  const n = g.on(c.of).filter(e => !g.isTop(e) && !g.unfilled(e) && (!c.label || x.labelled(e, c.label)) && (!c.in || doc && g.docOf(e) === doc)).length;
+  return { n, hit: !away && ('fewer' in c ? n < c.fewer : n > c.more), doc, gone: !!c.in && !doc };
+}
+/* A count is about no single item. It stands at its document, or else at the whole project, and its button opens the page that lists the kind. */
+const WHOLE = { id: 0, number: '', name: 'The whole project', html: '', rels: [] }, PAGE = { issues: 'risks', decisions: 'studies' };
+function openList(app, c, doc) { const page = PAGE[c.of] ?? c.of; (app.state[page] ??= { filter: 'all', query: '', doc: 'all' }).doc = doc ? String(doc.id) : 'all'; app.go(page); }
+const now = (c, t) => `${window.OverviewUI.fmtNum(t.n)} ${noun(c, t.n)} now.${t.gone ? ` There is no document "${window.Chain.own(c.in)}" in this project.` : ''}`;
+function total(c, x) { const t = tally(c, x); return t.hit ? [[t.doc ?? WHOLE, now(c, t), [`Open ${ABOUT.find(a => a[0] === c.of)[2]}`, app => openList(app, c, t.doc)]]] : []; }
+/* An own check as the page Check the project shows it. */
+const own = (id, c) => ({ id: 'own-' + id, level: c.level, when: c.when ?? 0, name: n => counts(c) ? `${rule(c)}: ${c.say}` : `${window.OverviewUI.fmtNum(n)} ${noun(c, n)}: ${c.say}`, why: 'A check of this project, next to those of the standard.', button: 'Edit', fix: (app, e) => app.edit(e), look: (g, S) => (counts(c) ? total : look)(c, window.Gaps.look(g, S)) });
 /* Whether the form still asks for what a check looks at. A line that is not asked is not missed either. */
 const asked = (id, e, g) => { const { row, asks } = CHECKS[id] ?? {}, f = asks ?? row?.empty; return !f || !window.Settings.now().set.forms?.[g.kind(e)]?.includes(f); };
 
-window.Shapes = { find, own, look, wrong, asked, noun, ABOUT, TO, fieldsOf };
+window.Shapes = { find, own, look, tally, now, wrong, meant, labelsOf, asked, rule, shapeOf, counts, SAID, WHOLE, ABOUT, TO, fieldsOf };
 })();

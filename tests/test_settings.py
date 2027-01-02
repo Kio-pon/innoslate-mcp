@@ -235,7 +235,7 @@ async def test_an_own_check_is_made_and_finds_at_once(pages):  # noqa: F811
     await go(f, "settings")
     await part(f, "Own checks")
     await f.get_by_role("button", name="Edit check: nobody asked what can go wrong").click()
-    await f.get_by_label("Wrong when it").select_option("words")
+    await f.get_by_label("Wrong when").select_option("words")
     await f.get_by_label("Words, with commas").fill("day, truck at night")
     await expect(f.locator(".set-found p").first).to_have_text("Finds 2 items in this project.")
     await f.get_by_role("button", name="Change check").click()
@@ -244,10 +244,65 @@ async def test_an_own_check_is_made_and_finds_at_once(pages):  # noqa: F811
     assert await js.evaluate("() => Settings.now().set") == {}
 
 
+async def test_an_own_check_counts_and_waits_for_its_gate(pages):  # noqa: F811
+    page, f, js = await pages(standard.clean, "guide")
+    await js.evaluate(APP)
+    await coach(f)
+    await part(f, "Own checks")
+    await f.locator("#own-add").click()
+    await f.get_by_label("About").select_option("needs")
+    await f.get_by_label("Wrong when").select_option("fewer")
+    said = f.locator(".set-found p")
+    n = await js.evaluate("() => app.ctx.g.lists.needs.length")
+    await expect(said).to_have_text(f"Finds nothing: {n} user needs now.")
+    await f.get_by_label("Number", exact=True).fill("")
+    await f.get_by_label("What the page says").fill("ask the people who will use it")
+    await f.get_by_role("button", name="Add check").click()
+    await expect(f.locator("#own-say")).to_have_text("Write a whole number from 1 to 9999.")
+    await f.get_by_label("Number", exact=True).fill("50")
+    await expect(said).to_have_text(f"Found: {n} user needs now.")
+    await f.get_by_label("Counted in").select_option("SR.1")
+    await expect(said).to_have_text("Found: 0 user needs now.")
+    await f.get_by_label("Counted in").select_option("UN.1")
+    await f.get_by_label("Due").select_option("3")
+    await f.get_by_label("How serious").select_option("1")
+    await f.get_by_role("button", name="Add check").click()
+    await expect(f.locator("[data-own] p").first).to_have_text("Fewer than 50 user needs in UN.1. By gate 3. Must fix.")
+    await save(f)
+    assert list(written(document(page.store)[0])["own"].values()) == [{"of": "needs", "fewer": 50, "say": "ask the people who will use it", "level": 1, "in": "UN.1", "when": 3}]
+    await js.evaluate("() => { window.stage = 1; Progress.now = () => stage; }")
+    title = f.get_by_role("heading", name="Fewer than 50 user needs in UN.1: ask the people who will use it")
+    await go(f, "check")
+    await expect(f.get_by_text("1 own check is due at a later gate.")).to_be_visible()
+    assert await title.count() == 0
+    for stage, tier in ((2, "By gate 3"), (3, "Must fix")):
+        await js.evaluate("n => { stage = n; app.refresh(); }", stage)
+        await expect(f.locator(".ck-tier").filter(has=title).locator("h2")).to_have_text(tier)
+    await f.get_by_role("button", name="Open user needs: UN.1").click()
+    assert await js.evaluate("() => [document.getElementById('view').dataset.view, app.state.needs.doc]") == ["needs", str(page.ids["un"])]
+
+
+async def test_an_own_check_counts_in_the_whole_project(pages):  # noqa: F811
+    own = {"of": "risks", "more": 0, "say": "settle them", "level": 2}
+    page, f, js = await pages(holding({"own": {"a": own, "b": {**own, "of": "requirements", "label": "Functional Requirement"}, "c": {**own, "more": 99}, "d": {"of": "needs", "fewer": 1, "in": "UN.9", "say": "x", "level": 3}}}), "check")
+    await js.evaluate(APP)
+    await go(f, "check")
+    for name, n, button, view in (("More than 0 risks: settle them", "lists.risks.length", "Open risks", "risks"), ("More than 0 Functional Requirement stakeholder requirements: settle them", "lists.requirements.filter(e => app.ctx.g.labels(e).includes('Functional Requirement')).length", "Open stakeholder requirements", "requirements")):
+        box = f.locator("section.ck").filter(has=f.get_by_role("heading", name=name))
+        await expect(box.locator(".ck-item p")).to_have_text(re.compile(f"^{await js.evaluate('() => app.ctx.g.' + n)} .+ now\\.$"))
+        await box.get_by_role("button", name=button).click()
+        assert await js.evaluate("() => document.getElementById('view').dataset.view") == view
+        await go(f, "check")
+    await expect(f.locator("#ck-own-d p").last).to_have_text('0 user needs now. There is no document "UN.9" in this project.')
+    assert await f.locator("#ck-own-c").count() == 0
+
+
 async def test_an_own_check_nobody_can_use_is_left_out(pages):  # noqa: F811
     ok = {"of": "parts", "empty": "Text", "say": "no words", "level": 2}
-    page, f, js = await pages(holding({"own": {"a": ok, "b": {**ok, "of": "cars"}, "c": {**ok, "no": "risks"}, "d": {**ok, "level": 9}, "e": {**ok, "run": "alert(1)"}}}), "settings")
-    assert await f.locator("#set-faults li").all_inner_texts() == ["own, b: Pick what it is about.", "own, c: Pick what is wrong with an item.", "own, d: Pick how serious it is.", 'own, e: "run" is no part of a check.']
+    page, f, js = await pages(holding({"own": {"a": ok, "b": {**ok, "say": "b", "of": "cars"}, "c": {**ok, "say": "c", "no": "risks"}, "d": {**ok, "say": "d", "level": 9}, "e": {**ok, "say": "e", "run": "alert(1)"}, "f": {**ok, "say": "f", "when": 1}, "g": {**ok, "say": "g", "in": "UN.1"}, "h": {"of": "parts", "more": 1.5, "say": "h", "level": 2}, "i": 3}}), "settings")
+    assert await f.locator("#set-faults li").all_inner_texts() == [
+        'Own check "b": "of" is "cars". Pick what it is about.', 'Own check "c": Keep only one of "no" and "empty".', 'Own check "d": "level" is 9. Pick how serious it is.', 'Own check "e": "run" is no part of a check.',
+        'Own check "f": "when" is 1. Pick when it is due.', 'Own check "g": "in" is no part of a check that does not count.', 'Own check "h": "more" is 1.5. Write a whole number from 0 to 9999.', "own, i: This is no check."]
 
 
 async def test_the_settings_go_into_a_file_and_come_back(pages, tmp_path):  # noqa: F811
@@ -260,18 +315,119 @@ async def test_the_settings_go_into_a_file_and_come_back(pages, tmp_path):  # no
     d = await got.value
     assert d.suggested_filename == "Silsila settings of Dashboard Mini Project.json"
     kept = json.loads(Path(await d.path()).read_text(encoding="utf-8"))
-    assert kept == written(document(page.store)[0])
+    guide = kept.pop("guide")
+    assert kept == written(document(page.store)[0]), "beside the guide, the file holds the settings"
     file = tmp_path / "mine.json"
-    for text, said in (("no settings", "mine.json holds no settings. Pick a file that was saved here."), (json.dumps(kept), "These are the settings this project has.")):
+    for text, said in (("no settings", "mine.json can't be read as settings. It needs the whole JSON of a file that was saved here."), (json.dumps({"guide": guide, **kept}), "These are the settings this project has.")):
         file.write_text(text, encoding="utf-8")
         await f.locator("#set-file").set_input_files(file)
         await expect(f.locator("#set-file-say p")).to_have_text(said)
     file.write_text(json.dumps({"prefixes": {"SR": "STAKE", "VR": "1"}}), encoding="utf-8")
     await f.locator("#set-file").set_input_files(file)
-    await expect(f.locator("#set-file-say")).to_contain_text("2 settings in your draft.")
-    await expect(f.locator("#set-file-say li")).to_have_text("Left out: prefixes, VR: Use 1 to 8 capital letters.")
+    await expect(f.locator("#set-look-h")).to_be_focused()
+    await expect(f.locator("#set-look-faults li")).to_have_text("prefixes, VR: Use 1 to 8 capital letters.")
+    await expect(f.locator("#view [data-at] .set-pick")).to_have_text(["Prefix of stakeholder requirements: REQ to STAKE", "no words"])
+    assert await js.evaluate("() => Settings.waiting(app).length") == 0, "nothing counts before the button"
+    await f.get_by_label("no words").check()
+    await f.get_by_role("button", name="Put 2 in draft").click()
+    await expect(f.locator("#set-file-say")).to_have_text("2 settings in your draft.")
     await save(f)
     assert written(document(page.store)[0]) == {"prefixes": {"SR": "STAKE"}}
+
+
+async def test_a_loaded_file_is_looked_at_before_it_counts(pages, tmp_path):  # noqa: F811
+    ok = {"of": "parts", "empty": "Text", "say": "no words", "level": 2}
+    mine = {"own": {"a": ok, "b": {**ok, "say": "stays"}}, "prefixes": {"SR": "REQ", "DEC": "CHOICE"}}
+    page, f, js = await pages(holding(mine), "guide")
+    await js.evaluate(APP)
+    await coach(f)
+    await part(f, "Other projects")
+    file = tmp_path / "new.json"
+
+    async def load(set):
+        file.write_text(json.dumps(set), encoding="utf-8")
+        await f.locator("#set-file").set_input_files(file)
+    await load({"own": {"a": {**ok, "level": 1}, "n": {"of": "needs", "fewer": 1, "say": "write one", "level": 1}, "left": {**ok, "say": "not this"}, "bad": {**ok, "say": "bad one", "level": 9}}, "checks": {"source": {"level": 3}, "wording": {"level": FILE["checks"]["wording"]["level"]}}, "prefixes": {"SR": "CHOICE", "DEC": "PICK"}})
+    row = lambda at: f.locator(f"[data-at='{at}']")  # noqa: E731
+    assert await f.locator("section:has(#set-look-h) h3").all_text_contents() == ["Can't be used", "New", "Changed", "Not in the file"]
+    await expect(f.locator("#set-look-faults")).to_contain_text('Own check "bad one": "level" is 9. Pick how serious it is.')
+    await expect(row("own n")).to_contain_text("Fewer than 1 user need. Must fix.")
+    await expect(row("own n")).to_contain_text("Finds nothing: ")
+    await expect(row("own a")).to_contain_text("Parts: says nothing under text. Must fix.")
+    await expect(row("own a")).to_contain_text("Now in this project: no words. Parts: says nothing under text. Should fix.")
+    await expect(row("checks source")).to_contain_text("must fix to worth a look")
+    await expect(row("checks source")).to_contain_text(re.compile("Finds (nothing|[0-9]+ items?) in this project"))
+    await expect(row("checks wording")).to_have_count(0)   # as the standard has it
+    assert not await row("own b").locator("input").is_checked()
+    # one that is changed in the form, and one that is left out
+    await f.get_by_role("button", name="Edit check: write one").click()
+    await expect(f.locator("#set-use")).to_be_disabled()
+    await f.get_by_label("Number", exact=True).fill("7")
+    await f.get_by_role("button", name="Change check").click()
+    await expect(row("own n")).to_contain_text("Fewer than 7 user needs. Must fix.")
+    await f.get_by_role("checkbox", name="not this").uncheck()
+    # a prefix that is free only when the other one goes too
+    await row("prefixes DEC").locator("input").uncheck()
+    await f.locator("#set-use").click()
+    await expect(f.locator("#set-look-say")).to_contain_text("CHOICE is already the prefix of")
+    await row("prefixes SR").locator("input").uncheck()
+    await f.get_by_role("button", name="Put 3 in draft").click()
+    await save(f)
+    assert written(document(page.store)[0]) == {"own": {"a": {**ok, "level": 1}, "b": {**ok, "say": "stays"}, "n": {"of": "needs", "fewer": 7, "say": "write one", "level": 1}}, "checks": {"source": {"level": 3}}, "prefixes": {"SR": "REQ", "DEC": "CHOICE"}}
+    # Cancel leaves everything
+    await load({})
+    await f.get_by_role("button", name="Cancel", exact=True).click()
+    await expect(f.locator("#set-load")).to_be_focused()
+    assert await js.evaluate("() => Settings.waiting(app).length") == 0
+
+
+async def test_every_check_a_file_changes_says_what_it_finds(pages, tmp_path):  # noqa: F811
+    def fill(store):
+        i = standard.faulty(store)
+        store.add("Artifact", "", NAME, json.dumps({"checks": {k: {"off": True} for k in FILE["checks"]}}))
+        return i
+    page, f, js = await pages(fill, "guide")
+    await js.evaluate(APP)
+    await coach(f)
+    await part(f, "Other projects")
+    file = tmp_path / "all.json"
+    file.write_text("{}", encoding="utf-8")
+    await f.locator("#set-file").set_input_files(file)
+    rows = f.locator("[data-at]")
+    await expect(rows).to_have_count(len(FILE["checks"]))
+    silent = [t for t in await rows.all_text_contents() if "in this project." not in t]
+    assert len(silent) <= 1, silent   # "linked to nothing" hangs on what the other searches found
+
+
+async def test_the_guide_in_the_file_only_says_what_can_be_used(pages):  # noqa: F811
+    page, f, js = await pages(holding({"labels": {"Functional Requirement": "What it does"}}), "settings")
+    await js.evaluate(APP)
+    guide = json.loads(await js.evaluate("() => Settings.file(app)"))["guide"]
+    assert guide["kinds"]["requirements"]["label"]["Functional Requirement"] == "What it does" and guide["documents"]["UN.1"] == "User Needs Document"
+    checks = [*guide["examples"].values()]
+    assert len(checks) == 2
+    for of, kind in guide["kinds"].items():
+        checks += [{"of": of, "empty": e, "say": "x", "level": 1} for e in kind["empty"]] + [{"of": of, "label": n, "more": 2, "in": "UN.1", "say": "x", "level": 1} for n in kind.get("label", {})]
+    checks += [{"of": "parts", s: to, "say": "x", "level": 2, "when": 5} for to in guide["links"] for s in ("no", "many")] + [{"of": "parts", "words": ["maybe"], "say": "x", "level": 2}]
+    assert set().union(*checks) == set(guide["fields"]), "every field is told, and no other"
+    assert await js.evaluate("l => l.map(c => Shapes.wrong(c)).filter(Boolean)", checks) == []
+    assert set(guide["others"]["names"]) == set(FILE["checks"])
+
+
+async def test_an_answer_of_an_ai_is_read_with_the_words_around_it(pages):  # noqa: F811
+    page, f, js = await pages(holding({}), "settings")
+    ok = {"of": "needs", "fewer": 1, "say": "write one {or two}", "level": 1}
+    good = json.dumps({"guide": {"examples": {"x": 1}}, "own": {"a": ok}}, indent=2)
+    read = lambda text: js.evaluate("t => { const { set, faults, unread } = Settings.read(t); return [set, faults, !!unread]; }", text)  # noqa: E731
+    for text in (good, f"Here is the {{new}} file, with {{\"fewer\": 1}}:\n```json\n{good}\n```\nIt uses {{}} braces.", f"```\n{good}\n```"):
+        assert await read(text) == [{"own": {"a": ok}}, [], False]
+    assert (await read(good[:-20]))[2] and (await read(good.replace('"level": 1', '"level": 1,')))[2], "broken settings are not read in part"
+    wrong = {"own": {"a": {**ok, "levle": 1}, "b": {"of": "need", "fewer": 1, "say": "b", "level": 1}, "c": {"of": "parts", "say": "c", "level": 1}, "d": {"of": "parts", "no": "files", "say": "d"}, "e-1": ok}, "check": {}, "forms": []}
+    assert (await read(json.dumps(wrong)))[1] == [
+        'Own check "write one {or two}": "levle" is no part of a check.', 'Own check "b": "of" is "need". Pick what it is about. Did you mean "needs"?', 'Own check "c": It needs one of "no", "empty", "words", "many", "fewer" and "more".',
+        'Own check "d": "level" is missing. Pick how serious it is.', 'Own check "write one {or two}": Its short name can only have letters and digits, 16 at most.', '"check" is no part of the settings. Did you mean "checks"?', '"forms" has to be written as { "name": ... }.']
+    misspelt = {k: v for k, v in ok.items() if k != "level"} | {"levle": 1}
+    assert (await read(json.dumps({"own": {"a": misspelt}})))[1] == ['Own check "write one {or two}": "levle" is no part of a check. Did you mean "level"?']
 
 
 async def test_a_file_changes_no_prefix_for_somebody_who_is_no_owner(pages, tmp_path):  # noqa: F811
@@ -285,8 +441,10 @@ async def test_a_file_changes_no_prefix_for_somebody_who_is_no_owner(pages, tmp_
     file = tmp_path / "theirs.json"
     file.write_text(json.dumps({"prefixes": {"SR": "STAKE"}, "own": {"a": {"of": "parts", "empty": "Text", "say": "no words", "level": 2}}}), encoding="utf-8")
     await f.locator("#set-file").set_input_files(file)
-    await expect(f.locator("#set-file-say")).to_contain_text("Prefixes and labels stay as they are. Only an owner of the project can change them.")
-    await expect(f.locator("#set-file-say")).to_contain_text("1 setting in your draft.")
+    await expect(f.locator("#view")).to_contain_text("Prefixes and labels stay as they are. Only an owner of the project can change them.")
+    await expect(f.locator("[data-at]")).to_have_count(1)
+    await f.get_by_role("button", name="Put 1 in draft").click()
+    await expect(f.locator("#set-file-say")).to_have_text("1 setting in your draft.")
     assert await js.evaluate("() => Chain.own('SR')") == "REQ"
 
 
