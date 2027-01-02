@@ -104,6 +104,8 @@ input[type=date] { min-height: 38px; }
 .controls-end { display: flex; flex-wrap: wrap; gap: 10px; margin-inline-start: auto; flex: 0 1 clamp(460px, 40cqi, 900px); justify-content: flex-end; }
 .controls-end > * { flex: 1 1 180px; min-width: 0; } .controls-end > .with-icon { flex: none; }
 .row.child > .row-main { margin-inline-start: calc(var(--depth) * 24px - 16px); padding-inline-start: 14px; border-inline-start: 2px solid var(--rule); }
+p > button.plain { min-height: 24px; padding-inline: 0; }
+button.does { min-height: 32px; padding: 3px 12px; font-size: .9375rem; }
 button.open { border: 0; padding: 0; background: none; min-height: 28px; color: var(--ink); text-align: start; overflow-wrap: anywhere; }
 button.open:hover { background: none; color: var(--thread); text-decoration: underline; text-underline-offset: 3px; }
 button.ref { border: 0; padding: 2px 0; background: none; color: var(--thread); min-height: 24px; font-weight: 600; font-size: inherit; font-variant-numeric: tabular-nums; max-width: 100%; overflow-wrap: anywhere; text-align: start; }

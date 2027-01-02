@@ -1,6 +1,6 @@
 // One chain: a single requirement, or a user need, in the standard's own picture. Up is why it exists, left is how it is proven, right is what must meet it.
 (() => {
-const { el, count } = window.OverviewUI;
+const { el, plainBtn, count } = window.OverviewUI;
 const { title, short, nameOf, textOf, pageHead, select, relId, mark, iconBtn, byNumber, day } = window.Kit;
 const SVG = 'http://www.w3.org/2000/svg', uniq = l => [...new Set(l)].sort(byNumber), REQS = ['requirements', 'system'];
 const NAME = { 1: 'Stakeholder requirement', 2: 'System requirement', 3: 'Subsystem requirement' }, PAGE = { 1: 'requirements', 2: 'system', 3: 'subsystem' };
@@ -75,7 +75,7 @@ window.Views.chain = (host, app, params) => {
     const rest = more > 0 ? el('button', { type: 'button', className: 'plain small', textContent: `${more} more`, onclick: () => { ul.append(...b.items.slice(FEW).map(x => item(b, x))); rest.remove(); } }) : null;
     const c = el('section', { className: 'ch-box' + (b.lack && !b.items.length ? ' none' : ''), attrs: { 'data-box': b.id } }, el('h2', {}, b.name, b.sub ? el('span', { className: 'quiet', textContent: ' ' + b.sub }) : null),
       into ? el('p', { className: 'ch-by small quiet', textContent: `${list.find(x => x.id === into[0]).name}, ${into[2]}` }) : null, b.items.length ? ul : null, rest, b.note ? el('p', { className: 'small quiet', textContent: b.note }) : null,
-      b.lack ? el('p', { className: 'ch-lack small' }, el('span', { className: 'warn', textContent: b.lack[0] + '.' }), ' ', el('button', { type: 'button', className: 'plain', textContent: b.lack[1], onclick: b.lack[2], attrs: { 'aria-label': `${b.lack[1]}: ${b.lack[0]}` } })) : !b.items.length ? el('p', { className: 'small quiet', textContent: b.quiet ?? 'None' }) : null);
+      b.lack ? el('p', { className: 'ch-lack small' }, el('span', { className: 'warn', textContent: b.lack[0] + '.' }), ' ', plainBtn(b.lack[1], b.lack[2], `${b.lack[1]}: ${b.lack[0]}`, true)) : !b.items.length ? el('p', { className: 'small quiet', textContent: b.quiet ?? 'None' }) : null);
     c.style.gridColumn = String(b.at[0]); c.style.gridRow = String(b.at[1]); nodes.set(b.id, c); return c;
   };
   /* Read from the evidence down, and at each level the requirement first, then its proof and what meets it. */

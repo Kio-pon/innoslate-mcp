@@ -112,7 +112,7 @@ function nextHere(app, kind, other) {
     : g.levelOf(lacks) === 1 ? { title: `Add a system requirement for ${title(lacks)}`, button: 'Add system requirement', go: () => app.create('system', [lacks]) } : { title: `Link ${title(lacks)} to the subsystem that meets it`, button: 'Link it', go: () => toPart(app, lacks) });
   if (!step && s?.open.length) return el('p', { className: 'next-here quiet', id: 'next-here', textContent: 'Reading results' });   // the rounds are not read yet
   const order = window.Flow.ORDER.includes(kind) ? window.Flow.ORDER : path, after = order[order.indexOf(window.Flow.homeOf(kind)) + 1], way = step ?? (after ? { button: wordsOf(after)?.title ?? window.Flow.titleOf(after), go: () => app.go(after) } : { button: 'What to hand in', go: () => app.go('handin') });
-  return el('p', { className: 'next-here', id: 'next-here' }, el('span', { dir: 'auto' }, el('b', { textContent: step ? 'Next here: ' : g.strict ? 'Nothing due now. ' : 'Nothing missing here. ' }), step ? `${step.title.replace(/\.$/, '')}.` : 'Next:'), ' ', el('button', { type: 'button', className: 'plain', textContent: way.button, onclick: way.go }));
+  return el('p', { className: 'next-here', id: 'next-here' }, el('span', { dir: 'auto' }, el('b', { textContent: step ? 'Next here: ' : g.strict ? 'Nothing due now. ' : 'Nothing missing here. ' }), step ? `${step.title.replace(/\.$/, '')}.` : 'Next:'), ' ', step ? plainBtn(way.button, way.go, undefined, true) : el('button', { type: 'button', className: 'plain', textContent: way.button, onclick: way.go }));
 }
 
 /* What belongs on a page but is another kind: the connections of a context diagram, and the stakeholders that are drawn as parts. */
@@ -159,8 +159,8 @@ function stage(page) {
 
     const chosen = () => K.doc && !app.grouped(kind) && st.doc !== 'all' ? st.doc : null;   // the document that is shown is the one to add to
     host.append(pageHead(K.title, K.what,
-      drawn ? headBtn('diagrams', box?.draw ? 'Open diagram' : 'Diagrams', () => (box?.draw ?? (() => app.go('diagrams')))()) : null,
-      isTest(kind) ? headBtn('open', 'Test Center', () => app.screen('test-center'), 'Open Test Center in Innoslate') : null,
+      drawn ? headBtn('diagrams', box?.draw ? 'Open diagram' : 'Diagrams', () => (box?.draw ?? (() => app.go('diagrams')))(), undefined, true) : null,
+      isTest(kind) ? headBtn('open', 'Test Center', () => app.screen('test-center'), 'Open Test Center in Innoslate', true) : null,
       ...window.Kit.fileIcons(app, page, () => shown(), { top: true }),
       wordBtn('several', 'Add several', () => window.Kit.several(app, page, null, { doc: chosen() })),
       wordBtn('plus', `Add ${K.one}`, () => both && view === 'linked' ? window.Linked.write(app, page, null, st) : app.create(page, [], undefined, chosen() ?? undefined), { className: bare ? '' : 'main', id: 'add' })));

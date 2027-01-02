@@ -399,3 +399,11 @@ async def test_header_buttons_start_beside_the_title(pages):  # noqa: F811
     row = f.locator(".path li", has_text="Stakeholder requirements")
     tops = await row.evaluate("li => { const y = n => { const r = document.createRange(); r.selectNodeContents(n); return r.getClientRects()[0].top }; return [y(li.querySelector('.open')), y(li.querySelector('p'))] }")
     assert abs(tops[0] - tops[1]) <= 6, tops
+
+
+async def test_a_change_is_a_button_and_a_way_is_underlined_words(pages):  # noqa: F811
+    """The first word of a text button tells which of the two it is, on every page."""
+    _, _, js = await pages(samples.chain, "overview")
+    look = """words => words.map(w => OverviewUI.plainBtn(w, null, undefined, true).className)"""
+    assert set(await js.evaluate(look, ["Show all", "Open action diagram", "All user needs", "From SR.1.1", "Keep editing", "Not now", "Check the project"])) == {"plain"}
+    assert set(await js.evaluate(look, ["Add test", "Link a source", "Resolve", "Reply", "Set limit", "Make a round", "Pick a person and a date", "Remove from draft", "Disconnect Jira"])) == {"does"}

@@ -196,7 +196,7 @@ function section(app, s, work, frozen, changed) {
     const u = known(e) && entry(e.id), id = `rp-t-${s.number}${i ? '-' + i : ''}`;
     if (i) box.append(el('p', { className: 'warn', textContent: 'Two people saved this section at the same moment, so it has a second text. Move what you want to keep into one box, then empty the other.' }));
     if (frozen || e && RICH.test(e.html)) {
-      box.append(...[s.ask && !i ? el('p', { className: 'rp-ask', textContent: s.ask }) : null, e ? el('div', { className: 'rp-text rich', dir: 'auto' }, rich(e.html)) : null, frozen ? null : el('p', { className: 'small quiet' }, 'This text uses Innoslate formatting. ', el('button', { type: 'button', className: 'ref', textContent: 'Change it there', onclick: () => app.openIn(e) }))].filter(Boolean));
+      box.append(...[s.ask && !i ? el('p', { className: 'rp-ask', textContent: s.ask }) : null, e ? el('div', { className: 'rp-text rich', dir: 'auto' }, rich(e.html)) : null, frozen ? null : el('p', { className: 'small quiet' }, 'This text uses Innoslate formatting. ', el('button', { type: 'button', className: 'plain', textContent: 'Change it there', onclick: () => app.openIn(e) }))].filter(Boolean));
       continue;
     }
     let now = e; const text = area(e ? textOf(e) : '', { id, className: 'main-text rp-box', rows: 4, attrs: i ? { 'aria-label': `Second text of ${s.name}` } : {} });
@@ -209,7 +209,7 @@ function section(app, s, work, frozen, changed) {
   const under = tables(work, s), there = under.filter(t => t.rows.length), pics = drawings(work, s), byNumber = new Map(app.ctx.g.shown.filter(e => e.number).map(e => [e.number, e]));
   const adds = [...there.map(t => count(t.rows.length, t.one, t.many)), ...(pics.length ? [count(pics.length, 'diagram')] : [])];
   if (adds.length) box.append(el('details', { className: 'rp-adds' }, el('summary', { textContent: `Added under your text: ${window.Kit.andList(adds)}` }), ...there.map(t => el('div', {}, el('p', { className: 'flabel', textContent: t.many[0].toUpperCase() + t.many.slice(1) }),
-    t.rows.length > MOST ? el('p', { className: 'quiet' }, `More than ${MOST}, so the report only gives the number and says where the full list is. `, el('button', { type: 'button', className: 'ref', textContent: 'Open them here', onclick: () => app.go(t.view) }))
+    t.rows.length > MOST ? el('p', { className: 'quiet' }, `More than ${MOST}, so the report only gives the number and says where the full list is. `, el('button', { type: 'button', className: 'plain', textContent: 'Open them here', onclick: () => app.go(t.view) }))
       : el('ul', {}, ...t.rows.map(([a, ...rest]) => { const e = byNumber.get(a) ?? byNumber.get(String(a).split(' ')[0]); return el('li', { dir: 'auto' }, e ? el('button', { type: 'button', className: 'ref', textContent: a, onclick: () => app.open(e) }) : a, ` ${rest.filter(Boolean).join('. ')}`); })))),
     pics.length ? el('p', { textContent: `Diagram of ${window.Kit.andList(pics.map(([e]) => title(e)))}.` }) : null));
   const missing = under.filter(t => !t.rows.length), nodraw = s.pics && !pics.length;

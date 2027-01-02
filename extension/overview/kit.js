@@ -774,7 +774,7 @@ function copyIcon(name, getDoc) {
 }
 
 /* A button at the top of a page: with its words where there is room for them, an icon where there is not (project.css). */
-const headBtn = (name, text, onclick, words = text) => wordBtn(name, text, onclick, { className: 'roomy', attrs: { 'aria-label': words, 'data-tip': words } });
+const headBtn = (name, text, onclick, words = text, goes = false) => wordBtn(name, text, onclick, { className: goes ? 'plain' : 'roomy', attrs: { 'aria-label': words, 'data-tip': words } });
 /* Both file menus of a list, as such buttons at the top of a page and as icons elsewhere. A list that shares its page with something bigger says which list it means. */
 const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.buttons(app, kind, shown).map((m, i, all) => {
   const b = m.querySelector('button'), words = b.textContent, what = wordsOf(kind).title.toLowerCase();

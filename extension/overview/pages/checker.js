@@ -42,7 +42,7 @@ window.Views.checker = (host, app) => {
   const { g } = app.ctx, st = app.state.checker ??= { open: new Set() };
   const there = () => app.under('intelligence', 'To change a setting, press the gear on a box, pick it, then press Set and Save Dashboard Layout.').then(() => addEventListener('focus', () => read(), { once: true })).catch(e => app.announce(connector.saying(e, "Innoslate didn't open its checker. Try again.")));
   const again = wordBtn('reload', 'Run again', () => read(), { id: 'ic-again' }), box = el('div', { className: 'ck-page' });
-  host.append(pageHead("Innoslate's checker", 'What it flags in the saved project.', again, wordBtn('open', 'Open in Innoslate', there, { id: 'ic-there' })), box);
+  host.append(pageHead("Innoslate's checker", 'What it flags in the saved project.', again, wordBtn('open', 'Open in Innoslate', there, { id: 'ic-there', className: 'plain' })), box);
 
   const settings = r => {
     if (!g.strict || window.View.get() !== 'instructor') return null;

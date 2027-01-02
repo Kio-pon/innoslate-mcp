@@ -438,7 +438,7 @@ function open(host, app, item, type) {
     const kind = way?.type ?? (item.diagrams?.[type] && type) ?? (group === 'order' ? 'LML_ACTION' : shownType()), screen = isWhole ? null : typeOf(kind)[2], can = ['order', 'parts'].includes(group);
     return el('button', { type: 'button', className: 'main', textContent: can ? 'Draw in Innoslate' : 'Open in Innoslate', onclick: () => screen ? can ? drawItem(app, item, screen) : app.screen(`diagrams/${screen}/${item.id}`) : draw(app, null, '', 'Open a diagram, or choose "Create Diagram".') });
   }
-  host.append(el('header', {}, el('div', {}, el('h1', { tabIndex: -1, dir: 'auto' }, window.Kit.icon('diagrams'), heading(item)), el('p', { className: 'quiet lead', textContent: lead })), el('div', { className: 'head-acts' }, window.Kit.wordBtn('back', 'All diagrams', () => app.go('diagrams')), ...(group === 'order' && simulates(app, item, 'steps') ? [window.Simulate.button(app, item.id)] : []), toInnoslate())));
+  host.append(el('header', {}, el('div', {}, el('h1', { tabIndex: -1, dir: 'auto' }, window.Kit.icon('diagrams'), heading(item)), el('p', { className: 'quiet lead', textContent: lead })), el('div', { className: 'head-acts' }, window.Kit.wordBtn('back', 'All diagrams', () => app.go('diagrams'), { className: 'plain' }), ...(group === 'order' && simulates(app, item, 'steps') ? [window.Simulate.button(app, item.id)] : []), toInnoslate())));
 
   // what is on the stage: a picture with its size
   let content = null, size = [0, 0], zoom = 1, turn = 0, laid = 0;
@@ -521,7 +521,7 @@ function open(host, app, item, type) {
     } else {
       out.push(section('Shown here', [row(item, mark(item))], ''));
     }
-    side.replaceChildren(...[!isWhole && Draft.isNew(item.id) ? el('p', { className: 'small quiet', textContent: 'Save your draft, then draw this in Innoslate.' }) : null, group === 'risk' ? el('button', { type: 'button', textContent: 'See all risks', onclick: () => app.go('risks') }) : null, ...out].filter(Boolean));
+    side.replaceChildren(...[!isWhole && Draft.isNew(item.id) ? el('p', { className: 'small quiet', textContent: 'Save your draft, then draw this in Innoslate.' }) : null, group === 'risk' ? el('button', { type: 'button', className: 'plain', textContent: 'See all risks', onclick: () => app.go('risks') }) : null, ...out].filter(Boolean));
   }
   list(); show();
 

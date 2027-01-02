@@ -21,8 +21,11 @@ const ICON_OF = {
   Edit: 'edit', 'Edit text': 'edit', 'Edit comparison': 'edit', Story: 'story', Diagram: 'diagrams', Matrix: 'matrix', Details: 'info', 'Open in Innoslate': 'open', Download: 'download',
   'Attach file': 'files', 'Replace file': 'upload', Remove: 'close', Close: 'close', 'Show items': 'list', 'Add decision': 'decisions', 'Score it here': 'studies', 'Leave it': 'eye-off', Copy: 'copy',
 };
-function plainBtn(text, onclick, ariaLabel) {
-  const name = ICON_OF[text], b = el('button', { type: 'button', className: name ? 'icon-btn' : 'plain', textContent: name ? '' : text, onclick, attrs: name ? { 'aria-label': ariaLabel ?? text, 'data-tip': text } : ariaLabel ? { 'aria-label': ariaLabel } : undefined });
+/* What only takes you somewhere, or leaves things as they are, is blue underlined words. What changes, adds or sends something is a button with a border. The first word tells which. */
+const GOES = /^($|Show|Open|All |From |What |Check the |SDG mapping|Continue|Keep|Not now|Skip|Cancel|Change it in Innoslate|View|See )/;
+/* words: true where the button stands in a sentence or alone, and an icon would say too little. */
+function plainBtn(text, onclick, ariaLabel, words) {
+  const name = !words && ICON_OF[text], b = el('button', { type: 'button', className: name ? 'icon-btn' : GOES.test(text) ? 'plain' : 'does', textContent: name ? '' : text, onclick, attrs: name ? { 'aria-label': ariaLabel ?? text, 'data-tip': text } : ariaLabel ? { 'aria-label': ariaLabel } : undefined });
   if (name) b.append(window.Kit.icon(name));
   return b;
 }
