@@ -868,6 +868,10 @@
       "list": "review", "level": 2, "say": ["connection leads nowhere or carries nothing", "connections lead nowhere or carry nothing"],
       "why": "Connect both ends, and put on it what passes through.", "button": ""
     },
+    "against": {
+      "list": "review", "level": 2, "say": ["flow goes the wrong way through its connection", "flows go the wrong way through their connection"],
+      "why": "Innoslate draws these lines red. Turn the connection round, or change who sends it.", "button": ""
+    },
     "stray": {
       "list": "review", "level": 2, "say": ["input or output has no action at one end", "inputs and outputs have no action at one end"],
       "why": "Every input or output is sent by one action and used by another.", "button": ""

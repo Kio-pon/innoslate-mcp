@@ -61,7 +61,15 @@ function read(g, S) {
   const allocated = x.level(3).flatMap(e => { const to = x.ends(e).map(l => l[1]), subs = sidesOf(to.filter(t => g.kind(t) === 'parts')).filter(sub), off = subs.length ? to.filter(t => g.kind(t) === 'functions' && !x.block(t)).map(a => ({ a, by: doers([a]).filter(sub) })).filter(l => l.by.length && !l.by.some(b => subs.includes(b))) : []; return off.length ? [{ e, subs, off }] : []; });
   const inSystem = e => { const seen = new Set([e]); for (const p of seen) { if (x.whole(p)) return true; g.parents(p).forEach(q => seen.add(q)); } return false; };
   const adrift = g.lists.parts.some(whole) ? x.ours.filter(e => x.labelled(e, 'Subsystem') && !inSystem(e)) : [];
-  const r = { levels, unused, allocated, adrift, uncarried, boundary, shared, steps, idle, conns, flows: P.flows, whole };
+  /* A connection can go one way only: then just one of its two ends is the origin. What an action of the other end sends and one of this end uses goes against it, and Innoslate draws that line red. */
+  const against = [], to = window.Kit.relId(S, 'connects to'), origin = S.linkProperty(to, 'Origin');
+  for (const c of conns) {
+    const ends = c.ends.length === 2 && origin != null ? c.ends : [], first = ends.filter(a => c.e.rels.some(r => r.relationId === to && r.targetId === a.id && r.attrs?.[origin] === true));
+    if (first.length !== 1) continue;
+    const [a] = first, b = ends.find(e => e !== a), does = (fns, part) => fns.some(x => P.who(x).includes(part));
+    for (const f of c.carries) if (does(f.from, b) && does(f.to, a) && !does(f.from, a)) against.push({ e: f.e, c: c.e, a, b, at: c.at });
+  }
+  const r = { against, levels, unused, allocated, adrift, uncarried, boundary, shared, steps, idle, conns, flows: P.flows, whole };
   cache.set(g, r); return r;
 }
 
@@ -82,6 +90,7 @@ const FOUND = window.Kit.review.also({
   allocated: { fix: (app, e) => window.Kit.review.editAt(app, e, 'Met by'), look: strict(r => r.allocated.map(({ e, subs, off }) => [e, `Given to ${andList(subs.map(call))}. ${off.map(({ a, by }) => `${title(a)} is done by ${andList(by.map(call))}.`).join(' ')}`])) },
   adrift: { look: strict(r => r.adrift.map(e => [e, 'Nothing above it leads to the system.', physical])) },
   hollow: { look: strict(r => r.conns.filter(c => c.e.rels.length).map(c => [c.e, [c.ends.length > 1 ? '' : c.ends.length ? `Only joined to ${call(c.ends[0])}.` : 'Joins nothing.', c.carries.length ? '' : 'Carries nothing.'].filter(Boolean).join(' '), c.at.some(r.whole) ? context : physical]).filter(x => x[1])) },
+  against: { look: strict(r => merge(r.against.map(({ e, c, a, b, at }) => [e, `${call(b)} sends it to ${call(a)}. ${call(c)} only goes from ${call(a)} to ${call(b)}.`, at.some(r.whole) ? context : physical]))) },
   stray: { look: strict((r, g) => r.flows.filter(f => f.e.rels.length && !(f.from.length && f.to.length)).map(f => { const known = [...f.from, ...f.to][0]; return [f.e, [f.from.length ? '' : 'No action sends it.', f.to.length ? '' : 'No action uses it.'].filter(Boolean).join(' '), known ? action(known) : ['Open diagrams', app => app.go('diagrams')]]; })) },
 });
 

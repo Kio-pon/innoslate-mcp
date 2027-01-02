@@ -39,3 +39,42 @@ async def test_the_differences_table_is_named_before_a_merge(pages):  # noqa: F8
     await expect(f.locator("#view")).to_contain_text("Differences table")
     await f.locator("#gate-2").click()
     await expect(f.locator("#view")).not_to_contain_text("Differences table")
+
+
+# ---------- the lines Innoslate draws red ----------
+AGAINST = "() => Kit.review.find(app).find(f => f.id === 'against').list.map(x => [x[0].name, x[1]])"
+WORK = "id => Handin.work(app).flatMap(([, l]) => l).find(d => d.id === id).gaps.map(x => x.text)"
+
+
+def one_way(wire: str, start: str):
+    """The clean project, where one connection only goes one way, from `start`."""
+    def fill(store):
+        i = standard.clean(store)
+        attr = str(next(p["id"] for p in store.schema["properties"] if p["name"] == "Origin" and p["id"] in next(r["propertyIds"] for r in store.schema["relations"] if r["name"] == "connects to")))
+        for r in store.E[i[wire]]["rels"]:
+            if r["relationId"] == store.rel["connects to"]:
+                r["attrs"] = {attr: r["targetId"] == i[start]}
+        return i
+    return fill
+
+
+async def test_a_flow_against_its_connection_is_told_at_gate_2(pages):  # noqa: F811
+    page, f, js = await pages(one_way("gate", "ast"), "guide")
+    await js.evaluate(APP)
+    found = await js.evaluate(AGAINST)
+    assert found == [["Carried item", "Loader sends it to Crossing log. Loading operation only goes from Crossing log to Loader."]], found
+    assert "1 flow goes the wrong way through its connection" in await js.evaluate(WORK, "1.2")
+
+
+async def test_a_flow_along_its_connection_is_fine(pages):  # noqa: F811
+    page, f, js = await pages(one_way("gate", "loader"), "guide")
+    await js.evaluate(APP)
+    assert await js.evaluate(AGAINST) == []
+
+
+async def test_a_flow_between_subsystems_is_told_with_the_physical_diagram(pages):  # noqa: F811
+    page, f, js = await pages(one_way("wire", "keep"), "guide")
+    await js.evaluate(APP)
+    assert [x[0] for x in await js.evaluate(AGAINST)] == ["Crossing"]
+    told = await js.evaluate("() => Handin.work(app).flatMap(([, l]) => l).filter(d => d.gaps.some(x => /wrong way/.test(x.text))).map(d => d.id)")
+    assert told and "1.2" not in told, told
