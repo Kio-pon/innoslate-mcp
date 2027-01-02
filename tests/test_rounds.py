@@ -134,6 +134,7 @@ async def test_recording_starts_from_the_live_plan_and_shows_the_last_time(pages
 async def test_no_page_says_that_nothing_was_tested_after_a_round(pages):  # noqa: F811
     page, frame, inner = await pages(lambda s: rounds(s, 1), "overview")
     await ready(inner)
+    await frame.locator("#so-far-4").click()   # the tests are in the last stage
     assert "1 failed in Round 1" in await words(frame.locator("[data-stage=tests]"))
     home = await frame.locator("#view").inner_text()
     assert "TC.2 Summary against the log failed in Round 1" in home and "14 minutes short" in home
@@ -155,6 +156,7 @@ async def test_no_page_says_that_nothing_was_tested_after_a_round(pages):  # noq
 async def test_a_plan_that_passed_in_its_last_round_is_complete(pages):  # noqa: F811
     page, frame, inner = await pages(lambda s: rounds(s, 2), "overview")
     await ready(inner)
+    await frame.locator("#so-far-4").click()   # the tests are in the last stage
     assert "Complete in Round 2" in await words(frame.locator("[data-stage=tests]"))
 
 
@@ -199,6 +201,7 @@ async def test_a_blocked_test_is_not_called_not_run(pages):  # noqa: F811
         return i
     page, frame, inner = await pages(fill, "overview")
     await ready(inner)
+    await frame.locator("#so-far-4").click()   # the tests are in the last stage
     assert "1 not passed yet" in await words(frame.locator("[data-stage=tests]"))
     await go(frame, "story")
     assert "TC.1 blocked" in await frame.locator(f'[data-need="{page.ids["n1"]}"]').inner_text()
@@ -272,6 +275,7 @@ async def test_home_claims_nothing_while_the_rounds_are_read(pages, n):  # noqa:
             ran(store, i[t], "Not Run")
         return i
     page, frame, inner = await pages(fill, "overview")
+    await frame.locator("#so-far-4").click()   # the tests are in the last stage
     tests = frame.locator("[data-stage=tests]")
     assert "Reading results" in await tests.inner_text() and "not run" not in await frame.locator("#view").inner_text()
     assert "Record the result" not in await frame.locator("#view").inner_text()   # it would say that the test was never run
