@@ -24,7 +24,7 @@ function write(html, rows) {
   return body.innerHTML;
 }
 
-const homes = app => app.ctx.g.lists.documents.filter(d => window.Homes.kindOf(app.ctx.g, d) === 'needs' && !/^(EX|SD)\b/i.test(window.Chain.std(d.number)));
+const homes = app => app.ctx.g.documents.filter(d => window.Homes.kindOf(app.ctx.g, d) === 'needs' && !/^(EX|SD)\b/i.test(window.Chain.std(d.number)));
 /* The user needs document whose text has no mapping yet. */
 const lacking = app => app.ctx.g.strict ? homes(app).find(d => !read(d.html)?.some) ?? null : null;
 

@@ -70,6 +70,8 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   const rootOf = kind => items.find({ scenarios: isTop, parts: isSystem }[kind] ?? (() => false));
   /* A scenario numbered or labelled by the standard. What is inside it are steps, not smaller scenarios. */
   const byStandard = e => labels(e).includes('Scenario') || starts(e, 'ACT');
+  /* SC.5.3 inside the scenario SC.5: its number begins like a scenario, but it is a step of one. */
+  const stepOf = e => parents(e).some(p => is(p, 'Action') && labels(p).includes('Scenario') && !isTop(p));
 
   const said = x => NUMBERED.find(([, ...p]) => starts(x, ...p))?.[0];
   const holds = d => d ? said(d) ?? NAMED.find(([, re]) => re.test(d.name))?.[0] : undefined;
@@ -99,7 +101,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
       return starts(e, 'VAL') || /validation/i.test(doc?.name ?? '') || to(e, REL.traced).some(n => is(n, 'Statement') && !is(n, 'Requirement')) || doc && isPlan(doc) && closes.length && closes.every(user) ? 'validation' : 'tests';
     }
     if (is(e, 'Task')) return 'other';
-    if (is(e, 'Action')) return own.includes('Scenario') || own.includes('Use Case') || said(e) === 'scenarios' || holds(doc) === 'scenarios' || (!starts(e, 'F', 'ACT') && parents(e).some(p => sort(p) === 'scenarios' && !byStandard(p))) ? 'scenarios' : 'functions';
+    if (is(e, 'Action')) return own.includes('Scenario') || own.includes('Use Case') || !stepOf(e) && (said(e) === 'scenarios' || holds(doc) === 'scenarios') || (!starts(e, 'F', 'ACT') && parents(e).some(p => sort(p) === 'scenarios' && !byStandard(p))) ? 'scenarios' : 'functions';
     if (is(e, 'Port')) return 'other';
     if (is(e, 'Asset')) return isFrame(e) ? 'other' : 'parts';
     if (is(e, 'Connection') || is(e, 'Conduit')) return 'connections';
@@ -131,6 +133,8 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   const lists = Object.fromEntries(Object.keys(KINDS).map(k => [k, []]));
   for (const e of items) if (!only || only.has(e.id)) lists[kindOf.get(e.id)].push(e);
   for (const k in lists) lists[k].sort(byNumber);
+  /* Every document of the project, also while only one part of it is on screen. Where something new goes never depends on what is shown, or the same document is made twice. */
+  const documents = items.filter(e => kindOf.get(e.id) === 'documents').sort(byNumber);
 
   /* A link between two stages. The item in the later stage is the one that follows. On the standard only the link it names for the two counts, read from either end. An older project counts any. */
   const ALLOWED = new Map(); for (const [from, to, rel] of strict ? [...window.Chain.LINKS, ...window.Chain.ASKED] : []) { const r = id(rel); if (r != null) for (const [k, x] of [[`${from} ${to}`, r], [`${to} ${from}`, S.back(r)]]) ALLOWED.set(k, (ALLOWED.get(k) ?? new Set()).add(x)); }
@@ -309,13 +313,13 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   const inside = e => e.number ? own(`${e.number}.${count(e.number)}`) : '';
   const starting = K => [std(K.prefix), ...(K.doc.old ?? []), ...(K.doc.also ?? []).map(a => a[0])];
   /* The documents a new item of a kind can go in. For a test with a test plan those are the groups of the plan, or the plan itself when whole. */
-  const plan = () => lists.documents.find(d => isSuite(d) && (isPlan(d) || groups(d).length));
+  const plan = () => documents.find(d => isSuite(d) && (isPlan(d) || groups(d).length));
   /* What a team takes as given stands beside the requirements. It is a statement, and nobody has to meet it. */
   const given = e => is(e, 'Statement') && labels(e).some(l => l === 'Assumption' || l === 'Constraint');
   const docsFor = (kind, whole = true) => {
     const K = KINDS[kind], p = K.doc?.prefix && plan(), user = kind === 'validation';
     if (p) return whole ? [p] : groups(p).filter(x => /validation/i.test(x.name) === user);
-    return lists.documents.filter(d => K.doc && (K.doc.prefix ? isSuite(d) && /validation/i.test(d.name) === user : !isSuite(d) && (starts(d, ...starting(K)) || lists[kind].some(e => docOf(e) === d && !given(e)))));
+    return documents.filter(d => K.doc && (K.doc.prefix ? isSuite(d) && /validation/i.test(d.name) === user : !isSuite(d) && (starts(d, ...starting(K)) || items.some(e => kindOf.get(e.id) === kind && docOf(e) === d && !given(e)))));
   };
 
   /* The whole path as a table: one row for each system requirement, or for the last item reached when the path stops earlier. */
@@ -332,7 +336,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
     return rows;
   }
 
-  return { strict, counts, misnamed, callOf, namesPeople, sources, given, byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, pageOf, pageFor, on, carriers, split, splits, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
+  return { strict, documents, counts, misnamed, callOf, namesPeople, sources, given, byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, pageOf, pageFor, on, carriers, split, splits, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
 }
 
 window.Graph = { build, byNumber, numCmp, PASSED, FAILED };

@@ -22,8 +22,8 @@ const title = e => [e.number, nameOf(e)].filter(Boolean).join(' ') || 'Untitled 
 const short = e => e.number || nameOf(e) || 'Untitled item';
 /* The name only when it says something the text does not. */
 const ownName = e => { const t = textOf(e).toLowerCase(), n = e.name.trim(); return n && !t.startsWith(n.toLowerCase()) && !t.includes(n.toLowerCase().slice(0, 40)) ? n : ''; };
-const MARKS = { new: 'Draft (new)', changed: 'Draft (edited)', linked: 'Draft (link changed)' };
-const mark = e => e.draft ? el('span', { className: 'small quiet', textContent: MARKS[e.draft] }) : null;
+const MARKS = { new: 'Not saved yet (new)', changed: 'Not saved yet (edited)', linked: 'Not saved yet (link changed)' };
+const mark = e => e.draft ? el('span', { className: 'small status warn', textContent: MARKS[e.draft] }) : null;
 /* How a test went: [colour, words, colour of its share in a bar]. The one place that says so. */
 const STATUS = { Passed: ['good', 'Passed', 'good'], Failed: ['bad', 'Failed', 'bad'], Blocked: ['warn', 'Blocked', 'warn'], 'In Progress': ['quiet', 'In progress', 'part'], 'Not Run': ['quiet', 'Not run', 'none'] };
 const statusText = s => { const [tone, words] = STATUS[s] ?? ['quiet', s]; return el('span', { className: 'status ' + tone, textContent: words }); };
@@ -48,7 +48,7 @@ const day = t => t ? new Date(t).toLocaleDateString(undefined, { day: 'numeric',
 
 /* Type to find an item, then pick it with the mouse or the arrow keys. */
 /* pages: other things it can find, as { page, title, also }, for the search at the top. */
-function picker({ label, items, onPick, pages, hint = 'Type a number or word' }) {
+function picker({ label, items, onPick, pages, hint = 'Type a number or word', none = () => 'Nothing to pick from yet.', never = () => '' }) {   // never: why something that does exist cannot be picked here
   const id = 'p' + Math.random().toString(36).slice(2, 9);
   const input = el('input', { type: 'text', autocomplete: 'off', placeholder: hint, attrs: { role: 'combobox', 'aria-label': label, 'aria-expanded': 'false', 'aria-controls': id, 'aria-autocomplete': 'list' } });
   const list = el('ul', { id, className: 'pick-list', hidden: true, attrs: { role: 'listbox', 'aria-label': label } });
@@ -69,7 +69,7 @@ function picker({ label, items, onPick, pages, hint = 'Type a number or word' })
     const shown = found.slice(0, 40);
     list.replaceChildren(...shown.map((e, i) => el('li', { id: `${id}-${i}`, attrs: { role: 'option', 'aria-selected': 'false' }, onpointerdown: ev => { ev.preventDefault(); pick(e); } },
       ...(e.page ? [el('span', { className: 'quiet', textContent: 'Page ' }), el('span', { textContent: e.title })] : [el('span', { className: 'num', textContent: short(e) }), el('span', { dir: 'auto', textContent: ' ' + (window.Jira.wordsOf(e) || nameOf(e)) })]))));
-    if (!shown.length) list.append(el('li', { className: 'quiet', textContent: all.length ? 'No matches.' : 'Nothing to pick from yet.' }));
+    if (!shown.length) list.append(el('li', { className: 'quiet', textContent: never(typed) || (all.length ? 'No matches.' : none()) }));
     else if (found.length > shown.length) list.append(el('li', { className: 'quiet', textContent: `${found.length - shown.length} more. Keep typing to narrow it down.` }));
     list.hidden = false; input.setAttribute('aria-expanded', 'true'); active = -1;
     found = shown;
@@ -80,7 +80,20 @@ function picker({ label, items, onPick, pages, hint = 'Type a number or word' })
     else if (ev.key === 'Enter' && !list.hidden && found.length) { ev.preventDefault(); pick(found[Math.max(0, active)]); }
     else if (ev.key === 'Escape' && !list.hidden) { ev.preventDefault(); ev.stopPropagation(); close(); }
   };
-  return el('div', { className: 'pick' }, input, list);
+  const box = el('div', { className: 'pick' }, input, list);
+  /* What was typed and never picked: the number of one item counts as picking it. Anything else is told, so that no link is lost without a word. */
+  box.settle = () => {
+    const typed = input.value.trim(), hit = items().filter(e => String(e.number ?? '').toLowerCase() === typed.toLowerCase());
+    if (!typed) return '';
+    if (hit.length === 1) { pick(hit[0]); return ''; }
+    input.setAttribute('aria-invalid', 'true'); input.focus(); return never(typed.toLowerCase()) || (items().length ? `"${typed}" is not linked yet. Pick it from the list, or empty the box.` : `"${typed}" is not linked yet. ${none()}`);
+  };
+  return box;
+}
+/* Every find box of a window, before it is kept. The boxes are drawn anew after each pick, so they are looked up again. */
+function settle(d) {
+  for (let box, wrong; (box = [...d.querySelectorAll('.pick')].find(b => b.settle && b.firstChild.value.trim()));) if ((wrong = box.settle())) return wrong;
+  return '';
 }
 
 /* The place of an item on the page, also when it is far down a long list. */
@@ -126,7 +139,17 @@ function propInput(p, value) {
 /* ---------- the item form ---------- */
 /* The opening lines of a description, apart from the rest of it. */
 function opening(kind, t) {
-  const said = {}, lines = t.split('\n'), words = (KINDS[kind].lead ?? []).map(l => l[0]);
+  const said = {}, lines = t.split('\n'), lead = KINDS[kind].lead ?? [], words = lead.map(l => l[0]);
+  const [a, b] = lead.filter(l => Array.isArray(l[2])), any = l => l[2].join('|'), first = a && b && new RegExp(`^(${any(a)})\\s*[,(]\\s*(${any(b)})\\)?\\s*[.:;]\\s*`, 'i').exec(t);
+  if (first) {   // the same said in one breath: "Nominal, H. Who: nurse. Starts: the door opens. Ends: the door is shut."
+    const own = (l, x) => l[2].find(o => o.toLowerCase() === x.toLowerCase()), rest = [], short = w => w.replace(/ when$/, ''), names = words.map(short).join('|'); said[a[0]] = own(a, first[1]); said[b[0]] = own(b, first[2]);
+    for (const part of t.slice(first[0].length).split(new RegExp(`(?<=[.;])\\s+(?=(?:${names})(?: when)?:)|\\n|(?<=[.;])\\s+(?=\\p{Lu}[\\p{L} ]*:)`, 'u'))) {
+      const at = part.indexOf(':'), w = at > 0 && words.find(x => [x, short(x)].some(n => n.toLowerCase() === part.slice(0, at).trim().toLowerCase()));
+      if (!w || said[w]) { rest.push(part); continue; }
+      const [, value, after] = /^(.*?)(?:[.;]\s+(\p{Lu}.*))?$/su.exec(part.slice(at + 1).trim()); said[w] = value.replace(/[.;]$/, ''); if (after) rest.push(after);
+    }
+    return { said, rest: rest.join('\n').trim(), prose: t };   // prose: the other lines can still be in there in other words
+  }
   for (let w; lines.length && (w = words.find(x => lines[0].toLowerCase().startsWith(x.toLowerCase() + ':')));) said[w] = lines.shift().slice(w.length + 1).trim();
   return { said, rest: words.length ? lines.join('\n').trim() : t };
 }
@@ -191,7 +214,7 @@ function growInside(app, e) {
 function form(app, { kind, item = null, links = [], preset = {}, focus, doc, what }) {
   const { g, S } = app.ctx, classId = item?.classId ?? preset.classId ?? S.classId(KINDS[kind].cls), isNew = !item, K = preset.classId ? { ...KINDS[kind], one: S.className(classId).toLowerCase(), nameExample: 'Short title' } : preset.one ? { ...KINDS[kind], one: preset.one } : KINDS[kind];
   const d = dialog('sheet', isNew ? `New ${K.one}` : title(item)), body = el('div', { className: 'sheet-body' }), was = item ?? { number: '', name: '', html: '', labelIds: [], attrs: {}, ...preset };
-  const err = el('p', { className: 'bad', attrs: { role: 'alert' } }), head = el('h2', { textContent: item ? title(item) : '', dir: 'auto' }), about = el('p', { className: 'small quiet' }), add = el('button', { type: 'button', className: 'main', textContent: 'Save to draft', onclick: () => keep(false) });
+  const err = el('p', { className: 'bad', attrs: { role: 'alert' } }), head = el('h2', { textContent: item ? title(item) : '', dir: 'auto' }), about = el('p', { className: 'small quiet' }), add = el('button', { type: 'button', className: 'main', textContent: 'Save to draft', onclick: () => tryKeep(false) });
   let dirty = false, typed = false; const touched = () => { dirty = true; err.textContent = ''; d.querySelector('[aria-invalid]')?.removeAttribute('aria-invalid'); };
 
   // where it goes
@@ -238,7 +261,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     asked();
   }
   /* A list of people asks something else than a list of what they said. */
-  function asked() { const [ask, example] = Object.entries(K.doc?.asks ?? {}).find(([p]) => std(number.value).startsWith(p + '.'))?.[1] ?? [words().ask ?? 'Text', words().example]; textField.querySelector('label').textContent = ask; text.placeholder = example ? 'Example: ' + example : ''; if (isNew) { d.setAttribute('aria-label', `New ${words().one}`); head.textContent = `New ${words().one}`; about.textContent = what ?? words().what; add.textContent = `Add ${words().one}`; } types(); offer(); }
+  function asked() { const [ask, example, whom] = Object.entries(K.doc?.asks ?? {}).find(([p]) => std(number.value).startsWith(p + '.'))?.[1] ?? [words().ask ?? 'Text', words().example]; textField.querySelector('label').textContent = ask; text.placeholder = example ? 'Example: ' + example : ''; if (isNew) { d.setAttribute('aria-label', `New ${words().one}`); head.textContent = `New ${words().one}`; about.textContent = what ?? whom ?? words().what; add.textContent = `Add ${words().one}`; } types(); offer(); }
   /* What a subsystem shall do, offered from the action in its lane. It goes along with the action until the student writes in it. */
   let offered = '';
   function offer() {
@@ -255,7 +278,8 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     const row = (e, rel, off) => el('li', {}, el('span', { className: 'small quiet', textContent: S.relationName(rel) }), el('span', { dir: 'auto' }, el('b', { textContent: short(e) }), ' ' + nameOf(e)), plainBtn('Remove', () => { off(); touched(); drawRest(); }, `Remove link ${S.relationName(rel)} ${short(e)}`));
     const words = select([['', 'Select link type'], ...S.relationsFrom(classId).filter(r => !g.strict || !window.Chain.DROPPED.has(r.name) && ![r.name, S.relationName(S.back(r.id))].some(n => window.Chain.DRAWN.has(n))).map(r => [r.id, r.name])], '', { attrs: { 'aria-label': 'Link type' } });
     restBox.replaceChildren(rest.length + extra.length ? el('ul', { className: 'linked' }, ...rest.map(l => row(l.e, l.rel, () => dropped.add(l))), ...extra.map(l => row(g.byId.get(l.to), l.rel, () => chosen.splice(chosen.indexOf(l), 1)))) : el('p', { className: 'small quiet', textContent: 'No other links.' }),
-      el('div', { className: 'duo wide' }, words, picker({ label: 'Find an item to link to', items: () => words.value ? g.items.filter(e => e !== item && S.allowed(classId, e.classId)?.includes(Number(words.value)) !== false) : [], onPick: e => { chosen.push({ rel: Number(words.value), to: e.id }); touched(); drawRest(); } })));
+      el('div', { className: 'duo wide' }, words, picker({ label: 'Find an item to link to', none: () => words.value ? 'Nothing to pick from yet.' : 'Select a link type first.',
+        never: typed => { const e = words.value && g.items.find(x => x !== item && String(x.number ?? '').toLowerCase() === typed); return e && S.allowed(classId, e.classId)?.includes(Number(words.value)) === false ? `Innoslate has no "${words.selectedOptions[0].text}" link from a ${S.className(classId).toLowerCase()} to a ${S.className(e.classId).toLowerCase()} like ${short(e)}. Pick another link type.` : ''; }, items: () => words.value ? g.items.filter(e => e !== item && S.allowed(classId, e.classId)?.includes(Number(words.value)) !== false) : [], onPick: e => { chosen.push({ rel: Number(words.value), to: e.id }); touched(); drawRest(); } })));
   }
 
   // the text, with wording help for requirements
@@ -331,7 +355,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   const subsystem = () => stdLabel(type?.selectedOptions[0]?.textContent) === 'Subsystem' || !!item && kind === 'parts' && window.Gaps.look(g, S).subsystem(item);
   const owed = () => { for (const l of leads) l.node.hidden = l.only === 'notes' && !(item && isExtract(g, item)) || l.only === 'subsystem' && !subsystem() && !l.input.value || l.only === 'level1' && !l.input.value && !(item ? leadOf(g, S, item).some(x => x[0] === l.word) : links.some(x => g.levelOf(g.byId.get(x.to) ?? {}) === 1)); };
   owed(); type?.addEventListener('change', owed);
-  const whole = () => [...leadLines(leads), text.value.trim()].filter(Boolean).join('\n');
+  const whole = () => [...leadLines(leads), text.value.trim()].filter(Boolean).join('\n'), opened = whole();   // opened: what the window said before anybody touched it
   /* The two ends of a connection, and who sends what, are drawn in Innoslate. The form says so, or nobody finds out where. */
   const ends = g.strict && ['connections', 'flows'].includes(kind) && !existing.some(l => window.Chain.DRAWN.has(S.relationName(l.rel)) && g.kind(l.e) === (kind === 'flows' ? 'functions' : 'parts')) ? el('p', { className: 'small quiet' }, kind === 'flows' ? 'Which action sends it and which one gets it is drawn in Innoslate. ' : 'The two things it joins are drawn in Innoslate. ', isNew || Draft.isNew(item.id) ? 'Save it first, then put it on the diagram.' : plainBtn(window.Diagrams.drawnWord(kind, kind === 'flows' ? 'functions' : 'parts'), () => { leave(); if (!d.open) window.Diagrams.drawFor(app, kind === 'flows' ? 'functions' : kind, item); })) : '';
   const textField = el('div', { className: 'field', hidden: formatted }, field(K.ask ?? 'Text', text), ends, notes, missing);
@@ -352,8 +376,14 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   d.addEventListener('cancel', ev => { if (dirty) { ev.preventDefault(); leave(); } });
   body.addEventListener('input', touched);
 
+  /* When something goes wrong in here, the button must not look dead: what was written stays in the window and the reason is said. */
+  function tryKeep(again) {
+    try { keep(again); } catch (e) { console.error(e); err.textContent = `This could not go into your draft (${e.message}). What you wrote is still here. Copy it, reload the page and add it again.`; }
+  }
   function keep(again) {
-    if (Draft.fresh()) app.refresh(); renumber();
+    if (Draft.fresh()) app.refresh();
+    const left = settle(d); if (left) { err.textContent = left; return; }
+    renumber();
     const words = whole(), called = name.value.trim() || usualName();
     if (!called) { err.textContent = `Write ${K.nameExample ? 'a name' : 'the text'} first.`; (K.nameExample ? name : text).focus(); return; }
     const off = [...props, ...more].map(x => [FIELD_WORDS[x.p.name] ?? x.p.name, x.input.querySelector('input') ?? x.input]).find(([, i]) => !i.validity.valid);
@@ -372,7 +402,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
         const set = {};
         if (number.value.trim() !== was.number) set.number = number.value.trim();
         if (called !== was.name) set.name = called;
-        if (rewrite && words !== textOf(was)) set.html = connector.toHtml(words);
+        if (rewrite && words !== textOf(was) && words !== opened) set.html = connector.toHtml(words);
         if (relabelled) set.labelIds = labels;
         if (Object.keys(attrs).length) set.attrs = attrs;
         const ticket = ownedBy?.read(); if (ticket) set.ticket = ticket;
@@ -400,7 +430,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     body,
     el('div', { className: 'sheet-foot' }, err, discard,
       add,
-      isNew ? el('button', { type: 'button', textContent: 'Add and write another', onclick: () => keep(true) }) : null));
+      isNew ? el('button', { type: 'button', textContent: 'Add and write another', onclick: () => tryKeep(true) }) : null));
   d.showModal();
   (focus === 'result' ? props.find(x => x.p.name === 'Actual Result')?.input : formatted ? null : K.nameExample ? name : text)?.focus();
   return d;
@@ -420,6 +450,7 @@ function into(app, kind, docs, links = [], want = 0) {
     return (fits.find(d => near.includes(d)) ?? fits.findLast(d => seen.has(d)) ?? fits.at(-1))?.id ?? LEVEL_DOC[kind][level];
   }
   if (shown) return shown.id;
+  if (kind === 'notes') docs = docs.filter(d => !g.namesPeople(d));   // what somebody said never goes on the list of stakeholders by itself
   return (docs.find(d => near.includes(d)) ?? docs.findLast(d => seen.has(d)) ?? docs.at(-1))?.id ?? 'new';
 }
 

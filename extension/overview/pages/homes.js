@@ -17,7 +17,7 @@ const OTHER = {
 const sortOf = (kind, of) => OTHER[of] ?? OTHER[`${kind} ${of}`];
 const isNew = v => v === 'new' || /^doc:/.test(v), key = t => t.trim().toLowerCase().replace(/\s+/g, ' ');
 const usual = (app, kind, of) => app.newDoc(kind, of).name;
-const like = (app, kind, of) => { const { pre } = app.newDoc(kind, of); return app.ctx.g.lists.documents.filter(d => /\d$/.test(pre) ? window.Chain.std(d.number) === window.Chain.std(pre) : new RegExp(`^${window.Chain.std(pre)}(?![a-z])`, 'i').test(window.Chain.std(d.number))); };   // the documents of that sort that are here already
+const like = (app, kind, of) => { const { pre } = app.newDoc(kind, of); return app.ctx.g.documents.filter(d => /\d$/.test(pre) ? window.Chain.std(d.number) === window.Chain.std(pre) : new RegExp(`^${window.Chain.std(pre)}(?![a-z])`, 'i').test(window.Chain.std(d.number))); };   // the documents of that sort that are here already
 const called = (app, name) => app.ctx.items.find(d => app.ctx.g.kind(d) === 'documents' && key(d.name) === key(name));
 /* A test and a validation are told apart by the name of the group or the suite they are in, so that name has to say it. */
 function misnamed(kind, name) {
@@ -217,7 +217,7 @@ function setUp(app) {
 
 /* ---------- from a file to what it says ---------- */
 /* The documents with sentences taken from a file. Older projects used "related to" for the same thing. */
-const extracts = (g, file) => g.lists.documents.filter(d => d.rels.some(r => r.targetId === file.id));
+const extracts = (g, file) => g.documents.filter(d => d.rels.some(r => r.targetId === file.id));
 /* Write down what a recording, a transcript or a photo says. The sentences go in one document that points at the file, and user needs link to the sentences. */
 function writeDown(app, file) {
   const have = extracts(app.ctx.g, file)[0], name = nameOf(file);

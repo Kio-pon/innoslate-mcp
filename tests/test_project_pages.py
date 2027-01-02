@@ -40,7 +40,7 @@ async def test_add_an_item_from_the_one_it_answers(pages):  # noqa: F811
     assert len(page.store.posts) == posts, "nothing is written before the save"
     await page.reload()   # the draft outlives the page
     _, f, _ = await pages.again("system")
-    await expect(f.locator("#view")).to_contain_text("Draft (new)")
+    await expect(f.locator("#view")).to_contain_text("Not saved yet (new)")
     await save(f)
     s, new = page.store, by_number(page.store)["SYS.1.4"]
     assert "store the user name" in new["description"] and new["name"]
@@ -58,7 +58,7 @@ async def test_edit_unlink_undo_and_a_teammate_in_between(pages):  # noqa: F811
     await sheet.get_by_label("Name", exact=True).fill("Notice a machine stop")
     await sheet.get_by_role("button", name="Remove").first.click()
     await sheet.get_by_role("button", name="Save to draft").click()
-    await expect(f.locator("#view h1 + .lead")).to_contain_text("Draft (edited)")
+    await expect(f.locator("#view h1 + .lead")).to_contain_text("Not saved yet (edited)")
     await f.get_by_role("button", name="Undo").click()
     await expect(f.locator("#view h1")).to_contain_text("F.1 Detect a machine stop")
     await expect(f.locator("#bar")).to_be_hidden()

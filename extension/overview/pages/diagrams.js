@@ -1,6 +1,8 @@
 // Diagrams: the pictures Innoslate keeps, and a drawing made from the links for everything else.
 // The page lists every diagram; pressing one opens it large, with the list of what is in it next to it.
 (() => {
+/* Innoslate takes who does a step from the lane the step is in, and only its own diagram can make a lane. */
+const DOER = ['Press "Draw in Innoslate". The diagram of this action opens.', 'Drag Parallel from the list beside the diagram onto an arrow. A frame with an upper and a lower line appears.', 'Drag Branch Asset onto the upper line of that frame. It only holds when you let go right on the line. Then pick who does it.', 'Drag the steps onto the line of whoever does them. The lower line takes the next one.', 'Press an empty spot in the diagram, because Save only shows when nothing is selected. Then press Save.'];
 const { el, plainBtn, count, renderPaged } = window.OverviewUI;
 const { KINDS } = window.Chain;
 const { title, short, nameOf, textOf, mark, pageHead, relId, download, byNumber } = window.Kit, { Draft } = window;
@@ -512,6 +514,7 @@ function open(host, app, item, type) {
       const steps = shown?.list ?? [], idle = e => { const seen = new Set([e]); for (const x of seen) { if (P.who(x).length) return false; P.steps(x).forEach(y => seen.add(y)); } return true; }, lost = steps.filter(idle).length;
       out.push(section(!steps.length ? 'Steps' : isWhole ? count(steps.length, 'function') : `${count(steps.length, 'step')}, in order`, steps.map(e => row(e, P.who(e).length ? linked('Done by', P.who(e)) : idle(e) ? warn('Nobody does this yet.') : null, P.steps(e).length ? see(e, 'See its steps') : null, mark(e))), 'No steps yet.', 'ol'));
       if (lost > 1) out[0].firstChild.after(el('p', { className: 'small warn', textContent: `${lost} have nobody to do them yet.` }));
+      if (lost && !isWhole && app.ctx.g.strict) out[0].append(el('details', { className: 'small' }, el('summary', { textContent: 'How to say who does a step' }), el('ol', {}, ...DOER.map(textContent => el('li', { textContent })))));
       if (steps.length > 1) out[0].append(el('p', { className: 'small quiet', textContent: !isWhole && item.steps?.length ? 'This is the order in Innoslate\'s diagram. To move a step, press "Draw in Innoslate".' : "Steps follow their numbers. Change a step's number to move it." }));
       out.push(section('Inputs and outputs', (d?.links ?? []).map(l => row(l.e, el('p', { className: 'small quiet', textContent: placeOf(d, l) }), mark(l.e))), 'None yet.'));
     } else if (group === 'parts') {

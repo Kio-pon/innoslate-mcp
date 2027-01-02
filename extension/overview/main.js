@@ -56,7 +56,7 @@ const app = {
     return `${stem}.${n}`;
   },
   /* A project with a test plan, or with no tests in it yet, keeps its tests in groups. Older ones number them in a row, in a suite or in none. */
-  grouped(kind) { const { g } = app.ctx; return !!KINDS[kind].doc?.prefix && (!!g.plan() || !g.lists.documents.some(g.isSuite) && !g.ownStyle('tests') && !g.ownStyle('validation')); },
+  grouped(kind) { const { g } = app.ctx; return !!KINDS[kind].doc?.prefix && (!!g.plan() || !g.documents.some(g.isSuite) && !g.ownStyle('tests') && !g.ownStyle('validation')); },
   /* The next group of the test plan. The phases of building and testing come back as often as the project needs, so the second one says so. */
   newGroup(kind, more = []) {
     const { g } = app.ctx, plan = g.plan(), D = KINDS[kind].doc, stem = plan?.number || app.newDocNumber(kind, 'new'), same = plan ? g.groups(plan).filter(x => x.name.startsWith(D.group)).length : 0; let n = g.count(stem);
@@ -218,6 +218,8 @@ function show(entering, back) {
   window.Kit.on(spotOf());
   const was = document.activeElement?.closest?.('#view'), title = was && document.activeElement.tagName === 'H1', keep = was ? document.activeElement.id : ''; main.replaceChildren(); main.dataset.view = page;
   try { VIEWS[page](main, app, params); } catch (e) { main.replaceChildren(failed(e)); }
+  /* A part of the project that was picked days ago looks like a project with things missing, so every page says it. */
+  if (app.focus) { const { g } = app.ctx, off = g.items.length - g.shown.length; main.prepend(el('p', { id: 'only', className: 'small warn' }, `${app.focus === REST ? 'Only items linked to no user needs document are shown' : `Only ${window.Kit.title(app.focus)} and what is linked to it is shown`}. ${count(off, 'other item is', 'other items are')} hidden. `, el('button', { type: 'button', className: 'plain', textContent: 'Show the whole project', onclick: () => { app.look(''); main.querySelector('h1')?.focus({ preventScroll: true }); } }))); }
   const t = tabs(); if (t) main.prepend(t);
   if (keep) $(keep)?.focus(); else if (title) main.querySelector('h1')?.focus({ preventScroll: true });
   if (entering) { $('pages').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });

@@ -101,7 +101,7 @@ const FINDINGS = checksOf({
     look: g => tested(g).filter(e => ['Passed', 'Failed'].includes(g.status(e)) && !said(g, e, 'Actual Result')) },
   setup: { fix: edit('Setup') },
   phase: { fix: edit('Phase it is first due in (test plan group)'),
-    look: g => g.strict && (g.plan() || !g.lists.documents.some(g.isSuite)) ? tested(g).filter(e => !g.groupOf(e)) : [] },   // without a test plan there is no group to pick
+    look: g => g.strict && (g.plan() || !g.documents.some(g.isSuite)) ? tested(g).filter(e => !g.groupOf(e)) : [] },   // without a test plan there is no group to pick
   proof: { fix: add('files'),
     look: (g, S) => g.strict ? tested(g).filter(e => g.result(e).status === 'Passed' && !sourced(g, S, e)) : [] },
   unasked: { fix: add('issues'),
@@ -133,7 +133,7 @@ const FINDINGS = checksOf({
   unlabelled: { fix: (app, e) => { const { S } = app.ctx; window.Draft.edit(e, { labelIds: [...e.labelIds, S.label('Scenario', e.classId)] }); app.refresh(); app.announce(`${short(e)} is a scenario now.`); },
     look: (g, S) => g.strict && S.label('Scenario', S.classId('Action')) != null ? g.lists.functions.filter(e => g.parents(e).some(g.isTop) && !g.labels(e).includes('Scenario')) : [] },
   opening: { fix: (app, e) => app.edit(e),
-    look: (g, S) => g.strict ? [...g.lists.scenarios.filter(e => !g.isTop(e)), ...g.lists.checks, ...g.lists.parts, ...g.lists.documents].map(e => { const { said, rest } = window.Kit.opening(g.kind(e), textOf(e)), gone = window.Kit.leadOf(g, S, e).filter(l => !said[l[0]] && !(l[4].test(rest) && !Object.keys(said).length)).map(l => l[0].toLowerCase()); return gone.length ? [e, `Missing: ${gone.join(', ')}.`] : null; }).filter(Boolean) : [] },
+    look: (g, S) => g.strict ? [...g.lists.scenarios.filter(e => !g.isTop(e)), ...g.lists.checks, ...g.lists.parts, ...g.lists.documents].map(e => { const { said, rest, prose } = window.Kit.opening(g.kind(e), textOf(e)), gone = window.Kit.leadOf(g, S, e).filter(l => !said[l[0]] && !(prose ? l[4].test(prose) : l[4].test(rest) && !Object.keys(said).length)).map(l => l[0].toLowerCase()); return gone.length ? [e, `Missing: ${gone.join(', ')}.`] : null; }).filter(Boolean) : [] },
   assumed: { fix: edit('Assumptions') },
   harm: { fix: edit('What happens if it goes wrong') },
   loose: { fix: edit('links'),

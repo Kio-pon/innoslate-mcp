@@ -39,6 +39,7 @@
 .dg-side section { display: grid; gap: 6px; }
 .dg-side :is(ul, ol) { margin: 0; padding: 0; list-style: none; }
 .dg-side li { display: grid; justify-items: start; gap: 2px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.dg-side details ol { padding-left: 20px; list-style: decimal; } .dg-side details li { display: list-item; padding: 4px 0; border: 0; }
 .dg-side li .plain { padding: 2px 0; min-height: 28px; } .dg-side .ref { min-height: 28px; }
 @container page (min-width: 900px) {
   .dg-open { grid-template-columns: minmax(0, 1fr) clamp(300px, 26%, 520px); gap: 28px; }

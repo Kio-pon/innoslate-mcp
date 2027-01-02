@@ -160,7 +160,7 @@
       "doc": {
         "label": "Notes Document", "make": true, "link": "sourced by", "name": "Interview and Source Notes", "also": [["SD", "List of Stakeholders"]],
         "asks": {
-          "SD": ["What does the project have to do with them?", "Decides what happens when a machine stops."],
+          "SD": ["What does the project have to do with them?", "Decides what happens when a machine stops.", "One person or group the project affects, by role."],
           "SR": ["What do you take as given?", "The factory Wi-Fi covers every machine."]
         }
       },

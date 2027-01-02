@@ -36,7 +36,7 @@ function write(html, rows) {
   return body.innerHTML;
 }
 
-const homes = g => g.lists.documents.filter(g.namesPeople), listed = g => homes(g).flatMap(doc => (read(doc.html)?.rows ?? []).map(r => ({ ...r, doc })));
+const homes = g => g.documents.filter(g.namesPeople), listed = g => homes(g).flatMap(doc => (read(doc.html)?.rows ?? []).map(r => ({ ...r, doc })));
 const about = e => textOf(e) === nameOf(e) ? '' : textOf(e);
 /* Everybody on the list, also those an older project keeps as items: [{ number, who, what }] */
 function all(g) {
