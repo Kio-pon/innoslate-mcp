@@ -35,6 +35,7 @@ const app = {
     doc ??= home ?? window.Kit.docOn(app, page);
     if (kind === 'validation') from = [...new Set(from.flatMap(e => g.kind(e) === 'needs' ? g.checksOf(e) : [e]))];   // a need is validated through the checks of its requirements
     for (const e of from) { const l = window.Linked.tie(S, kind, g.kind(e)); if (l) links.push({ rel: l.rel, to: e.id }); }
+    if (kind === 'system') { const met = S.relation('satisfied by').id; for (const to of window.Kit.ownersOf(g, S, from.map(e => e.id))) if (!links.some(l => l.to === to)) links.push({ rel: met, to }); }
     window.Kit.form(app, { kind, links, preset, doc });
   },
   record: test => window.Kit.record(app, test),

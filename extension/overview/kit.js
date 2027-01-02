@@ -215,7 +215,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   /* A new scenario goes under the top-level action and a new part inside the system, when the project has those. Both show as a link the student can take away. */
   const root = isNew && !under && !g.ownStyle(kind) ? g.rootOf(kind) : null, chosen = [...links.map(l => ({ ...l })), ...(root ? [{ rel: g.REL.parent, to: root.id, usual: true }] : [])], dropped = new Set(), linkBox = el('div', { className: 'links' });
   const existing = item ? item.rels.map(r => ({ rel: r.relationId, to: r.targetId, e: g.byId.get(r.targetId) })).filter(l => l.e) : [];
-  const byHand = rel => !(g.strict && window.Chain.DRAWN.has(rel)), groups = linkGroups(kind).map(x => ({ ...x, id: relId(S, x.rel) })).map(x => ({ ...x, kinds: x.kinds.filter(k => !window.Chain.isOff(g, kind, k, x.rel) || [...existing, ...links.map(l => ({ ...l, e: g.byId.get(l.to) }))].some(l => l.rel === x.id && g.kind(l.e) === k)) })).filter(x => x.id && x.kinds.length);
+  const byHand = rel => !(g.strict && window.Chain.DRAWN.has(rel)), groups = linkGroups(kind).map(x => ({ ...x, id: relId(S, x.rel) })).map(x => ({ ...x, kinds: x.kinds.filter(k => !(window.Chain.isOff(g, kind, k, x.rel) || item && x.rel === 'satisfied by' && window.Chain.isOff(g, k, kind, 'satisfies', item)) || [...existing, ...links.map(l => ({ ...l, e: g.byId.get(l.to) }))].some(l => l.rel === x.id && g.kind(l.e) === k)) })).filter(x => x.id && x.kinds.length);
   const filed = new Set((kind === 'documents' ? [] : ['sourced by', 'references']).map(n => relId(S, n)));   // a document is sourced by a file, and that is worth seeing
   function drawLinks() {
     const row = (e, words, off) => el('li', {}, el('span', { dir: 'auto' }, el('b', { textContent: short(e) }), inShort(e) === short(e) ? '' : ' ' + inShort(e)), words ? el('span', { className: 'small quiet', textContent: words }) : null, off ? plainBtn('Remove', () => { off(); touched(); drawLinks(); }, `Remove link to ${short(e)}`) : null);
@@ -225,7 +225,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
       const optional = x !== groups[0] || kind === 'needs';
       if (optional && !have.length && !x.kinds.some(k => g.sources(k).length)) return null;   // nothing to pick yet
       return el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: x.word + (optional ? ' (optional)' : '') }), have.length ? el('ul', { className: 'linked' }, ...have) : null,
-        picker({ label: `${x.word}: find ${x.kinds.map(k => KINDS[k].one).join(' or ')}`, items: () => x.kinds.flatMap(g.sources).filter(e => e !== item && !chosen.some(l => l.rel === x.id && l.to === e.id) && !existing.some(l => l.rel === x.id && l.to === e.id && !dropped.has(l))), onPick: e => { if (x.id === g.REL.parent) chosen.splice(0, chosen.length, ...chosen.filter(l => !l.usual)); chosen.push({ rel: x.id, to: e.id }); touched(); drawLinks(); const next = linkBox.querySelector(`[aria-label^="${x.word}:"]`); next?.focus(); next?.onblur(); } }));   // ready for another one, without its list over the fields below
+        picker({ label: `${x.word}: find ${x.kinds.map(k => KINDS[k].one).join(' or ')}`, items: () => x.kinds.flatMap(g.sources).filter(e => e !== item && !window.Chain.isOff(g, kind, g.kind(e), x.rel, e) && !chosen.some(l => l.rel === x.id && l.to === e.id) && !existing.some(l => l.rel === x.id && l.to === e.id && !dropped.has(l))), onPick: e => { if (x.id === g.REL.parent) chosen.splice(0, chosen.length, ...chosen.filter(l => !l.usual)); chosen.push({ rel: x.id, to: e.id }); touched(); drawLinks(); const next = linkBox.querySelector(`[aria-label^="${x.word}:"]`); next?.focus(); next?.onblur(); } }));   // ready for another one, without its list over the fields below
     });
     linkBox.replaceChildren(...mine.filter(Boolean)); linkBox.hidden = !linkBox.childElementCount; renumber();
   }
@@ -263,17 +263,24 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   let rewrite = !formatted, timer;
   const props = (K.fields ?? []).map(n => S.property(n, classId)).filter(id => id != null).map(id => propInput(S.propertyById(id), was.attrs[id] ?? null));
   const why = props.find(x => x.p.name === 'Rationale');
+  const usualName = () => callIt(g, kind, chosen.map(l => l.to), text.value.trim());
+  /* What a technical requirement was sized for has two boxes of its own, until its reason says both. */
+  const sized = kind === 'system' && g.strict && why ? [['Worst case', 'Example: 40 alerts in one minute'], ['Margin', 'Example: 20 percent']].map(([word, placeholder]) => { const input = el('input', { type: 'text', dir: 'auto', placeholder }); return { word, input, node: field(`${word} the number is for`.replace('Margin the number is for', 'Margin on top of it'), input) }; }) : [];
+  const reason = () => [why?.input.value.trim(), ...sized.filter(x => !x.node.hidden && x.input.value.trim()).map(x => `${x.word}: ${x.input.value.trim().replace(/\.$/, '')}.`)].filter(Boolean).join(' ');
+  const sizing = () => { const on = words() !== K && labelsNow().includes(S.label('Performance Requirement', classId)); for (const x of sized) x.node.hidden = !on || !x.input.value && new RegExp(x.word, 'i').test(why.input.value); };
   async function checkWording() {
+    await null; sizing();   // the type is made further down
     if (!K.wording || !text.value.trim()) return notes.replaceChildren();
-    const { rows } = await connector.check({ rows: [{ text: text.value, rationale: why?.input.value, need: '1' }] });
+    const { rows } = await connector.check({ rows: [{ text: text.value, rationale: reason(), need: '1' }] });
     const bare = labelsNow().some(l => l === S.label('Performance Requirement', classId)) && !/\d|\btbd\b/i.test(text.value) ? [{ level: 'warning', text: 'a technical requirement has a number with its unit, or TBD' }] : [];
-    if (words() !== K && labelsNow().includes(S.label('Performance Requirement', classId)) && !(/worst/i.test(why?.input.value ?? '') && /margin/i.test(why.input.value))) bare.push({ level: 'warning', text: 'say under "Why?" which worst case the number is for, and the margin' });
+    if (words() !== K && labelsNow().includes(S.label('Performance Requirement', classId)) && !(/worst/i.test(reason()) && /margin/i.test(reason()))) bare.push({ level: 'warning', text: 'say which worst case the number is for, and the margin' });
+    if (g.strict && !reason() && !rows[0].some(f => /^Say under "Why/.test(f.text)) && /(?<![\w.-])\d/.test(text.value)) bare.push({ level: 'warning', text: 'say under "Why?" where the number comes from, or write TBD' });
     /* "The factory will provide power" states a fact, and nobody can be held to it. */
     const fact = isNew && /\bwill\b/i.test(text.value) && !/\b(shall|must|should)\b/i.test(text.value) ? el('li', {}, el('button', { type: 'button', textContent: 'File it as an assumption', onclick: () => { dirty = false; d.close(); assume(app, 'Assumption', text.value.trim(), place?.main); } })) : null;
     notes.replaceChildren(...[...bare, ...rows[0].filter(f => missing.hidden || !/^TBD has no/.test(f.text))].map(f => el('li', { className: f.level === 'error' ? 'bad' : 'warn', textContent: (f.level === 'error' ? 'Fix: ' : 'Check: ') + f.text })), ...(fact ? [fact] : []));
   }
-  text.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(checkWording, 300); if (!nameTouched) name.placeholder = connector.shortName(text.value); });
-  why?.input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(checkWording, 300); });
+  text.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(checkWording, 300); if (!nameTouched) name.placeholder = usualName(); });
+  for (const x of [why, ...sized]) x?.input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(checkWording, 300); });
   /* A number nobody knows yet is a question somebody has to answer. It is asked here, and becomes an open question caused by this requirement. */
   const asks = ['requirements', 'system'].includes(kind) && !(item && window.Linked.sourcesOf(g, item, ['issues']).length), gone = asks ? area('', { rows: 2, placeholder: 'Example: How long are alerts kept?' }) : null, harm = asks ? el('input', { type: 'text', dir: 'auto', placeholder: 'Example: The memory fills up before the trailer arrives.' }) : null;
   const missing = el('div', { className: 'tbd-asks', hidden: true }), isTbd = () => asks && /\btbd\b/i.test(text.value); let askedOf = null;
@@ -293,10 +300,10 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   const labelIds = (K.labels ?? []).map(n => [S.label(n, classId), n]).filter(l => l[0] != null), worn = labelIds.filter(l => was.labelIds.includes(l[0])), now = worn[0]?.[0] ?? '';
   const type = labelIds.length && worn.length < 2 ? select([['', 'Not set'], ...labelIds.map(([id, n]) => [id, ownLabel(n)])], isNew && kind === 'requirements' && !now ? labelIds[0][0] : now) : null;   // an item with two types keeps both, as boxes below
   /* A subsystem requirement has three types to pick from, and what it is written from says which. A type it already has stays. */
-  const typeOn = ([id, n]) => (words().labels ?? []).includes(n) || was.labelIds.includes(id); let typePicked = false; type?.addEventListener('change', () => { typePicked = true; });
+  const typeOn = ([id, n]) => (words().labels ?? []).includes(n) || was.labelIds.includes(id); let typePicked = false; type?.addEventListener('change', () => { typePicked = true; checkWording(); });
   function types() {
     if (!type || kind !== 'system') return;
-    const has = k => chosen.some(l => g.kind(g.byId.get(l.to)) === k), usual = !isNew || now || words().level !== 3 ? null : has('connections') ? 'Interface Requirement' : has('functions') ? 'Functional Requirement' : null, on = labelIds.filter(typeOn), value = typePicked ? type.value : String(labelIds.find(l => l[1] === usual)?.[0] ?? now);
+    const has = k => chosen.some(l => g.kind(g.byId.get(l.to)) === k), usual = !isNew || now ? null : has('connections') ? 'Interface Requirement' : words().level !== 3 ? null : has('functions') ? 'Functional Requirement' : chosen.some(l => g.labels(g.byId.get(l.to) ?? {}).includes('Functional Requirement') && g.levelOf(g.byId.get(l.to)) === 3) ? 'Performance Requirement' : null, on = labelIds.filter(typeOn), value = typePicked ? type.value : String(labelIds.find(l => l[1] === usual)?.[0] ?? now);
     type.replaceChildren(new Option('Not set', ''), ...on.map(([id, n]) => new Option(ownLabel(n), id))); type.value = on.some(l => String(l[0]) === value) ? value : '';
   }
   const ticks = S.labels(classId).map(n => [S.label(n, classId), n]).filter(l => !labelIds.some(x => x[0] === l[0]) || !type && typeOn(l)).map(([id, n]) => { const box = el('input', { type: 'checkbox', checked: was.labelIds.includes(id) }); return { id, box, row: el('label', {}, box, el('span', { textContent: n })) }; });
@@ -336,7 +343,7 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
     block('says', place && (place.docs.length > 1 || app.grouped(kind) || KINDS[kind].doc.also && !what || doc != null) ? el('div', { className: 'hm-pick' }, ...place.nodes) : null,
       ...(K.nameExample ? [nameField, ...leads.map(l => l.node), asIs, textField] : who ? [el('div', { className: 'duo' }, from.node, field('What can they do, in a few words?', can)), asIs, textField] : [asIs, textField, ...leads.map(l => l.node), nameField])),
     block('links', el('h3', { textContent: 'Links' }), linkBox, el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Other links' }), restBox)),
-    block('fields', ownedBy?.node, el('div', { className: 'sheet-short' }, ...(type ? [field(K.labelTitle ?? 'Type', type)] : []), ...fields, ...(amounts?.nodes ?? [])),
+    block('fields', ownedBy?.node, el('div', { className: 'sheet-short' }, ...(type ? [field(K.labelTitle ?? 'Type', type)] : []), ...fields, ...sized.map(x => x.node), ...(amounts?.nodes ?? [])),
       el('details', {}, el('summary', { textContent: 'More' }), el('div', { className: 'sheet-short' }, ...[place && !place.pick.closest('.hm-pick') ? el('div', { className: 'hm-pick' }, ...place.nodes) : null, field('Number', number, item && window.Naming.heldIn(item) ? `${window.Naming.heldIn(item)} holds this number. Keep it.` : ''), moveField, ...more.map(x => field(x.p.name, x.input)), labelBox].filter(Boolean)))),
   );
   const discard = el('div', { className: 'discard', hidden: true }, el('span', { textContent: 'Drop these changes?' }), el('button', { type: 'button', textContent: 'Drop changes', onclick: () => d.close() }), plainBtn('Keep editing', () => { discard.hidden = true; }));
@@ -346,12 +353,13 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
 
   function keep(again) {
     if (Draft.fresh()) app.refresh(); renumber();
-    const words = whole(), called = name.value.trim() || connector.shortName(text.value.trim());
+    const words = whole(), called = name.value.trim() || usualName();
     if (!called) { err.textContent = `Write ${K.nameExample ? 'a name' : 'the text'} first.`; (K.nameExample ? name : text).focus(); return; }
     const off = [...props, ...more].map(x => [FIELD_WORDS[x.p.name] ?? x.p.name, x.input.querySelector('input') ?? x.input]).find(([, i]) => !i.validity.valid);
     if (off) { const [called, i] = off; err.textContent = `${called} must be ${i.validity.badInput ? 'a number' : i.max ? `between ${i.min} and ${i.max}` : `${i.min} or more`}.`; i.closest('details')?.setAttribute('open', ''); i.setAttribute('aria-invalid', 'true'); i.focus(); return; }
     const unnamed = [chosen.some(l => l.rel === g.REL.parent) ? null : place, moveTo].find(x => x && !x.ask()); if (unnamed) { err.textContent = unnamed.wrong; return; }
     const ups = [...existing.filter(l => !dropped.has(l)), ...chosen].filter(l => l.rel === g.REL.parent).map(l => l.to), no = amounts?.check(ups); if (no) { err.textContent = no; return; }
+    if (sized.some(x => !x.node.hidden && x.input.value.trim())) { why.input.value = reason(); for (const x of sized) x.input.value = ''; }
     const attrs = Object.fromEntries([...props, ...more].filter(x => x.changed() || (isNew && x.read() != null && x.read() !== '')).map(x => [x.p.id, x.read()]));
     const labels = labelsNow(), relabelled = labels.length !== was.labelIds.length || labels.some(l => !was.labelIds.includes(l));
     let id = item?.id, home;
@@ -486,6 +494,10 @@ const FUNCTION = 'Functional Requirement', isAsked = (K, g) => g.strict && K ===
 /* A chosen part sits in a subsystem: the one its requirement belongs to, or the only one there is. */
 const insideOf = (g, page, from = []) => { const all = g.strict && page === 'components' ? g.on('subsystems') : []; return { all, usual: all.find(e => from.some(id => g.byId.get(id)?.rels.some(r => r.targetId === e.id))) ?? (all.length === 1 ? all[0] : null) }; };
 const insidePick = (all, now, onchange) => all.length ? select([['', 'Pick its subsystem'], ...all.map(e => [e.id, title(e)])], now?.id ?? '', { className: 'cp-doc', onchange: ev => onchange(all.find(e => String(e.id) === ev.target.value) ?? null), attrs: { 'aria-label': 'Subsystem' } }) : null;
+/* The name of something nobody named: what somebody said by its first five words, a check by its requirement, and anything else by its text. */
+const callIt = (g, kind, from, words) => { const of = g.strict && kind === 'checks' && from.length === 1 && g.byId.get(from[0]), said = connector.shortName(words); return of && ownName(of) ? nameOf(of) : g.strict && kind === 'notes' ? said.split(' ').slice(0, 5).join(' ').replace(/[,;:]+$/, '') : said; };
+/* The subsystems that have to meet a requirement: those whose lane its function is in, or those of the subsystem requirement it comes from. */
+const ownersOf = (g, S, from) => { if (!g.strict) return []; const { subsystem: is } = window.Gaps.look(g, S), out = from.map(id => g.byId.get(id)).filter(Boolean).flatMap(e => g.kind(e) === 'functions' ? window.Linked.sourcesOf(g, e, ['parts']) : g.levelOf(e) === 3 && g.kind(e) === 'system' ? g.carriers(e) : []); return [...new Set(out.filter(is))].map(e => e.id); };
 function addRows(app, { kind, rows, doc = null, place = null, parent = null, type = '' }) {
   if (Draft.fresh()) app.refresh(); rows = rows.map(r => ({ ...r, from: r.from?.map(Draft.real) }));   // another tab may have saved or added something while the window was open
   const K = KINDS[kind], { g, S } = app.ctx, classId = S.classId(K.cls), labels = [...(K.newLabels ?? []), type].map(l => l && S.label(l, classId)).filter(Boolean);
@@ -495,9 +507,10 @@ function addRows(app, { kind, rows, doc = null, place = null, parent = null, typ
   Draft.batch(() => {
     const inside = parent ? S.relation('decomposes').id : null, homes = rows.map(r => place ? place.put(r.home) : null);
     rows.forEach((r, i) => {
-      home = homes[i]; const id = Draft.add({ classId, number: n[i], name: r.name || (kind === 'needs' && roleOf(g, r.from ?? []) ? needName(roleOf(g, r.from), r.words) : connector.shortName(r.words)), html: r.words ? connector.toHtml(r.words) : '', labelIds: labels, attrs: {} }); ids.push(id);
+      home = homes[i]; const id = Draft.add({ classId, number: n[i], name: r.name || (kind === 'needs' && roleOf(g, r.from ?? []) ? needName(roleOf(g, r.from), r.words) : callIt(g, kind, r.from ?? [], r.words)), html: r.words ? connector.toHtml(r.words) : '', labelIds: labels, attrs: {} }); ids.push(id);
       if (home) Draft.link(id, home.rel, home.id, S.back(home.rel), true); if (parent) Draft.link(id, inside, parent.id, S.back(inside));
       for (const to of r.from ?? []) { const e = g.byId.get(to), t = e && window.Linked.tie(S, kind, g.kind(e)); if (t) Draft.link(id, t.rel, to, t.back); }
+      if (kind === 'system') { const met = S.relation('satisfied by').id; for (const to of ownersOf(g, S, r.from ?? [])) Draft.link(id, met, to, S.back(met)); }
     });
   });
   return { ids, doc: home?.id ?? null };
@@ -766,5 +779,5 @@ const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.butt
   if (top) b.classList.add('roomy'); else { b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); } b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { EDITABLE, sure, growInside, reach, assume, addRows, typePick, firstType, insideOf, insidePick, sayValue, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, itemActs, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, recordThere, unasked, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
+window.Kit = { ownersOf, EDITABLE, sure, growInside, reach, assume, addRows, typePick, firstType, insideOf, insidePick, sayValue, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, itemActs, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, recordThere, unasked, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
 })();

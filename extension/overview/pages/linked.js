@@ -18,7 +18,9 @@ function tie(S, kind, from) {
 /* Everything of those kinds an item is linked to, whatever the link is called. Of its own kind only what is above it. */
 const sourcesOf = (g, e, kinds) => uniq(e.rels.map(r => g.byId.get(r.targetId)).filter(x => x && x.id !== e.id && kinds.includes(g.kind(x)) && (g.kind(x) !== g.kind(e) || g.up(e).includes(x)))).sort(byNumber);
 /* What the items of a page can come from. A function can answer a requirement of either level, and one of a subsystem comes from the level above. */
-const pool = (g, page, k) => window.Chain.PAGES[page] ? g.on(window.Chain.srcOn(page, k)) : g.sources(k);
+/* On the standard a function answers a requirement of a subsystem, and a system requirement is met by subsystems. */
+const srcOn = (g, page, k) => g.strict && page === 'functions' && k === 'system' ? 'subsystem' : window.Chain.srcOn(page, k);
+const pool = (g, page, k) => window.Chain.PAGES[srcOn(g, page, k)] || window.Chain.PAGES[page] ? g.on(srcOn(g, page, k)) : g.sources(k);
 /* Requirements one level down hang under the system requirement they come from. */
 const isSub = page => kindOn(page) === 'system' && wordsOf(page).level === 3;
 /* An item with everything above or below it. */
@@ -26,8 +28,8 @@ const line = (g, e, way) => { const out = new Set([e]); for (const x of out) g[w
 
 /* ---------- choosing what something comes from ---------- */
 /* Tick items from a list. kinds: pages, and the subsystem requirements stand beside the system ones. not: what cannot be picked. onDone gets the ones that were added and the ones that were taken away. */
-function choose(app, { name, kinds: asked, picked, not = new Set(), onDone }) {
-  const { g } = app.ctx, kinds = asked.flatMap(k => k === 'system' && g.on('subsystem').length ? [k, 'subsystem'] : [k]), was = new Set(picked), now = new Set(picked), d = dialog('choose', name), first = kinds.find(k => g.on(k).some(e => was.has(e.id))) ?? kinds.find(k => g.on(k).length) ?? kinds[0];
+function choose(app, { name, kinds: asked, picked, not = new Set(), low = false, onDone }) {
+  const { g } = app.ctx, kinds = asked.flatMap(k => k === 'system' && g.on('subsystem').length ? [k, 'subsystem'] : [k]).filter(k => !(low && k === 'system' && g.on('subsystem').length)), was = new Set(picked), now = new Set(picked), d = dialog('choose', name), first = kinds.find(k => g.on(k).some(e => was.has(e.id))) ?? kinds.find(k => g.on(k).length) ?? kinds[0];
   let kind = first;
   const search = el('input', { type: 'search', placeholder: 'Number or word', attrs: { 'aria-label': 'Search' } }), list = el('ul', { className: 'choose-list' }), sum = el('p', { className: 'small quiet', attrs: { role: 'status' } });
   const tabs = kinds.length > 1 ? el('div', { className: 'filter-tabs', attrs: { role: 'group', 'aria-label': 'Type' } }) : null;
@@ -146,7 +148,7 @@ function composer(app, page, src, st) {
   /* With more than one document, the student sees where this one goes and can change it. */
   const place = docs.length > 1 ? select(docs.map(x => [x.id, title(x)]), doc(), { className: 'cp-doc', onchange: ev => { c.doc = docs.find(x => String(x.id) === ev.target.value).id; num.textContent = number(); look(); }, attrs: { 'aria-label': 'Document' } }) : null;
   const type = window.Kit.typePick(K, g, c.type, v => { c.type = v; }), inside = window.Kit.insidePick(room.all, within(), e => { c.within = e; num.textContent = number(); look(); });
-  const pick = () => choose(app, { name: 'Where does it come from?', kinds: fromOf(g, page), picked: c.from, onDone: (more, less) => { c.from = [...c.from.filter(id => !less.includes(id)), ...more]; app.refresh(); document.getElementById('cp-text')?.focus(); } });
+  const pick = () => choose(app, { name: 'Where does it come from?', kinds: fromOf(g, page), low: g.strict && page === 'functions', picked: c.from, onDone: (more, less) => { c.from = [...c.from.filter(id => !less.includes(id)), ...more]; app.refresh(); document.getElementById('cp-text')?.focus(); } });
   queueMicrotask(look);
   return el('div', { className: 'it write', attrs: { 'data-line': '' } }, el('div', { className: 'it-top' }, num, el('span', { className: 'it-acts' }, iconBtn('close', 'Stop writing', close, { tip: 'Close' }))),
     ...[name, text].filter(Boolean), notes, c.loose && !c.from.length ? el('p', { className: 'line small warn' }, icon('alert'), el('span', { textContent: c.loose })) : '',
@@ -160,7 +162,7 @@ function write(app, kind, id, st) {
 
 /* ---------- the page ---------- */
 function linked(app, kind, src, hits, st, { foot, narrowed, empty }) {
-  const { g } = app.ctx, K = wordsOf(kind), from = window.Chain.srcOn(kind, src), F = wordsOf(from), sub = isSub(kind), all = group(app, kind, src, hits, { gaps: st.filter === 'gaps', narrowed }), box = el('div', { className: 'lk' });
+  const { g } = app.ctx, K = wordsOf(kind), from = srcOn(g, kind, src), F = wordsOf(from), sub = isSub(kind), all = group(app, kind, src, hits, { gaps: st.filter === 'gaps', narrowed }), box = el('div', { className: 'lk' });
   const open = (e, words) => el('button', { type: 'button', className: 'open', dir: 'auto', onclick: () => app.open(e), attrs: { 'aria-label': `Open ${title(e)}` } }, el('span', { className: 'num', textContent: e.number || (words ? '' : 'No number') }), words ? (e.number ? ' ' : '') + words : '');
   const body = (k, e, cls) => { const [a, b] = say(k, e), head = named(k) || ownName(e) ? a : '', rest = head ? b : a; return { head, rest: rest ? el('p', { className: `it-text ${cls}`, dir: 'auto', textContent: rest }) : null }; };
   const source = s => {
@@ -184,7 +186,7 @@ function linked(app, kind, src, hits, st, { foot, narrowed, empty }) {
   };
 
   // titles over the two sides
-  const pick = fromOf(g, kind).length > 1 ? select(fromOf(g, kind).map(k => [k, KINDS[k].title]), src, { id: 'lk-from', onchange: ev => { st.src = ev.target.value; st.srcPicked = true; st.compose = null; app.refresh(); }, attrs: { 'aria-label': 'Come from' } }) : null;
+  const pick = fromOf(g, kind).length > 1 ? select(fromOf(g, kind).map(k => [k, wordsOf(srcOn(g, kind, k)).title]), src, { id: 'lk-from', onchange: ev => { st.src = ev.target.value; st.srcPicked = true; st.compose = null; app.refresh(); }, attrs: { 'aria-label': 'Come from' } }) : null;
   box.append(el('div', { className: 'grp heads' }, el('div', { className: 'lk-head' }, icon(src), pick ?? el('button', { type: 'button', className: 'open', textContent: F.title, onclick: () => app.go(from) }), iconBtn('plus', `Add ${F.one}`, () => app.create(from))), el('span', {}), el('div', { className: 'lk-head' }, icon(kind), el('h2', { textContent: K.title }))));
   if (st.compose && st.compose.src == null) box.append(el('div', { className: 'grp' }, el('div', { className: 'src' }), el('span', {}), el('div', { className: 'its' }, composer(app, kind, src, st))));
   const parts = [], many = all.docs > 1; let doc, start = 0, cards = 0;   // start: how many parts make the first screens. One source can have many items, so those are counted

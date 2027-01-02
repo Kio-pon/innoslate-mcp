@@ -61,8 +61,9 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   /* ACT.1 is everything the system and its surroundings do, with one block for each scenario. Where ACT.2 stands beside it, ACT.1 is a function like any other. */
   const only1 = pre => !items.some(e => new RegExp(`^${pre}\\.([2-9]|[1-9]\\d+)$`, 'i').test(no(e))), tree = { ACT: only1('ACT'), AST: only1('AST') };
   const isTop = e => tree.ACT && /^ACT\.1$/i.test(no(e)) && is(e, 'Action'), isSystem = e => tree.AST && /^AST\.1$/i.test(no(e)) && is(e, 'Asset');
-  /* A project that starts from the template follows the standard. There, a link counts under its own name only, and what a requirement is inside of says nothing. Older projects are read as they were made. */
-  const strict = items.some(e => isTop(e) || isSystem(e)), FLAT = ['needs', 'requirements', 'system', 'checks'];
+  /* A project that starts from the template follows the standard. There, a link counts under its own name only, and what a requirement is inside of says nothing. Older projects are read as they were made. One with no action and no part yet is new, unless it was begun with the numbers of an older one. */
+  const fresh = !items.some(e => is(e, 'Action') || is(e, 'Test Case') || is(e, 'Asset') && !starts(e, 'OCD')) && items.every(e => !(is(e, 'Requirement') || is(e, 'Statement')) || !no(e) || /^(EX|SD|UN|SR|SYS|SUBSYS|VR)\.\d/i.test(no(e)));
+  const strict = fresh || items.some(e => isTop(e) || isSystem(e)), FLAT = ['needs', 'requirements', 'system', 'checks'];
   /* A context diagram is an asset in Innoslate, but it is a drawing with parts on it and not a part of the system. */
   const isFrame = e => is(e, 'Asset') && starts(e, 'OCD');
   /* What new scenarios and parts go under, when the project has it: the top-level action and the system itself. */
