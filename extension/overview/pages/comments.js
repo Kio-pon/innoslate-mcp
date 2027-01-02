@@ -13,6 +13,15 @@ const lineFor = due => { const [y, m, d] = due.split('-').map(Number); return `T
 const lineOf = c => { const l = lines(c).at(ticketOf(c) ? -2 : -1)?.trim() ?? ''; return LINE.test(l) ? l : null; };
 const dayIn = c => { const m = LINE.exec(lineOf(c) ?? ''); return m && `${m[3]}-${String(MONTHS.indexOf(m[2]) + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`; };
 const wordsOf = c => { const t = ticketOf(c), d = lineOf(c); return t || d ? lines(c).slice(0, -(!!t + !!d)).join('\n').trim() || `No words, only a ${t ? 'ticket' : 'date'}` : c.text; };
+/* Innoslate keeps comments in one row, without saying which one answers which. So an answer begins with the words of its question, which a reader in Innoslate understands too. */
+const quote = c => wordsOf(c).replace(/\s+/g, ' ').replace(/"/g, "'").trim().slice(0, 80).trim(), ANSWER = /^Reply to "(.+)"$/, askedIn = c => ANSWER.exec(lines(c)[0].trim())?.[1];
+const answerTo = (c, words) => `Reply to "${quote(c)}"\n${words}`;
+const questionOf = (app, c) => { const q = askedIn(c); return q ? app.ctx.comments.filter(x => x !== c && x.entityId === c.entityId && x.date <= c.date && !askedIn(x) && quote(x) === q).sort((a, b) => b.date - a.date)[0] ?? null : null; };
+const repliesTo = (app, c) => app.ctx.comments.filter(x => x.entityId === c.entityId && questionOf(app, x) === c).sort((a, b) => a.date - b.date);
+/* The answers under a question, as read there. */
+const answers = (app, c) => repliesTo(app, c).map(x => el('div', { className: 'cm-answer' }, el('p', { className: 'small quiet', textContent: `${x.by || 'Somebody'} replied${x.date ? `, ${day(x.date)}` : ''}` }), el('p', { className: 'cm-words', dir: 'auto', textContent: wordsOf(x).split('\n').slice(1).join('\n').trim() })));
+/* A question that is closed takes its answers with it. */
+const close = async (app, c) => { const open = repliesTo(app, c).filter(x => !x.resolved); await connector.resolveComment(c.id); for (const x of open) await connector.resolveComment(x.id); };
 const entityOf = (app, c) => app.ctx.g.byId.get(c.entityId), onWhat = e => e ? title(e) : 'an item that is no longer in the project';
 /* Innoslate has no address for one comment. The item's own opens the right screen, and the number behind it keeps two comments on one item apart. */
 const addressOf = (app, c) => { const e = entityOf(app, c); return `${e ? app.address(e) : `${app.ctx.home}/database/entity/${c.entityId}`}?comment=${c.id}`; };
@@ -34,7 +43,7 @@ function judge(app, c) {
 }
 function judged(app) {
   const seen = app.focus ? new Set(app.ctx.g.shown.map(e => e.id)) : null;   // the student may look at one part of the project
-  return app.ctx.comments.filter(c => !seen || seen.has(c.entityId)).map(c => judge(app, c)).sort((a, b) => a.rank - b.rank || (a.now?.due || '9').localeCompare(b.now?.due || '9') || b.c.date - a.c.date);
+  return app.ctx.comments.filter(c => (!seen || seen.has(c.entityId)) && !questionOf(app, c)).map(c => judge(app, c)).sort((a, b) => a.rank - b.rank || (a.now?.due || '9').localeCompare(b.now?.due || '9') || b.c.date - a.c.date);
 }
 const isMine = (app, r) => { const me = window.Jira.stateOf(app).who?.id; return !!me && r.now?.ownerId === me && !r.now.closed && !r.c.resolved; };
 /* For the list of pages: how many are open, and whether one is late. */
@@ -115,7 +124,7 @@ function resolve(app, r, b) {
   const st = app.state.said ??= {};
   return async () => {
     b.disabled = true;
-    try { await connector.resolveComment(r.c.id); st.last = r.now && !r.now.closed ? { tone: 'warn', words: `Resolved here. ${r.now.key} is still open in Jira, so close it there too.`, at: Date.now() } : { tone: 'good', words: 'Comment resolved.', at: Date.now() }; await app.reload(); window.Jira.settle(); app.announce(st.last.words); }
+    try { await close(app, r.c); st.last = r.now && !r.now.closed ? { tone: 'warn', words: `Resolved here. ${r.now.key} is still open in Jira, so close it there too.`, at: Date.now() } : { tone: 'good', words: 'Comment resolved.', at: Date.now() }; await app.reload(); window.Jira.settle(); app.announce(st.last.words); }
     catch (e) { b.disabled = false; st.last = { tone: 'bad', words: connector.saying(e, "Couldn't resolve the comment. Try again."), at: Date.now() }; app.refresh(); }
   };
 }
@@ -131,10 +140,10 @@ function update(app, r) {
 function row(app, r) {
   const J = window.Jira, { c, e, t, now: j } = r, name = `comment on ${e ? short(e) : 'an item'}`, due = j ? j.due : r.day, far = j ? J.farOf(j) : due && !t ? J.farOf({ due }) : due && J.daysTo(due) < 0 ? ['warn', 'that date has passed'] : null, p = (tone, textContent) => el('p', { className: tone, textContent }), cell = (words, ...kids) => el('div', { className: 'jt-cell' }, el('span', { className: 'jt-name small quiet', textContent: words }), el('div', {}, ...kids.filter(Boolean)));
   const st = J.stateOf(app).status, done = plainBtn('Resolve', null, `Resolve ${name}`); done.onclick = resolve(app, r, done);
-  const acts = c.resolved ? [] : [e ? plainBtn('Reply', () => app.open(e, { focus: 'comments' }), `Reply to comment on ${onWhat(e)}`) : null, done, !t && st?.connected && st.use && e ? plainBtn(r.day ? 'Add a person' : 'Add a person and a date', () => giveDate(app, c, r.day ? { due: r.day, wait: true } : undefined), `Add a person${r.day ? '' : ' and a date'} to the ${name}`) : null, r.old ? update(app, r) : null, r.signIn ? plainBtn(r.signIn, () => app.go('jira')) : null].filter(Boolean);
+  const acts = c.resolved ? [] : [e ? plainBtn('Reply', () => { app.state.reply = c.id; app.open(e, { focus: 'comments' }); }, `Reply to comment on ${onWhat(e)}`) : null, done, !t && st?.connected && st.use && e ? plainBtn(r.day ? 'Add a person' : 'Add a person and a date', () => giveDate(app, c, r.day ? { due: r.day, wait: true } : undefined), `Add a person${r.day ? '' : ' and a date'} to the ${name}`) : null, r.old ? update(app, r) : null, r.signIn ? plainBtn(r.signIn, () => app.go('jira')) : null].filter(Boolean);
   return el('article', { className: 'jt-row cm', attrs: { 'data-comment': String(c.id) } },
     el('div', { className: 'jt-what' }, icon('comment'), el('div', {}, el('p', { className: 'small quiet' }, `${c.by || 'Somebody'} on `, e ? el('button', { type: 'button', className: 'ref', dir: 'auto', textContent: title(e), onclick: () => app.open(e, { focus: 'comments' }) }) : onWhat(e), c.date ? `, ${day(c.date)}` : ''),
-      el('p', { className: 'cm-words', dir: 'auto', textContent: wordsOf(c) }), r.say ? el('p', { className: `small ${r.tone}`, textContent: r.say }) : null, r.old ? el('p', { className: `small ${r.day ? 'warn' : 'quiet'}`, textContent: r.old }) : null, acts.length ? el('div', { className: 'cm-acts' }, ...acts) : null)),
+      el('p', { className: 'cm-words', dir: 'auto', textContent: wordsOf(c) }), ...answers(app, c), r.say ? el('p', { className: `small ${r.tone}`, textContent: r.say }) : null, r.old ? el('p', { className: `small ${r.day ? 'warn' : 'quiet'}`, textContent: r.old }) : null, acts.length ? el('div', { className: 'cm-acts' }, ...acts) : null)),
     cell('Ticket', t ? el('p', {}, el('a', { href: j ? `${st.use.site.url}/browse/${j.key}` : t.url, target: '_blank', rel: 'noopener', textContent: j?.key ?? t.key, attrs: { 'aria-label': `Open ${j?.key ?? t.key} in Jira` } })) : p('quiet', 'None'), j?.status ? p(`small ${j.closed ? 'good' : ''}`.trim(), J.statusOf(j)) : null),
     cell('For', t ? p(j ? j.owner ? '' : 'warn' : 'quiet', j ? j.owner || 'Nobody yet' : 'Not known') : p('quiet', 'Everybody'), isMine(app, r) ? p('small quiet', 'That is you') : null),
     cell('By when', t ? p(due ? 'tabular' : j ? 'warn' : 'quiet', due ? J.dayOf(due) : j ? 'No date yet' : 'Not known') : p(due ? 'tabular' : 'quiet', due ? J.dayOf(due) : 'No date'), far && !c.resolved ? p(`small ${far[0]}`, far[1][0].toUpperCase() + far[1].slice(1)) : null));
@@ -174,5 +183,5 @@ window.Views = Object.assign(window.Views ?? {}, { comments(host, app) {
   draw();
   host.append(el('section', { className: 'panel', attrs: { 'aria-label': 'Comments' } }, ...[told(app), trouble(app), el('div', { className: 'bar' }, bar, doc), box].filter(Boolean)));
 } });
-window.Comments = { ticketOf, wordsOf, judged, judge, open, facts, write, giveDate, panel, row, table, told, trouble, isMine };
+window.Comments = { ticketOf, wordsOf, quote, answerTo, questionOf, answers, close, judged, judge, open, facts, write, giveDate, panel, row, table, told, trouble, isMine };
 })();

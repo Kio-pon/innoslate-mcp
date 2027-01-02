@@ -20,12 +20,11 @@ Demo.guide({
   steps: [
     { do: 'click', at: '[data-page=comments]', say: 'Open Comments.' },
     { do: 'click', at: { role: 'button', name: /^Reply to comment on UN\.1\.4/ }, call: 'Reply', say: 'Open the item with its comments.' },
-    { do: 'type', at: { role: 'textbox', name: 'New comment' }, text: 'We moved it to the document of the operators.', say: 'Write what you did.' },
-    { do: 'click', at: { role: 'button', name: 'Post comment' }, say: 'Send it.' },
+    { do: 'type', at: { role: 'textbox', name: 'Your reply' }, text: 'We moved it to the document of the operators.', say: 'Write what you did.' },
+    { do: 'click', at: { role: 'button', name: 'Post reply' }, say: 'Send it. It stands under the question.' },
     { do: 'click', at: { role: 'button', name: 'Back to Comments' }, say: 'Go back to the list.' },
-    { do: 'click', at: { role: 'button', name: 'Resolve comment on UN.1.4', nth: 1 }, call: 'Resolve', say: 'Take the comment you answered off the list.' },
+    { do: 'click', at: { role: 'button', name: 'Resolve comment on UN.1.4' }, call: 'Resolve', say: 'Take the question off the list. Your reply goes with it.' },
   ],
-  ends: 'Your answer counts as a comment too. Resolve it when everybody has read it.',
 });
 Demo.guide({
   id: 'comments-ticket', page: 'Comments', title: 'Give a comment a person and a date',

@@ -298,6 +298,7 @@ async def test_a_comment_on_the_page_of_an_item(review):
     form = w.frame.locator("#item-comments")
     await expect(form.locator(".comment")).to_contain_text(re.compile(r"Name the source\..*CAP-1, for Second Member, by .*, tomorrow", re.S))
     assert "atlassian.net" not in await form.locator(".comment").inner_text()
+    await form.get_by_role("button", name="Write a new comment instead").click()
     await form.get_by_label("New comment").fill("And the unit.")
     await form.get_by_role("button", name="Pick a person and a date").click()
     d = w.frame.locator("dialog.wide[open]")

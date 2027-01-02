@@ -36,7 +36,7 @@ function phases(app) {
     row(uniq(open), 'No link is missing', n => `${count(n, 'item has', 'items have')} a missing link`, '', ['Show them', () => app.go('gaps')]),
     row(untested, 'Every check has a test', n => `${count(n, 'check has', 'checks have')} no test`, 'One test can close many checks.', ['Show them', () => app.go('gaps')], checks.length ? '' : 'No checks yet'),
     row(uniq([...within('setup', all), ...within('expected', all)]), 'Every test has its setup and expected result', n => `${count(n, 'test has', 'tests have')} no setup or no expected result`, 'Write both before the run.', ['Show them', () => app.go('check', { filter: within('expected', all).length ? 'expected' : 'setup' })], all.length ? '' : 'No tests yet'),
-    row(within('phase', all), 'Every test is in a phase', n => `${count(n, 'test is', 'tests are')} in no phase`, '', ['Show them', () => app.go('check', { filter: 'phase' })], all.length ? '' : 'No tests yet'),
+    row(within('phase', all), 'Every test is in a phase', n => `${count(n, 'test is', 'tests are')} in no phase`, '', ['Show them', () => app.go('check', { filter: 'phase' })], !all.length ? 'No tests yet' : !g.plan() && g.lists.documents.some(g.isSuite) ? 'No test plan with phases yet' : ''),
   ] };
   const own = (id, name, tests, last, n) => {
     const none = tests.length ? '' : last ? 'No validations in this phase yet' : 'No tests in this phase yet', again = late.filter(x => tests.includes(x[0])), failed = tests.filter(t => is('Failed')(t) || is('Blocked')(t));

@@ -51,7 +51,7 @@ async def test_paste_many_and_pick_more_than_one_source(pages):  # noqa: F811
     box = f.locator(".it.write")
     await box.get_by_role("textbox").fill("The system shall store each confirmation.\nThe system shall show the name.\tSR.1.2")
     await expect(box.get_by_role("button", name="Add 2 system requirements")).to_be_enabled()
-    await box.get_by_role("button", name="Change where it comes from").click()   # the pasted number wins over the group for its own line
+    await box.get_by_role("button", name=re.compile("^(From|Pick the) ")).click()   # the pasted number wins over the group for its own line
     ask = f.locator("dialog.choose[open]")
     await ask.get_by_role("checkbox", name=re.compile("SR.1.1")).check()
     await ask.get_by_role("button", name="Done").click()

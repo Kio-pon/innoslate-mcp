@@ -1,7 +1,7 @@
 // One stage beside the one it comes from: every item stands next to what it belongs to, with the lines between them.
 // The same code draws every step, from evidence and user needs to validation. Chain.fromOf says what comes from what.
 (() => {
-const { el, count, fmtNum } = window.OverviewUI;
+const { el, count, fmtNum, plainBtn } = window.OverviewUI;
 const { KINDS, fromOf, linkFor, oldLink, kindOn, wordsOf } = window.Chain;
 const { title, short, textOf, nameOf, ownName, byNumber, icon, iconBtn, wordBtn, mark, dialog, area, select } = window.Kit;
 const BATCH = 40, SVG = 'http://www.w3.org/2000/svg', LINE = 24;   // LINE: how far down a card its line starts
@@ -105,9 +105,10 @@ function usual(app, kind) {
 
 /* ---------- writing new ones in place ---------- */
 function composer(app, page, src, st) {
-  const { g, S } = app.ctx, kind = kindOn(page), K = wordsOf(page), c = st.compose, docs = K.doc ? g.docsFor(kind, false).filter(d => !K.level || g.docLevel(d) === K.level) : [], from = () => c.from.map(id => g.byId.get(id)).filter(Boolean).sort(byNumber);
+  const { g, S } = app.ctx, kind = kindOn(page), K = wordsOf(page), c = st.compose, docs = K.doc ? g.docsFor(kind, false).filter(d => !K.level || [K.level, ...(kind === 'checks' ? [0] : [])].includes(g.docLevel(d))) : [], from = () => c.from.map(id => g.byId.get(id)).filter(Boolean).sort(byNumber);
   const doc = () => c.doc ?? window.Kit.into(app, kind, docs, c.from.map(to => ({ to })), K.level);
-  const number = () => window.Kit.numbersOf(app, kind, [{ from: c.from }], K.doc ? doc() : undefined)[0];
+  const room = window.Kit.insideOf(g, page, c.from), within = () => c.within === undefined ? room.usual : c.within; c.type ??= window.Kit.firstType(K, g);
+  const number = () => window.Kit.numbersOf(app, kind, [{ from: c.from }], K.doc ? doc() : undefined, within() ?? undefined)[0];
   const name = named(kind) ? el('input', { type: 'text', id: 'cp-name', dir: 'auto', maxLength: 200, value: c.name ?? '', placeholder: K.nameExample, attrs: { 'aria-label': 'Name' } }) : null;
   const text = area(c.text ?? '', { id: 'cp-text', placeholder: K.example ?? '', className: 'main-text', rows: name ? 2 : 2, attrs: { 'aria-label': K.ask ?? `New ${K.one}` } });
   const notes = el('ul', { className: 'issues', attrs: { 'aria-live': 'polite' } }), add = el('button', { type: 'button', className: 'main', textContent: 'Add', disabled: true, onclick: () => commit() });
@@ -132,7 +133,7 @@ function composer(app, page, src, st) {
     const many = rows(), list = many.length > 1 ? many : name ? [{ name: name.value.trim() || many[0]?.name, words: name.value.trim() ? text.value.trim() : many[0]?.words ?? '' }] : many;
     if (!list.length || !(list[0].name || list[0].words)) return;
     clearTimeout(timer);
-    const made = window.Kit.addRows(app, { kind, doc: K.doc ? doc() : null, type: c.type, rows: list.map(r => ({ ...r, from: r.from ?? c.from })) });
+    const made = window.Kit.addRows(app, { kind, doc: K.doc ? doc() : null, type: c.type, parent: within(), rows: list.map(r => ({ ...r, from: r.from ?? c.from })) });
     if (K.doc && !c.doc) c.doc = made.doc; c.text = ''; c.name = '';
     c.loose = c.from.length ? '' : `Added ${list.length === 1 ? 'one' : fmtNum(list.length)}, but not linked to any ${KINDS[src].one} yet.`;
     app.refresh(); app.announce(c.loose || `Added ${list.length === 1 ? 'one' : fmtNum(list.length)}. Write the next one.`);
@@ -144,11 +145,12 @@ function composer(app, page, src, st) {
   const lines = () => from().map(x => short(x)).join(', ');
   /* With more than one document, the student sees where this one goes and can change it. */
   const place = docs.length > 1 ? select(docs.map(x => [x.id, title(x)]), doc(), { className: 'cp-doc', onchange: ev => { c.doc = docs.find(x => String(x.id) === ev.target.value).id; num.textContent = number(); look(); }, attrs: { 'aria-label': 'Document' } }) : null;
-  const type = window.Kit.typePick(K, c.type, v => { c.type = v; });
+  const type = window.Kit.typePick(K, g, c.type, v => { c.type = v; }), inside = window.Kit.insidePick(room.all, within(), e => { c.within = e; num.textContent = number(); look(); });
+  const pick = () => choose(app, { name: 'Where does it come from?', kinds: fromOf(g, page), picked: c.from, onDone: (more, less) => { c.from = [...c.from.filter(id => !less.includes(id)), ...more]; app.refresh(); document.getElementById('cp-text')?.focus(); } });
   queueMicrotask(look);
   return el('div', { className: 'it write', attrs: { 'data-line': '' } }, el('div', { className: 'it-top' }, num, el('span', { className: 'it-acts' }, iconBtn('close', 'Stop writing', close, { tip: 'Close' }))),
     ...[name, text].filter(Boolean), notes, c.loose && !c.from.length ? el('p', { className: 'line small warn' }, icon('alert'), el('span', { textContent: c.loose })) : '',
-    el('div', { className: 'it-foot' }, el('span', { className: 'line small' + (c.from.length ? '' : ' warn') }, icon('link'), el('span', { textContent: c.from.length ? `From ${lines()}` : `Pick the ${KINDS[src].one} this comes from` }), iconBtn('edit', 'Change where it comes from', () => choose(app, { name: 'Where does it come from?', kinds: fromOf(g, page), picked: c.from, onDone: (more, less) => { c.from = [...c.from.filter(id => !less.includes(id)), ...more]; app.refresh(); document.getElementById('cp-text')?.focus(); } }))), type, place, el('span', { className: 'small quiet hint', textContent: 'Press Enter to add it. Paste a list to add several.' }), add));
+    el('div', { className: 'it-foot' }, el('span', { className: 'line small' + (c.from.length ? '' : ' warn') }, icon('link'), plainBtn(c.from.length ? `From ${lines()}` : `Pick the ${KINDS[src].one} this comes from`, pick)), type, inside, place, el('span', { className: 'small quiet hint', textContent: 'Press Enter to add it. Paste a list to add several.' }), add));
 }
 /* Start writing beside a source, or at the top of the page. There the source is known already when the project has only one. */
 function write(app, kind, id, st) {

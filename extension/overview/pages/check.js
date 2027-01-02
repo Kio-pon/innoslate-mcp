@@ -44,6 +44,22 @@ const edit = where => (app, e) => editAt(app, e, where), add = kind => (app, e) 
 /* A need stands on a note. With no notes yet, the first one is written here and linked straight away. */
 const source = (app, e) => app.ctx.g.sources('notes').length ? editAt(app, e, 'links') : form(app, { kind: 'notes', links: [{ rel: app.ctx.S.back(relId(app.ctx.S, 'traced from')), to: e.id }], what: `Where ${title(e)} comes from: what somebody said, or what you saw. The link is made for you.` });
 
+/* A check that is for several requirements keeps the first one. Each other requirement gets a check of its own with the same words, closed by the same tests. */
+const provedBy = (g, S, e) => uniq(e.rels.filter(r => r.relationId === relId(S, 'verifies')).map(r => g.byId.get(r.targetId)).filter(Boolean)).sort(window.Kit.byNumber);
+function splitCheck(app, e) {
+  const { g, S } = app.ctx, [stays, ...rest] = provedBy(g, S, e), verifies = relId(S, 'verifies'), tie = S.back(verifies), tests = uniq(e.rels.filter(r => r.relationId === tie).map(r => g.byId.get(r.targetId)).filter(Boolean));
+  window.Kit.sure(`Split ${title(e)}?`, `${short(e)} stays for ${short(stays)}. ${andList(rest.map(short))} ${rest.length === 1 ? 'gets a check of its own' : 'get a check each'} with the same words${tests.length ? `, closed by the same ${tests.length === 1 ? 'test' : 'tests'}` : ''}. Then change the words where they differ.`, 'Split it', () => {
+    Draft.batch(() => {
+      for (const r of rest) {
+        Draft.unlink(e.id, verifies, r.id, tie);
+        const { ids: [id] } = window.Kit.addRows(app, { kind: 'checks', rows: [{ name: e.name, words: textOf(e), from: [r.id] }] });
+        Draft.edit({ id }, { html: e.html, labelIds: e.labelIds, attrs: { ...e.attrs } }); for (const t of tests) Draft.link(t.id, verifies, id, tie);
+      }
+    });
+    app.refresh(); app.announce(`${count(rest.length, 'check')} added to your draft.`);
+  });
+}
+
 /* ---------- what is looked for ----------
    What standard.json cannot say of each. look: g => items, or [item, note, own button], for one that is no row there (shapes.js). note: what the page adds to an item of a row. fix: what the button does. */
 const uniq = l => [...new Set(l)];
@@ -85,14 +101,14 @@ const FINDINGS = checksOf({
     look: g => tested(g).filter(e => ['Passed', 'Failed'].includes(g.status(e)) && !said(g, e, 'Actual Result')) },
   setup: { fix: edit('Setup') },
   phase: { fix: edit('Phase it is first due in (test plan group)'),
-    look: g => g.strict ? tested(g).filter(e => !g.groupOf(e)) : [] },
+    look: g => g.strict && (g.plan() || !g.lists.documents.some(g.isSuite)) ? tested(g).filter(e => !g.groupOf(e)) : [] },   // without a test plan there is no group to pick
   proof: { fix: add('files'),
     look: (g, S) => g.strict ? tested(g).filter(e => g.result(e).status === 'Passed' && !sourced(g, S, e)) : [] },
   unasked: { fix: add('issues'),
     look: g => g.strict ? tested(g).filter(e => ['Failed', 'Blocked'].includes(g.result(e).status) && !e.rels.some(r => g.kind(g.byId.get(r.targetId) ?? {}) === 'issues')) : [] },
   idle: { fix: edit('links'),
     look: g => ['checks', 'tests', 'validation'].flatMap(k => g.leaves(g.lists[k]).filter(e => g.alone(e))) },
-  borrowed: { fix: edit('links'), note: (g, S, e) => `For ${andList(uniq(e.rels.filter(r => r.relationId === relId(S, 'verifies')).map(r => g.byId.get(r.targetId)).filter(Boolean)).map(short))}.` },
+  borrowed: { fix: splitCheck, note: (g, S, e) => `For ${andList(uniq(e.rels.filter(r => r.relationId === relId(S, 'verifies')).map(r => g.byId.get(r.targetId)).filter(Boolean)).map(short))}.` },
   backwards: { look: backwards },
   decision: { fix: add('decisions'),
     look: g => g.lists.studies.filter(e => !decisionsOf(g, e).length) },
@@ -120,7 +136,7 @@ const FINDINGS = checksOf({
   assumed: { fix: edit('Assumptions') },
   harm: { fix: edit('What happens if it goes wrong') },
   loose: { fix: edit('links'),
-    look: g => ['functions', 'parts', 'connections', 'flows', 'scenarios', 'risks', 'issues', 'studies', 'decisions', 'measures', 'files'].flatMap(k => g.lists[k].filter(e => !g.isTop(e) && e.rels.every(r => { const t = g.byId.get(r.targetId); return !t || k !== 'files' && g.kind(t) === 'documents'; }))) },   // a source document is cited by the notes taken from it
+    look: g => ['functions', 'parts', 'connections', 'flows', 'scenarios', 'risks', 'issues', 'studies', 'decisions', 'measures', 'files'].flatMap(k => g.lists[k].filter(e => !g.isTop(e) && e.rels.every(r => { const t = g.byId.get(r.targetId); return !t || k !== 'files' && g.kind(t) === 'documents'; }))).map(e => [e, '', g.strict && ['connections', 'flows'].includes(g.kind(e)) ? [window.Diagrams.drawnWord(g.kind(e), g.kind(e) === 'flows' ? 'functions' : 'parts'), (app, x) => window.Diagrams.drawFor(app, g.kind(x) === 'flows' ? 'functions' : 'connections', x)] : null]) },   // a source document is cited by the notes taken from it
   untold: { fix: (app, e) => editAt(app, e, KINDS.scenarios.ask),
     look: g => g.lists.scenarios.filter(e => !textOf(e) && !g.children(e).length && !g.parents(e).some(p => g.kind(p) === 'scenarios')) },
   reason: { fix: edit('Why did you pick this?'),

@@ -324,7 +324,9 @@ function form(app, { kind, item = null, links = [], preset = {}, focus, doc, wha
   const owed = () => { for (const l of leads) l.node.hidden = l.only === 'notes' && !(item && isExtract(g, item)) || l.only === 'subsystem' && !subsystem() && !l.input.value || l.only === 'level1' && !l.input.value && !(item ? leadOf(g, S, item).some(x => x[0] === l.word) : links.some(x => g.levelOf(g.byId.get(x.to) ?? {}) === 1)); };
   owed(); type?.addEventListener('change', owed);
   const whole = () => [...leadLines(leads), text.value.trim()].filter(Boolean).join('\n');
-  const textField = el('div', { className: 'field', hidden: formatted }, field(K.ask ?? 'Text', text), notes, missing);
+  /* The two ends of a connection, and who sends what, are drawn in Innoslate. The form says so, or nobody finds out where. */
+  const ends = g.strict && ['connections', 'flows'].includes(kind) && !existing.some(l => window.Chain.DRAWN.has(S.relationName(l.rel)) && g.kind(l.e) === (kind === 'flows' ? 'functions' : 'parts')) ? el('p', { className: 'small quiet' }, kind === 'flows' ? 'Which action sends it and which one gets it is drawn in Innoslate. ' : 'The two things it joins are drawn in Innoslate. ', isNew || Draft.isNew(item.id) ? 'Save it first, then put it on the diagram.' : plainBtn(window.Diagrams.drawnWord(kind, kind === 'flows' ? 'functions' : 'parts'), () => { leave(); if (!d.open) window.Diagrams.drawFor(app, kind === 'flows' ? 'functions' : kind, item); })) : '';
+  const textField = el('div', { className: 'field', hidden: formatted }, field(K.ask ?? 'Text', text), ends, notes, missing);
   asked(); if (item) about.textContent = [words().title, g.docOf(item) ? 'in ' + title(g.docOf(item)) : ''].filter(Boolean).join(', ');
   const fields = props.map(x => field(FIELD_WORDS[x.p.name] ?? x.p.name, x.input)), amounts = kind === 'parts' ? window.Amounts.fields(app, item) : null;
   drawLinks(); drawRest();
@@ -474,9 +476,16 @@ function numbersOf(app, kind, rows, doc, parent, place) {
     const m = /^(.*?)(\d+)$/.exec(next.get(up) ?? g.inside(up)); next.set(up, m[1] + (Number(m[2]) + 1)); return m[0];
   });
 }
+/* The value of a field as people read it. A time has a unit of its own. */
+const sayValue = v => typeof v === 'object' ? `${v.value} ${String(v.units ?? '').toLowerCase().replace(/s$/, Number(v.value) === 1 ? '' : 's')}`.trim() : connector.plain(String(v));
 /* Put new items in the draft as one change: filed in their document, linked to what they come from. rows: { name, words, from: [ids], home } */
 /* The type of a subsystem requirement, picked where several are written. Empty: no type yet. */
-const typePick = (K, now, onchange) => K.kind === 'system' && K.level === 3 && !K.label ? select([['', 'Pick a type'], ...K.labels.map(l => [l, ownLabel(l)])], now ?? '', { className: 'cp-doc', onchange: ev => onchange(ev.target.value), attrs: { 'aria-label': 'Type' } }) : null;
+const typePick = (K, g, now, onchange) => { const list = isAsked(K, g) ? [[FUNCTION, 'Something the system does'], ['', 'Something else, such as a limit']] : K.kind === 'system' && K.level === 3 && !K.label ? [['', 'Pick a type'], ...K.labels.map(l => [l, ownLabel(l)])] : null; return list && select(list, now ?? '', { className: 'cp-doc', onchange: ev => onchange(ev.target.value), attrs: { 'aria-label': 'Type' } }); };
+/* A page that lists one type gives it to what is added there. A stakeholder requirement is a function unless somebody says it is not, as in its form. */
+const FUNCTION = 'Functional Requirement', isAsked = (K, g) => g.strict && K === KINDS.requirements, firstType = (K, g) => K.label ?? (isAsked(K, g) ? FUNCTION : '');
+/* A chosen part sits in a subsystem: the one its requirement belongs to, or the only one there is. */
+const insideOf = (g, page, from = []) => { const all = g.strict && page === 'components' ? g.on('subsystems') : []; return { all, usual: all.find(e => from.some(id => g.byId.get(id)?.rels.some(r => r.targetId === e.id))) ?? (all.length === 1 ? all[0] : null) }; };
+const insidePick = (all, now, onchange) => all.length ? select([['', 'Pick its subsystem'], ...all.map(e => [e.id, title(e)])], now?.id ?? '', { className: 'cp-doc', onchange: ev => onchange(all.find(e => String(e.id) === ev.target.value) ?? null), attrs: { 'aria-label': 'Subsystem' } }) : null;
 function addRows(app, { kind, rows, doc = null, place = null, parent = null, type = '' }) {
   if (Draft.fresh()) app.refresh(); rows = rows.map(r => ({ ...r, from: r.from?.map(Draft.real) }));   // another tab may have saved or added something while the window was open
   const K = KINDS[kind], { g, S } = app.ctx, classId = S.classId(K.cls), labels = [...(K.newLabels ?? []), type].map(l => l && S.label(l, classId)).filter(Boolean);
@@ -504,13 +513,13 @@ function assume(app, label, text = '', at = null) {
 function several(app, page, parent = null, { doc = null, name: called, source, head, what } = {}) {
   const K = wordsOf(page), kind = kindOn(page), { g } = app.ctx, d = dialog('several', `Add several ${K.many}`), named = !!K.nameExample, FROM = parent ? [] : (window.Chain.fromOf(g, page) ?? []).filter(k => g.sources(k).length);
   const place = K.doc && !parent ? window.Homes.plan(app, kind, { doc: doc ?? K.home ?? docOn(app, page), name: called, source, onchange: () => draw() }) : null, homeOf = new Map();   // homeOf: the document somebody picked for a line, by its words. Empty: the one the others go in
-  let type = K.label ?? ''; const types = parent ? null : typePick(K, '', v => { type = v; });
+  let type = parent ? '' : firstType(K, g); const types = parent ? null : typePick(K, g, type, v => { type = v; }), room = parent ? { all: [] } : insideOf(g, page); let within = parent ?? room.usual; const withins = insidePick(room.all, within, e => { within = e; draw(); });
   const sum = el('p', { className: 'small quiet' }), split = place?.button(() => { const n = numbers(); place.split(rows.map((r, i) => ({ home: r.home, key: keyOf(r), words: `${n[i]} ${named ? r.name : r.words}` })), l => { for (const x of l) homeOf.set(x.key, x.home ?? ''); draw(); }); });
   const text = area('', { rows: 8, placeholder: named ? `${K.nameExample}: ${K.example}` : K.example }), list = el('ol', { className: 'several-list' }), say = el('p', { className: 'small quiet', attrs: { role: 'status' } }), add = el('button', { type: 'button', className: 'main', textContent: 'Add to draft', disabled: true });
   const plain = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), have = new Set((parent ? g.children(parent) : g.lists[kind]).flatMap(e => [plain(named ? nameOf(e) : textOf(e)), plain(e.name)]).filter(Boolean)), keyOf = r => plain(named ? r.name : r.words);
   let rows = [], all = []; const chosen = new Map();   // chosen: what the student picked for a line, by its words
   const parse = () => { const seen = new Set(have); let again = 0; rows = []; for (const r of linesOf(kind, text.value)) { const k = keyOf(r); if (seen.has(k)) { again++; continue; } seen.add(k); const from = chosen.get(k) ?? r.from ?? all, home = homeOf.has(k) ? homeOf.get(k) : place?.fits(from); rows.push({ ...r, from, home: home === place?.main ? undefined : home || undefined }); } return again; };
-  const numbers = () => numbersOf(app, kind, rows, undefined, parent, place);
+  const numbers = () => numbersOf(app, kind, rows, undefined, within ?? undefined, place);
   place?.watch(() => rows.map(r => r.home).filter(Boolean), () => [...homeOf.values(), ...rows.map(r => r.home)].filter(Boolean));
   const names = ids => ids.map(id => g.byId.get(id)).filter(Boolean).map(short).join(', ');
   const ask = (what, now, done) => window.Linked.choose(app, { name: what, kinds: FROM, picked: now, onDone: (more, less) => { done([...now.filter(id => !less.includes(id)), ...more]); draw(); } });
@@ -527,10 +536,10 @@ function several(app, page, parent = null, { doc = null, name: called, source, h
     add.disabled = !rows.length; add.textContent = rows.length ? `Add ${count(rows.length, K.one, K.many)}` : 'Add to draft';
   }
   let timer; text.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 120); });
-  add.onclick = () => { clearTimeout(timer); draw(); if (!rows.length || place && !place.ask()) return; const { ids } = addRows(app, { kind, rows, place, parent, type }); d.close(); app.refresh(); arrive(app, ids[0]); app.announce(`Added ${count(rows.length, K.one, K.many)} to draft.`); };
+  add.onclick = () => { clearTimeout(timer); draw(); if (!rows.length || place && !place.ask()) return; const { ids } = addRows(app, { kind, rows, place, parent: within, type }); d.close(); app.refresh(); arrive(app, ids[0]); app.announce(`Added ${count(rows.length, K.one, K.many)} to draft.`); };
   d.append(el('h2', { dir: 'auto', textContent: head ?? (parent ? `Add several inside ${title(parent)}` : `Add several ${K.many}`) }),
     el('p', { className: 'quiet', textContent: what ?? (named ? 'One per line: the name, a colon, then what it is. You can also paste columns from a spreadsheet.' : 'One per line, or paste columns from a spreadsheet.') + (FROM.length ? ` A column with numbers such as ${g.on(FROM[0]).find(e => e.number)?.number ?? 'UN.1.1'} says where each one comes from.` : '') }),
-    el('div', { className: 'several-body' }, ...(forAll ? [el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Come from' }), forAll)] : []), ...(types ? [el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Type of all of them', attrs: { 'aria-hidden': 'true' } }), types)] : []), ...(place ? [el('div', { className: 'hm-pick' }, ...place.nodes, el('div', { className: 'hm-split-at' }, split, sum))] : []), field(`${K.many[0].toUpperCase()}${K.many.slice(1)}`, text), say, list),
+    el('div', { className: 'several-body' }, ...(forAll ? [el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Come from' }), forAll)] : []), ...(types ? [el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Type of all of them', attrs: { 'aria-hidden': 'true' } }), types)] : []), ...(withins ? [el('div', { className: 'field' }, el('span', { className: 'flabel', textContent: 'Subsystem they are in', attrs: { 'aria-hidden': 'true' } }), withins)] : []), ...(place ? [el('div', { className: 'hm-pick' }, ...place.nodes, el('div', { className: 'hm-split-at' }, split, sum))] : []), field(`${K.many[0].toUpperCase()}${K.many.slice(1)}`, text), say, list),
     el('div', { className: 'acts' }, add, el('button', { type: 'button', textContent: 'Cancel', onclick: () => d.close() })));
   draw(); d.showModal(); text.focus();
 }
@@ -554,16 +563,20 @@ function facts(app, item) {
 }
 const relId = (S, name) => { try { return S.relation(name).id; } catch { return null; } };
 
+/* An answer stands under its question, and is no comment of its own. */
 function commentsBox(app, item) {
+  const C = window.Comments; let to = app.state.reply; app.state.reply = null;   // the comment that is being answered
   const box = el('div', { className: 'field' }), draw = () => {
-    const list = app.ctx.comments.filter(c => c.entityId === item.id).sort((a, b) => a.date - b.date);
-    const words = area('', { attrs: { 'aria-label': 'New comment' } }), say = el('p', { className: 'small bad' });
+    const list = app.ctx.comments.filter(c => c.entityId === item.id && !C.questionOf(app, c)).sort((a, b) => a.date - b.date), asked = list.find(c => c.id === to && !c.resolved);
+    const words = area(box.querySelector('textarea')?.value ?? '', { attrs: { 'aria-label': asked ? 'Your reply' : 'New comment' } }), say = el('p', { className: 'small bad' });
     const run = async (btn, fn) => { btn.disabled = true; try { await fn(); await app.reload(); draw(); } catch (e) { say.textContent = connector.saying(e); btn.disabled = false; } };
     words.addEventListener('input', ev => ev.stopPropagation());
     box.replaceChildren(el('span', { className: 'flabel', textContent: 'Comments' }),
-      ...list.map(c => el('div', { className: 'comment' }, el('p', { className: 'small quiet', textContent: `${c.by}, ${new Date(c.date).toLocaleDateString()}${c.resolved ? ', resolved' : ''}` }), el('p', { className: 'cm-words', dir: 'auto', textContent: window.Comments.wordsOf(c) }), window.Comments.facts(app, c), c.resolved ? null : plainBtn('Resolve', ev => run(ev.target, () => connector.resolveComment(c.id))))),
-      words, say, el('div', {}, el('button', { type: 'button', textContent: 'Post comment', onclick: ev => { if (words.value.trim()) run(ev.target, () => connector.comment(item.id, words.value)); } }), plainBtn('Pick a person and a date', () => window.Comments.write(app, { item, words: words.value, done: draw })), el('span', { className: 'small quiet after', textContent: 'Your project team sees this right away.' })));
+      ...list.map(c => el('div', { className: 'comment' }, el('p', { className: 'small quiet', textContent: `${c.by}, ${new Date(c.date).toLocaleDateString()}${c.resolved ? ', resolved' : ''}` }), el('p', { className: 'cm-words', dir: 'auto', textContent: window.Comments.wordsOf(c) }), C.facts(app, c), ...C.answers(app, c), c.resolved ? null : el('div', { className: 'cm-acts' }, plainBtn('Reply', () => answer(c.id)), plainBtn('Resolve', ev => run(ev.target, () => C.close(app, c))))) ),
+      asked ? el('p', { className: 'small quiet' }, 'Your reply to ', el('q', { dir: 'auto', textContent: C.quote(asked) }), ' ', plainBtn('Write a new comment instead', () => answer(null))) : '',
+      words, say, el('div', {}, el('button', { type: 'button', textContent: asked ? 'Post reply' : 'Post comment', onclick: ev => { const t = words.value.trim(); if (t) run(ev.target, async () => { await connector.comment(item.id, asked ? C.answerTo(asked, t) : t); to = null; words.value = ''; }); } }), asked ? null : plainBtn('Pick a person and a date', () => C.write(app, { item, words: words.value, done: () => { words.value = ''; draw(); } })), el('span', { className: 'small quiet after', textContent: 'Your project team sees this right away.' })));
   };
+  const answer = id => { to = id; draw(); box.querySelector('textarea').focus(); };
   draw();
   return box;
 }
@@ -641,7 +654,7 @@ async function save(app, done) {
     if (ok) { head.className = 'with-icon'; head.replaceChildren(icon('done'), 'Saved'); } list.replaceChildren(...rows);   // the list stays: it says what was saved, and the window keeps its size
     bad.replaceChildren(...problems.map(t => el('li', { textContent: t })));
     /* A change does not close the comment that asked for it, and whoever wrote it cannot see that it is done. */
-    const asked = ok && edits.map(id => app.ctx.g.byId.get(id)).find(e => e && app.ctx.comments.some(c => c.entityId === e.id && !c.resolved));
+    const asked = ok && edits.map(id => app.ctx.g.byId.get(id)).find(e => e && app.ctx.comments.some(c => c.entityId === e.id && !c.resolved && !window.Comments.questionOf(app, c)));
     const onward = refused ? `Changes that need the ${types()} type are still in your draft. Save them once the project owner has added it.` : asked ? `The comment on ${asked.number || title(asked)} is still open. If this change answers it, press Resolve under the comment.` : '';
     if (ok && unnamed.length) { say.className = 'warn'; say.textContent = `Saved, but not the new name of the ${andList(unnamed.map(n => `"${n}"`))} label. Only an owner of the project can rename a label in Innoslate.`; }
     then.textContent = onward; then.hidden = !onward;
@@ -753,5 +766,5 @@ const fileIcons = (app, kind, shown, { top = false } = {}) => window.Office.butt
   if (top) b.classList.add('roomy'); else { b.className = 'icon-btn'; b.replaceChildren(b.querySelector('svg')); } b.dataset.tip = words; b.setAttribute('aria-label', top ? words : `${words}: ${what}`); return m;
 });
 
-window.Kit = { EDITABLE, sure, growInside, reach, assume, typePick, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, itemActs, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, recordThere, unasked, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
+window.Kit = { EDITABLE, sure, growInside, reach, assume, addRows, typePick, firstType, insideOf, insidePick, sayValue, day, opening, leadOf, leadFields, leadLines, unmeasured, propInput, FIELD_WORDS, inShort, printCopy, copyIcon, fileIcons, use: g => { graph = g; }, now: () => graph, on: page => { pageIcon = PAGE_ICON[page] ?? page; }, pageIconOf: page => PAGE_ICON[page] ?? page, nameOf, rich, day, facts, pageHead, row, itemActs, refs, andList, csv, download, textOf, title, short, ownName, mark, statusText, arrived, field, select, area, picker, dialog, form, several, linesOf, addRows, into, docOn, addInside, numbersOf, numberInside, faults, icon, iconBtn, wordBtn, headBtn, record, recordThere, unasked, save, arrive, commentsBox, linkGroups, relId, byNumber, STATUS };
 })();

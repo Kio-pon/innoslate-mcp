@@ -17,7 +17,7 @@ const find = (app, id) => app.ctx.g.byId.get(/^new:/.test(id) ? Draft.real(id) :
 function fieldsOf(app, e) {
   const { S } = app.ctx, first = KINDS[app.ctx.g.kind(e)].fields ?? [], at = p => { const i = first.indexOf(p.name); return i < 0 ? 99 : i; };
   return S.properties(e.classId).filter(p => !['Status', 'Actual Result'].includes(p.name) && window.Kit.EDITABLE.has(p.type) && ![null, undefined, ''].includes(e.attrs[p.id])).sort((a, b) => at(a) - at(b))
-    .map(p => { const v = e.attrs[p.id]; return [FIELD_WORDS[p.name] ?? p.name, p.type === 'BOOLEAN' ? v === true || v === 'true' ? 'Yes' : 'No' : connector.plain(String(v))]; });
+    .map(p => { const v = e.attrs[p.id]; return [FIELD_WORDS[p.name] ?? p.name, p.type === 'BOOLEAN' ? v === true || v === 'true' ? 'Yes' : 'No' : window.Kit.sayValue(v)]; });
 }
 
 window.Views.item = (host, app, params) => {
@@ -29,7 +29,7 @@ window.Views.item = (host, app, params) => {
   /* ---------- what it is ---------- */
   const isNew = Draft.isNew(e.id), doc = g.docOf(e), go = x => app.open(x), is = g.labels(e).join(', '), open = (x, words = title(x)) => el('button', { type: 'button', className: 'open', dir: 'auto', textContent: words, title: textOf(x), onclick: () => go(x), attrs: { 'aria-label': `Open ${title(x)}` } });
   const what = el('p', { className: 'quiet lead' }, window.Chain.wordsOf(home).one.replace(/^./, c => c.toUpperCase()), is ? `, ${is}` : '', doc && doc !== e ? ', in ' : '', doc && doc !== e ? el('button', { type: 'button', className: 'ref', dir: 'auto', textContent: title(doc), onclick: () => go(doc) }) : '', e.draft ? ' ' : '', mark(e) ?? '');
-  const head = pageHead(title(e), '', isNew ? plainBtn('Remove from draft', () => window.Kit.sure(`Remove ${title(e)} from your draft?`, 'It is not saved in Innoslate yet.', 'Remove from draft', () => { Draft.drop(e.id); from ? history.back() : app.go(to.view); })) : wordBtn('open', 'Open in Innoslate', () => app.openIn(e)), rank(g.kind(e)) >= 0 ? wordBtn('story', 'Story', () => app.go('story', { item: e.id }), { attrs: { 'aria-label': `View story of ${title(e)}` } }) : null, wordBtn('edit', 'Edit', () => app.edit(e), { className: 'main', id: 'item-edit' }));
+  const head = pageHead(title(e), '', isNew ? plainBtn('Remove from draft', () => window.Kit.sure(`Remove ${title(e)} from your draft?`, 'It is not saved in Innoslate yet.', 'Remove from draft', () => { Draft.drop(e.id); app.wrote(true); from ? history.back() : app.go(to.view); })) : wordBtn('open', 'Open in Innoslate', () => app.openIn(e)), rank(g.kind(e)) >= 0 ? wordBtn('story', 'Story', () => app.go('story', { item: e.id }), { attrs: { 'aria-label': `View story of ${title(e)}` } }) : null, wordBtn('edit', 'Edit', () => app.edit(e), { className: 'main', id: 'item-edit' }));
   head.querySelector('h1').dir = 'auto'; head.firstChild.append(what);
 
   /* ---------- what is missing ---------- */

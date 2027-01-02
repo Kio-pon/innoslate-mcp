@@ -145,8 +145,8 @@
     },
     "connections": {
       "naming": "What joins the two ends, without naming a technology.", "title": "Connections", "one": "connection", "many": "connections",
-      "cls": "Conduit", "prefix": "CN", "bare": true, "what": "A cable, network or pipe between two parts.",
-      "ask": "What passes through this connection?", "example": "Vibration readings over Wi-Fi.", "nameExample": "Machine reading",
+      "cls": "Conduit", "prefix": "CN", "bare": true, "what": "What joins two things and carries something between them.",
+      "ask": "What passes through this connection?", "example": "Vibration readings, once a second.", "nameExample": "Machine reading",
       "fields": ["Capacity", "Units", "Latency"], "labels": ["Interface", "Cable", "Network", "Wireless", "Pipe"]
     },
     "flows": {
