@@ -206,13 +206,16 @@ function leave(app, keys) { try { keys.size ? localStorage.setItem(kept(app), JS
 
 /* ---------- the page ---------- */
 const land = id => { $('ck-' + id)?.scrollIntoView({ block: 'start' }); $(`ck-${id}-h`)?.focus({ preventScroll: true }); };
+/* An own check can be due at a gate. Until the team has passed that gate it is work that is left, and no fault. */
+const dueWord = f => window.Settings.WHEN.find(w => w[0] === f.when)[1].toLowerCase();
 const TIERS = [[1, 'Must fix'], [1.5, 'Numbers and names'], [2, 'Should fix'], [3, 'Worth a look']], FEW = 3;
 
 function item(app, f, [e, note, own], redraw) {
   const [button, fix] = own ?? [f.button, f.fix], id = `${f.id}-${e.id}`;
   const skip = Draft.isNew(e.id) ? null : plainBtn('Leave it', () => { const l = leftAlone(app); l.add(keyOf(f, e)); leave(app, l); redraw(f.id); app.announce('Left as it is.'); }, `Leave ${title(e)} as it is`);
   if (skip) skip.title = 'Stop showing this here';
-  return el('li', { className: 'ck-item' }, el('div', {}, el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.open(e), attrs: { 'aria-label': `Open ${title(e)}` } }), note ? el('p', { className: 'small quiet clamp', dir: 'auto', textContent: note, title: note }) : null, mark(e)),
+  const whole = e === window.Shapes.WHOLE;   // a check that counts is about no single item
+  return el('li', { className: 'ck-item' }, el('div', {}, whole ? null : el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.open(e), attrs: { 'aria-label': `Open ${title(e)}` } }), note ? el('p', { className: 'small quiet clamp', dir: 'auto', textContent: note, title: note }) : null, whole ? null : mark(e)),
     el('div', { className: 'ck-acts' }, el('button', { type: 'button', id: 'fix-' + id, textContent: button, onclick: () => { app.state.check.last = f.id; fix(app, e); }, attrs: { 'aria-label': `${button}: ${title(e)}` } }),
       skip));
 }
@@ -279,7 +282,7 @@ function panel(app, f, st, redraw) {
   const wide = !open || (only && n < all.length), say = wide ? `Show all ${fmtNum(all.length)}` : 'Show fewer';
   const more = all.length > FEW ? plainBtn(say, () => { wide ? st.open.add(f.id) : st.open.delete(f.id); st.only = null; redraw(f.id); land(f.id); }, `${say}: ${f.name(all.length)}`) : null;
   if (more) more.id = 'more-' + f.id;
-  return el('section', { className: 'panel ck' + (names ? ' nm' : open ? ' all' : ''), id: 'ck-' + f.id, attrs: { 'aria-labelledby': `ck-${f.id}-h` } }, el('div', {}, el('h3', { id: `ck-${f.id}-h`, tabIndex: -1, className: f.id === 'failed' ? 'bad' : f.level === 1 || f.id === 'twice' ? 'warn' : '', textContent: f.name(n) }), el('p', { className: 'quiet ck-why', textContent: f.why }), names ? tickAll(f, st) : null), list, more);
+  return el('section', { className: 'panel ck' + (names ? ' nm' : open ? ' all' : ''), id: 'ck-' + f.id, attrs: { 'aria-labelledby': `ck-${f.id}-h` } }, el('div', {}, el('h3', { id: `ck-${f.id}-h`, tabIndex: -1, className: f.soon ? '' : f.id === 'failed' ? 'bad' : f.level === 1 || f.id === 'twice' ? 'warn' : '', textContent: f.name(n) }), el('p', { className: 'quiet ck-why', textContent: f.why }), names ? tickAll(f, st) : null), list, more);
 }
 
 /* Work that is left, not a mistake: on the standard it is counted at its gate, on Missing links. The hand-in page can still ask for one of them here. */
@@ -292,23 +295,26 @@ window.Views.check = (host, app, params) => {
   let groups = [];
   /* One table to sort in Excel. On paper one table for each problem, with why it matters above it. */
   const save = window.Office.menu(format => {
-    const name = 'Things to fix', project = app.ctx.project, better = found => found?.fix?.number ?? found?.fix?.name ?? '', some = groups.filter(f => f.list.length);
+    const name = 'Things to fix', project = app.ctx.project, better = found => found?.fix?.number ?? found?.fix?.name ?? '', some = groups.filter(f => f.list.length && !f.far);
     if (['docx', 'pdf'].includes(format)) return { name, project, landscape: false, sections: some.map(f => {
       const all = f.list.map(([e, note, , found]) => [e.number, nameOf(e), String(note ?? '').replace(/\s*\n\s*/g, ' '), better(found)]), keep = [0, 1, 2, 3].filter(i => i < 2 || all.some(r => r[i]));
       return { title: f.name(f.list.length), text: f.why, head: keep.map(i => ['Number', 'Name or text', 'Note', 'Suggestion'][i]), rows: all.map(r => keep.map(i => r[i])) };
     }) };
     return { name, project, sections: [{ title: name, head: ['How serious', 'Problem', 'Number', 'Name or text', 'Type', 'Document', 'Note', 'Suggestion'],
-      rows: some.flatMap(f => f.list.map(([e, note, , found]) => [TIERS.find(t => t[0] === f.level)[1], f.name(1).replace(/^1 /, ''), e.number, nameOf(e), KINDS[g.kind(e)].one, g.docOf(e) ? title(g.docOf(e)) : '', note, better(found)])) }] };
+      rows: some.flatMap(f => f.list.map(([e, note, , found]) => [`${TIERS.find(t => t[0] === f.level)[1]}${f.soon ? `, ${dueWord(f)}` : ''}`, f.name(1).replace(/^1 /, ''), e.number, nameOf(e), KINDS[g.kind(e)]?.one ?? '', g.docOf(e) ? title(g.docOf(e)) : '', note, better(found)])) }] };
   });
   function draw() {
     const left = leftAlone(app), everything = find(app), found = everything.filter(f => !app.ctx.g.strict || !WAITS.has(f.id) || st.open.has(f.id)), later = everything.some(f => !found.includes(f) && f.list.length);
-    groups = found.map(f => ({ ...f, list: f.list.filter(([e]) => !left.has(keyOf(f, e))) }));
-    const some = groups.filter(f => f.list.length), clean = groups.filter(f => !f.list.length), size = l => l.reduce((n, f) => n + f.list.length, 0), hidden = size(found) - size(groups), at = box.contains(document.activeElement) ? document.activeElement.id : '';
+    const gate = found.some(f => f.when) ? window.Progress.now(app) + 1 : 0;   // the gate the team works towards
+    groups = found.map(f => ({ ...f, soon: !!f.when && f.when === gate, far: f.when > gate, list: f.list.filter(([e]) => !left.has(keyOf(f, e))) }));
+    const some = groups.filter(f => f.list.length && !f.far), soon = some.filter(f => f.soon), far = groups.filter(f => f.far && f.list.length), clean = groups.filter(f => !f.list.length), size = l => l.reduce((n, f) => n + f.list.length, 0), hidden = size(found) - size(groups), at = box.contains(document.activeElement) ? document.activeElement.id : '';
     save.hidden = !some.length;
     const redraw = id => { const y = scrollY; draw(); scrollTo(0, y); if (!box.contains(document.activeElement)) $(`ck-${id}-h`)?.focus({ preventScroll: true }); };
-    box.replaceChildren(...TIERS.flatMap(([tier, name]) => { const l = some.filter(f => f.level === tier); return l.length ? [el('section', { className: 'ck-tier' }, el('h2', { textContent: name }), tier === 1.5 ? el('div', { className: 'nm-groups' }, el('p', { className: 'quiet ck-why', textContent: 'Tick the suggestions you agree with, then change them in one go. They wait in your draft until you save.' }), ...l.map(f => panel(app, f, st, redraw)), orderPanel(app, st), tickBar(app, st, l)) : el('div', { className: 'ck-grid' }, ...l.map(f => panel(app, f, st, redraw))))] : []; }),
+    box.replaceChildren(...TIERS.flatMap(([tier, name]) => { const l = some.filter(f => f.level === tier && !f.soon); return l.length ? [el('section', { className: 'ck-tier' }, el('h2', { textContent: name }), tier === 1.5 ? el('div', { className: 'nm-groups' }, el('p', { className: 'quiet ck-why', textContent: 'Tick the suggestions you agree with, then change them in one go. They wait in your draft until you save.' }), ...l.map(f => panel(app, f, st, redraw)), orderPanel(app, st), tickBar(app, st, l)) : el('div', { className: 'ck-grid' }, ...l.map(f => panel(app, f, st, redraw))))] : []; }),
+      ...(soon.length ? [el('section', { className: 'ck-tier' }, el('h2', { textContent: dueWord(soon[0]).replace(/^./, c => c.toUpperCase()) }), el('div', { className: 'ck-grid' }, ...soon.map(f => panel(app, f, st, redraw))))] : []),
       ...(some.length ? [] : [el('div', { className: 'panel' }, el('div', { className: 'first' }, el('h2', { className: 'good', textContent: 'No problems found' }), el('p', { textContent: `This page looked for ${everything.length} kinds of mistakes and found none. It can't tell if an idea is good, so ask somebody outside your team to read it too.` })))]),
       ...(some.length && clean.length ? [el('details', { className: 'ck-clean' }, el('summary', { textContent: `${count(clean.length, 'other check')} found nothing` }), el('ul', {}, ...clean.map(f => el('li', { className: 'quiet', textContent: f.name(0) }))))] : []),
+      ...(far.length ? [el('p', { className: 'quiet', textContent: `${count(far.length, 'own check is', 'own checks are')} due at a later gate.` })] : []),
       ...(later ? [el('p', { className: 'quiet' }, 'What has no link yet is counted gate by gate. ', plainBtn('Open Missing links', () => app.go('gaps')))] : []),
       ...(hidden ? [el('p', { className: 'quiet' }, `You left ${count(hidden, 'finding')} as ${hidden === 1 ? 'it is' : 'they are'}. `, plainBtn('Show again', () => { leave(app, new Set()); redraw(some[0]?.id); app.announce('Showing everything again.'); }))] : []));
     st.total();

@@ -235,7 +235,7 @@ async def test_an_own_check_is_made_and_finds_at_once(pages):  # noqa: F811
     await go(f, "settings")
     await part(f, "Own checks")
     await f.get_by_role("button", name="Edit check: nobody asked what can go wrong").click()
-    await f.get_by_label("Wrong when it").select_option("words")
+    await f.get_by_label("Wrong when").select_option("words")
     await f.get_by_label("Words, with commas").fill("day, truck at night")
     await expect(f.locator(".set-found p").first).to_have_text("Finds 2 items in this project.")
     await f.get_by_role("button", name="Change check").click()
@@ -244,10 +244,63 @@ async def test_an_own_check_is_made_and_finds_at_once(pages):  # noqa: F811
     assert await js.evaluate("() => Settings.now().set") == {}
 
 
+async def test_an_own_check_counts_and_waits_for_its_gate(pages):  # noqa: F811
+    page, f, js = await pages(standard.clean, "guide")
+    await js.evaluate(APP)
+    await coach(f)
+    await part(f, "Own checks")
+    await f.locator("#own-add").click()
+    await f.get_by_label("About").select_option("needs")
+    await f.get_by_label("Wrong when").select_option("fewer")
+    said = f.locator(".set-found p")
+    n = await js.evaluate("() => app.ctx.g.lists.needs.length")
+    await expect(said).to_have_text(f"Finds nothing: {n} user needs now.")
+    await f.get_by_label("Number", exact=True).fill("")
+    await f.get_by_label("What the page says").fill("ask the people who will use it")
+    await f.get_by_role("button", name="Add check").click()
+    await expect(f.locator("#own-say")).to_have_text("Write a whole number from 1 to 9999.")
+    await f.get_by_label("Number", exact=True).fill("50")
+    await expect(said).to_have_text(f"Found: {n} user needs now.")
+    await f.get_by_label("Counted in").select_option("SR.1")
+    await expect(said).to_have_text("Found: 0 user needs now.")
+    await f.get_by_label("Counted in").select_option("UN.1")
+    await f.get_by_label("Due").select_option("3")
+    await f.get_by_label("How serious").select_option("1")
+    await f.get_by_role("button", name="Add check").click()
+    await expect(f.locator("[data-own] p").first).to_have_text("Fewer than 50 user needs in UN.1. By gate 3. Must fix.")
+    await save(f)
+    assert list(written(document(page.store)[0])["own"].values()) == [{"of": "needs", "fewer": 50, "say": "ask the people who will use it", "level": 1, "in": "UN.1", "when": 3}]
+    await js.evaluate("() => { window.stage = 1; Progress.now = () => stage; }")
+    title = f.get_by_role("heading", name="Fewer than 50 user needs in UN.1: ask the people who will use it")
+    await go(f, "check")
+    await expect(f.get_by_text("1 own check is due at a later gate.")).to_be_visible()
+    assert await title.count() == 0
+    for stage, tier in ((2, "By gate 3"), (3, "Must fix")):
+        await js.evaluate("n => { stage = n; app.refresh(); }", stage)
+        await expect(f.locator(".ck-tier").filter(has=title).locator("h2")).to_have_text(tier)
+    await f.get_by_role("button", name="Open user needs: UN.1").click()
+    assert await js.evaluate("() => [document.getElementById('view').dataset.view, app.state.needs.doc]") == ["needs", str(page.ids["un"])]
+
+
+async def test_an_own_check_counts_in_the_whole_project(pages):  # noqa: F811
+    own = {"of": "risks", "more": 0, "say": "settle them", "level": 2}
+    page, f, js = await pages(holding({"own": {"a": own, "b": {**own, "of": "requirements", "label": "Functional Requirement"}, "c": {**own, "more": 99}, "d": {"of": "needs", "fewer": 1, "in": "UN.9", "say": "x", "level": 3}}}), "check")
+    await js.evaluate(APP)
+    await go(f, "check")
+    for name, n, button, view in (("More than 0 risks: settle them", "lists.risks.length", "Open risks", "risks"), ("More than 0 Functional Requirement stakeholder requirements: settle them", "lists.requirements.filter(e => app.ctx.g.labels(e).includes('Functional Requirement')).length", "Open stakeholder requirements", "requirements")):
+        box = f.locator("section.ck").filter(has=f.get_by_role("heading", name=name))
+        await expect(box.locator(".ck-item p")).to_have_text(re.compile(f"^{await js.evaluate('() => app.ctx.g.' + n)} .+ now\\.$"))
+        await box.get_by_role("button", name=button).click()
+        assert await js.evaluate("() => document.getElementById('view').dataset.view") == view
+        await go(f, "check")
+    await expect(f.locator("#ck-own-d p").last).to_have_text('0 user needs now. There is no document "UN.9" in this project.')
+    assert await f.locator("#ck-own-c").count() == 0
+
+
 async def test_an_own_check_nobody_can_use_is_left_out(pages):  # noqa: F811
     ok = {"of": "parts", "empty": "Text", "say": "no words", "level": 2}
-    page, f, js = await pages(holding({"own": {"a": ok, "b": {**ok, "of": "cars"}, "c": {**ok, "no": "risks"}, "d": {**ok, "level": 9}, "e": {**ok, "run": "alert(1)"}}}), "settings")
-    assert await f.locator("#set-faults li").all_inner_texts() == ["own, b: Pick what it is about.", "own, c: Pick what is wrong with an item.", "own, d: Pick how serious it is.", 'own, e: "run" is no part of a check.']
+    page, f, js = await pages(holding({"own": {"a": ok, "b": {**ok, "of": "cars"}, "c": {**ok, "no": "risks"}, "d": {**ok, "level": 9}, "e": {**ok, "run": "alert(1)"}, "f": {**ok, "when": 1}, "g": {**ok, "in": "UN.1"}, "h": {"of": "parts", "more": 1.5, "say": "x", "level": 2}}}), "settings")
+    assert await f.locator("#set-faults li").all_inner_texts() == ["own, b: Pick what it is about.", "own, c: Pick what is wrong with an item.", "own, d: Pick how serious it is.", 'own, e: "run" is no part of a check.', "own, f: Pick when it is due.", 'own, g: "in" is no part of a check.', "own, h: Write a whole number from 0 to 9999."]
 
 
 async def test_the_settings_go_into_a_file_and_come_back(pages, tmp_path):  # noqa: F811

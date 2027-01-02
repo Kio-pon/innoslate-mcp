@@ -62,27 +62,32 @@ function checks(app, edit) {
 }
 
 /* ---------- own checks ---------- */
-const SHAPE = [['no', 'has no link to'], ['empty', 'says nothing under'], ['words', 'says one of these words'], ['many', 'is linked to more than one']], LISTED = 5;
-const sayRule = c => `${upper(Shapes.noun(c, 2))}: ${SHAPE.find(s => s[0] in c)[1]} ${c.words ? c.words.join(', ') : c.empty ? Settings.sayLine('', c.empty).toLowerCase() : Shapes.TO.find(t => t[0] === (c.no ?? c.many))[1]}`;
+const LISTED = 5, WAIT = Object.fromEntries(Settings.WHEN);
+const sayRule = c => [Shapes.rule(c), ...(c.when ? [WAIT[c.when]] : []), Settings.LEVELS.find(l => l[0] === c.level)[1]].join('. ') + '.';
 function found(app, c) {
-  const list = Shapes.look(c, window.Gaps.look(app.ctx.g, app.ctx.S));
-  return el('div', { className: 'set-found' }, el('p', { className: list.length ? 'warn' : 'good', textContent: list.length ? `Finds ${count(list.length, 'item')} in this project.` : 'Finds nothing in this project.' }), list.length ? el('ul', { className: 'set-list' }, ...list.slice(0, LISTED).map(e => el('li', {}, el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }))), list.length > LISTED ? el('li', { className: 'quiet', textContent: `and ${list.length - LISTED} more` }) : null) : null);
+  const x = window.Gaps.look(app.ctx.g, app.ctx.S), say = (bad, t) => el('p', { className: bad ? 'warn' : 'good', textContent: t });
+  if (Shapes.counts(c)) { const t = Shapes.tally(c, x); return el('div', { className: 'set-found' }, say(t.hit || t.gone, `${t.hit ? 'Found' : 'Finds nothing'}: ${Shapes.now(c, t)}`)); }
+  const list = Shapes.look(c, x);
+  return el('div', { className: 'set-found' }, say(list.length, list.length ? `Finds ${count(list.length, 'item')} in this project.` : 'Finds nothing in this project.'), list.length ? el('ul', { className: 'set-list' }, ...list.slice(0, LISTED).map(e => el('li', {}, el('button', { type: 'button', className: 'open clamp', dir: 'auto', textContent: title(e), onclick: () => app.edit(e), attrs: { 'aria-label': `Open ${title(e)}` } }))), list.length > LISTED ? el('li', { className: 'quiet', textContent: `and ${list.length - LISTED} more` }) : null) : null);
 }
 /* The form of one check. It lives on the page, because what it finds is shown while it is being made. */
 function ownForm(app, st) {
   const c = st.own, box = el('form', { className: 'set-own', noValidate: true }), say = el('p', { className: 'small bad', id: 'own-say', attrs: { role: 'alert' } }), out = el('div', {}), K = () => KINDS[window.Chain.kindOn(c.of)];
-  const shape = () => SHAPE.find(s => s[0] in c)[0], tell = () => { say.textContent = ''; const bad = Shapes.wrong({ ...c, say: c.say || 'x' }); out.replaceChildren(...(bad ? [] : [found(app, c)])); };
-  const first = (s, of) => ({ no: 'files', empty: 'Text', words: [], many: 'files' })[s];
+  const { g } = app.ctx, docs = g.lists.documents.map(d => [std(d.number).trim() || d.name.trim(), title(d)]), tell = () => { say.textContent = ''; const bad = Shapes.wrong({ ...c, say: c.say || 'x' }); out.replaceChildren(...(bad ? [] : [found(app, c)])); };
+  const first = { no: 'files', empty: 'Text', words: [], many: 'files', fewer: 1, more: 1 };
   const redraw = id => { draw(); document.getElementById(id)?.focus(); };
   function draw() {
-    const s = shape(), of = select(Shapes.ABOUT.map(a => [a[0], upper(a[2])]), c.of, { id: 'own-of', onchange: () => { c.of = of.value; delete c.label; if (s === 'empty' && !Shapes.fieldsOf(c.of).includes(c.empty)) c.empty = 'Text'; redraw('own-of'); } });
+    const s = Shapes.shapeOf(c), counts = Shapes.counts(c), of = select(Shapes.ABOUT.map(a => [a[0], upper(a[2])]), c.of, { id: 'own-of', onchange: () => { c.of = of.value; delete c.label; if (s === 'empty' && !Shapes.fieldsOf(c.of).includes(c.empty)) c.empty = 'Text'; redraw('own-of'); } });
     const labels = K().labels ?? [], label = labels.length ? select([['', 'Any'], ...labels.map(l => [l, ownLabel(l)])], c.label ?? '', { id: 'own-label', onchange: () => { if (label.value) c.label = label.value; else delete c.label; tell(); } }) : null;
-    const how = select(SHAPE.map(([v, t]) => [v, upper(t)]), s, { id: 'own-shape', onchange: () => { delete c[s]; c[how.value] = first(how.value); redraw('own-shape'); } });
+    const how = select(Object.entries(Shapes.SAID).map(([v, t]) => [v, Shapes.counts({ [v]: 1 }) ? `There are ${t}` : `It ${t}`]), s, { id: 'own-shape', onchange: () => { const was = c[s]; delete c[s]; c[how.value] = first[how.value]; if (!Shapes.counts(c)) delete c.in; else if (counts) c[how.value] = was; redraw('own-shape'); } });
     const what = s === 'words' ? el('input', { type: 'text', id: 'own-what', dir: 'auto', value: c.words.join(', '), placeholder: 'Example: maybe, later', oninput: () => { c.words = what.value.split(',').map(w => w.trim()).filter(Boolean); tell(); } })
+      : counts ? el('input', { type: 'number', id: 'own-what', min: s === 'fewer' ? 1 : 0, step: 1, value: Number.isFinite(c[s]) ? c[s] : '', attrs: { 'aria-describedby': 'own-say' }, oninput: () => { c[s] = what.valueAsNumber; tell(); } })
       : select(s === 'empty' ? Shapes.fieldsOf(c.of).map(f => [f, Settings.sayLine('', f)]) : Shapes.TO.map(t => [t[0], upper(t[1])]), c[s], { id: 'own-what', onchange: () => { c[s] = what.value; tell(); } });
-    const words = el('input', { type: 'text', id: 'own-words', dir: 'auto', value: c.say, maxLength: 120, placeholder: 'Example: no photo of it', attrs: { 'aria-describedby': 'own-say' }, oninput: () => { c.say = words.value; say.textContent = ''; } });
+    const place = counts ? select([['', 'The whole project'], ...docs, ...(c.in && !docs.some(d => d[0] === c.in) ? [[c.in, c.in]] : [])], c.in ?? '', { id: 'own-in', onchange: () => { if (place.value) c.in = place.value; else delete c.in; tell(); } }) : null;
+    const when = select(Settings.WHEN, c.when ?? 0, { id: 'own-when', onchange: () => { if (Number(when.value)) c.when = Number(when.value); else delete c.when; } });
+    const words = el('input', { type: 'text', id: 'own-words', dir: 'auto', value: c.say, maxLength: 120, placeholder: counts ? 'Example: ask the people who will use it' : 'Example: no photo of it', attrs: { 'aria-describedby': 'own-say' }, oninput: () => { c.say = words.value; say.textContent = ''; } });
     const level = select(Settings.LEVELS, c.level, { id: 'own-level', onchange: () => { c.level = Number(level.value); } });
-    box.replaceChildren(el('div', { className: 'set-fields' }, field('About', of), label ? field('With label', label) : null, field('Wrong when it', how), field({ words: 'Words, with commas', empty: 'Field' }[s] ?? 'Kind', what), field('What the page says', words), field('How serious', level)), out, say,
+    box.replaceChildren(el('div', { className: 'set-fields' }, field('About', of), label ? field('With label', label) : null, field('Wrong when', how), field({ words: 'Words, with commas', empty: 'Field', fewer: 'Number', more: 'Number' }[s] ?? 'Kind', what), place ? field('Counted in', place) : null, field('What the page says', words), field('Due', when), field('How serious', level)), out, say,
       el('div', { className: 'set-acts' }, el('button', { type: 'submit', className: 'main', textContent: st.id ? 'Change check' : 'Add check' }), plainBtn('Cancel', () => { st.own = null; app.refresh(); document.getElementById('own-add')?.focus(); })));
     tell();
   }
@@ -91,7 +96,7 @@ function ownForm(app, st) {
 }
 function ownChecks(app, edit) {
   const st = app.state.settings, all = Object.entries(Settings.now().set.own ?? {}), add = edit && !st.own ? el('button', { type: 'button', id: 'own-add', textContent: 'Add check', onclick: () => { st.id = ''; st.own = { of: 'requirements', no: 'files', say: '', level: 2 }; app.refresh(); document.getElementById('own-of')?.focus(); } }) : null;
-  const one = ([id, c]) => st.own && st.id === id ? el('li', {}, ownForm(app, st)) : el('li', { attrs: { 'data-own': id } }, el('div', {}, el('h3', { dir: 'auto', textContent: c.say }), el('p', { className: 'quiet', dir: 'auto', textContent: `${sayRule(c)}. ${Settings.LEVELS.find(l => l[0] === c.level)[1]}.` }), found(app, c)),
+  const one = ([id, c]) => st.own && st.id === id ? el('li', {}, ownForm(app, st)) : el('li', { attrs: { 'data-own': id } }, el('div', {}, el('h3', { dir: 'auto', textContent: c.say }), el('p', { className: 'quiet', dir: 'auto', textContent: sayRule(c) }), found(app, c)),
     edit && !st.own ? el('div', { className: 'set-acts' }, plainBtn('Edit', () => { st.id = id; st.own = structuredClone(c); app.refresh(); document.getElementById('own-of')?.focus(); }, `Edit check: ${c.say}`), plainBtn('Remove', () => window.Kit.sure(`Remove the check “${c.say}”?`, '', 'Remove check', () => { Settings.change(app, 'own', id, undefined); app.announce('Removed in your draft.'); document.getElementById('own-add')?.focus(); }), `Remove check: ${c.say}`)) : null);
   return [section('set-o-h', 'Own checks', 'What this project looks for besides the standard. They show on Check the project.', all.length ? el('ul', { className: 'set-owns' }, ...all.map(one)) : edit ? null : el('p', { className: 'quiet', textContent: 'No own checks.' }), st.own && !st.id ? ownForm(app, st) : null, add)];
 }
