@@ -256,7 +256,10 @@ async def test_no_answer_is_no_refusal(pages, fault, words):  # noqa: F811
 
 
 async def test_a_person_is_not_asked_what_they_said(pages):  # noqa: F811
-    _, frame, _ = await pages(with_label("Notes Document"), "overview")
+    def older(store):   # a function with a number of its own: on the standard, people are rows of a table
+        store.add("Action", "F.1", "Detect the stop")
+        return with_label("Notes Document")(store)
+    _, frame, _ = await pages(older, "overview")
     await go(frame, "notes")
     await frame.locator("#view").get_by_role("button", name="Add note", exact=True).first.click()
     sheet = frame.locator("dialog.sheet[open]")

@@ -84,12 +84,12 @@ async def test_a_new_item_keeps_its_page_after_the_save(pages):  # noqa: F811
     await window.locator("textarea").first.fill("Walk through with both hands full. Pass if the door opens.")
     await window.get_by_role("button", name="Add check", exact=True).click()
     await f.locator("#item-links").get_by_role("button", name="Open VR.").last.click()
-    await expect(f.locator("#view h1")).to_contain_text("Walk through")
+    await expect(f.locator("#view h1")).to_contain_text("Hands-free passage")   # the check goes by the name of its requirement
     await expect(f.locator("#item-comments")).to_have_count(0)
     await f.locator("#save").click()
     await f.get_by_role("button", name="Save to Innoslate").click()
     await f.get_by_role("button", name="Done", exact=True).click()
-    await expect(f.locator("#view h1")).to_contain_text("Walk through")
+    await expect(f.locator("#view h1")).to_contain_text("Hands-free passage")
     await expect(f.locator("#item-comments")).to_have_count(1)
 
 

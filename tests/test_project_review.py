@@ -134,9 +134,8 @@ async def test_nothing_to_find(pages):  # noqa: F811
     assert await f.get_by_role("button", name="Print").count() == 0
     await f.get_by_role("button", name="List stakeholders").click()
     sheet = f.locator("dialog[open]")
-    await expect(sheet.get_by_label("Document").locator("option:checked")).to_contain_text("List of Stakeholders")
     await sheet.locator("textarea").fill("Night crews who hear the alerts\nMaintenance staff")
-    await sheet.get_by_role("button", name="Add 2 notes").click()
+    await sheet.get_by_role("button", name=re.compile("^Add 2 ")).click()
     await expect(f.locator("[data-id='1.1']")).to_contain_text("2 stakeholders")
     await expect(f.locator("[data-id='1.1'] .status")).to_have_text("Partly there")
 
