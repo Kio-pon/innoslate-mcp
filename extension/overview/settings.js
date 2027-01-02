@@ -130,14 +130,18 @@ async function rename(app, was) {
 const namesBefore = app => { const was = read(textOf(find(app.ctx.base)[0])).set.labels ?? {}; return same(was, state.set.labels ?? {}) ? null : was; };
 
 /* ---------- in another project ---------- */
-/* What is set there now and what would change: { doc, schema, set, lines }. */
-async function there(pid) { const { docs: [doc = null], schema } = await connector.documentsIn(pid, NAME), { set } = read(textOf(doc)); return { doc, schema, set, lines: changed(set, state.set).map(say) }; }
+/* Prefixes and labels are an owner's to change. The settings of one side, with the prefixes and labels of the other. */
+function sameNames(set, of) { const out = { ...set }; for (const k of ['prefixes', 'labels']) if (of[k]) out[k] = of[k]; else delete out[k]; return out; }
+/* What is set there now and what would change: { doc, schema, set, next, lines }. owner: whether the person is one there. names: the prefixes or labels differ. */
+async function there(pid) {
+  const { docs: [doc = null], schema } = await connector.documentsIn(pid, NAME), { set } = read(textOf(doc)), owner = (await connector.rights())('write_schema', pid), next = owner ? state.set : sameNames(state.set, set);
+  return { doc, schema, set, next, owner, names: !same(sameNames(state.set, set), state.set), lines: changed(set, next).map(say) };
+}
 /* Gives that project these settings. -> the labels that kept their old name there. */
-async function give(pid, { doc, schema, set }) {
-  const may = await connector.rights();
-  await connector.writeDocumentIn(pid, NAME, write(state.set), doc, schema.classId('Artifact'));
-  const list = renamesIn(schema, set.labels ?? {}); return may('write_schema', pid) ? connector.renameLabels(list, pid) : list.map(l => l.name);
+async function give(pid, { doc, schema, set, next, owner }) {
+  await connector.writeDocumentIn(pid, NAME, write(next), doc, schema.classId('Artifact'));
+  return owner ? connector.renameLabels(renamesIn(schema, set.labels ?? {}), pid) : [];
 }
 
-window.Settings = { NAME, there, give, LEVELS, WHEN, is, without, take, settle, read, write, put, change, changeAll, changed, say, waiting, rename, renamesIn, namesBefore, lines, sayLine, nameOfCheck, wrongPrefix, wrongLabel, join, now: () => state, find };
+window.Settings = { sameNames, NAME, there, give, LEVELS, WHEN, is, without, take, settle, read, write, put, change, changeAll, changed, say, waiting, rename, renamesIn, namesBefore, lines, sayLine, nameOfCheck, wrongPrefix, wrongLabel, join, now: () => state, find };
 })();

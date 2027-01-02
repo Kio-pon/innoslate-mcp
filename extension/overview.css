@@ -76,27 +76,24 @@ h3 { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; }
 @container panel (max-width: 1000px) { .next-list { grid-template-columns: minmax(0, 1fr); } .next-list > .next-rest { grid-area: auto; margin-top: 8px; } }
 @container panel (max-width: 420px) { .next-rest li { flex-wrap: wrap; } .next-rest .next-copy { flex-basis: 100%; } }
 
-/* ---------- the path on the overview: the thread runs as far as the work does ---------- */
-.stepper { list-style: none; margin: 0; padding: 4px 0 0; display: grid; grid-template: auto auto auto / repeat(8, minmax(0, 1fr)); }
-.stepper li { position: relative; display: grid; grid-row: span 3; grid-template-rows: subgrid; align-content: start; justify-items: start; gap: 2px; padding: 30px 12px 0 0; min-width: 0; }
-.stepper li::before { content: ''; position: absolute; top: 10px; inset-inline: 0; height: 2px; background: var(--rule); }
-.stepper li.done::before { background: var(--thread); } .stepper li.part::before { background: linear-gradient(90deg, var(--thread) 50%, var(--rule) 50%); } .stepper li:last-child::before { inset-inline-end: calc(100% - 18px); }
-.stepper li::after { content: ''; position: absolute; top: 3px; inset-inline-start: 0; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--field); background: var(--sheet); box-sizing: border-box; }
-.stepper li.done::after { border-color: var(--thread); background: var(--thread); }
-.stepper li.part::after { border-color: var(--thread); background: linear-gradient(90deg, var(--thread) 50%, var(--sheet) 50%); }
-.stepper li.failed::after { border-color: var(--bad); background: var(--bad); }
-.stepper .open { font-size: .9375rem; line-height: 1.25; min-height: 26px; align-self: start; }
-.step-n { font-size: 1.375rem; line-height: 1.2; font-weight: 600; }
-@container panel (max-width: 1000px) { .stepper .open { font-size: .8125rem; } .stepper li { padding-inline-end: 6px; } }
-@container panel (max-width: 800px) {
-  .stepper .open { font-size: .9375rem; }
-  .stepper { grid-template: none / minmax(0, 1fr); }
-  .stepper li { grid-row: auto; grid-template: auto / minmax(0, 1fr) 3.5em 8.5em; align-items: baseline; justify-items: stretch; padding: 9px 0 9px 32px; }
-  .stepper .step-n { font-size: 1rem; text-align: end; padding-inline-end: 16px; }
-  .stepper li::before { inset: 0 auto 0 7px; width: 2px; height: auto; } .stepper li:first-child::before { top: 18px; } .stepper li:last-child::before { inset-inline-end: auto; bottom: calc(100% - 18px); }
-  .stepper li.part::before { background: linear-gradient(var(--thread) 50%, var(--rule) 50%); }
-  .stepper li::after { top: 12px; }
-}
+/* ---------- your project so far: a ball for each stage, and the pages of one of them below ---------- */
+.so-line { list-style: none; margin: 0; padding: 4px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.so-line li { position: relative; }
+.so-line li::before { content: ''; position: absolute; top: 10px; inset-inline: 0; height: 2px; background: var(--rule); } .so-line li:last-child::before { inset-inline-end: calc(100% - 18px); }
+.so-line li.done::before { background: var(--thread); } .so-line li.part:not(:last-child)::before { background: linear-gradient(90deg, var(--thread) 50%, var(--rule) 50%); }
+.so-line li::after { content: ''; position: absolute; top: 3px; inset-inline-start: 0; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--field); background: var(--sheet); box-sizing: border-box; pointer-events: none; }
+.so-line li.done::after { border-color: var(--thread); background: var(--thread); } .so-line li.part::after { border-color: var(--thread); background: linear-gradient(90deg, var(--thread) 50%, var(--sheet) 50%); } .so-line li.failed::after { border-color: var(--bad); background: var(--bad); }
+.so-line button { display: grid; justify-items: start; align-content: start; gap: 1px; width: 100%; height: 100%; min-height: 0; padding: 24px 12px 4px 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; line-height: 1.3; text-align: start; }
+.so-line button:hover b { text-decoration: underline; text-underline-offset: 3px; } .so-line [aria-pressed=true] { box-shadow: inset 0 -3px var(--thread); }
+.so-pages { border-top: 1px solid var(--rule); padding-top: 4px; }
+.so-lanes { display: flex; gap: 10px 28px; } .so-lanes > div { flex: 2 1 0; min-width: 0; } .so-lanes > .wide { flex-grow: 5; } .so-lanes h3 { margin: 0 0 2px; font-size: .8125rem; font-weight: 400; }
+.so-lanes ul { list-style: none; margin: 0; padding: 0; } .so-lanes .wide ul { columns: 2; column-gap: 20px; }
+.so-lanes li { position: relative; break-inside: avoid; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; padding: 2px 0 2px 22px; } .so-lanes .open { min-height: 24px; line-height: 1.3; }
+.so-lanes li::before { content: ''; position: absolute; inset-inline-start: 0; top: 8px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--field); box-sizing: border-box; }
+.so-lanes li.done::before { border-color: var(--thread); background: var(--thread); } .so-lanes li.part::before { border-color: var(--thread); background: linear-gradient(90deg, var(--thread) 50%, var(--sheet) 50%); } .so-lanes li.failed::before { border-color: var(--bad); background: var(--bad); }
+.so-other { margin: 0; }
+@container panel (max-width: 900px) { .so-lanes { flex-wrap: wrap; } .so-lanes > div { flex-basis: 40%; } .so-lanes > .wide { flex-basis: 100%; } }
+@container panel (max-width: 520px) { .so-lanes > div { flex-basis: 100%; } .so-lanes .wide ul { columns: 1; } .so-name { font-size: .8125rem; } }
 
 /* the longest pair of stages still fits a small phone */
 @container page (max-width: 660px) { #view:has(#mx) select { font-size: .875rem; } }

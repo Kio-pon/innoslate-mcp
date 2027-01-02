@@ -126,7 +126,7 @@ function resolve(app, r, b) {
   const st = app.state.said ??= {};
   return async () => {
     b.disabled = true;
-    try { await close(app, r.c); st.last = r.now && !r.now.closed ? { tone: 'warn', words: `Resolved here. ${r.now.key} is still open in Jira, so close it there too.`, at: Date.now() } : { tone: 'good', words: 'Comment resolved.', at: Date.now() }; await app.reload(); window.Jira.settle(); app.announce(st.last.words); }
+    try { await close(app, r.c); st.last = r.now && !r.now.closed ? { tone: 'warn', words: `Resolved here. ${r.now.key} is still open in Jira, so close it there too.`, at: Date.now() } : { tone: 'good', words: `Comment resolved. It is on the Comments page, under Resolved.`, at: Date.now() }; await app.reload(); window.Jira.settle(); app.announce(st.last.words); }
     catch (e) { b.disabled = false; st.last = { tone: 'bad', words: connector.saying(e, "Couldn't resolve the comment. Try again."), at: Date.now() }; app.refresh(); }
   };
 }
@@ -134,8 +134,8 @@ function resolve(app, r, b) {
 function update(app, r) {
   const b = plainBtn('Update the comment', async () => {
     const st = app.state.said ??= {}, due = r.now.due; b.disabled = true;
-    try { await connector.markComment(r.c.id, { was: lineOf(r.c), day: due ? lineFor(due) : null }); st.last = { tone: 'good', words: due ? `The comment now says ${window.Jira.dayOf(due)}.` : 'The old date is gone from the comment.', at: Date.now() }; await app.reload(); window.Jira.settle(); app.announce(st.last.words); }
-    catch (e) { b.disabled = false; st.last = { tone: 'bad', words: connector.saying(e, "Couldn't update the comment. Try again."), at: Date.now() }; app.refresh(); }
+    try { await connector.markComment(r.c.id, { was: lineOf(r.c), day: due ? lineFor(due) : null }); st.last = { id: r.c.id, tone: 'good', words: due ? `The comment now says ${window.Jira.dayOf(due)}.` : 'The old date is gone from the comment.', at: Date.now() }; await app.reload(); window.Jira.settle(); app.announce(st.last.words); }
+    catch (e) { b.disabled = false; st.last = { id: r.c.id, tone: 'bad', words: connector.saying(e, "Couldn't update the comment. Try again."), at: Date.now() }; app.refresh(); }
   }, `Update the comment on ${onWhat(r.e)}`);
   return b;
 }
@@ -145,14 +145,16 @@ function row(app, r) {
   const acts = c.resolved ? [] : [e ? plainBtn('Reply', () => { app.state.reply = c.id; app.open(e, { focus: 'comments' }); }, `Reply to comment on ${onWhat(e)}`) : null, done, !t && st?.connected && st.use && e ? plainBtn(r.day ? 'Add a person' : 'Add a person and a date', () => giveDate(app, c, r.day ? { due: r.day, wait: true } : undefined), `Add a person${r.day ? '' : ' and a date'} to the ${name}`) : null, r.old ? update(app, r) : null, r.signIn ? plainBtn(r.signIn, () => app.go('jira')) : null].filter(Boolean);
   return el('article', { className: 'jt-row cm', attrs: { 'data-comment': String(c.id) } },
     el('div', { className: 'jt-what' }, icon('comment'), el('div', {}, el('p', { className: 'small quiet' }, `${c.by || 'Somebody'} on `, e ? el('button', { type: 'button', className: 'ref', dir: 'auto', textContent: title(e), onclick: () => app.open(e, { focus: 'comments' }) }) : onWhat(e), c.date ? `, ${day(c.date)}` : ''),
-      el('p', { className: 'cm-words', dir: 'auto', textContent: wordsOf(c) }), ...answers(app, c), r.say ? el('p', { className: `small ${r.tone}`, textContent: r.say }) : null, r.old ? el('p', { className: `small ${r.day ? 'warn' : 'quiet'}`, textContent: r.old }) : null, acts.length ? el('div', { className: 'cm-acts' }, ...acts) : null)),
+      el('p', { className: 'cm-words', dir: 'auto', textContent: wordsOf(c) }), ...answers(app, c), r.say ? el('p', { className: `small ${r.tone}`, textContent: r.say }) : null, r.old ? el('p', { className: `small ${r.day ? 'warn' : 'quiet'}`, textContent: r.old }) : null, toldOn(app, c), acts.length ? el('div', { className: 'cm-acts' }, ...acts) : null)),
     cell('Ticket', t ? el('p', {}, el('a', { href: j ? `${st.use.site.url}/browse/${j.key}` : t.url, target: '_blank', rel: 'noopener', textContent: j?.key ?? t.key, attrs: { 'aria-label': `Open ${j?.key ?? t.key} in Jira` } })) : p('quiet', 'None'), j?.status ? p(`small ${j.closed ? 'good' : ''}`.trim(), J.statusOf(j)) : null),
     cell('For', t ? p(j ? j.owner ? '' : 'warn' : 'quiet', j ? j.owner || 'Nobody yet' : 'Not known') : p('quiet', 'Everybody'), isMine(app, r) ? p('small quiet', 'That is you') : null),
     cell('By when', t ? p(due ? 'tabular' : j ? 'warn' : 'quiet', due ? J.dayOf(due) : j ? 'No date yet' : 'Not known') : p(due ? 'tabular' : 'quiet', due ? J.dayOf(due) : 'No date'), far && !c.resolved ? p(`small ${far[0]}`, far[1][0].toUpperCase() + far[1].slice(1)) : null));
 }
 const table = (app, list, none, more) => { const body = el('div', { className: 'jt-body' }); renderPaged(body, list, el('p', { className: 'quiet', textContent: none }), r => row(app, r), { onAnnounce: app.announce, ...more }); return el('div', { className: 'jt' }, el('div', { className: 'jt-row jt-head small quiet', attrs: { 'aria-hidden': 'true' } }, ...['Comment', 'Ticket', 'For', 'By when'].map(textContent => el('span', { textContent }))), body); };
+/* What a press on one comment did to it. It stands where the button was, until something else is pressed. */
+const toldOn = (app, c) => { const s = app.state.said?.last; return s?.id === c.id ? el('p', { className: `small ${s.tone}`, textContent: s.words, attrs: { role: 'status' } }) : null; };
 /* What the last press led to, for a moment. */
-function told(app) { const s = app.state.said?.last; return s && Date.now() - s.at < 8000 ? el('p', { className: s.tone, textContent: s.words, attrs: { role: 'status' } }) : null; }
+function told(app) { const s = app.state.said?.last; return s && !s.id && Date.now() - s.at < 8000 ? el('p', { className: s.tone, textContent: s.words, attrs: { role: 'status' } }) : null; }
 /* The date of a comment comes from Jira, so a page that shows one says when Jira could not be asked. */
 function trouble(app) { const J = window.Jira, st = J.stateOf(app); return st.error && st.status?.connected ? el('div', { className: 'jira-trouble' }, el('p', { className: 'line warn' }, icon('alert'), el('span', { textContent: `${st.error} ${st.read ? 'Dates and people may be out of date.' : 'Dates and people are missing until then.'}` })), el('button', { type: 'button', textContent: 'Try again', onclick: ev => { ev.target.disabled = true; J.load(app, true); } })) : null; }
 
@@ -160,11 +162,11 @@ function trouble(app) { const J = window.Jira, st = J.stateOf(app); return st.er
 function brief(app, r) {
   const { c, e } = r, acts = row(app, r).querySelector('.cm-acts'), said = facts(app, c, true), old = r.old ? el('p', { className: `small ${r.day ? 'warn' : 'quiet'}`, textContent: r.old }) : null;
   return el('article', { className: 'jt-row cm brief', attrs: { 'data-comment': String(c.id) } }, icon('comment'),
-    el('div', {}, el('p', {}, el('span', { className: 'cm-words', dir: 'auto', textContent: wordsOf(c).trim() }), e ? el('button', { type: 'button', className: 'ref small', dir: 'auto', textContent: title(e), onclick: () => app.open(e, { focus: 'comments' }) }) : el('span', { className: 'small quiet', textContent: `On ${onWhat(e)}` }), el('span', { className: 'small quiet', textContent: `${c.by || 'Somebody'}${c.date ? `, ${day(c.date)}` : ''}` })), ...[said, old].filter(Boolean)), acts);
+    el('div', {}, el('p', {}, el('span', { className: 'cm-words', dir: 'auto', textContent: wordsOf(c).trim() }), e ? el('button', { type: 'button', className: 'ref small', dir: 'auto', textContent: title(e), onclick: () => app.open(e, { focus: 'comments' }) }) : el('span', { className: 'small quiet', textContent: `On ${onWhat(e)}` }), el('span', { className: 'small quiet', textContent: `${c.by || 'Somebody'}${c.date ? `, ${day(c.date)}` : ''}` })), ...[said, old, toldOn(app, c)].filter(Boolean)), acts);
 }
 /* On Home, under "Your project so far", while there is a comment to work on. */
 function panel(app) {
-  const list = judged(app).filter(r => !r.c.resolved); if (!list.length) return null;
+  const list = judged(app).filter(r => !r.c.resolved); if (!list.length && !told(app)) return null;
   const mine = list.filter(r => isMine(app, r)).length, late = list.filter(r => r.late).length, check = list.filter(r => r.check).length, say = [[mine, 'for you', ''], [late, 'late', 'bad'], [check, 'waiting to be checked', '']].filter(x => x[0]).flatMap(([n, words, tone], i) => [...(i ? [', '] : []), el('span', { className: tone, textContent: `${fmtNum(n)} ${words}` })]);
   return el('section', { className: 'panel', id: 'comments', attrs: { 'aria-labelledby': 'comments-h' } }, el('div', { className: 'sechead' }, el('div', { className: 'cm-head' }, el('h2', { id: 'comments-h', className: 'panel-head' }, icon('comment'), `Open comments (${fmtNum(list.length)})`), say.length ? el('p', { className: 'small quiet' }, ...say, '.') : null), plainBtn('Show all', () => app.go('comments'), 'Show all comments')), told(app), trouble(app), ...list.slice(0, 2).map(r => brief(app, r)));
 }

@@ -139,13 +139,12 @@ function rebuild() {
 /* Text a student left unsaved on the earlier writing page. Its way in stays until that is saved or removed. */
 function oldDraft() { try { const d = JSON.parse(localStorage.getItem('innoslate-guided:' + home))?.draft; return !!d && [...(d.needs ?? []), ...(d.rows ?? [])].some(x => x.text?.trim()); } catch { return false; } }
 app.pages = () => window.Flow.list();
-/* Which stages are open. At first: the one the team is in, the first that still owes something at its gate. */
+/* Which stages are open. At first: the one the team is in. */
 const keepStages = s => { app.state.stages = s; try { localStorage.setItem('project-stages', JSON.stringify([...s])); } catch { /* it lasts as long as the page */ } };
 function openStages(app) {
   if (app.state.stages) return app.state.stages;
   let was = null; try { was = JSON.parse(localStorage.getItem('project-stages')); } catch { /* private window, or not ours */ }
-  const now = window.Flow.STAGES.find(s => s[2] && window.ProcessMap.boxes(app).some(b => b.stage === s[0] && (!b.n && !b.choice || b.lack.length)));
-  return app.state.stages = new Set(Array.isArray(was) ? was : [now?.[0] ?? 4]);
+  return app.state.stages = new Set(Array.isArray(was) ? was : [window.Progress.now(app)]);
 }
 function pages() {
   const { g } = app.ctx, steps = new Map([...g.overall(), g.splits()].map(s => [s.kind, s])), F = window.Flow, list = app.pages(), here = F.homeOf(spotOf());
@@ -161,9 +160,9 @@ function pages() {
     return el('li', { className: !s && box ? !n ? '' : box.lack.length ? 'part' : 'done' : s ? s.state === 'done' && tone !== 'good' ? 'part' : s.state : '' }, b);
   };
   /* A stage opens and closes. Going to a page opens the stage it is in. */
-  const opened = openStages(app), stage = x => {
-    const on = opened.has(x.stage), owed = x.gate ? window.Gaps.find(app).filter(f => f.due <= x.gate).length : 0, id = `stage-${x.stage}`, lines = new Map(x.pages.map(p => [p.id, p]));
-    const head = el('button', { type: 'button', className: 'stage', id: id + '-h', onclick: () => { on ? opened.delete(x.stage) : opened.add(x.stage); keepStages(opened); pages(); $(id + '-h').focus(); }, attrs: { 'aria-expanded': String(on), 'aria-controls': id } }, window.Kit.icon('chevron'), el('span', {}, el('b', { textContent: x.stage === 4 ? 'After Gate 4' : `Stage ${x.stage}` }), el('span', { className: 'quiet', textContent: x.name })), owed ? el('span', { className: 'n', textContent: `${fmtNum(owed)} missing`, title: `By gate ${x.gate}` }) : null);
+  const opened = openStages(app), far = new Map(window.Progress.all(app).map(s => [s.stage, s])), stage = x => {
+    const on = opened.has(x.stage), { missing, later } = far.get(x.stage), owed = later ? 0 : missing, id = `stage-${x.stage}`, lines = new Map(x.pages.map(p => [p.id, p]));
+    const head = el('button', { type: 'button', className: 'stage', id: id + '-h', onclick: () => { on ? opened.delete(x.stage) : opened.add(x.stage); keepStages(opened); pages(); $(id + '-h').focus(); }, attrs: { 'aria-expanded': String(on), 'aria-controls': id } }, window.Kit.icon('chevron'), el('span', {}, el('b', { textContent: x.stage === 4 ? 'After Gate 4' : `Stage ${x.stage}` }), el('span', { className: 'quiet', textContent: x.name })), owed ? el('span', { className: 'n', textContent: `${fmtNum(owed)} missing` }) : null);
     return el('div', { className: 'stages', attrs: { 'data-stage': String(x.stage) } }, el('h2', {}, head), el('div', { id, hidden: !on }, ...x.lanes.map(([lane, ids]) => el('div', { className: 'thread' }, lane ? el('h3', { textContent: lane }) : null, el('ul', {}, ...ids.map(p => line(lines.get(p), true)))))));
   };
   const extra = [...(oldDraft() ? [{ id: 'write', title: 'Unsaved requirements' }] : []), ...window.View.pages().map(([id, title]) => ({ id, title }))];

@@ -123,14 +123,14 @@ async def test_a_label_keeps_its_items_under_a_new_name(pages):  # noqa: F811
     assert next(x for x in page.store.schema["labels"] if x["id"] == 9001)["name"] == "Scenario" and written(document(page.store)[0]) == {}
 
 
-async def test_only_an_owner_renames_a_label(pages):  # noqa: F811
+async def test_only_an_owner_changes_prefixes_and_labels(pages):  # noqa: F811
     def fill(store):
         store.may_change_schema = False
         return standard.clean(store)
     page, f, js = await pages(fill, "guide")
     await coach(f)
-    await expect(f.get_by_text("Only an owner of the project can rename a label in Innoslate.")).to_be_visible()
-    assert await f.locator("[data-key=Scenario] input").count() == 0 and await f.locator("[data-key=SR] input").count() == 1
+    await expect(f.get_by_text("How numbers start. Only an owner of the project can change them.")).to_be_visible()
+    assert await f.locator("[data-key=Scenario] input").count() == 0 and await f.locator("[data-key=SR] input").count() == 0
 
 
 async def test_what_cannot_be_used_is_told_and_the_rest_holds(pages):  # noqa: F811
@@ -274,12 +274,29 @@ async def test_the_settings_go_into_a_file_and_come_back(pages, tmp_path):  # no
     assert written(document(page.store)[0]) == {"prefixes": {"SR": "STAKE"}}
 
 
+async def test_a_file_changes_no_prefix_for_somebody_who_is_no_owner(pages, tmp_path):  # noqa: F811
+    def fill(store):
+        store.may_change_schema = False
+        return holding({"prefixes": {"SR": "REQ"}})(store)
+    page, f, js = await pages(fill, "guide")
+    await js.evaluate(APP)
+    await coach(f)
+    await part(f, "Other projects")
+    file = tmp_path / "theirs.json"
+    file.write_text(json.dumps({"prefixes": {"SR": "STAKE"}, "own": {"a": {"of": "parts", "empty": "Text", "say": "no words", "level": 2}}}), encoding="utf-8")
+    await f.locator("#set-file").set_input_files(file)
+    await expect(f.locator("#set-file-say")).to_contain_text("Prefixes and labels stay as they are. Only an owner of the project can change them.")
+    await expect(f.locator("#set-file-say")).to_contain_text("1 setting in your draft.")
+    assert await js.evaluate("() => Chain.own('SR')") == "REQ"
+
+
 async def test_other_projects_get_the_settings_after_a_look_at_what_changes(pages):  # noqa: F811
     mine, theirs = {"prefixes": {"SR": "REQ"}, "labels": {"Scenario": "Use story"}}, {"prefixes": {"DEC": "CHOICE"}}
 
     def fill(store):
         i = holding(mine)(store)
         store.E[store.add("Artifact", "", NAME, json.dumps(theirs))]["projectId"] = OTHER
+        store.members[OTHER][USER] = 1
         return i
     page, f, js = await pages(fill, "guide")
     await js.evaluate(APP)
@@ -293,7 +310,7 @@ async def test_other_projects_get_the_settings_after_a_look_at_what_changes(page
     other = next(e for e in document(page.store) if e["projectId"] == OTHER)
     assert written(other) == theirs, "nothing is written before the button"
     await f.get_by_role("button", name="Change 1 project").click()
-    await expect(f.locator("[data-project] p")).to_have_text('Changed, but "Use story" still has its old name in Innoslate. Only an owner there can rename a label.')
+    await expect(f.locator("[data-project] p")).to_contain_text("Changed")
     other = next(e for e in document(page.store) if e["projectId"] == OTHER)
     assert written(other) == mine and len(document(page.store)) == 2
     await f.get_by_label("Second Mini Project").check()
@@ -301,8 +318,32 @@ async def test_other_projects_get_the_settings_after_a_look_at_what_changes(page
     assert await f.locator("#set-go").is_disabled()
 
 
+async def test_a_project_of_somebody_else_keeps_its_prefixes_and_labels(pages):  # noqa: F811
+    own = {"a": {"of": "parts", "empty": "Text", "say": "no words", "level": 2}}
+
+    def fill(store):
+        i = holding({"prefixes": {"SR": "REQ"}, "own": own})(store)
+        store.E[store.add("Artifact", "", NAME, json.dumps({"prefixes": {"DEC": "CHOICE"}}))]["projectId"] = OTHER
+        store.members[OTHER][USER] = 2
+        return i
+    page, f, js = await pages(fill, "guide")
+    await js.evaluate(APP)
+    await coach(f)
+    await part(f, "Other projects")
+    await f.get_by_role("button", name="Show my other projects").click()
+    await f.get_by_label("Second Mini Project").check()
+    await expect(f.locator("[data-project] li")).to_have_count(1)
+    await f.get_by_role("button", name="Change 1 project").click()
+    await expect(f.locator("[data-project] p")).to_have_text("Changed, except prefixes and labels. Only an owner of that project can change those.")
+    other = next(e for e in document(page.store) if e["projectId"] == OTHER)
+    assert written(other) == {"prefixes": {"DEC": "CHOICE"}, "own": own}
+
+
 async def test_a_project_without_settings_gets_the_document(pages):  # noqa: F811
-    page, f, js = await pages(holding({"prefixes": {"SR": "REQ"}}), "guide")
+    def fill(store):
+        store.members[OTHER][USER] = 1
+        return holding({"prefixes": {"SR": "REQ"}})(store)
+    page, f, js = await pages(fill, "guide")
     await js.evaluate(APP)
     await coach(f)
     await part(f, "Other projects")

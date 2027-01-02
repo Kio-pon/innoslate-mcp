@@ -163,7 +163,7 @@ async def test_the_day_moved_in_jira(review):
     await expect(r).to_contain_text("In 6 days")
     await expect(r).to_contain_text("The comment still says")
     await r.get_by_role("button", name="Update the comment").click()
-    await expect(w.frame.locator("#view")).to_contain_text("The comment now says")
+    await expect(r).to_contain_text("The comment now says")   # where the button was, and it does not go away by itself
     assert c["description"] == f"<p>Name the source.</p><p>{line(6)}</p><p>{SITE}/browse/CAP-1</p>"
     await expect(r).not_to_contain_text("The comment still says")
     w.jira.issues["CAP-1"]["duedate"] = None

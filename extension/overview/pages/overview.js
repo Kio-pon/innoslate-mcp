@@ -1,16 +1,8 @@
 // The first page: how far the path has come, comments waiting for an answer, the few things to do next, and the next gate.
 (() => {
 const { el, plainBtn, count, fmtNum } = window.OverviewUI;
-const { CHAIN, KINDS, sayStep } = window.Chain;
+const { CHAIN, KINDS } = window.Chain;
 const { title, short, textOf, nameOf, pageHead, row: itemRow, day } = window.Kit;
-
-function path(app) {
-  const { g } = app.ctx;
-  return el('ol', { id: 'stages', className: 'stepper' }, ...g.overall().map(s => {
-    const n = g.on(s.kind).length, [tone, words] = window.Gaps.stateOf(app, s);
-    return el('li', { className: s.state === 'done' && tone !== 'good' ? 'part' : s.state, title: sayStep(s), attrs: { 'data-stage': s.kind } }, el('button', { type: 'button', className: 'open', textContent: KINDS[s.kind].title, onclick: () => app.go(s.kind) }), el('span', { className: 'tabular step-n', textContent: fmtNum(n) }), el('span', { className: 'small ' + tone, textContent: words }));
-  }));
-}
 
 /* What to do next, in the order the lectures teach it: evidence, needs, requirements, their checks, scenarios and functions, then the concept, the parts, and the tests last. A rule of Missing links, or a kind of item that has none yet. */
 const ORDER = ['A4', 'A1', 'B1', 'B4.2', 'A2', 'context', 'scenarios', 'steps', 'A15', 'B3', 'functions', 'A9', 'A16', 'A6', 'A7', 'A8', 'A13', 'A18', 'A17',
@@ -76,7 +68,7 @@ function overview(host, app) {
   host.append(pageHead(project, !app.focus ? '' : app.focus.id === 'rest' ? 'Only the items not linked to a user needs document' : `Only ${title(app.focus)}`, reload));
   const waiting = [window.Welcome.reminder(app), window.Comments.panel(app), window.Jira.panel(app)].filter(Boolean);
   if (!CHAIN.some(k => g.lists[k].length)) return void host.append(...waiting, ...window.Views.guide.first(app));
-  host.append(el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: 'Your project so far' }), g.lists.needs.length ? plainBtn('Show stories', () => app.go('story')) : null), path(app)), ...waiting);
+  host.append(el('section', { className: 'panel' }, el('div', { className: 'sechead' }, el('h2', { textContent: 'Your project so far' }), g.lists.needs.length ? plainBtn('Show stories', () => app.go('story')) : null), window.Progress.view(app)), ...waiting);
 
   const list = el('div', { id: 'next-list', className: 'next-list' }), steps = nextSteps(app).slice(0, MOST);
   const head = el('h2', { className: 'panel-head' }, window.Kit.icon('check-page'), 'Do this next'), draw = () => list.replaceChildren(head, ...inOrder(steps.length ? steps : [{ title: 'Every user need is linked, tested, and validated.', note: "Open Documents and files when you're ready to export your report.", button: 'Open documents', go: () => app.go('documents') }]));
@@ -90,5 +82,5 @@ function overview(host, app) {
   });
 }
 window.Views = Object.assign(window.Views ?? {}, { overview });
-window.Kit.stages = path;
+window.Kit.stages = app => window.Progress.view(app);
 })();
