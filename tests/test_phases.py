@@ -1,6 +1,7 @@
 """After Gate 4: each phase of the test plan says what has to be true before the team leaves it, as the standard's table has it."""
 from __future__ import annotations
 
+import pytest
 import samples_standard as standard
 from page_list import go
 from playwright.async_api import expect
@@ -64,14 +65,40 @@ async def test_a_stand_in_is_no_pass(pages):  # noqa: F811
     await expect(f.locator(BUILD)).to_contain_text("1 interface test passed with a stand-in")
 
 
-async def test_a_change_far_away_asks_for_nothing(pages):  # noqa: F811
+def changed(*keys):
+    """Both tests passed, and then only these items changed."""
     def fill(store):
-        i = ran(store)
-        store.E[i["s1"]]["modified"] = store.E[i["t1"]]["modified"]
-        store.E[i["n1"]]["modified"] = store.E[i["t1"]]["modified"] + DAY
+        i = standard.clean(store)
+        says(store, i["t1"], Status="Passed"), says(store, i["t2"], Status="Passed")
+        same = store.E[i["t1"]]["modified"] = store.E[i["t2"]]["modified"]
+        for e in store.E.values():
+            e["modified"] = same
+        for k in keys:
+            store.E[i[k]]["modified"] = same + DAY
         return i
-    _, f, _ = await pages(fill, "phases")
-    await expect(f.locator(BUILD)).to_contain_text("Nothing changed after a test passed")
+    return fill
+
+
+@pytest.mark.parametrize("key, name", [("n1", "UN.1.1 Loader: load without stopping"), ("x1", "EX.1.1 If I have to"), ("src", "ART.1 INT_Loader_2026-01-14")])
+async def test_a_changed_need_or_source_names_its_tests(pages, key, name):  # noqa: F811
+    _, f, _ = await pages(changed(key), "phases")
+    for phase, test in ((BUILD, "TS.1.1.1"), (END, "TS.1.2.1")):
+        again = f.locator(phase).locator(".row", has_text="1 test may have to run again")
+        await expect(again).to_contain_text(test)
+        await expect(again).to_contain_text(f"changed since: {name}")
+
+
+async def test_a_changed_report_names_only_the_tests_of_its_number(pages):  # noqa: F811
+    _, f, _ = await pages(changed("report"), "phases")
+    await expect(f.locator(BUILD).locator(".row", has_text="1 test may have to run again")).to_contain_text("ART.4 Sizing of the reader")
+    await expect(f.locator(END)).to_contain_text("Nothing changed after a test passed")
+
+
+async def test_a_change_outside_the_chain_asks_for_nothing(pages):  # noqa: F811
+    """A new item changes the date of its document, and that is no reason to test again."""
+    _, f, _ = await pages(changed("un", "sr", "sys", "sub", "ex", "sd", "risk", "dec1"), "phases")
+    for phase in (BUILD, END):
+        await expect(f.locator(phase)).to_contain_text("Nothing changed after a test passed")
 
 
 async def test_an_empty_project(pages):  # noqa: F811

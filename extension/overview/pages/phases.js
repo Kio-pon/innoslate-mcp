@@ -12,11 +12,18 @@ function under(g, S, test) {
   const checks = to(test, 'verifies'), asked = uniq(checks.flatMap(c => to(c, 'verifies'))).filter(e => e !== test), met = uniq(asked.flatMap(r => to(r, 'satisfied by'))).filter(e => !g.isSystem(e) && !g.isTop(e));
   return uniq([...checks, ...asked, ...met]);
 }
-/* Tests that passed before something under them changed: [[test, what changed]]. Innoslate keeps one date for an item and its links, so this can name a test too many, never one too few that it knows of. */
+/* From the same test up its chain: what its requirements are traced from, to the need and what somebody said, and the studies, reports and files behind any of these. The document an item is in is no source of it; the recording behind a page of extracts is. */
+function above(g, S, test) {
+  const to = (e, name) => e.rels.filter(r => r.relationId === relId(S, name)).map(r => g.byId.get(r.targetId)).filter(Boolean), isDoc = a => g.kind(a) === 'documents';
+  const chain = new Set(to(test, 'verifies').flatMap(c => to(c, 'verifies')));
+  for (const e of chain) to(e, 'traced from').forEach(x => chain.add(x));
+  return uniq([...chain, ...[...chain].flatMap(e => to(e, 'sourced by').flatMap(a => !isDoc(a) ? [a] : g.kind(e) === 'notes' ? to(a, 'sourced by').filter(f => !isDoc(f)) : []))]).filter(e => e !== test);
+}
+/* Tests that passed before something in their chain changed: [[test, what changed]]. Innoslate keeps one date for an item and its links, so this can name a test too many, never one too few that it knows of. */
 function again(g, S) {
   const late = e => !window.Draft.isNew(e.id) && Number(e.modified) || 0;
   return ['tests', 'validation'].flatMap(k => g.leaves(g.lists[k])).filter(t => g.result(t).status === 'Passed' && late(t))
-    .map(t => [t, under(g, S, t).filter(e => late(e) > late(t)).sort((a, b) => late(b) - late(a))]).filter(x => x[1].length).sort((a, b) => byNumber(a[0], b[0]));
+    .map(t => [t, uniq([...under(g, S, t), ...above(g, S, t)]).filter(e => late(e) > late(t)).sort((a, b) => late(b) - late(a))]).filter(x => x[1].length).sort((a, b) => byNumber(a[0], b[0]));
 }
 /* A test of an interface that passed while something stood in for the other side. */
 const STANDIN = /\b(stand[- ]?ins?|mock(ed|[- ]?up)?|dumm(y|ies)|emulat(or|ed)|simulated|placeholder)\b/i;
