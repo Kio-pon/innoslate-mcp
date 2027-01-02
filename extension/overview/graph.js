@@ -133,8 +133,8 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   for (const k in lists) lists[k].sort(byNumber);
 
   /* A link between two stages. The item in the later stage is the one that follows. On the standard only the link it names for the two counts, read from either end. An older project counts any. */
-  const NAMED = new Map(); for (const [from, to, rel] of strict ? [...window.Chain.LINKS, ...window.Chain.ASKED] : []) { const r = id(rel); if (r != null) for (const [k, x] of [[`${from} ${to}`, r], [`${to} ${from}`, S.back(r)]]) NAMED.set(k, (NAMED.get(k) ?? new Set()).add(x)); }
-  const counts = (e, t, r, free = false) => { const l = strict && NAMED.get(`${kindOf.get(e.id)} ${kindOf.get(t.id)}`); return l ? l.has(r.relationId) : free || !strict; };   // free: two kinds the standard names no link for
+  const ALLOWED = new Map(); for (const [from, to, rel] of strict ? [...window.Chain.LINKS, ...window.Chain.ASKED] : []) { const r = id(rel); if (r != null) for (const [k, x] of [[`${from} ${to}`, r], [`${to} ${from}`, S.back(r)]]) ALLOWED.set(k, (ALLOWED.get(k) ?? new Set()).add(x)); }
+  const counts = (e, t, r, free = false) => { const l = strict && ALLOWED.get(`${kindOf.get(e.id)} ${kindOf.get(t.id)}`); return l ? l.has(r.relationId) : free || !strict; };   // free: two kinds the standard names no link for
   const before = new Map(), after = new Map(), push = (m, k, v) => { const l = m.get(k); if (!l) m.set(k, [v]); else if (!l.includes(v)) l.push(v); };
   for (const e of items) {
     const a = rank(kindOf.get(e.id));

@@ -23,7 +23,7 @@ async def test_three_answers_for_each_document(pages):  # noqa: F811
     page, f, js = await pages(fill, "docs")
     rows = {(r[0], r[1].split(" ")[0]): r[2:] for r in await js.evaluate(READ)}
     assert rows == {
-        ("people", "SD.1"): ["There, but still empty", "Innoslate only checks requirements", "Not checked yet"],
+        ("people", "SD.1"): ["Yes, with 2 entries", "Innoslate only checks requirements", "Not checked yet"],
         ("needs", "UN.1"): ["Yes, with 2 user needs", "Innoslate only checks requirements", "Not checked yet"],
         ("needs", "UN.2"): ["There, but still empty", "Innoslate only checks requirements", "Not checked yet"],
         ("req1", "SR.1"): ["Yes, with 2 requirements", "Yes, all 2 pass", "Not checked yet"],
@@ -33,7 +33,7 @@ async def test_three_answers_for_each_document(pages):  # noqa: F811
         ("req3", "SUBSYS.1"): ["Yes, with 4 requirements", "Not checked yet", "Not checked yet"],
         ("check3", "VR.3"): ["Yes, with 4 checks", "Not used for checks", "Not checked yet"],
         ("tests", "TS.1"): ["Yes, with 2 tests", "Innoslate only checks requirements", "Not checked yet"]}
-    await expect(f.locator("#dc-h")).to_have_text("8 of 10 documents written")
+    await expect(f.locator("#dc-h")).to_have_text("9 of 10 documents written")
     assert await f.locator(".gp-docs input, .gp-docs select").count() == 0, "there is no way to save the third answer yet"
     await f.get_by_role("button", name="SYS.1.2", exact=True).click()
     await expect(f.locator("#view h1")).to_contain_text("SYS.1.2 List of crossings")

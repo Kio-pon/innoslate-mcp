@@ -1,11 +1,10 @@
 Demo.guide({
-  id: 'functions-write', page: 'Functions', title: 'Write a function for a requirement',
+  id: 'functions-write', page: 'Functions', title: 'Write a function',
   why: 'A function is one job the system does, whatever part does it.',
   start: {},
   steps: [
     { do: 'click', at: '[data-page=functions]', say: 'Open All functions.' },
-    { do: 'pick', at: { role: 'select', name: 'Come from' }, option: 'System requirements', say: 'Pick what your functions should answer.' },
-    { do: 'click', at: { role: 'button', name: /^Add function for SYS\.1\.2/, nth: 0 }, call: '+', say: 'Start at the requirement.' },
+    { do: 'click', at: { role: 'button', name: 'Add function', exact: true, nth: 0 }, say: 'Start a new one.' },
     { do: 'type', at: '#cp-name', text: 'Send the alert again', say: 'Start with a verb.' },
     { do: 'type', at: '#cp-text', text: 'Repeat the alert when nobody has confirmed it after one minute.', say: 'Say when it happens and what it does.' },
     { do: 'click', at: { role: 'button', name: 'Add', in: '.it.write' }, say: 'Add it.' },
