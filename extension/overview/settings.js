@@ -63,6 +63,11 @@ function take(items) {
   const now = JSON.stringify(state.set); if (now !== adopted) { window.Chain.adopt(state.set); adopted = now; }
   return without(items);
 }
+/* Works something out for another project, under its own settings. job must not wait for anything: the open project is back as soon as it returns. */
+function during(items, job) {
+  const was = state, names = adopted;
+  try { return job(take(items)); } finally { state = was; if (adopted !== names) { window.Chain.adopt(was.set); adopted = names; } }
+}
 /* Every single value of a set, by its place: "prefixes SR" -> "REQ". */
 const flat = set => new Map(Object.entries(set).flatMap(([part, all]) => Object.entries(all).map(([key, v]) => [`${part} ${key}`, v])));
 function unflat(map) { const set = {}; for (const [at, v] of map) { const i = at.indexOf(' '); (set[at.slice(0, i)] ??= {})[at.slice(i + 1)] = v; } return set; }
@@ -143,5 +148,5 @@ async function give(pid, { doc, schema, set, next, owner }) {
   return owner ? connector.renameLabels(renamesIn(schema, set.labels ?? {}), pid) : [];
 }
 
-window.Settings = { sameNames, NAME, there, give, LEVELS, WHEN, is, without, take, settle, read, write, put, change, changeAll, changed, say, waiting, rename, renamesIn, namesBefore, lines, sayLine, nameOfCheck, wrongPrefix, wrongLabel, join, now: () => state, find };
+window.Settings = { during, sameNames, NAME, there, give, LEVELS, WHEN, is, without, take, settle, read, write, put, change, changeAll, changed, say, waiting, rename, renamesIn, namesBefore, lines, sayLine, nameOfCheck, wrongPrefix, wrongLabel, join, now: () => state, find };
 })();

@@ -46,11 +46,12 @@ Demo.guide({
 });
 Demo.guide({
   id: 'review-projects', page: 'Review', title: 'See all your projects in one list',
-  why: 'For coaches and instructors. Each line has the open issues and what Innoslate\'s checker flags.',
+  why: 'For coaches and instructors. Each line has what is missing now and by the next gate, TBDs, open issues and risks, and what Innoslate\'s checker flags.',
   start: { as: 'instructor' },
   steps: [
     { do: 'click', at: '[data-page=projects]', say: 'Open All projects.' },
     { do: 'pick', at: '#pr-only', option: 'With errors or warnings', say: 'Keep the projects where the checker flags something.' },
+    { do: 'click', at: { css: '#pr-list button[aria-expanded]', nth: 0 }, say: 'Open its details: what is missing, who owns each issue and risk, and how each week went.' },
     { do: 'click', at: { css: '#pr-list button.open', nth: 0 }, say: 'Press a project to open its review.' },
     { do: 'look', at: 'h1', call: 'Review', say: 'You are in that project now.' },
   ],

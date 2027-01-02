@@ -18,6 +18,13 @@
   .gp-docs tbody th { width: auto; padding-inline-end: 48px; font-weight: 600; } .gp-docs tbody th p { font-weight: 400; } .gp-docs td[data-label] { margin-top: 8px; } .gp-docs td[data-label]::before { content: attr(data-label); display: block; color: var(--quiet); font-size: .875rem; }
   .gp-docs .gp-act { position: absolute; top: 8px; inset-inline-end: 0; width: auto; }
 }
+/* All projects: what is behind the numbers of one project, below its row. */
+.gp-docs.pr { font-variant-numeric: tabular-nums; } .gp-docs.pr tbody th { width: 26%; } .gp-docs.pr th button[aria-expanded] { margin-top: 6px; } .gp-docs .pr-open > td { border-top: 0; padding: 4px 0 24px; }
+.pr-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px 32px; } .pr-parts h2 { margin: 0 0 6px; font-weight: 600; } .pr-parts section:last-child { grid-column: 1 / -1; overflow-x: auto; }
+.pr-parts ul { list-style: none; margin: 0; padding: 0; } .pr-parts li { padding: 3px 0; overflow-wrap: anywhere; }
+.gp-docs .pr-weeks { display: table; width: 100%; border-collapse: collapse; } .gp-docs .pr-weeks thead { display: table-header-group; } .gp-docs .pr-weeks tbody { display: table-row-group; } .gp-docs .pr-weeks tr { display: table-row; }
+.gp-docs .pr-weeks :is(th, td) { display: table-cell; width: auto; padding: 6px 16px 6px 0; border-top: 1px solid var(--rule); font-weight: 400; white-space: nowrap; } .gp-docs .pr-weeks thead th { border-top: 0; white-space: normal; }
+@container panel (max-width: 760px) { .gp-docs.pr tr[data-project] { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 20px; } .gp-docs.pr tr[data-project] > th { grid-column: 1 / -1; width: auto; } }
 .gp-asks { list-style: none; margin: 8px 0 0; padding: 0; } .gp-asks li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 20px; padding: 8px 0; border-top: 1px solid var(--rule); } .gp-asks li:first-child { border-top: 0; } .gp-asks p { margin: 0; flex: 1 1 260px; text-wrap: pretty; }
 
 .sh-acts { display: flex; align-items: center; gap: 4px; white-space: nowrap; }

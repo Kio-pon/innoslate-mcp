@@ -118,13 +118,14 @@ function stateOf(app, s) {
 /* ---------- at the standup ---------- */
 /* The questions of every standup that the list below does not answer: how many TBDs and is that falling, which risks nobody acts on, which tickets closed without an answer here, and one chain to explain. */
 const WEEK = 7 * 86400000;
+const tbds = (g, S) => { const x = look(g, S); return x.kinds(...WRITTEN).filter(e => x.tbd(e) && !g.unfilled(e)).length; };
 function standup(app, toTbd) {
-  const { g, S } = app.ctx, x = look(g, S), tbd = (x, g) => x.kinds(...WRITTEN).filter(e => x.tbd(e) && !g.unfilled(e)).length, n = tbd(x, g), list = el('ul', { className: 'gp-asks' });
+  const { g, S } = app.ctx, x = look(g, S), n = tbds(g, S), list = el('ul', { className: 'gp-asks' });
   const ask = (tone, words, button, go, label) => el('li', {}, el('p', { className: tone, dir: 'auto', textContent: words }), button ? plainBtn(button, go, label) : null), were = n === 1 ? 'requirement or check says TBD.' : 'requirements and checks say TBD.';
   const first = ask(n ? '' : 'good', n ? `${fmtNum(n)} ${were}` : 'No requirement or check says TBD.', n ? 'Show' : '', toTbd, 'Show what says TBD'), say = first.firstChild;
   const ago = window.Past.then(app, window.Past.onDay(window.Past.isoDay(Date.now() - WEEK))), tell = was => {
     if (!was.items.length) return;   // the project is younger than that
-    const old = window.Graph.build(was.items, S), m = tbd(look(old, S), old);
+    const m = tbds(window.Graph.build(was.items, S), S);
     say.textContent += m === n ? n ? ' As many as a week ago.' : '' : ` A week ago it was ${fmtNum(m)}.`; if (m < n) say.className = 'warn'; else if (m > n) say.className = 'good';
   };
   ago.now ? tell(ago.now) : ago.soon.then(tell, () => { /* without the history there is only today's number */ });
@@ -193,5 +194,5 @@ window.Views = Object.assign(window.Views ?? {}, { gaps(host, app, params) {
     el('div', { className: 'bar' }, tabs, el('div', { className: 'controls-end' }, doc, all.length > 5 ? search : null)), blocks, list);
   draw(); if (g.strict) window.Jira.load(app);   // who owns each subsystem
 } });
-window.Gaps = { look, find, say, buttonOf, grouped, stateOf, RULES: [...RULES, ALONE] };
+window.Gaps = { look, tbds, find, say, buttonOf, grouped, stateOf, RULES: [...RULES, ALONE] };
 })();

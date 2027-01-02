@@ -755,11 +755,11 @@ window.connector = {
     const called = new Map((Array.isArray(folders) ? folders : []).map(f => [f.id, f.name])), person = u => typeof u === 'string' ? u : u?.username ?? '';
     return list.map(p => ({ id: p.id, name: p.name || `Project ${p.id}`, role: roleIn(me?.permissions, p.id), folder: called.get(p.folder?.id ?? p.folder) ?? p.folder?.name ?? '', modified: p.modified, by: person(p.modifiedBy), preferences: p.preferences }));
   },
-  /* The issues of a project with what settles them, and no more than that. An issue that is closed without a decision is still open on a project that follows the standard, and only its top action or the system itself tells that. */
-  async issuesOf(pid) {
-    const schema = schemaOf(await get(`${at.api}/p/${pid}/schema`)), all = name => searchPage(classQuery(name), 0, pid).then(first => finishSearch(classQuery(name), first, null, pid)), issues = await all('Issue'), settles = ['results in', 'resolved by'].map(n => { try { return schema.relation(n).id; } catch { return null; } });
-    const near = await getMany(issues.flatMap(e => (e.rels ?? []).filter(r => settles.includes(r.relationId)).map(r => r.targetId))), loose = issues.some(e => !(e.rels ?? []).some(r => settles.includes(r.relationId)) && Object.values(e.attrs ?? {}).some(v => ['Closed', 'Resolved', 'Declined', 'Duplicate'].includes(v))), frame = loose ? (await Promise.all([all('Action'), all('Asset')])).flat() : [];
-    return { schema, items: [...new Map([...issues, ...near.values(), ...frame].map(e => [e.id, slim(e)])).values()] };
+  /* Everything in another project, to count what is missing there by the same rules as in the open one: { schema, items }. */
+  async itemsOf(pid) {
+    const papi = `${at.api}/p/${pid}`, [raw, counts] = await Promise.all([get(`${papi}/schema`), get(`${papi}/entities/counts?class=true&label=false`).catch(() => null)]), schema = schemaOf(raw);
+    const many = root => counts && schema.family(root.id).reduce((n, id) => n + Number(counts[id] ?? 0), 0), all = async root => many(root) === 0 ? [] : finishSearch(classQuery(root.name), await searchPage(classQuery(root.name), 0, pid), many(root), pid);
+    return { schema, items: [...new Map((await Promise.all(schema.roots.map(all))).flat().map(e => [e.id, slim(e)])).values()] };
   },
   /* Another project in the same tab, on a page of the dashboard. Innoslate underneath stays where it is until somebody goes back to it. */
   openProject(pid, view) { flushSession(); const q = new URLSearchParams({ home: at.home.replace(/\d+$/, pid), view }); location.assign(`${location.pathname}?${q}${location.hash}`); },
@@ -805,9 +805,9 @@ window.connector = {
   baselines: () => get(`${at.papi}/baselines`),
   async snapshot(id) { return (await get(`${at.papi}/baselines/${id}/snapshot`)).map(slim); },
   /* Every change after a moment, newest first. Each has the item as it was before that change, also when the change was a deletion. */
-  async changesSince(date) {
+  async changesSince(date, pid = at.pid) {
     const out = [];
-    for (let page; !page || page.length && page.at(-1).date > date;) out.push(...page = await get(`${at.papi}/entities/changes?limit=1000&offset=${out.length}`));
+    for (let page; !page || page.length && page.at(-1).date > date;) out.push(...page = await get(`${at.api}/p/${pid}/entities/changes?limit=1000&offset=${out.length}`));
     return out.filter(c => c.date > date);
   },
   /* Comments are saved on their own, straight away, the way Innoslate does it. */
