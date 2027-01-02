@@ -312,9 +312,8 @@ async def test_a_comment_on_the_page_of_an_item(review):
 
 async def test_a_closed_ticket_without_a_change_says_so(review):
     w = review
-    for item, changed in (("need", 1_797_000_000_000), ("doc", 1_799_000_000_000)):   # before and after the comment
-        w.store.E[w.ids[item]]["modified"] = changed
-        said(w, item, f"Fix the {item}.", w.jira.seed_issue("CAP", "Comment", assignee_id="acc-2", duedate=on(1), status="Done"))
+    for item, later in (("need", 1000), ("doc", -1000)):   # the comment came after the last change, and before it
+        said(w, item, f"Fix the {item}.", w.jira.seed_issue("CAP", "Comment", assignee_id="acc-2", duedate=on(1), status="Done"), created=w.store.E[w.ids[item]]["modified"] + later)
     await w.open("comments")
     await expect(row(w, "Fix the need.")).to_contain_text("Done in Jira, but UN.1.1 has not changed since this comment.")
     await expect(row(w, "Fix the doc.")).to_contain_text("Done in Jira. Somebody has to check it")
