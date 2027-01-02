@@ -1,6 +1,8 @@
 """The two pictures of the standard as pages: the process map, and the chain of one requirement."""
 from __future__ import annotations
 
+import re
+
 import pytest
 import samples
 import samples_standard as standard
@@ -60,7 +62,7 @@ async def test_every_gap_due_by_a_gate_is_in_one_box_at_most(pages, fill):  # no
 async def test_one_chain_is_the_picture_of_the_standard(pages):  # noqa: F811
     page, f, _ = await pages(standard.clean, "chain")
     await page.set_viewport_size({"width": 1366, "height": 1200})
-    await f.get_by_label("Requirement", exact=True).select_option(label="SUBSYS.1.2 Read range")
+    await f.get_by_label("Requirement or user need", exact=True).select_option(label="SUBSYS.1.2 Read range")
     await expect(f.get_by_role("status").filter(has_text="No gaps in this chain")).to_be_visible()
     want = {"source": "ART.1", "said": "EX.1.1", "need": "UN.1.1", "r1": "SR.1.1", "v1": "VR.1.1", "m1": "ACT.1.1", "r2": "SYS.1.1", "v2": "VR.2.1", "m2": "AST.1.1", "r3": "SUBSYS.1.2", "v3": "VR.3.2", "m3": "AST.1.1", "doc": "ART.4", "test": "TS.1.1.1"}
     for box, number in want.items():
@@ -69,9 +71,9 @@ async def test_one_chain_is_the_picture_of_the_standard(pages):  # noqa: F811
     words = await f.locator(".ch svg text").all_text_contents()
     assert set(words) == {"sourced by", "traced from", "verified by", "satisfied by"} and words.count("traced from") == 4
     # an interface requirement is met by a conduit, a functional one by a lane action
-    await f.get_by_label("Requirement", exact=True).select_option(label="SUBSYS.1.4 Crossing message")
+    await f.get_by_label("Requirement or user need", exact=True).select_option(label="SUBSYS.1.4 Crossing message")
     await expect(f.locator(".ch-box", has=f.get_by_role("heading", name="Conduit"))).to_contain_text("Crossing report")
-    await f.get_by_label("Requirement", exact=True).select_option(label="SUBSYS.1.3 Crossing storage")
+    await f.get_by_label("Requirement or user need", exact=True).select_option(label="SUBSYS.1.3 Crossing storage")
     await expect(f.locator(".ch-box", has=f.get_by_role("heading", name="Lane action"))).to_contain_text("ACT.1.1.2.2")
 
 
@@ -81,7 +83,7 @@ async def test_a_gap_in_the_chain_is_closed_there(pages):  # noqa: F811
         i["b5"] = store.add("Requirement", "SUBSYS.1.5", "Start", "The record keeping shall start in 3 s.", ["Performance Requirement"], links=[("sourced by", i["sub"]), ("traced from", i["s2"]), ("satisfied by", i["keep"])])
         return i
     page, f, _ = await pages(bare, "chain")
-    await f.get_by_label("Requirement", exact=True).select_option(label="SUBSYS.1.5 Start")
+    await f.get_by_label("Requirement or user need", exact=True).select_option(label="SUBSYS.1.5 Start")
     await expect(f.get_by_role("status").filter(has_text="3 gaps in this chain")).to_be_visible()
     for words in ("SUBSYS.1.5 has no check.", "SUBSYS.1.5 has a number with no source.", "SUBSYS.1.5 has no selected component."):
         await expect(f.locator(".ch")).to_contain_text(words)
@@ -98,9 +100,10 @@ async def test_a_gap_in_the_chain_is_closed_there(pages):  # noqa: F811
 @pytest.mark.parametrize("fill", [standard.empty, samples.chain, standard.faulty], ids=["empty", "older", "faulty"])
 async def test_every_chain_of_any_project_opens(pages, fill):  # noqa: F811
     page, f, _ = await pages(fill, "chain")
-    if not await f.get_by_label("Requirement", exact=True).count():
+    pick = f.get_by_label(re.compile("^Requirement( or user need)?$"))   # needs are on the list of a project on the standard
+    if not await pick.count():
         await expect(f.get_by_role("heading", name="No requirements yet")).to_be_visible()
         return
-    for n in range(await f.get_by_label("Requirement", exact=True).locator("option").count()):
-        await f.get_by_label("Requirement", exact=True).select_option(index=n)
+    for n in range(await pick.locator("option").count()):
+        await pick.select_option(index=n)
         await expect(f.locator(".ch [aria-current]")).to_have_count(1)
