@@ -103,3 +103,23 @@ async def test_a_risk_has_a_story(pages):  # noqa: F811
     await js.evaluate("() => app.open(app.ctx.g.lists.risks[0])")
     await f.locator("#view button", has_text="Story").first.click()
     await expect(f.locator("#view h1")).to_contain_text("Story")
+
+
+async def test_a_low_quality_score_shows_on_the_item_and_in_its_form(pages):  # noqa: F811
+    def scored(store):
+        i, prop = standard.clean(store), next(str(p["id"]) for p in store.schema["properties"] if p["type"] == "QUALITY_SCORE")
+        store.E[i["r1"]]["attrs"][prop] = 50
+        return i
+    page, f, js = await pages(scored, "guide")
+    await js.evaluate(APP)
+    await js.evaluate("id => app.open(app.ctx.g.byId.get(id))", page.ids["r1"])
+    await expect(f.locator("#item-missing")).to_contain_text("gave it 50. It should be 78 or more.")
+    await js.evaluate("id => app.edit(app.ctx.g.byId.get(id))", page.ids["r1"])
+    await expect(f.locator("dialog[open] .issues")).to_contain_text("gave it 50")
+
+
+async def test_one_chain_says_who_changed_what_last(pages):  # noqa: F811
+    page, f, js = await pages(standard.clean, "guide")
+    await js.evaluate(APP)
+    await js.evaluate("id => app.go('chain', { item: id })", (page.ids["r1"]))
+    await expect(f.locator(".ch-last").first).to_contain_text("20")
