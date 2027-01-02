@@ -18,7 +18,9 @@ def one_need(store) -> dict:
     a, i = store.add, {}
     i["un"] = a("Artifact", "UN.1", "User Needs Document", labels=["Requirements Document"])
     i["talk"] = a("Artifact", "INT.1", "Interview with a supervisor", "Nobody told me the machine had stopped.")
-    i["need"] = a("Statement", "UN.1.1", "Know when a machine stops", "Supervisors need to know when a machine stops.", links=[("sourced by", i["un"]), ("sourced by", i["talk"])])
+    i["ex"] = a("Artifact", "EX.1", "Extracts from the interview", links=[("sourced by", i["talk"])])
+    i["said"] = a("Statement", "EX.1.1", "Nobody told me the machine", "Nobody told me the machine had stopped.", links=[("sourced by", i["ex"])])
+    i["need"] = a("Statement", "UN.1.1", "Know when a machine stops", "Supervisors need to know when a machine stops.", links=[("sourced by", i["un"]), ("traced from", i["said"])])
     return i
 
 
