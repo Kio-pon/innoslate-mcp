@@ -53,3 +53,33 @@ async def test_a_new_project_follows_the_standard(pages):  # noqa: F811
     await js.evaluate(APP)
     assert await js.evaluate("() => app.ctx.g.strict")
     assert not {"related to", "derived by"} - set(await js.evaluate("() => [...Chain.DROPPED]"))
+
+
+async def test_a_connection_gives_an_interface_requirement(pages):  # noqa: F811
+    """At system level too: what crosses the edge of the system."""
+    page, f, js = await pages(standard.clean, "guide")
+    await js.evaluate(APP)
+    await js.evaluate("() => { const g = app.ctx.g; app.create('system', [g.lists.connections.find(g.crosses)]); }")
+    d = f.locator("dialog[open]")
+    await d.locator(".main-text").fill("The system shall send JSON.")
+    await d.locator("button.main").click()
+    made = await js.evaluate(MADE)
+    assert made["labels"] == ["Interface Requirement"] and made["number"].startswith("SYS.1."), made
+
+
+async def test_what_somebody_said_is_named_by_its_first_five_words(pages):  # noqa: F811
+    page, f, js = await pages(standard.clean, "guide")
+    await js.evaluate(APP)
+    assert await js.evaluate("() => { Kit.addRows(app, { kind: 'notes', doc: app.ctx.g.docsFor('notes', false)[0].id, rows: [{ words: 'I stop at seven in the morning' }] }); return Draft.data().create.at(-1).name; }") == "I stop at seven in"
+
+
+async def test_a_chosen_part_is_numbered_inside_its_subsystem(pages):  # noqa: F811
+    page, f, js = await pages(standard.clean, "components")
+    await js.evaluate(APP)
+    await go(f, "components")
+    await f.get_by_role("button", name="Add selected component").first.click()
+    within = f.get_by_label("Subsystem", exact=True)
+    await within.select_option(index=1)
+    parent = (await within.locator("option:checked").inner_text()).split()[0]
+    num = await f.locator(".it.write .num").inner_text()
+    assert num.startswith(parent + ".") and num.count(".") == parent.count(".") + 1, (parent, num)
