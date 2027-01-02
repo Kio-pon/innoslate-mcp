@@ -259,17 +259,21 @@ function reader(host, app, e) {
 function decisionRow(app, e) {
   const { g } = app.ctx, why = connector.plain(String(g.attr(e, 'Justification') ?? ''));
   // the links come from the registry in chain.js, so this row and the form always ask for the same ones. Older decisions carry other names for them.
-  const lines = linkGroups('decisions').map(x => ({ ...x, list: [...new Set(e.rels.map(r => g.byId.get(r.targetId)).filter(y => y && x.kinds.includes(g.kind(y))))].sort(window.Graph.byNumber) })), used = lines.some(x => !x.kinds.includes('studies') && x.list.length);
+  const lines = linkGroups('decisions').map(x => ({ ...x, list: [...new Set(e.rels.map(r => g.byId.get(r.targetId)).filter(y => y && x.kinds.includes(g.kind(y))))].sort(window.Graph.byNumber) })), used = lines.some(x => (g.strict || !x.kinds.includes('studies')) && x.list.length);   // on the standard a decision is the result of its study, and needs no other link
   return itemRow({ id: e.id, name: [openBtn(app, e), mark(e)], acts: itemActs(app, e), text: textOf(e) === nameOf(e) ? '' : textOf(e),
     main: [why ? el('p', { className: 'row-text', dir: 'auto' }, el('span', { className: 'quiet', textContent: 'Reason: ' }), why) : el('p', { className: 'small warn', textContent: 'No reason written yet' })],
-    side: [...lines.map(x => linkLine(app, x.word, x.list)), used ? null : el('p', { className: 'small warn', textContent: 'Not linked to a requirement or part yet' })] });
+    side: [...lines.map(x => linkLine(app, x.word, x.list)), used ? null : el('p', { className: 'small warn', textContent: g.strict ? 'Not linked to what it is about yet' : 'Not linked to a requirement or part yet' })] });
 }
+/* A report or a standard with a number taken from it. */
+const fileRow = (app, e) => itemRow({ id: e.id, name: [openBtn(app, e), mark(e)], acts: itemActs(app, e), text: textOf(e) === nameOf(e) ? '' : textOf(e), side: [linkLine(app, 'Number for', window.Linked.sourcesOf(app.ctx.g, e, ['system']))] });
 
-/* The page of every study, and one page for each purpose a study has on the process map. */
+/* The page of every study, and one page for each purpose a study has on the process map. strict: what it says on a project that follows the standard. */
 const PART = {
   concept: { what: 'Compare whole designs, then write down the one you picked and why.', none: 'No trade studies for the concept yet', example: 'Example: How should a machine stop be noticed? Compare a sensor on each machine, one camera for the hall, and a button for the operator.' },
-  sizing: { what: 'Studies that set a number for a subsystem. A study is listed here once it is linked to a subsystem requirement.', none: 'No study is linked to a subsystem requirement yet', example: 'Example: How fast does the alert have to arrive? Compare 1, 5 and 30 seconds on lost output and cost.' },
-  choosing: { what: 'Studies that picked a component. A study is listed here once its decision is linked to the selected component.', none: 'No study is linked to a selected component yet', example: 'Example: Which sensor should detect a machine stop? Compare a vibration sensor, camera, and microphone on cost, accuracy, and setup time.' },
+  sizing: { what: 'Studies that set a number for a subsystem. A study is listed here once it is linked to a subsystem requirement.', none: 'No study is linked to a subsystem requirement yet', example: 'Example: How fast does the alert have to arrive? Compare 1, 5 and 30 seconds on lost output and cost.',
+    strict: { title: 'Documents', what: 'What stands behind the numbers of the subsystem requirements: a trade study, a report or a standard. Link it on the requirement, under "Number from".', none: 'No number of a subsystem requirement has a document behind it yet' } },
+  choosing: { what: 'Studies that picked a component. A study is listed here once its decision is linked to the selected component.', none: 'No study is linked to a selected component yet', example: 'Example: Which sensor should detect a machine stop? Compare a vibration sensor, camera, and microphone on cost, accuracy, and setup time.',
+    strict: { what: 'Compare components for a subsystem, then write down the one you picked and why. Name the component in the decision.', none: 'No trade studies for components yet' } },
 };
 const view = on => (host, app, params) => {
   app.state.studiesOn = on;
@@ -280,13 +284,13 @@ const view = on => (host, app, params) => {
   for (const k in open) if (!open[k].dirty) delete open[k];
 
   const start = () => { open.new ??= blank(); app.go(on, { item: 'new' }); }, K = KINDS.studies, D = KINDS.decisions;
-  const P = PART[on], mine = P ? window.ProcessMap.studiesFor(g, app.ctx.S)[on] : g.lists.studies, chose = P ? [...new Set(mine.flatMap(s => window.Kit.review.decisionsOf(g, s)))] : g.lists.decisions;
-  host.append(pageHead(P ? window.Flow.titleOf(on) : 'Trade studies and decisions', P?.what ?? 'Weigh your options side by side, then write down what you picked and why.', window.Kit.wordBtn('plus', 'Add trade study', start, { className: 'main', id: 'add' })));
+  const P = PART[on] && { ...PART[on], ...(g.strict && PART[on].strict) }, mine = P ? window.ProcessMap.studiesFor(g, app.ctx.S)[on] : g.lists.studies, chose = P ? [...new Set(mine.flatMap(s => window.Kit.review.decisionsOf(g, s)))] : g.lists.decisions;
+  host.append(pageHead(P ? window.Flow.titleOf(on) : 'Trade studies and decisions', P?.what ?? 'Weigh your options side by side, then write down what you picked and why.', g.strict && on === 'sizing' ? window.Kit.wordBtn('files', 'Add report or standard', () => window.Files.open(app, { as: { sort: 'report' } })) : null, window.Kit.wordBtn('plus', 'Add trade study', start, { className: 'main', id: 'add' })));
   const loose = Object.keys(open).filter(k => !g.lists.studies.some(e => String(e.id) === k)), studies = el('div', { className: 'rows' }), decisions = el('div', { className: 'rows' });
   const part = (id, name, what, action, ...kids) => el('section', { className: 'panel', attrs: { 'aria-labelledby': id } }, el('div', { className: 'sechead' }, el('div', {}, el('h2', { id, textContent: name }), what ? el('p', { className: 'small quiet', textContent: what }) : null), action), ...kids);
-  host.append(part('ts-h', mine.length ? `${K.title} (${mine.length})` : P?.none ?? 'No trade studies yet', '', null, ...loose.map(k => waiting(app, k, `Not in your draft yet: ${open[k].s.question.trim() || 'a comparison without a question'}`)), studies),
+  host.append(part('ts-h', mine.length ? `${P?.title ?? K.title} (${mine.length})` : P?.none ?? 'No trade studies yet', '', null, ...loose.map(k => waiting(app, k, `Not in your draft yet: ${open[k].s.question.trim() || 'a comparison without a question'}`)), studies),
     part('dec-h', chose.length ? `${D.title} (${chose.length})` : 'No decisions yet', D.what, el('div', { className: 'head-acts' }, ...window.Kit.fileIcons(app, 'decisions', () => chose), window.Kit.wordBtn('plus', 'Add decision', () => app.create('decisions'), { id: 'add-decision' })), decisions));
-  renderPaged(studies, mine, el('p', { textContent: P?.example ?? 'Example: Which sensor should detect a machine stop? Compare a vibration sensor, camera, and microphone on cost, accuracy, and setup time.' }), e => studyRow(app, e), { onAnnounce: app.announce });
+  renderPaged(studies, mine, el('p', { textContent: P?.example ?? 'Example: Which sensor should detect a machine stop? Compare a vibration sensor, camera, and microphone on cost, accuracy, and setup time.' }), e => g.kind(e) === 'studies' ? studyRow(app, e) : fileRow(app, e), { onAnnounce: app.announce });
   renderPaged(decisions, chose, el('p', { textContent: `Example: ${D.example}` }), e => decisionRow(app, e), { onAnnounce: app.announce });
 };
 for (const on of ['studies', ...Object.keys(PART)]) window.Views[on] = view(on);

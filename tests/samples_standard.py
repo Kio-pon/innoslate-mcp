@@ -23,6 +23,7 @@ def clean(store) -> dict:
     i["src"] = a("Artifact", "ART.1", "INT_Loader_2026-01-14")
     doc("ex", "EX.1", "Extracts from INT_Loader_2026-01-14", "Notes Document", text="Loader and clerk, on a site visit.", links=[("sourced by", i["src"])])
     doc("sd", "SD.1", "List of Stakeholders", "Notes Document")
+    store.E[i["sd"]]["description"] = "<table><thead><tr><th>Stakeholder</th><th>What they have to do with the project</th></tr></thead><tbody><tr><td>Loader</td><td>Carries the items.</td></tr><tr><td>Clerk</td><td>Keeps the list.</td></tr></tbody></table>"
     for n, words in enumerate(["If I have to stop, the truck waits.", "Nobody writes down what left at night."], 1):
         i[f"x{n}"] = a("Statement", f"EX.1.{n}", " ".join(words.split()[:4]), words, links=[("sourced by", i["ex"])])
     doc("un", "UN.1", "User Needs Document")
@@ -33,11 +34,13 @@ def clean(store) -> dict:
     i["top"] = a("Action", "ACT.1", "Run the loading bay")
     for n, name, kind in [(1, "Load a truck by day", "Nominal, H"), (2, "Load a truck at night", "Abnormal, M")]:
         i[f"sc{n}"] = a("Action", f"ACT.1.{n}", name, f"{kind}. Loader and clerk. Starts when a pallet arrives, ends when the truck leaves.", ["Scenario"], links=[("decomposes", i["top"])])
-    i["ast"] = a("Asset", "AST.1", "Crossing log", "Notes what crosses the door.", ["System"])
+    i["today"] = a("Asset", "OCD.1", "Context Diagram for As-is Architecture")
+    i["later"] = a("Asset", "OCD.2", "Context Diagram for To-be Architecture")
+    i["ast"] = a("Asset", "AST.1", "Crossing log", "Notes what crosses the door.", ["System"], links=[("decomposes", i["later"])])
     i["read"] = a("Asset", "AST.1.1", "Crossing detection", "Notices every item in the opening. Grouped because it all sits at the door.", ["Subsystem"], links=[("decomposes", i["ast"])])
     i["keep"] = a("Asset", "AST.1.2", "Record keeping", "Keeps the list of crossings. Grouped because it all runs on the office computer.", ["Subsystem"], links=[("decomposes", i["ast"])])
     i["part"] = a("Asset", "AST.1.1.1", "Acme RX-9", "Reads tags at 4 m.", ["Selected Component"], links=[("decomposes", i["read"])])
-    i["loader"] = a("Asset", "EXT.1", "Loader", "Carries the items.", ["Personnel"])
+    i["loader"] = a("Asset", "EXT.1", "Loader", "Carries the items.", ["Personnel"], links=[("decomposes", i["today"]), ("decomposes", i["later"])])
     i["gate"] = a("Conduit", "", "Loading operation", links=[("connects to", i["ast"]), ("connects to", i["loader"])])
     i["wire"] = a("Conduit", "", "Crossing report", links=[("connects to", i["read"]), ("connects to", i["keep"])])
     i["st1"] = a("Action", "ACT.1.1.1", "Carry an item through the door", links=[("decomposes", i["sc1"]), ("performed by", i["loader"])])
@@ -86,6 +89,30 @@ def clean(store) -> dict:
     i["dec1"] = a("Decision", "DEC.1", "Beam and tag chosen as the concept", attrs={"Justification": "The only pair that sees untagged items.", "Assumptions": "Every pallet has a tag."}, links=[("result of", i["study"])])
     i["risk"] = a("Risk", "RSK.1", "Tag masked by metal", f"{TICKET}1", attrs={"Probability": 40, "Consequence": 60, "Consequence Description": "Items leave unseen."}, links=[("caused by", i["part"]), ("mitigated by", i["b2"])])
     i["issue"] = a("Issue", "ISS.1", "How wide is the door?", f"{TICKET}2", links=[("caused by", i["s3"])])
+    return i
+
+
+def template_only(store) -> dict:
+    """What a team starts from: the empty documents, the two context diagrams with nothing on them, the system and the top-level action."""
+    template(store)
+    a, i = store.add, {}
+    i["sd"] = a("Artifact", "SD.1", "List of Stakeholders", labels=["Notes Document"])
+    i["un"] = a("Artifact", "UN.1", "User Needs Document", labels=["Requirements Document"])
+    i["today"] = a("Asset", "OCD.1", "Context Diagram for As-is Architecture")
+    i["later"] = a("Asset", "OCD.2", "Context Diagram for To-be Architecture")
+    i["top"] = a("Action", "ACT.1", "Run the loading bay")
+    i["ast"] = a("Asset", "AST.1", "Crossing log", labels=["System"])
+    return i
+
+
+def handed_in(store) -> dict:
+    """The clean project at Gate 4, with the study of its component and the files of the last two gates. The proposal and the plan hang on the approval, and on nothing else."""
+    i, a = clean(store), store.add
+    i["chose"] = a("Artifact", "ART.5", "Choice of tag reader", "Three readers.", ["Trade Study"])
+    i["dec2"] = a("Decision", "DEC.2", "Acme RX-9 chosen", attrs={"Justification": "The only one that reads at 4 m."}, links=[("result of", i["chose"])])
+    for key, number, name, label in [("red", "ART.6", "Red-team critique", ["Report"]), ("analysis", "ART.7", "Design analysis report", ["Report"]), ("bom", "ART.8", "Bill of materials", ["Report"]), ("proposal", "", "Capstone proposal", []), ("schedule", "", "Project plan", [])]:
+        i[key] = a("Artifact", number, name, labels=label)
+    i["yes"] = a("Decision", "DEC.3", "Gate 4 approval", attrs={"Justification": "Approved by the reviewers."}, links=[("result of", i[k]) for k in ("red", "analysis", "bom", "proposal", "schedule")])
     return i
 
 
