@@ -43,6 +43,7 @@
 .ck-items > .more-row { grid-column: 1 / -1; }
 .ck > button { justify-self: start; padding-inline: 0; }
 .ck-clean ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 4px 28px; }
+.ck-ask { display: grid; gap: 14px; } .ck-left .ck-items { margin-top: 6px; } .ck-left summary { font-weight: 600; } .ck-left .ck-acts button { min-height: 32px; }
 
 @container panel (min-width: 1080px) { .hi-rows.rows:has(> .row > .row-side) { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) auto; } .hi .row-side { margin: 0; } }
 @container panel (max-width: 640px) {

@@ -54,7 +54,8 @@ function fault(c) {
 function wrong(c, inFile) {
   if (!c || typeof c !== 'object' || Array.isArray(c)) return 'This is no check.';
   const [at, words, can = []] = fault(c) ?? ['', '']; if (!words || !at || !inFile) return words;
-  return !Object.hasOwn(c, at) ? `"${at}" is missing. ${words}` : `"${at}" is ${JSON.stringify(c[at])?.slice(0, 80)}. ${words}${meant(c[at], can)}`;
+  const is = JSON.stringify(c[at]) ?? '';
+  return !Object.hasOwn(c, at) ? `"${at}" is missing. ${words}` : `"${at}" is ${is.length > 80 ? `${is.slice(0, 76)}...` : is}. ${words}${meant(c[at], can)}`;
 }
 const upper = t => t[0].toUpperCase() + t.slice(1), noun = (c, n) => `${c.label ? `${window.Chain.ownLabel(c.label)} ` : ''}${ABOUT.find(a => a[0] === c.of)[n === 1 ? 1 : 2]}`;
 /* A check as a sentence, without what the page says about it. */
