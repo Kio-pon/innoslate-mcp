@@ -74,7 +74,7 @@ const RULES = checksOf({
   B8: { fix: edit('Met by'), find: x => x.leaf(x.level(2)).filter(e => !x.carried(e)) },
   B9: { fix: add('subsystem') },
   B10: { fix: edit('Number from'), find: x => [...x.level(2), ...x.level(3)].filter(e => (x.g.strict || !x.tbd(e)) && (x.labelled(e, 'Interface Requirement') || x.labelled(e, 'Performance Requirement') && (x.g.strict || /\d/.test(textOf(e)))) && !x.direct(e, 'studies', 'files')) },
-  C9: { button: g => g.strict ? 'Open action diagram' : 'Add part', fix: add('parts'), find: x => (x.g.strict ? x.kinds('functions').filter(e => !x.g.isTop(e)) : x.leaf(x.kinds('functions'))).filter(e => !x.block(e) && !x.has(e, 'parts')) },
+  C9: { at: (g, e) => g.strict && g.on('high').includes(e) ? 2 : 4, button: g => g.strict ? 'Open action diagram' : 'Add part', fix: add('parts'), find: x => (x.g.strict ? x.kinds('functions').filter(e => !x.g.isTop(e)) : x.leaf(x.kinds('functions'))).filter(e => !x.block(e) && !x.has(e, 'parts')) },
   M15: { fix: add('subsystem'), find: x => x.lanes().filter(e => !x.has(e, ...LEVELS)) },
   M7: { fix: edit('links'), find: x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 2)) },
   M9: { fix: add('subsystem'), find: x => x.ours.filter(e => x.subsystem(e) && !x.linkedTo(e, 3)) },

@@ -110,6 +110,7 @@ const FINDINGS = checksOf({
     look: g => ['checks', 'tests', 'validation'].flatMap(k => g.leaves(g.lists[k]).filter(e => g.alone(e))) },
   borrowed: { fix: splitCheck, note: (g, S, e) => `For ${andList(uniq(e.rels.filter(r => r.relationId === relId(S, 'verifies')).map(r => g.byId.get(r.targetId)).filter(Boolean)).map(short))}.` },
   backwards: { look: backwards },
+  named: { fix: edit('links'), look: misnamed },
   decision: { fix: add('decisions'),
     look: g => g.lists.studies.filter(e => !decisionsOf(g, e).length) },
   unrated: { fix: edit('Probability (%)'),
@@ -183,6 +184,12 @@ function backwards(g, S) {
 /* Everything found, worst first: [{ id, tier, name, why, button, fix, list: [[item, note, own button]] }]. Worked out once for each state of the project. */
 const cache = new WeakMap();
 const NUMBERS = new Set(['renumbered', 'reused', 'twice', 'shared', 'parent', 'odd', 'number']);
+/* A link with a name the standard has another one for. It is told once, at the first of its two ends. */
+function misnamed(g) {
+  const told = new Set(), out = [];
+  for (const e of g.shown) { const bad = g.misnamed(e).filter(x => !told.has(`${x.t.id} ${e.id}`)); for (const x of bad) told.add(`${e.id} ${x.t.id}`); if (bad.length) out.push([e, bad.slice(0, 3).map(x => `"${x.is}" ${short(x.t)}${x.want.length ? ` should be ${x.want.map(w => `"${w}"`).join(' or ')}` : ' is a name the standard does not use'}.`).join(' ')]); }
+  return out;
+}
 function find(app) {
   const { g, S } = app.ctx, was = cache.get(g);
   if (was?.wording === wording.size) return was.all;

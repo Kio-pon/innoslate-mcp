@@ -135,6 +135,12 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
   /* A link between two stages. The item in the later stage is the one that follows. On the standard only the link it names for the two counts, read from either end. An older project counts any. */
   const ALLOWED = new Map(); for (const [from, to, rel] of strict ? [...window.Chain.LINKS, ...window.Chain.ASKED] : []) { const r = id(rel); if (r != null) for (const [k, x] of [[`${from} ${to}`, r], [`${to} ${from}`, S.back(r)]]) ALLOWED.set(k, (ALLOWED.get(k) ?? new Set()).add(x)); }
   const counts = (e, t, r, free = false) => { const l = strict && ALLOWED.get(`${kindOf.get(e.id)} ${kindOf.get(t.id)}`); return l ? l.has(r.relationId) : free || !strict; };   // free: two kinds the standard names no link for
+  /* On the standard: the links of an item whose name is not the one for the two kinds, when the right one is not there too: [{ t, is, want }]. One that only points the wrong way is told elsewhere. Innoslate itself joins a group of tests to its test plan with `references`. */
+  const misnamed = e => { if (!strict) return []; const out = [], name = x => S.relationName(x);
+    for (const r of e.rels) { const t = byId.get(r.targetId), l = t && ALLOWED.get(`${kindOf.get(e.id)} ${kindOf.get(t.id)}`), dropped = t && [r.relationId, S.back(r.relationId)].some(x => window.Chain.DROPPED.has(name(x)));
+      if (!t || [e, t].some(x => kindOf.get(x.id) === 'documents') && [REL.references, S.back(REL.references)].includes(r.relationId) || !l && !dropped || l && (l.has(r.relationId) || l.has(S.back(r.relationId)) || e.rels.some(x => x.targetId === t.id && l.has(x.relationId))) || l && !dropped && r.relationId === REL.inside) continue;
+      out.push({ t, is: name(r.relationId), want: l ? [...l].map(name) : [] }); }
+    return out; };
   const before = new Map(), after = new Map(), push = (m, k, v) => { const l = m.get(k); if (!l) m.set(k, [v]); else if (!l.includes(v)) l.push(v); };
   for (const e of items) {
     const a = rank(kindOf.get(e.id));
@@ -326,7 +332,7 @@ function build(items, schema, only = null, spent = new Map(), earlier = new Map(
     return rows;
   }
 
-  return { strict, counts, callOf, namesPeople, sources, given, byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, pageOf, pageFor, on, carriers, split, splits, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
+  return { strict, counts, misnamed, callOf, namesPeople, sources, given, byStandard, isTop, isSystem, isOutside, isFrame, crosses, isGroup, groupOf, homeOf, groups, plan, rootOf, checksOf, levelOf, pageOf, pageFor, on, carriers, split, splits, docLevel, byLevel, settledBy, isOpen, standing, count, ownStyle, inside, unfilled, traceRows, items, shown: only ? items.filter(e => only.has(e.id)) : items, around, alone, grounded, up, down, schema: S, byId, lists, kind: e => kindOf.get(e.id), REL, parents, children, docOf, docsFor, labels, attr, status, result, sayResult, inRound, isSuite, is, follows, comesFrom, reaches, family, leaves, coverage, story, overall, nextNumber, NEXT, CHECKED };
 }
 
 window.Graph = { build, byNumber, numCmp, PASSED, FAILED };

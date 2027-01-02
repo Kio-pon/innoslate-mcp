@@ -56,7 +56,7 @@ function boxes(app) {
     plan(1, 'vr1', 'stakeholder'),
     { ...box('context', 1, 1, 'Context Diagram', '', g.strict ? drawn : around, g.strict ? ['diagram', 'diagrams'] : ['connection', 'connections'], of(['B6'], g.crosses).filter(f => f.due <= 2), page('context'), page('diagrams', frame ? { item: frame.id } : {})), owes: next ? { ...next, left: 2 - drawn.length } : null },
     box('scenarios', 1, 2, 'Scenarios', '', L.scenarios.filter(e => !g.parents(e).some(p => kind(p) === 'scenarios')), ['scenario', 'scenarios'], of(['B3', 'A13'], e => kind(e) === 'scenarios'), page('scenarios')),
-    box('high', 1, 2, 'High-Level Action Diagram', '', high, ['step', 'steps'], of(['A13'], e => high.includes(e)), page('high')),
+    box('high', 1, 2, 'High-Level Action Diagram', '', high, ['step', 'steps'], of(['C9', 'A13'], e => high.includes(e)), page('high')),
 
     box('sys', 2, 0, 'System Requirements', '', level(2), ['requirement', 'requirements'], [...of(['B5']), ...of(['B6'], g.crosses), ...of(['A1', 'A9', 'A16', 'A13'], e => lvl(e) === 2)], page('system')),
     plan(2, 'vr2', 'system'),
@@ -70,7 +70,7 @@ function boxes(app) {
     box('chosen', 3, 1, 'Physical I/O Diagram with Selected Components', '', chosen, ['part', 'parts'], [...of(['M12', 'A10', 'A14']), ...of(['A13'], ids(chosen))], page('components')),
     box('sub', 3, 0, 'Subsystem Requirements', '', level(3), ['requirement', 'requirements'], [...of(['B9', 'A5', 'M9', 'M15']), ...of(['A1', 'A16', 'A13'], e => lvl(e) === 3), ...of(['B10', 'A9'], e => lvl(e) === 3 && !numeric(e))], page('subsystem')),
     plan(3, 'vr3', 'subsystem'),
-    box('low', 3, 2, 'Low-Level Action Diagrams', '', low, ['action', 'actions'], [...of(['C9']), ...of(['A13'], e => low.includes(e))], page('low')),
+    box('low', 3, 2, 'Low-Level Action Diagrams', '', low, ['action', 'actions'], [...of(['C9'], e => !high.includes(e)), ...of(['A13'], e => low.includes(e))], page('low')),
   ];
 }
 

@@ -545,7 +545,7 @@
       "why": "Link the study, report or standard the number came from.", "button": "Link it"
     },
     "C9": {
-      "list": "links", "about": "Functions", "when": 4, "say": ["is done by nobody", "are done by nobody"], "why": "Say which part, person or outside system does it.",
+      "list": "links", "about": "Functions", "when": [2, 4], "say": ["is done by nobody", "are done by nobody"], "why": "Say which part, person or outside system does it.",
       "button": "Add part"
     },
     "M15": {
@@ -669,6 +669,10 @@
       "list": "review", "level": 2, "say": ["check is for more than one requirement", "checks are for more than one requirement"],
       "why": "A check belongs to one requirement. Write one for each, and let one test close them all.", "button": "Split it",
       "row": {"of": ["checks"], "strict": true, "many": "verifies"}
+    },
+    "named": {
+      "list": "review", "level": 2, "say": ["item has a link with the wrong name", "items have a link with the wrong name"],
+      "why": "Searches in Innoslate go by the name of a link, so they miss this one.", "button": "Edit"
     },
     "backwards": {
       "list": "review", "level": 2, "say": ["link points the wrong way", "links point the wrong way"],
